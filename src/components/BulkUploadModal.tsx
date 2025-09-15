@@ -766,7 +766,7 @@ export default function BulkUploadModal({
                     </li>
                     <li>
                       <strong>과목분류 예시:</strong> 이론과목 8개 선택 시 →
-                      "8,0,0" (대면, 실습은 0)
+                      &quot;8,0,0&quot; (대면, 실습은 0)
                     </li>
                   </ul>
                 </div>

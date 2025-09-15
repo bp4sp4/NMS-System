@@ -559,7 +559,13 @@ export async function getContractApprovalHistory(
 
     if (error) throw error;
 
-    return { success: true, data: data || [] };
+    // 승인자 이름 추가
+    const historyWithNames = (data || []).map((history) => ({
+      ...history,
+      approver_name: history.approver?.name || "승인자",
+    }));
+
+    return { success: true, data: historyWithNames };
   } catch (error) {
     console.error("계약서 승인 이력 조회 오류:", error);
     return {

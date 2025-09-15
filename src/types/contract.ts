@@ -100,6 +100,7 @@ export interface ContractApprovalHistory {
 
   // 조인된 데이터
   approver_name?: string;
+  approver?: any;
 }
 
 export interface ContractNotification {

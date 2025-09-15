@@ -269,7 +269,7 @@ function ContractDetailContent() {
           <div className={styles.infoRow}>
             <span className={styles.label}>현재 승인자:</span>
             <span className={styles.value}>
-              {contract.current_approver?.name || "-"}
+              {contract.current_approver_name || "-"}
             </span>
           </div>
           <div className={styles.infoRow}>
@@ -460,7 +460,7 @@ function ContractDetailContent() {
                   <div className={styles.historyHeader}>
                     <div className={styles.historyInfo}>
                       <span className={styles.historyApprover}>
-                        {history.approver?.name || "승인자"}
+                        {history.approver_name || "승인자"}
                       </span>
                       <span
                         className={`${styles.historyAction} ${

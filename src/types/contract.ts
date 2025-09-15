@@ -47,6 +47,7 @@ export type ContractStatus =
   | "draft" // 임시저장
   | "pending" // 승인대기
   | "approved" // 승인됨
+  | "rejected" // 반려됨
   | "signed" // 서명완료
   | "active" // 계약진행중
   | "expired" // 계약만료

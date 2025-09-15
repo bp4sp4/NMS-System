@@ -68,6 +68,8 @@ export default function ContractsPage() {
         return <Clock size={20} className={styles.statusPending} />;
       case "approved":
         return <CheckCircle size={20} className={styles.statusApproved} />;
+      case "rejected":
+        return <XCircle size={20} className={styles.statusRejected} />;
       case "signed":
         return <CheckCircle size={20} className={styles.statusSigned} />;
       case "active":
@@ -89,6 +91,8 @@ export default function ContractsPage() {
         return "승인대기";
       case "approved":
         return "승인됨";
+      case "rejected":
+        return "반려됨";
       case "signed":
         return "서명완료";
       case "active":

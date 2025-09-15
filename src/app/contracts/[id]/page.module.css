@@ -91,6 +91,10 @@
     color: #10b981;
 }
 
+.statusRejected {
+    color: #ef4444;
+}
+
 .statusSigned {
     color: #059669;
 }

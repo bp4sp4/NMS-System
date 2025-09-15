@@ -389,7 +389,7 @@ export async function processContractApproval(
     if (historyError) throw historyError;
 
     // 계약서 상태 업데이트
-    let newStatus: ContractStatus =
+    const newStatus: ContractStatus =
       request.action === "approve" ? "approved" : "rejected";
     if (request.action === "return") {
       newStatus = "draft";

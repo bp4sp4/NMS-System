@@ -389,10 +389,13 @@ export async function processContractApproval(
     if (historyError) throw historyError;
 
     // 계약서 상태 업데이트
-    const newStatus: ContractStatus =
-      request.action === "approve" ? "approved" : "rejected";
-    if (request.action === "return") {
+    let newStatus: ContractStatus;
+    if (request.action === "approve") {
+      newStatus = "approved";
+    } else if (request.action === "return") {
       newStatus = "draft";
+    } else {
+      newStatus = "rejected";
     }
 
     const { data, error } = await supabase

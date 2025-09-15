@@ -1,0 +1,610 @@
+"use client";
+
+import { useAuth } from "@/components/AuthContext";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, useCallback } from "react";
+import { supabase } from "@/lib/supabase";
+import * as XLSX from "xlsx";
+import styles from "./page.module.css";
+
+interface UserData {
+  id: string;
+  email: string;
+  name: string;
+  branch: string;
+  team: string;
+  position_id: number | null;
+  position_name?: string;
+  is_admin: boolean;
+  is_super_admin: boolean;
+  created_at: string;
+  updated_at: string;
+  hire_date?: string;
+  bank?: string;
+  bank_account?: string;
+  address?: string;
+  resident_number?: string;
+  emergency_contact?: string;
+}
+
+export default function SuperAdminUsersPage() {
+  const { user, isLoading } = useAuth();
+  const router = useRouter();
+  const [filters, setFilters] = useState({
+    branch: "전체",
+    team: "전체",
+    position: "전체",
+    adminStatus: "전체",
+  });
+  const [selectedItems, setSelectedItems] = useState<string[]>([]);
+  const [selectAll, setSelectAll] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [usersData, setUsersData] = useState<UserData[]>([]);
+  const [positions, setPositions] = useState<{ [key: number]: string }>({});
+  const [isLoadingData, setIsLoadingData] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 20;
+
+  // 슈퍼 어드민 권한 체크
+  useEffect(() => {
+    if (!isLoading && (!user || !user.is_super_admin)) {
+      router.push("/");
+    }
+  }, [user, isLoading, router]);
+
+  // 전체 사용자 데이터 가져오기
+  const fetchUsersData = useCallback(async () => {
+    setIsLoadingData(true);
+    try {
+      // 먼저 기본 사용자 정보만 가져오기
+      const { data: usersData, error: usersError } = await supabase
+        .from("users")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (usersError) {
+        console.error("사용자 데이터 가져오기 오류:", usersError);
+        return;
+      }
+
+      // 각 사용자별로 프로필 정보 가져오기
+      const usersWithProfiles = await Promise.all(
+        (usersData || []).map(async (user) => {
+          const { data: profileData } = await supabase
+            .from("user_profiles")
+            .select(
+              "hire_date, bank, bank_account, address, resident_number, emergency_contact"
+            )
+            .eq("user_id", user.id)
+            .single();
+
+          return {
+            id: user.id,
+            email: user.email || "",
+            name: user.name || "",
+            branch: user.branch || "",
+            team: user.team || "",
+            position_id: user.position_id || null,
+            position_name: user.position_id
+              ? positions[user.position_id]
+              : "미지정",
+            is_admin: user.is_admin || false,
+            is_super_admin: user.is_super_admin || false,
+            created_at: user.created_at?.split("T")[0] || "",
+            updated_at: user.updated_at?.split("T")[0] || "",
+            hire_date: profileData?.hire_date || "",
+            bank: profileData?.bank || "",
+            bank_account: profileData?.bank_account || "",
+            address: profileData?.address || "",
+            resident_number: profileData?.resident_number || "",
+            emergency_contact: profileData?.emergency_contact || "",
+          };
+        })
+      );
+
+      setUsersData(usersWithProfiles);
+    } catch (error) {
+      console.error("사용자 데이터 가져오기 오류:", error);
+    } finally {
+      setIsLoadingData(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (user && user.is_super_admin) {
+      fetchPositions();
+      fetchUsersData();
+    }
+  }, [user, fetchUsersData]);
+
+  // 직급 정보 가져오기
+  const fetchPositions = async () => {
+    try {
+      const { data, error } = await supabase
+        .from("positions")
+        .select("id, name")
+        .order("level", { ascending: true });
+
+      if (error) {
+        console.error("직급 정보 조회 오류:", error);
+        return;
+      }
+
+      const positionMap: { [key: number]: string } = {};
+      data?.forEach((position) => {
+        positionMap[position.id] = position.name;
+      });
+      setPositions(positionMap);
+    } catch (error) {
+      console.error("직급 정보 조회 오류:", error);
+    }
+  };
+
+  // 필터링된 데이터 계산
+  const filteredUsersData = usersData.filter((item) => {
+    const searchLower = searchTerm.toLowerCase();
+    const matchesSearch =
+      item.name.toLowerCase().includes(searchLower) ||
+      item.email.toLowerCase().includes(searchLower) ||
+      item.branch.toLowerCase().includes(searchLower) ||
+      item.team.toLowerCase().includes(searchLower);
+
+    const matchesBranch =
+      filters.branch === "전체" || item.branch === filters.branch;
+    const matchesTeam = filters.team === "전체" || item.team === filters.team;
+    const matchesPosition =
+      filters.position === "전체" || item.position_name === filters.position;
+    const matchesAdminStatus =
+      filters.adminStatus === "전체" ||
+      (filters.adminStatus === "관리자" && item.is_admin) ||
+      (filters.adminStatus === "슈퍼어드민" && item.is_super_admin) ||
+      (filters.adminStatus === "일반사용자" &&
+        !item.is_admin &&
+        !item.is_super_admin);
+
+    return (
+      matchesSearch &&
+      matchesBranch &&
+      matchesTeam &&
+      matchesPosition &&
+      matchesAdminStatus
+    );
+  });
+
+  // 통계 계산
+  const totalUsers = filteredUsersData.length;
+  const adminUsers = filteredUsersData.filter((item) => item.is_admin).length;
+  const superAdminUsers = filteredUsersData.filter(
+    (item) => item.is_super_admin
+  ).length;
+  const regularUsers = filteredUsersData.filter(
+    (item) => !item.is_admin && !item.is_super_admin
+  ).length;
+
+  // 전체 선택/해제
+  const handleSelectAll = () => {
+    if (selectAll) {
+      setSelectedItems([]);
+    } else {
+      setSelectedItems(filteredUsersData.map((item) => item.id));
+    }
+    setSelectAll(!selectAll);
+  };
+
+  // 개별 항목 선택/해제
+  const handleSelectItem = (id: string) => {
+    if (selectedItems.includes(id)) {
+      setSelectedItems(selectedItems.filter((item) => item !== id));
+    } else {
+      setSelectedItems([...selectedItems, id]);
+    }
+  };
+
+  // 페이지네이션
+  const totalPages = Math.ceil(filteredUsersData.length / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = startIndex + itemsPerPage;
+  const paginatedData = filteredUsersData.slice(startIndex, endIndex);
+
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+    setSelectedItems([]);
+    setSelectAll(false);
+  };
+
+  // 엑셀 다운로드
+  const handleExcelDownload = () => {
+    try {
+      const excelData = filteredUsersData.map((item) => ({
+        이메일: item.email,
+        이름: item.name,
+        지점: item.branch,
+        팀: item.team,
+        직급: item.position_name || "미지정",
+        관리자여부: item.is_admin ? "예" : "아니오",
+        슈퍼어드민여부: item.is_super_admin ? "예" : "아니오",
+        입사일: item.hire_date,
+        은행: item.bank,
+        계좌번호: item.bank_account,
+        주소: item.address,
+        주민번호: item.resident_number,
+        비상연락처: item.emergency_contact,
+        가입일: item.created_at,
+        수정일: item.updated_at,
+      }));
+
+      const ws = XLSX.utils.json_to_sheet(excelData);
+
+      const colWidths = [
+        { wch: 20 },
+        { wch: 10 },
+        { wch: 15 },
+        { wch: 10 },
+        { wch: 8 },
+        { wch: 10 },
+        { wch: 12 },
+        { wch: 12 },
+        { wch: 15 },
+        { wch: 20 },
+        { wch: 30 },
+        { wch: 15 },
+        { wch: 15 },
+        { wch: 12 },
+        { wch: 12 },
+      ];
+      ws["!cols"] = colWidths;
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "전체회원관리");
+
+      const now = new Date();
+      const dateString = now.toISOString().split("T")[0];
+      const fileName = `전체회원관리_${dateString}.xlsx`;
+
+      XLSX.writeFile(wb, fileName);
+
+      alert("엑셀 파일이 성공적으로 다운로드되었습니다.");
+    } catch (error) {
+      console.error("엑셀 다운로드 오류:", error);
+      alert("엑셀 파일 다운로드 중 오류가 발생했습니다.");
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-white flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+          <p className="mt-4 text-gray-600">로딩 중...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user || !user.is_super_admin) {
+    return (
+      <div className="min-h-screen bg-white flex items-center justify-center">
+        <div className="text-center">
+          <div className="text-red-500 text-6xl mb-4">🚫</div>
+          <h1 className="text-2xl font-bold text-gray-900 mb-2">
+            접근 권한이 없습니다
+          </h1>
+          <p className="text-gray-600">
+            슈퍼 어드민만 접근할 수 있는 페이지입니다.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-8">
+      <div className="max-w-7xl mx-auto">
+        {/* 헤더 */}
+        <div className="mb-8">
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">
+            전체 회원 관리
+          </h1>
+          <p className="text-gray-600">
+            모든 사용자의 정보를 조회하고 관리할 수 있습니다.
+          </p>
+        </div>
+
+        {/* 통계 카드 */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+          <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+            <div className="text-2xl font-bold text-blue-600">{totalUsers}</div>
+            <div className="text-sm text-gray-600">전체 회원</div>
+          </div>
+          <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+            <div className="text-2xl font-bold text-green-600">
+              {adminUsers}
+            </div>
+            <div className="text-sm text-gray-600">관리자</div>
+          </div>
+          <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+            <div className="text-2xl font-bold text-purple-600">
+              {superAdminUsers}
+            </div>
+            <div className="text-sm text-gray-600">슈퍼 어드민</div>
+          </div>
+          <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+            <div className="text-2xl font-bold text-orange-600">
+              {regularUsers}
+            </div>
+            <div className="text-sm text-gray-600">일반 사용자</div>
+          </div>
+        </div>
+
+        {/* 필터 및 검색 */}
+        <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 mb-6">
+          <div className="flex flex-wrap gap-4 items-center">
+            <div className="flex gap-4 items-center">
+              <select
+                className="bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                value={filters.branch}
+                onChange={(e) =>
+                  setFilters({ ...filters, branch: e.target.value })
+                }
+              >
+                <option value="전체">전체 지점</option>
+                <option value="브랜드마케팅본부">브랜드마케팅본부</option>
+                <option value="경영지원본부">경영지원본부</option>
+                <option value="AIO지점">AIO지점</option>
+                <option value="위드업지점">위드업지점</option>
+              </select>
+              <select
+                className="bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                value={filters.team}
+                onChange={(e) =>
+                  setFilters({ ...filters, team: e.target.value })
+                }
+              >
+                <option value="전체">전체 팀</option>
+                <option value="">팀 없음</option>
+                <option value="1팀">1팀</option>
+                <option value="2팀">2팀</option>
+                <option value="3팀">3팀</option>
+                <option value="4팀">4팀</option>
+              </select>
+              <select
+                className="bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                value={filters.position}
+                onChange={(e) =>
+                  setFilters({ ...filters, position: e.target.value })
+                }
+              >
+                <option value="전체">전체 직급</option>
+                {Object.values(positions).map((positionName) => (
+                  <option key={positionName} value={positionName}>
+                    {positionName}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex-1 min-w-64">
+              <input
+                type="text"
+                placeholder="이름, 이메일, 지점, 팀으로 검색..."
+                className="w-full bg-white border-0 rounded-lg px-4 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
+            <button
+              onClick={() => router.push("/admin/users/create")}
+              className="px-6 py-2 rounded-lg transition-all font-semibold shadow-sm bg-green-500 text-white hover:bg-green-600"
+            >
+              새 사용자 생성
+            </button>
+            <button
+              onClick={handleExcelDownload}
+              disabled={filteredUsersData.length === 0}
+              className={`px-6 py-2 rounded-lg transition-all font-semibold shadow-sm ${
+                filteredUsersData.length === 0
+                  ? "bg-gray-300 text-gray-500 cursor-not-allowed"
+                  : "bg-blue-500 text-white hover:bg-blue-600"
+              }`}
+            >
+              엑셀 다운로드
+            </button>
+          </div>
+          <div className="mt-4 text-sm text-gray-600">
+            총 {filteredUsersData.length}명의 회원이 있습니다.
+          </div>
+        </div>
+
+        {/* 회원 목록 */}
+        <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+          {isLoadingData ? (
+            <div className="flex items-center justify-center py-12">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+              <span className="ml-2 text-gray-600">로딩 중...</span>
+            </div>
+          ) : filteredUsersData.length === 0 ? (
+            <div className="text-center py-12">
+              <div className="text-gray-400 text-4xl mb-4">👥</div>
+              <h3 className="text-lg font-medium text-gray-900 mb-2">
+                등록된 회원이 없습니다
+              </h3>
+              <p className="text-gray-500">필터 조건을 확인해보세요.</p>
+            </div>
+          ) : (
+            <>
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead className="bg-gray-50">
+                    <tr>
+                      <th className="px-6 py-4 text-left">
+                        <input
+                          type="checkbox"
+                          checked={selectAll}
+                          onChange={handleSelectAll}
+                          className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                        />
+                      </th>
+                      <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        이름/이메일
+                      </th>
+                      <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        지점/팀
+                      </th>
+                      <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        직급
+                      </th>
+                      <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        권한
+                      </th>
+                      <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        입사일
+                      </th>
+                      <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        가입일
+                      </th>
+                      <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        상태
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="bg-white divide-y divide-gray-200">
+                    {paginatedData.map((item) => (
+                      <tr key={item.id} className="hover:bg-gray-50">
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <input
+                            type="checkbox"
+                            checked={selectedItems.includes(item.id)}
+                            onChange={() => handleSelectItem(item.id)}
+                            className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                          />
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                          <div className="font-medium">{item.name}</div>
+                          <div className="text-gray-500">{item.email}</div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                          <div className="font-medium">{item.branch}</div>
+                          <div className="text-gray-500">
+                            {item.team || "팀 없음"}
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                          {item.position_name || "미지정"}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="flex flex-col gap-1">
+                            {item.is_super_admin && (
+                              <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-purple-100 text-purple-800">
+                                슈퍼 어드민
+                              </span>
+                            )}
+                            {item.is_admin && !item.is_super_admin && (
+                              <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800">
+                                관리자
+                              </span>
+                            )}
+                            {!item.is_admin && !item.is_super_admin && (
+                              <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-gray-100 text-gray-800">
+                                일반 사용자
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                          {item.hire_date || "-"}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                          {item.created_at}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800">
+                            활성
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* 페이지네이션 */}
+              {totalPages > 1 && (
+                <div className="bg-white px-4 py-3 flex items-center justify-between border-t border-gray-200 sm:px-6">
+                  <div className="flex-1 flex justify-between sm:hidden">
+                    <button
+                      onClick={() => handlePageChange(currentPage - 1)}
+                      disabled={currentPage === 1}
+                      className="relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      이전
+                    </button>
+                    <button
+                      onClick={() => handlePageChange(currentPage + 1)}
+                      disabled={currentPage === totalPages}
+                      className="ml-3 relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      다음
+                    </button>
+                  </div>
+                  <div className="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
+                    <div>
+                      <p className="text-sm text-gray-700">
+                        총{" "}
+                        <span className="font-medium">
+                          {filteredUsersData.length}
+                        </span>
+                        명 중{" "}
+                        <span className="font-medium">{startIndex + 1}</span>-
+                        <span className="font-medium">
+                          {Math.min(endIndex, filteredUsersData.length)}
+                        </span>
+                        명 표시
+                      </p>
+                    </div>
+                    <div>
+                      <nav
+                        className="relative z-0 inline-flex rounded-md shadow-sm -space-x-px"
+                        aria-label="Pagination"
+                      >
+                        <button
+                          onClick={() => handlePageChange(1)}
+                          disabled={currentPage === 1}
+                          className="relative inline-flex items-center px-2 py-2 rounded-l-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          |◀
+                        </button>
+                        <button
+                          onClick={() => handlePageChange(currentPage - 1)}
+                          disabled={currentPage === 1}
+                          className="relative inline-flex items-center px-2 py-2 border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          ◀
+                        </button>
+                        <span className="relative inline-flex items-center px-4 py-2 border border-gray-300 bg-white text-sm font-medium text-gray-700">
+                          {currentPage} / {totalPages}
+                        </span>
+                        <button
+                          onClick={() => handlePageChange(currentPage + 1)}
+                          disabled={currentPage === totalPages}
+                          className="relative inline-flex items-center px-2 py-2 border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          ▶
+                        </button>
+                        <button
+                          onClick={() => handlePageChange(totalPages)}
+                          disabled={currentPage === totalPages}
+                          className="relative inline-flex items-center px-2 py-2 rounded-r-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          ▶|
+                        </button>
+                      </nav>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

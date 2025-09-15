@@ -70,7 +70,9 @@ export const getUserBasicInfo = async (userId: string) => {
     // 1단계: 기본 사용자 정보 조회
     const { data: userData, error: userError } = await supabase
       .from("users")
-      .select("id, email, name, branch, team, position_id")
+      .select(
+        "id, email, name, branch, team, position_id, is_admin, is_super_admin"
+      )
       .eq("id", userId)
       .single();
 

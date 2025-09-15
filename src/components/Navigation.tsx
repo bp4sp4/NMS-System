@@ -11,6 +11,7 @@ export default function Navigation() {
   const { user, signOut } = useAuth();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   const [userAvatar, setUserAvatar] = useState<string | null>(null);
   const [isCustomerDropdownOpen, setIsCustomerDropdownOpen] = useState(false);
 
@@ -30,10 +31,11 @@ export default function Navigation() {
           user.email?.includes("admin") || user.email === "admin@korhrd.com";
 
         // 방법 2: is_admin 컬럼 확인 (있는 경우)
-        const isAdminByFlag =
-          user.is_admin === true || user.is_super_admin === true;
+        const isAdminByFlag = user.is_admin === true;
+        const isSuperAdminByFlag = user.is_super_admin === true;
 
-        setIsAdmin(isAdminByEmail || isAdminByFlag);
+        setIsAdmin(isAdminByEmail || isAdminByFlag || isSuperAdminByFlag);
+        setIsSuperAdmin(isSuperAdminByFlag);
       };
 
       checkAdminStatus();
@@ -58,6 +60,7 @@ export default function Navigation() {
       fetchUserAvatar();
     } else {
       setIsAdmin(false);
+      setIsSuperAdmin(false);
       setUserAvatar(null);
     }
   }, [user]);
@@ -167,14 +170,21 @@ export default function Navigation() {
                   출근관리
                 </Link>
               )}
-              {isAdmin && (
+              {isSuperAdmin ? (
+                <Link
+                  href="/admin"
+                  className={`${styles.menuLink} ${styles.menuLinkInactive}`}
+                >
+                  슈퍼 어드민
+                </Link>
+              ) : isAdmin ? (
                 <Link
                   href="/admin"
                   className={`${styles.menuLink} ${styles.menuLinkInactive}`}
                 >
                   관리자
                 </Link>
-              )}
+              ) : null}
             </div>
           </div>
 
@@ -333,11 +343,15 @@ export default function Navigation() {
               출근관리
             </Link>
           )}
-          {isAdmin && (
+          {isSuperAdmin ? (
+            <Link href="/admin" className={styles.mobileMenuItem}>
+              슈퍼 어드민
+            </Link>
+          ) : isAdmin ? (
             <Link href="/admin" className={styles.mobileMenuItem}>
               관리자
             </Link>
-          )}
+          ) : null}
         </div>
         <div className={styles.mobileUserSection}>
           {user ? (

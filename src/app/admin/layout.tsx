@@ -1,0 +1,202 @@
+"use client";
+
+import { useAuth } from "@/components/AuthContext";
+import { useRouter, usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import Header from "@/components/Navigation";
+
+interface AdminLayoutProps {
+  children: React.ReactNode;
+}
+
+export default function AdminLayout({ children }: AdminLayoutProps) {
+  const { user, isLoading } = useAuth();
+  const router = useRouter();
+  const pathname = usePathname();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // 슈퍼 어드민 권한 체크
+  useEffect(() => {
+    console.log("Admin Layout - User:", user);
+    console.log("Admin Layout - is_super_admin:", user?.is_super_admin);
+    console.log("Admin Layout - is_admin:", user?.is_admin);
+
+    if (!isLoading && (!user || !user.is_super_admin)) {
+      console.log("Admin Layout - 권한 없음, 리다이렉트");
+      router.push("/");
+    }
+  }, [user, isLoading, router]);
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-white flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+          <p className="mt-4 text-gray-600">로딩 중...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user || !user.is_super_admin) {
+    return (
+      <div className="min-h-screen bg-white flex items-center justify-center">
+        <div className="text-center">
+          <div className="text-red-500 text-6xl mb-4">🚫</div>
+          <h1 className="text-2xl font-bold text-gray-900 mb-2">
+            접근 권한이 없습니다
+          </h1>
+          <p className="text-gray-600">
+            슈퍼 어드민만 접근할 수 있는 페이지입니다.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  const menuItems = [
+    {
+      name: "대시보드",
+      href: "/admin",
+
+      description: "전체 현황 요약",
+      adminOnly: false,
+    },
+    {
+      name: "전체 고객 관리",
+      href: "/admin/customers",
+
+      description: "모든 지점 고객 조회",
+      adminOnly: false,
+    },
+    {
+      name: "전체 회원 관리",
+      href: "/admin/users",
+
+      description: "사용자 권한 관리",
+      adminOnly: true, // 슈퍼 어드민만
+    },
+    {
+      name: "지점 관리",
+      href: "/admin/branches",
+
+      description: "지점 및 팀 관리",
+      adminOnly: true, // 슈퍼 어드민만
+    },
+  ];
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <Header />
+
+      <div className="flex">
+        {/* 사이드바 */}
+        <div
+          className={`${
+            sidebarOpen ? "translate-x-0" : "-translate-x-full"
+          } fixed inset-y-0 left-0 z-50 w-64 bg-white shadow-lg transform transition-transform duration-300 ease-in-out lg:translate-x-0 lg:static lg:inset-0`}
+        >
+          <div className="flex items-center justify-between h-16 px-6 border-b border-gray-200">
+            <h2 className="text-lg font-semibold text-gray-900">관리자 패널</h2>
+            <button
+              onClick={() => setSidebarOpen(false)}
+              className="lg:hidden p-2 rounded-md text-gray-400 hover:text-gray-600 hover:bg-gray-100"
+            >
+              <svg
+                className="h-6 w-6"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M6 18L18 6M6 6l12 12"
+                />
+              </svg>
+            </button>
+          </div>
+
+          <nav className="mt-6 px-3">
+            <ul className="space-y-2">
+              {menuItems.map((item) => (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    className={`flex items-center px-4 py-3 text-sm font-medium rounded-lg transition-colors ${
+                      pathname === item.href
+                        ? "bg-blue-100 text-blue-700 border-r-2 border-blue-700"
+                        : "text-gray-700 hover:bg-gray-100"
+                    }`}
+                  >
+                    <div>
+                      <div className="font-medium">{item.name}</div>
+                      <div className="text-xs text-gray-500">
+                        {item.description}
+                      </div>
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
+          {/* 사이드바 하단 정보 */}
+          <div className="absolute bottom-0 left-0 right-0 p-4 border-t border-gray-200 bg-gray-50">
+            <div className="flex items-center">
+              <div className="flex-shrink-0">
+                <div className="h-8 w-8 rounded-full bg-blue-500 flex items-center justify-center">
+                  <span className="text-sm font-medium text-white">SA</span>
+                </div>
+              </div>
+              <div className="ml-3">
+                <p className="text-sm font-medium text-gray-700">{user.name}</p>
+                <p className="text-xs text-gray-500">슈퍼 어드민</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* 오버레이 (모바일) */}
+        {sidebarOpen && (
+          <div
+            className="fixed inset-0 z-40 bg-gray-600 bg-opacity-75 lg:hidden"
+            onClick={() => setSidebarOpen(false)}
+          />
+        )}
+
+        {/* 메인 콘텐츠 */}
+        <div className="flex-1 lg:ml-0">
+          {/* 모바일 헤더 */}
+          <div className="lg:hidden flex items-center justify-between h-16 px-4 bg-white border-b border-gray-200">
+            <button
+              onClick={() => setSidebarOpen(true)}
+              className="p-2 rounded-md text-gray-400 hover:text-gray-600 hover:bg-gray-100"
+            >
+              <svg
+                className="h-6 w-6"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M4 6h16M4 12h16M4 18h16"
+                />
+              </svg>
+            </button>
+            <h1 className="text-lg font-semibold text-gray-900">관리자 패널</h1>
+            <div></div>
+          </div>
+
+          {/* 페이지 콘텐츠 */}
+          <main className="flex-1">{children}</main>
+        </div>
+      </div>
+    </div>
+  );
+}

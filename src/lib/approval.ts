@@ -226,7 +226,7 @@ export async function getPendingApprovalDocuments(
       return { success: true, data: [] }; // 빈 배열 반환
     }
 
-    let query = supabase
+    const { data, error } = await supabase
       .from("approval_documents")
       .select(
         `
@@ -239,8 +239,6 @@ export async function getPendingApprovalDocuments(
       .eq("current_approver_id", userId) // 현재 결재자가 본인인 문서들
       .in("status", ["submitted", "pending"]) // 제출됨 또는 승인대기 상태
       .order("created_at", { ascending: false });
-
-    const { data, error } = await query;
 
     if (error) throw error;
 

@@ -157,6 +157,12 @@ export default function Navigation() {
               >
                 전자결재
               </Link>
+              <Link
+                href="/contracts"
+                className={`${styles.menuLink} ${styles.menuLinkInactive}`}
+              >
+                전자계약
+              </Link>
               {!isFreelancer && (
                 <Link
                   href="/attendance"
@@ -327,6 +333,9 @@ export default function Navigation() {
           </Link>
           <Link href="/approval" className={styles.mobileMenuItem}>
             전자결재
+          </Link>
+          <Link href="/contracts" className={styles.mobileMenuItem}>
+            전자계약
           </Link>
           {!isFreelancer && (
             <Link href="/attendance" className={styles.mobileMenuItem}>

@@ -17,8 +17,8 @@ export default function Navigation() {
   // 프리랜서 여부 확인
   const isFreelancer = user?.position === "프리랜서";
 
-  // 브랜드마케팅본부 여부 확인 (고객관리 메뉴 숨김)
-  // 인사팀, 경영지원본부 등 다른 부서는 고객관리 메뉴 표시
+  // 브랜드마케팅본부 여부 확인 (고객관리 메뉴 표시)
+  // 모든 부서에서 고객관리 메뉴 표시
   const isBrandMarketing = user?.branch === "브랜드마케팅본부";
 
   useEffect(() => {
@@ -91,8 +91,8 @@ export default function Navigation() {
               >
                 홈
               </Link>
-              {/* 고객관리 드롭다운 - 브랜드마케팅본부 제외 */}
-              {!isBrandMarketing && (
+              {/* 고객관리 드롭다운 - 모든 부서 표시 */}
+              {
                 <div className={styles.dropdownContainer}>
                   <button
                     className={`${styles.menuLink} ${styles.menuLinkInactive} ${styles.dropdownButton}`}
@@ -114,25 +114,21 @@ export default function Navigation() {
                       onMouseLeave={() => setIsCustomerDropdownOpen(false)}
                     >
                       <Link href="/crm" className={styles.dropdownItem}>
-                        CRM
+                        매출등록
                       </Link>
                       <Link href="/crm-db" className={styles.dropdownItem}>
-                        CRM-DB
+                        CRM
                       </Link>
-                      <Link href="/kakao-send" className={styles.dropdownItem}>
-                        메시지 발송
-                      </Link>
-
                       <Link
-                        href="/kakao-settings"
+                        href="/prospect-register"
                         className={styles.dropdownItem}
                       >
-                        카톡 설정
+                        가망고객 등록
                       </Link>
                     </div>
                   )}
                 </div>
-              )}
+              }
               <Link
                 href="/ranking"
                 className={`${styles.menuLink} ${styles.menuLinkInactive}`}
@@ -279,8 +275,8 @@ export default function Navigation() {
           <Link href="/" className={styles.mobileMenuItem}>
             홈
           </Link>
-          {/* 모바일에서도 드롭다운 메뉴 - 브랜드마케팅본부 제외 */}
-          {!isBrandMarketing && (
+          {/* 모바일에서도 드롭다운 메뉴 - 모든 부서 표시 */}
+          {
             <div className={styles.mobileDropdownContainer}>
               <button
                 className={styles.mobileDropdownButton}
@@ -298,30 +294,25 @@ export default function Navigation() {
               {isCustomerDropdownOpen && (
                 <div className={styles.mobileDropdownMenu}>
                   <Link href="/crm" className={styles.mobileDropdownItem}>
-                    CRM
+                    매출등록
                   </Link>
                   <Link href="/crm-db" className={styles.mobileDropdownItem}>
-                    CRM-DB
+                    CRM
                   </Link>
                   <Link
-                    href="/kakao-send"
+                    href="/prospect-register"
                     className={styles.mobileDropdownItem}
                   >
-                    메시지 발송
+                    가망고객 등록
                   </Link>
+
                   <Link href="/sms" className={styles.mobileDropdownItem}>
                     SMS 전송
-                  </Link>
-                  <Link
-                    href="/kakao-settings"
-                    className={styles.mobileDropdownItem}
-                  >
-                    카톡 설정
                   </Link>
                 </div>
               )}
             </div>
-          )}
+          }
           <Link href="/ranking" className={styles.mobileMenuItem}>
             랭킹
           </Link>

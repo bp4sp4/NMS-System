@@ -10,6 +10,7 @@ import {
   formatPhoneNumber,
   unformatPhoneNumber,
 } from "@/lib/utils";
+import * as XLSX from "xlsx";
 import styles from "./page.module.css";
 
 interface CRMDBData {
@@ -52,6 +53,9 @@ export default function CRMDBPage() {
   // 업셀링 상태
   const [isUpsellingOpen, setIsUpsellingOpen] = useState(false);
   const [selectedUpsellingCourse, setSelectedUpsellingCourse] = useState("");
+  const [upsellingDropdownPosition, setUpsellingDropdownPosition] = useState<
+    "left" | "right"
+  >("left");
 
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
   const [selectAll, setSelectAll] = useState(false);
@@ -59,42 +63,8 @@ export default function CRMDBPage() {
   const [crmData, setCrmData] = useState<CRMDBData[]>([]);
   const [isLoadingData, setIsLoadingData] = useState(false);
 
-  // 가망고객 등록 폼 상태
-  const [prospectFormData, setProspectFormData] = useState({
-    customerType: "가망고객", // CRM DB에서는 가망고객만 등록
-    courseType: "학점은행제",
-    course: "사회복지사2급",
-    institution: "한평생학점은행",
-    customerName: "",
-    contact: "",
-    education: "고등학교 졸업",
-    region: "서울",
-    subRegion: "도봉구",
-    inflowPath: "기타",
-  });
-
-  // 카톡 발송 내역 데이터
-  const [kakaoHistory, setKakaoHistory] = useState([
-    { id: 1, date: "2025.00.00", content: "25년 3분기 학습자등록 안내" },
-    { id: 2, date: "2025.00.00", content: "민간자격증 안내" },
-    { id: 3, date: "2025.00.00", content: "25년 4분기 학점인정신청 안내" },
-    { id: 4, date: "2025.00.00", content: "사회복지사 자격증 과정 안내" },
-    { id: 5, date: "2025.00.00", content: "보육교사 자격증 과정 안내" },
-    { id: 6, date: "2025.00.00", content: "한국어교원 자격증 과정 안내" },
-    { id: 7, date: "2025.00.00", content: "학점은행제 안내" },
-    { id: 8, date: "2025.00.00", content: "유학 프로그램 안내" },
-    { id: 9, date: "2025.00.00", content: "평생교육사 자격증 과정 안내" },
-    { id: 10, date: "2025.00.00", content: "아동학사 과정 안내" },
-    { id: 11, date: "2025.00.00", content: "사회복지학사 과정 안내" },
-    { id: 12, date: "2025.00.00", content: "아동전문학사 과정 안내" },
-    { id: 13, date: "2025.00.00", content: "사회복지전문학사 과정 안내" },
-    { id: 14, date: "2025.00.00", content: "영어연수 프로그램 안내" },
-    { id: 15, date: "2025.00.00", content: "일본어연수 프로그램 안내" },
-  ]);
-
   // 페이지네이션 상태
   const [currentPage, setCurrentPage] = useState(1);
-  const [crmCurrentPage, setCrmCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
   // 데이터베이스에서 CRM 데이터 가져오기
@@ -103,170 +73,73 @@ export default function CRMDBPage() {
 
     setIsLoadingData(true);
     try {
-      const { data, error } = await supabase
+      let query = supabase
         .from("customers")
         .select("*")
-        .eq("manager", user.name)
         .order("created_at", { ascending: false });
+
+      // 브랜드마케팅본부가 아닌 경우 담당자 필터 추가
+      if (user.branch !== "브랜드마케팅본부") {
+        query = query.eq("manager", user.name);
+      }
+
+      const { data, error } = await query;
 
       if (error) {
         console.error("CRM 데이터 가져오기 오류:", error);
         return;
       }
 
-      // 데이터베이스 형식을 프론트엔드 형식으로 변환
-      const convertedData: CRMDBData[] =
+      const mappedData =
         data?.map((item) => ({
           id: item.id,
-          branch: item.branch,
-          team: item.team,
-          manager: item.manager,
-          customerType: item.customer_type || "가망고객",
-          courseType: item.course_type,
+          branch: item.branch || "",
+          team: item.team || "",
+          manager: item.manager || "",
+          customerType: item.customer_type || "",
+          courseType: item.course_type || "",
           course: item.course || "",
-          institution: item.institution,
-          customerName: item.customer_name,
-          contact: item.contact,
-          education: item.education,
-          region: item.region,
-          status: item.status,
+          institution: item.institution || "",
+          customerName: item.customer_name || "",
+          contact: item.contact || "",
+          education: item.education || "",
+          region: item.region || "",
+          status: item.status || "",
           registrationDate: item.created_at?.split("T")[0] || "",
           lastContactDate: item.updated_at?.split("T")[0] || "",
-          notes: "",
+          notes: item.notes || "",
           paymentDate: item.payment_date || "",
           paymentAmount: item.payment_amount || 0,
           commission: item.commission || 0,
-          // 학점은행제 계약고객용 필드들
           subjectTheoryCount: item.subject_theory_count || 0,
           subjectFaceToFaceCount: item.subject_face_to_face_count || 0,
           subjectPracticeCount: item.subject_practice_count || 0,
-          inflowPath: item.inflow_path || "기타",
+          inflowPath: item.inflow_path || "",
         })) || [];
 
-      setCrmData(convertedData);
+      setCrmData(mappedData);
     } catch (error) {
       console.error("CRM 데이터 가져오기 오류:", error);
     } finally {
       setIsLoadingData(false);
     }
-  }, [user?.name]);
+  }, [user]);
 
-  // 컴포넌트 마운트 시 데이터 가져오기
   useEffect(() => {
-    if (user?.name) {
+    if (!isLoading && !user) {
+      router.push("/auth/login");
+    } else if (user) {
       fetchCRMData();
     }
-  }, [fetchCRMData]);
-
-  // 인증 상태 확인 및 리다이렉트
-  useEffect(() => {
-    if (isLoading) {
-      return;
-    }
-
-    if (!user) {
-      router.push("/auth/login");
-    }
-  }, [user, isLoading, router]);
-
-  // 사용자별 데이터 필터링
-  const userCRMData = crmData.filter((item) => item.manager === user?.name);
-
-  // 업셀링 과정 목록
-  const upsellingCourses = [
-    "사회복지사2급",
-    "보육교사2급",
-    "평생교육사2급",
-    "한국어교원2급",
-    "아동학사",
-    "아동전문학사",
-    "사회복지학사",
-    "사회복지전문학사",
-  ];
-
-  // 업셀링 과정 선택 처리
-  const handleUpsellingCourseSelect = (course: string) => {
-    setSelectedUpsellingCourse(course);
-    setIsUpsellingOpen(false);
-  };
-
-  // 가망고객 등록 처리
-  const handleProspectSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-
-    if (!prospectFormData.customerName || !prospectFormData.contact) {
-      alert("모든 필수 항목을 입력해주세요.");
-      return;
-    }
-
-    const unformattedContact = unformatPhoneNumber(prospectFormData.contact);
-    if (!/^010\d{8}$/.test(unformattedContact)) {
-      alert(
-        "연락처는 010으로 시작하는 11자리 숫자여야 합니다.\n예: 010-1234-5678"
-      );
-      return;
-    }
-
-    if (!user?.name) {
-      alert("로그인이 필요합니다.");
-      return;
-    }
-
-    try {
-      const { error } = await supabase.from("customers").insert({
-        branch: user.branch || "",
-        team: user.team || "",
-        manager: user.name,
-        customer_type: prospectFormData.customerType,
-        course_type: prospectFormData.courseType,
-        course: prospectFormData.course,
-        institution: prospectFormData.institution,
-        customer_name: prospectFormData.customerName,
-        contact: prospectFormData.contact,
-        education: prospectFormData.education,
-        region: `${prospectFormData.region} ${prospectFormData.subRegion}`,
-        status: "등록완료",
-        inflow_path: prospectFormData.inflowPath,
-      });
-
-      if (error) {
-        console.error("가망고객 등록 오류:", error);
-        alert("가망고객 등록에 실패했습니다.");
-        return;
-      }
-
-      // 성공적으로 저장되면 데이터 다시 가져오기
-      await fetchCRMData();
-
-      // 폼 초기화
-      setProspectFormData({
-        customerType: "가망고객",
-        courseType: "학점은행제",
-        course: "사회복지사2급",
-        institution: "한평생학점은행",
-        customerName: "",
-        contact: "",
-        education: "고등학교 졸업",
-        region: "서울",
-        subRegion: "도봉구",
-        inflowPath: "기타",
-      });
-
-      alert("가망고객이 성공적으로 등록되었습니다.");
-    } catch (error) {
-      console.error("가망고객 등록 오류:", error);
-      alert("가망고객 등록에 실패했습니다.");
-    }
-  };
+  }, [user, isLoading, router, fetchCRMData]);
 
   // 필터링된 데이터
-  const filteredCRMData = userCRMData.filter((item) => {
-    const searchLower = searchTerm.toLowerCase();
+  const filteredCRMData = crmData.filter((item) => {
     const matchesSearch =
-      item.customerName.toLowerCase().includes(searchLower) ||
-      item.contact.includes(searchLower) ||
-      item.institution.toLowerCase().includes(searchLower) ||
-      item.courseType.toLowerCase().includes(searchLower);
+      searchTerm === "" ||
+      item.customerName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      item.contact.includes(searchTerm) ||
+      item.course.toLowerCase().includes(searchTerm.toLowerCase());
 
     const matchesCustomerType =
       filters.customerType === "전체" ||
@@ -275,125 +148,93 @@ export default function CRMDBPage() {
     const matchesCourseType =
       filters.courseType === "전체" || item.courseType === filters.courseType;
 
-    // 업셀링 필터링: 선택된 과정을 제외한 계약고객만 표시
-    const matchesUpselling = selectedUpsellingCourse
-      ? item.customerType === "계약고객" &&
-        item.course !== selectedUpsellingCourse
-      : true;
+    // 날짜 필터링 수정
+    const itemDate = new Date(item.registrationDate);
+    const itemYear = itemDate.getFullYear().toString();
+    const itemMonth = (itemDate.getMonth() + 1).toString();
+
+    const matchesYear = filters.year === "전체" || itemYear === filters.year;
+
+    let matchesMonth = true;
+    if (filters.month !== "전체") {
+      const monthMap: { [key: string]: string } = {
+        "1월": "1",
+        "2월": "2",
+        "3월": "3",
+        "4월": "4",
+        "5월": "5",
+        "6월": "6",
+        "7월": "7",
+        "8월": "8",
+        "9월": "9",
+        "10월": "10",
+        "11월": "11",
+        "12월": "12",
+      };
+      const targetMonth = monthMap[filters.month];
+      matchesMonth = itemMonth === targetMonth;
+    }
 
     return (
       matchesSearch &&
       matchesCustomerType &&
       matchesCourseType &&
-      matchesUpselling
+      matchesYear &&
+      matchesMonth
     );
   });
 
-  // 통계 계산
-  const totalCustomers = userCRMData.length;
-  const contractCustomers = userCRMData.filter(
-    (item) => item.customerType === "계약고객"
-  ).length;
-  const prospectiveCustomers = userCRMData.filter(
-    (item) => item.customerType === "가망고객"
-  ).length;
-
-  const totalPaymentAmount = userCRMData.reduce(
-    (sum, item) => sum + (item.paymentAmount || 0),
-    0
-  );
-  const totalCommission = userCRMData.reduce(
-    (sum, item) => sum + (item.commission || 0),
-    0
-  );
-
-  // 전체 선택 처리
-  const handleSelectAll = () => {
-    if (selectAll) {
-      setSelectedItems([]);
-      setSelectAll(false);
-    } else {
-      setSelectedItems(filteredCRMData.map((item) => item.id));
-      setSelectAll(true);
-    }
-  };
-
-  // 개별 선택 처리
-  const handleSelectItem = (id: string) => {
-    if (selectedItems.includes(id)) {
-      setSelectedItems(selectedItems.filter((item) => item !== id));
-      setSelectAll(false);
-    } else {
-      const newSelectedItems = [...selectedItems, id];
-      setSelectedItems(newSelectedItems);
-      if (newSelectedItems.length === filteredCRMData.length) {
-        setSelectAll(true);
-      }
-    }
-  };
-
-  // 카톡 발송 내역 페이지네이션 계산
-  const totalPages = Math.ceil(kakaoHistory.length / itemsPerPage);
+  // 페이지네이션
+  const totalPages = Math.ceil(filteredCRMData.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
-  const currentKakaoItems = kakaoHistory.slice(startIndex, endIndex);
+  const currentCRMData = filteredCRMData.slice(startIndex, endIndex);
 
-  // CRM 데이터 페이지네이션 계산
-  const crmTotalPages = Math.ceil(filteredCRMData.length / itemsPerPage);
-  const crmStartIndex = (crmCurrentPage - 1) * itemsPerPage;
-  const crmEndIndex = crmStartIndex + itemsPerPage;
-  const currentCrmItems = filteredCRMData.slice(crmStartIndex, crmEndIndex);
-
-  // 페이지 변경 함수
   const handlePageChange = (page: number) => {
     setCurrentPage(page);
   };
 
-  const handleCrmPageChange = (page: number) => {
-    setCrmCurrentPage(page);
-  };
-
-  // 페이지네이션 번호 생성
-  const getPageNumbers = () => {
-    const pages: number[] = [];
-    const maxVisiblePages = 10;
-
-    if (totalPages <= maxVisiblePages) {
-      for (let i = 1; i <= totalPages; i++) {
-        pages.push(i);
-      }
+  // 체크박스 처리
+  const handleSelectAll = () => {
+    if (selectAll) {
+      setSelectedItems([]);
     } else {
-      if (currentPage <= 5) {
-        for (let i = 1; i <= maxVisiblePages; i++) {
-          pages.push(i);
-        }
-      } else if (currentPage >= totalPages - 4) {
-        for (let i = totalPages - maxVisiblePages + 1; i <= totalPages; i++) {
-          pages.push(i);
-        }
-      } else {
-        for (let i = currentPage - 4; i <= currentPage + 5; i++) {
-          pages.push(i);
-        }
-      }
+      setSelectedItems(currentCRMData.map((item) => item.id));
     }
-
-    return pages;
+    setSelectAll(!selectAll);
   };
 
-  // 일괄 삭제 기능
-  const handleBulkDelete = async () => {
-    if (selectedItems.length === 0) {
-      alert("삭제할 항목을 선택해주세요.");
-      return;
+  const handleSelectItem = (id: string) => {
+    if (selectedItems.includes(id)) {
+      setSelectedItems(selectedItems.filter((item) => item !== id));
+    } else {
+      setSelectedItems([...selectedItems, id]);
     }
+  };
 
-    if (
-      !confirm(
-        `선택된 ${selectedItems.length}개의 고객 정보를 삭제하시겠습니까?`
-      )
-    )
-      return;
+  // 업셀링 버튼 클릭 처리
+  const handleUpsellingToggle = (event: React.MouseEvent) => {
+    const buttonRect = event.currentTarget.getBoundingClientRect();
+    const viewportWidth = window.innerWidth;
+
+    // 버튼이 화면 오른쪽 절반에 있으면 드롭다운을 오른쪽 정렬
+    const shouldAlignRight = buttonRect.left + 400 > viewportWidth;
+    setUpsellingDropdownPosition(shouldAlignRight ? "right" : "left");
+
+    setIsUpsellingOpen(!isUpsellingOpen);
+  };
+
+  // 업셀링 처리
+  const handleUpselling = (course: string) => {
+    setSelectedUpsellingCourse(course);
+    setIsUpsellingOpen(false);
+    // 업셀링 로직 구현
+    console.log("업셀링:", course, selectedItems);
+  };
+
+  // 삭제 처리
+  const handleDelete = async () => {
+    if (selectedItems.length === 0) return;
 
     try {
       const { error } = await supabase
@@ -402,23 +243,133 @@ export default function CRMDBPage() {
         .in("id", selectedItems);
 
       if (error) {
-        console.error("CRM 데이터 일괄 삭제 오류:", error);
-        alert("데이터 삭제에 실패했습니다.");
+        console.error("삭제 오류:", error);
+        alert("삭제에 실패했습니다.");
         return;
       }
 
-      await fetchCRMData();
+      alert("선택된 항목이 삭제되었습니다.");
       setSelectedItems([]);
       setSelectAll(false);
-      alert("선택된 고객 정보가 성공적으로 삭제되었습니다.");
+      fetchCRMData();
     } catch (error) {
-      console.error("CRM 데이터 일괄 삭제 오류:", error);
-      alert("데이터 삭제에 실패했습니다.");
+      console.error("삭제 오류:", error);
+      alert("삭제 중 오류가 발생했습니다.");
     }
   };
 
+  // 카톡 발송 처리
+  const handleKakaoSend = () => {
+    if (selectedItems.length === 0) return;
+    // 카톡 발송 로직 구현
+    console.log("카톡 발송:", selectedItems);
+    router.push("/kakao-send");
+  };
+
+  // 엑셀 다운로드 처리
+  const handleExcelDownload = () => {
+    try {
+      // 필터링된 데이터를 엑셀 형식으로 변환
+      const excelData = filteredCRMData.map((item) => ({
+        지점: item.branch,
+        팀: item.team,
+        담당자: item.manager,
+        고객분류: item.customerType,
+        과정분류: item.courseType,
+        과정: item.course,
+        기관: item.institution,
+        고객명: item.customerName,
+        연락처: item.contact,
+        학력: item.education,
+        지역: item.region,
+        등록일: item.registrationDate,
+        결제일: item.paymentDate,
+        결제금액: item.paymentAmount,
+        수수료: item.commission,
+        과목분류:
+          item.courseType === "학점은행제"
+            ? `${
+                item.subjectTheoryCount > 0
+                  ? `이론:${item.subjectTheoryCount}`
+                  : ""
+              }${
+                item.subjectFaceToFaceCount > 0
+                  ? ` 대면:${item.subjectFaceToFaceCount}`
+                  : ""
+              }${
+                item.subjectPracticeCount > 0
+                  ? ` 실습:${item.subjectPracticeCount}`
+                  : ""
+              }`.trim()
+            : "-",
+        유입경로: item.inflowPath,
+        상태: item.status,
+      }));
+
+      // 워크시트 생성
+      const ws = XLSX.utils.json_to_sheet(excelData);
+
+      // 열 너비 자동 조정
+      const colWidths = [
+        { wch: 10 }, // 지점
+        { wch: 8 }, // 팀
+        { wch: 10 }, // 담당자
+        { wch: 10 }, // 고객분류
+        { wch: 12 }, // 과정분류
+        { wch: 15 }, // 과정
+        { wch: 15 }, // 기관
+        { wch: 10 }, // 고객명
+        { wch: 15 }, // 연락처
+        { wch: 12 }, // 학력
+        { wch: 12 }, // 지역
+        { wch: 12 }, // 등록일
+        { wch: 12 }, // 결제일
+        { wch: 12 }, // 결제금액
+        { wch: 10 }, // 수수료
+        { wch: 15 }, // 과목분류
+        { wch: 10 }, // 유입경로
+        { wch: 10 }, // 상태
+      ];
+      ws["!cols"] = colWidths;
+
+      // 워크북 생성
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "고객관리");
+
+      // 파일명 생성 (현재 날짜 포함)
+      const now = new Date();
+      const dateString = now.toISOString().split("T")[0];
+      const fileName = `고객관리_${dateString}.xlsx`;
+
+      // 엑셀 파일 다운로드
+      XLSX.writeFile(wb, fileName);
+
+      alert("엑셀 파일이 성공적으로 다운로드되었습니다.");
+    } catch (error) {
+      console.error("엑셀 다운로드 오류:", error);
+      alert("엑셀 파일 다운로드 중 오류가 발생했습니다.");
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-white flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+          <p className="mt-4 text-gray-600">로딩 중...</p>
+        </div>
+      </div>
+    );
+  }
+
   if (!user) {
-    return null;
+    return (
+      <div className="min-h-screen bg-white flex items-center justify-center">
+        <div className="text-center">
+          <p className="text-gray-600">로그인이 필요합니다.</p>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -428,322 +379,33 @@ export default function CRMDBPage() {
       <div className={styles.layout}>
         {/* 왼쪽 패널 */}
         <div className={styles.leftPanel}>
-          {/* 가망고객 등록 폼 */}
-          <div className="mb-6">
-            <h3 className="text-lg font-bold text-gray-900 mb-4">
-              가망고객 등록
-            </h3>
-            <form onSubmit={handleProspectSubmit} className="space-y-4">
-              {/* 과정 정보 */}
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">
-                    과정 유형
-                  </label>
-                  <select
-                    className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
-                    value={prospectFormData.courseType}
-                    onChange={(e) =>
-                      setProspectFormData({
-                        ...prospectFormData,
-                        courseType: e.target.value,
-                      })
-                    }
-                    required
-                  >
-                    <option value="학점은행제">학점은행제</option>
-                    <option value="민간 자격증">민간 자격증</option>
-                    <option value="유학">유학</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">
-                    과정
-                  </label>
-                  <select
-                    className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
-                    value={prospectFormData.course}
-                    onChange={(e) =>
-                      setProspectFormData({
-                        ...prospectFormData,
-                        course: e.target.value,
-                      })
-                    }
-                    required
-                  >
-                    <option value="사회복지사2급">사회복지사2급</option>
-                    <option value="보육교사2급">보육교사2급</option>
-                    <option value="평생교육사2급">평생교육사2급</option>
-                    <option value="한국어교원2급">한국어교원2급</option>
-                    <option value="아동학사">아동학사</option>
-                    <option value="아동전문학사">아동전문학사</option>
-                    <option value="사회복지학사">사회복지학사</option>
-                    <option value="사회복지전문학사">사회복지전문학사</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">
-                    기관
-                  </label>
-                  <select
-                    className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
-                    value={prospectFormData.institution}
-                    onChange={(e) =>
-                      setProspectFormData({
-                        ...prospectFormData,
-                        institution: e.target.value,
-                      })
-                    }
-                    required
-                  >
-                    <option value="한평생학점은행">한평생학점은행</option>
-                    <option value="올티칭학점은행">올티칭학점은행</option>
-                    <option value="서울사이버평생교육원">
-                      서울사이버평생교육원
-                    </option>
-                    <option value="드림원격평생교육원">
-                      드림원격평생교육원
-                    </option>
-                    <option value="드림원격평생교육원 한국어교원 과정">
-                      드림원격평생교육원 한국어교원 과정
-                    </option>
-                    <option value="드림원격평생교육원 미용학 과정">
-                      드림원격평생교육원 미용학 과정
-                    </option>
-                    <option value="해밀원격평생교육원">
-                      해밀원격평생교육원
-                    </option>
-                  </select>
-                </div>
-              </div>
-
-              {/* 고객 정보 */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">
-                    고객명 *
-                  </label>
-                  <input
-                    type="text"
-                    className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
-                    value={prospectFormData.customerName}
-                    onChange={(e) =>
-                      setProspectFormData({
-                        ...prospectFormData,
-                        customerName: e.target.value,
-                      })
-                    }
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">
-                    연락처 *
-                  </label>
-                  <input
-                    type="tel"
-                    className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
-                    value={prospectFormData.contact}
-                    onChange={(e) => {
-                      const formatted = formatPhoneNumber(e.target.value);
-                      setProspectFormData({
-                        ...prospectFormData,
-                        contact: formatted,
-                      });
-                    }}
-                    placeholder="010-1234-5678"
-                    maxLength={13}
-                    required
-                  />
-                </div>
-              </div>
-
-              {/* 교육 수준 및 지역 */}
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">
-                    교육 수준
-                  </label>
-                  <select
-                    className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
-                    value={prospectFormData.education}
-                    onChange={(e) =>
-                      setProspectFormData({
-                        ...prospectFormData,
-                        education: e.target.value,
-                      })
-                    }
-                  >
-                    <option value="고등학교 졸업">고등학교 졸업</option>
-                    <option value="대학교 졸업">대학교 졸업</option>
-                    <option value="대학원 졸업">대학원 졸업</option>
-                    <option value="기타">기타</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">
-                    지역
-                  </label>
-                  <select
-                    className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
-                    value={prospectFormData.region}
-                    onChange={(e) =>
-                      setProspectFormData({
-                        ...prospectFormData,
-                        region: e.target.value,
-                      })
-                    }
-                  >
-                    <option value="서울">서울</option>
-                    <option value="경기">경기</option>
-                    <option value="인천">인천</option>
-                    <option value="부산">부산</option>
-                    <option value="대구">대구</option>
-                    <option value="광주">광주</option>
-                    <option value="대전">대전</option>
-                    <option value="울산">울산</option>
-                    <option value="세종">세종</option>
-                    <option value="강원">강원</option>
-                    <option value="충북">충북</option>
-                    <option value="충남">충남</option>
-                    <option value="전북">전북</option>
-                    <option value="전남">전남</option>
-                    <option value="경북">경북</option>
-                    <option value="경남">경남</option>
-                    <option value="제주">제주</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">
-                    세부 지역
-                  </label>
-                  <input
-                    type="text"
-                    className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
-                    value={prospectFormData.subRegion}
-                    onChange={(e) =>
-                      setProspectFormData({
-                        ...prospectFormData,
-                        subRegion: e.target.value,
-                      })
-                    }
-                    placeholder="도봉구"
-                  />
-                </div>
-              </div>
-
-              {/* 유입 경로 */}
-              <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">
-                  유입 경로
-                </label>
-                <select
-                  className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
-                  value={prospectFormData.inflowPath}
-                  onChange={(e) =>
-                    setProspectFormData({
-                      ...prospectFormData,
-                      inflowPath: e.target.value,
-                    })
-                  }
+          {/* 수익 통계 */}
+          <div className={styles.revenueSection}>
+            <div className={styles.revenueGrid}>
+              <div className={styles.revenueItem}>
+                <div className={styles.revenueLabel}>총 결제금액</div>
+                <div
+                  className={`${styles.revenueValue} ${styles.paymentAmount}`}
                 >
-                  <option value="기타">기타</option>
-                  <option value="네이버">네이버</option>
-                  <option value="구글">구글</option>
-                  <option value="페이스북">페이스북</option>
-                  <option value="인스타">인스타</option>
-                  <option value="유튜브">유튜브</option>
-                </select>
-              </div>
-
-              {/* 버튼 */}
-              <div className="flex space-x-3 pt-6">
-                <button
-                  type="submit"
-                  className="flex-1 bg-green-600 text-white py-2 px-4 rounded-lg hover:bg-green-700 transition-colors text-sm font-medium"
-                >
-                  가망고객 등록
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setProspectFormData({
-                      customerType: "가망고객",
-                      courseType: "학점은행제",
-                      course: "사회복지사2급",
-                      institution: "한평생학점은행",
-                      customerName: "",
-                      contact: "",
-                      education: "고등학교 졸업",
-                      region: "서울",
-                      subRegion: "도봉구",
-                      inflowPath: "기타",
-                    });
-                  }}
-                  className="flex-1 bg-gray-300 text-gray-700 py-2 px-4 rounded-lg hover:bg-gray-400 transition-colors text-sm font-medium"
-                >
-                  초기화
-                </button>
-              </div>
-            </form>
-          </div>
-
-          {/* 카톡 발송 내역 */}
-          <div className={styles.kakaoSection}>
-            <h3 className={styles.kakaoTitle}>카톡 발송 내역</h3>
-            <div className={styles.kakaoList}>
-              {currentKakaoItems.map((item) => (
-                <div key={item.id} className={styles.kakaoItem}>
-                  <div className={styles.kakaoDate}>{item.date}</div>
-                  <div className={styles.kakaoContent}>{item.content}</div>
+                  {crmData
+                    .filter((item) => item.customerType === "계약고객")
+                    .reduce((sum, item) => sum + item.paymentAmount, 0)
+                    .toLocaleString()}
+                  원
                 </div>
-              ))}
-            </div>
-            <div className={styles.pagination}>
-              <button
-                className={styles.paginationButton}
-                onClick={() => handlePageChange(1)}
-                disabled={currentPage === 1}
-              >
-                |◀
-              </button>
-              <button
-                className={styles.paginationButton}
-                onClick={() => handlePageChange(currentPage - 1)}
-                disabled={currentPage === 1}
-              >
-                &lt;
-              </button>
-              {getPageNumbers().map((page) => (
-                <button
-                  key={page}
-                  className={`${styles.paginationButton} ${
-                    currentPage === page ? styles.paginationButtonActive : ""
-                  }`}
-                  onClick={() => handlePageChange(page)}
+              </div>
+              <div className={styles.revenueItem}>
+                <div className={styles.revenueLabel}>총 수수료</div>
+                <div
+                  className={`${styles.revenueValue} ${styles.commissionAmount}`}
                 >
-                  {page}
-                </button>
-              ))}
-              <button
-                className={styles.paginationButton}
-                onClick={() => handlePageChange(currentPage + 1)}
-                disabled={currentPage === totalPages}
-              >
-                &gt;
-              </button>
-              <button
-                className={styles.paginationButton}
-                onClick={() => handlePageChange(totalPages)}
-                disabled={currentPage === totalPages}
-              >
-                ▶|
-              </button>
+                  {crmData
+                    .filter((item) => item.customerType === "계약고객")
+                    .reduce((sum, item) => sum + item.commission, 0)
+                    .toLocaleString()}
+                  원
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -792,7 +454,7 @@ export default function CRMDBPage() {
                   setFilters({ ...filters, customerType: e.target.value })
                 }
               >
-                <option value="전체">전체 고객</option>
+                <option value="전체">전체</option>
                 <option value="계약고객">계약고객</option>
                 <option value="가망고객">가망고객</option>
               </select>
@@ -803,85 +465,149 @@ export default function CRMDBPage() {
                   setFilters({ ...filters, courseType: e.target.value })
                 }
               >
-                <option value="전체">전체 과정</option>
+                <option value="전체">전체</option>
                 <option value="학점은행제">학점은행제</option>
-                <option value="민간 자격증">민간 자격증</option>
                 <option value="유학">유학</option>
+                <option value="어학연수">어학연수</option>
+                <option value="기타">기타</option>
               </select>
-
-              {/* 업셀링 버튼 */}
-              <div className={styles.upsellingContainer}>
-                <button
-                  className={styles.upsellingButton}
-                  onClick={() => setIsUpsellingOpen(!isUpsellingOpen)}
-                >
-                  업셀링
-                </button>
-                {isUpsellingOpen && (
-                  <div className={styles.upsellingDropdown}>
-                    {upsellingCourses.map((course) => (
-                      <div
-                        key={course}
-                        className={styles.upsellingOption}
-                        onClick={() => handleUpsellingCourseSelect(course)}
-                      >
-                        {course}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* 선택된 업셀링 과정 표시 */}
-              {selectedUpsellingCourse && (
-                <div className={styles.selectedUpselling}>
-                  <span className={styles.selectedUpsellingText}>
-                    {selectedUpsellingCourse} 제외
-                  </span>
-                  <button
-                    className={styles.clearUpsellingButton}
-                    onClick={() => setSelectedUpsellingCourse("")}
-                  >
-                    ✕
-                  </button>
-                </div>
-              )}
               <input
                 type="text"
-                placeholder="고객명, 연락처, 기관명으로 검색..."
                 className={styles.searchInput}
+                placeholder="고객명, 연락처, 과정 검색..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
             </div>
+
             <div className={styles.actionButtons}>
+              {/* 업셀링 */}
+              <div className={styles.upsellingContainer}>
+                <button
+                  className={styles.upsellingButton}
+                  onClick={handleUpsellingToggle}
+                >
+                  업셀링
+                </button>
+                {isUpsellingOpen && (
+                  <div
+                    className={`${styles.upsellingDropdown} ${
+                      upsellingDropdownPosition === "right"
+                        ? styles.upsellingDropdownRight
+                        : ""
+                    }`}
+                  >
+                    <div
+                      className={styles.upsellingOption}
+                      onClick={() => handleUpselling("사회복지사2급")}
+                    >
+                      사회복지사2급
+                    </div>
+                    <div
+                      className={styles.upsellingOption}
+                      onClick={() => handleUpselling("보육교사2급")}
+                    >
+                      보육교사2급
+                    </div>
+                    <div
+                      className={styles.upsellingOption}
+                      onClick={() => handleUpselling("한국어교원")}
+                    >
+                      한국어교원
+                    </div>
+                    <div
+                      className={styles.upsellingOption}
+                      onClick={() => handleUpselling("평생교육사")}
+                    >
+                      평생교육사
+                    </div>
+                    <div
+                      className={styles.upsellingOption}
+                      onClick={() => handleUpselling("아동학사")}
+                    >
+                      아동학사
+                    </div>
+                    <div
+                      className={styles.upsellingOption}
+                      onClick={() => handleUpselling("사회복지학사")}
+                    >
+                      사회복지학사
+                    </div>
+                  </div>
+                )}
+                {selectedUpsellingCourse && (
+                  <div className={styles.selectedUpselling}>
+                    <span className={styles.selectedUpsellingText}>
+                      {selectedUpsellingCourse}
+                    </span>
+                    <button
+                      className={styles.clearUpsellingButton}
+                      onClick={() => setSelectedUpsellingCourse("")}
+                    >
+                      ×
+                    </button>
+                  </div>
+                )}
+              </div>
+
               <button
-                onClick={() => router.push("/kakao-send")}
+                className={styles.excelDownloadButton}
+                onClick={handleExcelDownload}
+                disabled={filteredCRMData.length === 0}
+              >
+                엑셀 다운로드
+              </button>
+              <button
                 className={styles.kakaoSendButton}
+                onClick={handleKakaoSend}
+                disabled={selectedItems.length === 0}
               >
                 카톡 발송
               </button>
-              {selectedItems.length > 0 && (
-                <button
-                  onClick={handleBulkDelete}
-                  className={styles.deleteButton}
-                >
-                  선택 삭제 ({selectedItems.length})
-                </button>
-              )}
+              <button
+                className={styles.deleteButton}
+                onClick={handleDelete}
+                disabled={selectedItems.length === 0}
+              >
+                삭제
+              </button>
             </div>
           </div>
 
-          {/* 데이터 테이블 */}
-          <div className={styles.tableContainer}>
-            {isLoadingData ? (
-              <div className={styles.loadingContainer}>
-                <div className={styles.loadingSpinner}></div>
-                <div className={styles.loadingText}>
-                  데이터를 불러오는 중...
-                </div>
-              </div>
-            ) : (
+          {/* 빠른 통계 */}
+          <div className={styles.quickStats}>
+            <div className={styles.quickStatItem}>
+              <span className={styles.quickStatLabel}>총 고객:</span>
+              <span className={styles.quickStatValue}>{crmData.length}명</span>
+            </div>
+            <div className={styles.quickStatItem}>
+              <span className={styles.quickStatLabel}>계약고객:</span>
+              <span className={styles.quickStatValue}>
+                {
+                  crmData.filter((item) => item.customerType === "계약고객")
+                    .length
+                }
+                명
+              </span>
+            </div>
+          </div>
+
+          {/* CRM 데이터 테이블 */}
+          {isLoadingData ? (
+            <div className={styles.loadingContainer}>
+              <div className={styles.loadingSpinner}></div>
+              <p className={styles.loadingText}>데이터를 불러오는 중...</p>
+            </div>
+          ) : filteredCRMData.length === 0 ? (
+            <div className={styles.emptyState}>
+              <div className={styles.emptyIcon}>📊</div>
+              <h3 className={styles.emptyTitle}>데이터가 없습니다</h3>
+              <p className={styles.emptyDescription}>
+                검색 조건에 맞는 고객 데이터가 없습니다.
+              </p>
+            </div>
+          ) : (
+            <div className={styles.tableContainer}>
               <div className={styles.tableWrapper}>
                 <table className={styles.table}>
                   <thead className={styles.tableHeader}>
@@ -894,7 +620,6 @@ export default function CRMDBPage() {
                           className={styles.checkbox}
                         />
                       </th>
-
                       <th className={styles.tableHeaderCell}>지점</th>
                       <th className={styles.tableHeaderCell}>팀</th>
                       <th className={styles.tableHeaderCell}>담당자</th>
@@ -906,14 +631,15 @@ export default function CRMDBPage() {
                       <th className={styles.tableHeaderCell}>연락처</th>
                       <th className={styles.tableHeaderCell}>학력</th>
                       <th className={styles.tableHeaderCell}>지역</th>
-                      <th className={styles.tableHeaderCell}>유입경로</th>
-                      <th className={styles.tableHeaderCell}>과목분류</th>
+                      <th className={styles.tableHeaderCell}>등록일</th>
                       <th className={styles.tableHeaderCell}>결제일</th>
-                      <th className={styles.tableHeaderCell}>금액/수당</th>
+                      <th className={styles.tableHeaderCell}>결제금액</th>
+                      <th className={styles.tableHeaderCell}>수수료</th>
+                      <th className={styles.tableHeaderCell}>과목분류</th>
                     </tr>
                   </thead>
                   <tbody className={styles.tableBody}>
-                    {currentCrmItems.map((item, index) => (
+                    {currentCRMData.map((item) => (
                       <tr
                         key={item.id}
                         className={
@@ -930,7 +656,6 @@ export default function CRMDBPage() {
                             className={styles.checkbox}
                           />
                         </td>
-
                         <td className={styles.tableCell}>{item.branch}</td>
                         <td className={styles.tableCell}>{item.team}</td>
                         <td className={styles.tableCell}>{item.manager}</td>
@@ -946,130 +671,115 @@ export default function CRMDBPage() {
                           </span>
                         </td>
                         <td className={styles.tableCell}>{item.courseType}</td>
-                        <td className={styles.tableCell}>
-                          {item.course || "미선택"}
-                        </td>
+                        <td className={styles.tableCell}>{item.course}</td>
                         <td className={styles.tableCell}>
                           {getInstitutionAbbreviation(item.institution)}
                         </td>
                         <td className={styles.tableCell}>
                           {item.customerName}
                         </td>
-                        <td className={styles.tableCell}>{item.contact}</td>
+                        <td className={styles.tableCell}>
+                          {formatPhoneNumber(item.contact)}
+                        </td>
                         <td className={styles.tableCell}>{item.education}</td>
                         <td className={styles.tableCell}>{item.region}</td>
                         <td className={styles.tableCell}>
-                          <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
-                            {item.inflowPath}
-                          </span>
+                          {item.registrationDate}
+                        </td>
+                        <td className={styles.tableCell}>{item.paymentDate}</td>
+                        <td className={styles.tableCell}>
+                          {item.paymentAmount > 0
+                            ? `${item.paymentAmount.toLocaleString()}원`
+                            : "-"}
                         </td>
                         <td className={styles.tableCell}>
-                          {item.courseType === "학점은행제" &&
-                          item.customerType === "계약고객" ? (
-                            <div className="space-y-1">
-                              <div className="text-xs">
-                                이론: {item.subjectTheoryCount}
-                              </div>
-                              <div className="text-xs">
-                                대면: {item.subjectFaceToFaceCount}
-                              </div>
-                              <div className="text-xs">
-                                실습: {item.subjectPracticeCount}
-                              </div>
-                              <div className="text-xs font-semibold text-blue-600">
-                                총:{" "}
-                                {item.subjectTheoryCount +
-                                  item.subjectFaceToFaceCount +
-                                  item.subjectPracticeCount}
-                              </div>
+                          {item.commission > 0
+                            ? `${item.commission.toLocaleString()}원`
+                            : "-"}
+                        </td>
+                        <td className={styles.tableCell}>
+                          {item.courseType === "학점은행제" ? (
+                            <div className="text-xs space-y-1">
+                              {item.subjectTheoryCount > 0 && (
+                                <div className="text-blue-600 font-medium">
+                                  이론: {item.subjectTheoryCount}
+                                </div>
+                              )}
+                              {item.subjectFaceToFaceCount > 0 && (
+                                <div className="text-green-600 font-medium">
+                                  대면: {item.subjectFaceToFaceCount}
+                                </div>
+                              )}
+                              {item.subjectPracticeCount > 0 && (
+                                <div className="text-purple-600 font-medium">
+                                  실습: {item.subjectPracticeCount}
+                                </div>
+                              )}
+                              {item.subjectTheoryCount === 0 &&
+                                item.subjectFaceToFaceCount === 0 &&
+                                item.subjectPracticeCount === 0 && (
+                                  <div className="text-gray-400">미입력</div>
+                                )}
                             </div>
                           ) : (
                             "-"
                           )}
-                        </td>
-                        <td className={styles.tableCell}>
-                          {item.paymentDate || "-"}
-                        </td>
-                        <td className={styles.tableCell}>
-                          <div className={styles.paymentInfo}>
-                            <div className={styles.paymentAmount}>
-                              {item.paymentAmount
-                                ? `${item.paymentAmount.toLocaleString()}원`
-                                : "-"}
-                            </div>
-                            <div className={styles.commissionAmount}>
-                              {item.commission
-                                ? `${item.commission.toLocaleString()}원`
-                                : "-"}
-                            </div>
-                          </div>
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-            )}
-          </div>
+            </div>
+          )}
 
           {/* CRM 데이터 페이지네이션 */}
-          {!isLoadingData &&
-            filteredCRMData.length > 0 &&
-            crmTotalPages > 1 && (
-              <div className={styles.pagination}>
+          {filteredCRMData.length > 0 && totalPages > 1 && (
+            <div className="mt-6 flex justify-center">
+              <div className="flex items-center space-x-2">
                 <button
-                  className={styles.paginationButton}
-                  onClick={() => handleCrmPageChange(1)}
-                  disabled={crmCurrentPage === 1}
+                  onClick={() => handlePageChange(1)}
+                  disabled={currentPage === 1}
+                  className="px-3 py-2 text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   |◀
                 </button>
                 <button
-                  className={styles.paginationButton}
-                  onClick={() => handleCrmPageChange(crmCurrentPage - 1)}
-                  disabled={crmCurrentPage === 1}
+                  onClick={() => handlePageChange(currentPage - 1)}
+                  disabled={currentPage === 1}
+                  className="px-3 py-2 text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   &lt;
                 </button>
-                {Array.from({ length: crmTotalPages }, (_, i) => i + 1).map(
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map(
                   (page) => (
                     <button
                       key={page}
-                      className={`${styles.paginationButton} ${
-                        crmCurrentPage === page
-                          ? styles.paginationButtonActive
-                          : ""
+                      onClick={() => handlePageChange(page)}
+                      className={`px-3 py-2 text-sm font-medium rounded-md ${
+                        currentPage === page
+                          ? "bg-blue-600 text-white"
+                          : "text-gray-500 bg-white border border-gray-300 hover:bg-gray-50"
                       }`}
-                      onClick={() => handleCrmPageChange(page)}
                     >
                       {page}
                     </button>
                   )
                 )}
                 <button
-                  className={styles.paginationButton}
-                  onClick={() => handleCrmPageChange(crmCurrentPage + 1)}
-                  disabled={crmCurrentPage === crmTotalPages}
+                  onClick={() => handlePageChange(currentPage + 1)}
+                  disabled={currentPage === totalPages}
+                  className="px-3 py-2 text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   &gt;
                 </button>
                 <button
-                  className={styles.paginationButton}
-                  onClick={() => handleCrmPageChange(crmTotalPages)}
-                  disabled={crmCurrentPage === crmTotalPages}
+                  onClick={() => handlePageChange(totalPages)}
+                  disabled={currentPage === totalPages}
+                  className="px-3 py-2 text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   ▶|
                 </button>
-              </div>
-            )}
-
-          {/* 데이터가 없을 때 */}
-          {!isLoadingData && filteredCRMData.length === 0 && (
-            <div className={styles.emptyState}>
-              <div className={styles.emptyIcon}>📊</div>
-              <div className={styles.emptyTitle}>데이터가 없습니다</div>
-              <div className={styles.emptyDescription}>
-                검색 조건에 맞는 고객 데이터가 없습니다.
               </div>
             </div>
           )}

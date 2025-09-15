@@ -11,6 +11,7 @@ import {
   formatPhoneNumber,
   unformatPhoneNumber,
 } from "@/lib/utils";
+import * as XLSX from "xlsx";
 
 interface CRMData {
   id: string;
@@ -80,12 +81,19 @@ export default function CRMPage() {
     if (!user?.name) return;
 
     try {
-      const { data, error } = await supabase
+      // 브랜드마케팅본부는 모든 데이터 조회 가능, 다른 부서는 본인 담당 고객만
+      let query = supabase
         .from("customers")
         .select("*")
-        .eq("manager", user.name)
         .eq("customer_type", "계약고객") // CRM에서는 계약고객만 표시
         .order("created_at", { ascending: false });
+
+      // 브랜드마케팅본부가 아닌 경우 담당자 필터 추가
+      if (user.branch !== "브랜드마케팅본부") {
+        query = query.eq("manager", user.name);
+      }
+
+      const { data, error } = await query;
 
       if (error) {
         console.error("CRM 데이터 가져오기 오류:", error);
@@ -376,6 +384,8 @@ export default function CRMPage() {
         });
 
         alert("계약고객이 성공적으로 등록되었습니다.");
+        // CRM-DB 페이지로 리다이렉트
+        router.push("/crm-db");
       } catch (error) {
         console.error("CRM 데이터 저장 오류:", error);
         alert("데이터 저장에 실패했습니다.");
@@ -388,9 +398,90 @@ export default function CRMPage() {
     setIsBulkUploadOpen(true);
   };
 
+  // 엑셀 다운로드 처리
+  const handleExcelDownload = () => {
+    try {
+      // 필터링된 데이터를 엑셀 형식으로 변환
+      const excelData = filteredCRMData.map((item) => ({
+        지점: item.branch,
+        팀: item.team,
+        담당자: item.manager,
+        과정분류: item.courseType,
+        과정: item.course,
+        기관: item.institution,
+        고객명: item.customerName,
+        연락처: item.contact,
+        학력: item.education,
+        지역: item.region,
+        유입경로: item.inflowPath,
+        과목분류:
+          item.courseType === "학점은행제"
+            ? `${
+                item.subjectTheoryCount > 0
+                  ? `이론:${item.subjectTheoryCount}`
+                  : ""
+              }${
+                item.subjectFaceToFaceCount > 0
+                  ? ` 대면:${item.subjectFaceToFaceCount}`
+                  : ""
+              }${
+                item.subjectPracticeCount > 0
+                  ? ` 실습:${item.subjectPracticeCount}`
+                  : ""
+              }`.trim()
+            : "-",
+        결제일: item.paymentDate,
+        결제금액: item.paymentAmount,
+        수수료: item.commission,
+        등록일: item.registrationDate,
+      }));
+
+      // 워크시트 생성
+      const ws = XLSX.utils.json_to_sheet(excelData);
+
+      // 열 너비 자동 조정
+      const colWidths = [
+        { wch: 10 }, // 지점
+        { wch: 8 }, // 팀
+        { wch: 10 }, // 담당자
+        { wch: 12 }, // 과정분류
+        { wch: 15 }, // 과정
+        { wch: 15 }, // 기관
+        { wch: 10 }, // 고객명
+        { wch: 15 }, // 연락처
+        { wch: 12 }, // 학력
+        { wch: 12 }, // 지역
+        { wch: 10 }, // 유입경로
+        { wch: 15 }, // 과목분류
+        { wch: 12 }, // 결제일
+        { wch: 12 }, // 결제금액
+        { wch: 10 }, // 수수료
+        { wch: 12 }, // 등록일
+      ];
+      ws["!cols"] = colWidths;
+
+      // 워크북 생성
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "계약고객관리");
+
+      // 파일명 생성 (현재 날짜 포함)
+      const now = new Date();
+      const dateString = now.toISOString().split("T")[0];
+      const fileName = `계약고객관리_${dateString}.xlsx`;
+
+      // 엑셀 파일 다운로드
+      XLSX.writeFile(wb, fileName);
+
+      alert("엑셀 파일이 성공적으로 다운로드되었습니다.");
+    } catch (error) {
+      console.error("엑셀 다운로드 오류:", error);
+      alert("엑셀 파일 다운로드 중 오류가 발생했습니다.");
+    }
+  };
+
   // 수정 기능
   const handleEdit = (id: string) => {
-    const item = userCRMData.find((data) => data.id === id);
+    const item = crmData.find((data) => data.id === id);
     if (item) {
       setFormData({
         customerType: item.customerType || "계약고객",
@@ -558,18 +649,43 @@ export default function CRMPage() {
     }
   };
 
-  // 사용자별 데이터 필터링
-  const userCRMData = crmData.filter((item) => item.manager === user?.name);
-
-  // 검색 기능
-  const filteredCRMData = userCRMData.filter((item) => {
+  // 검색 및 날짜 필터링 기능
+  const filteredCRMData = crmData.filter((item) => {
     const searchLower = searchTerm.toLowerCase();
-    return (
+    const matchesSearch =
       item.customerName.toLowerCase().includes(searchLower) ||
       item.contact.includes(searchLower) ||
       item.institution.toLowerCase().includes(searchLower) ||
-      item.courseType.toLowerCase().includes(searchLower)
-    );
+      item.courseType.toLowerCase().includes(searchLower);
+
+    // 날짜 필터링
+    const itemDate = new Date(item.registrationDate);
+    const itemYear = itemDate.getFullYear().toString();
+    const itemMonth = (itemDate.getMonth() + 1).toString();
+
+    const matchesYear = filters.year === "전체" || itemYear === filters.year;
+
+    let matchesMonth = true;
+    if (filters.month !== "전체") {
+      const monthMap: { [key: string]: string } = {
+        "1월": "1",
+        "2월": "2",
+        "3월": "3",
+        "4월": "4",
+        "5월": "5",
+        "6월": "6",
+        "7월": "7",
+        "8월": "8",
+        "9월": "9",
+        "10월": "10",
+        "11월": "11",
+        "12월": "12",
+      };
+      const targetMonth = monthMap[filters.month];
+      matchesMonth = itemMonth === targetMonth;
+    }
+
+    return matchesSearch && matchesYear && matchesMonth;
   });
 
   // CRM 데이터 페이지네이션 계산
@@ -583,18 +699,18 @@ export default function CRMPage() {
     setCurrentPage(page);
   };
 
-  // 고객 수 계산 (사용자별)
-  const totalCustomers = userCRMData.length;
-  const activeCustomers = userCRMData.filter(
+  // 고객 수 계산
+  const totalCustomers = crmData.length;
+  const activeCustomers = crmData.filter(
     (item) => item.status === "등록완료"
   ).length;
 
   // 총 금액 계산
-  const totalPaymentAmount = userCRMData.reduce(
+  const totalPaymentAmount = crmData.reduce(
     (sum, item) => sum + (item.paymentAmount || 0),
     0
   );
-  const totalCommission = userCRMData.reduce(
+  const totalCommission = crmData.reduce(
     (sum, item) => sum + (item.commission || 0),
     0
   );
@@ -605,7 +721,7 @@ export default function CRMPage() {
       setSelectedItems([]);
       setSelectAll(false);
     } else {
-      setSelectedItems(userCRMData.map((item) => item.id));
+      setSelectedItems(filteredCRMData.map((item) => item.id));
       setSelectAll(true);
     }
   };
@@ -618,7 +734,7 @@ export default function CRMPage() {
     } else {
       const newSelectedItems = [...selectedItems, id];
       setSelectedItems(newSelectedItems);
-      if (newSelectedItems.length === userCRMData.length) {
+      if (newSelectedItems.length === filteredCRMData.length) {
         setSelectAll(true);
       }
     }
@@ -895,17 +1011,42 @@ export default function CRMPage() {
                           <input
                             type="number"
                             min="0"
-                            className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-green-500 focus:bg-white transition-all shadow-sm"
+                            max="8"
+                            className={`w-full border-0 rounded-lg px-3 py-2 text-sm transition-all shadow-sm ${
+                              formData.subjectFaceToFaceCount > 0 ||
+                              formData.subjectPracticeCount > 0
+                                ? "bg-gray-100 text-gray-400 cursor-not-allowed"
+                                : "bg-white text-gray-700 focus:ring-2 focus:ring-green-500 focus:bg-white"
+                            }`}
                             value={formData.subjectTheoryCount}
-                            onChange={(e) =>
-                              setFormData({
-                                ...formData,
-                                subjectTheoryCount:
-                                  parseInt(e.target.value) || 0,
-                              })
-                            }
+                            onChange={(e) => {
+                              if (
+                                formData.subjectFaceToFaceCount === 0 &&
+                                formData.subjectPracticeCount === 0
+                              ) {
+                                const newTheoryCount =
+                                  parseInt(e.target.value) || 0;
+                                setFormData({
+                                  ...formData,
+                                  subjectTheoryCount: Math.min(
+                                    newTheoryCount,
+                                    8
+                                  ),
+                                });
+                              }
+                            }}
                             placeholder="0"
+                            disabled={
+                              formData.subjectFaceToFaceCount > 0 ||
+                              formData.subjectPracticeCount > 0
+                            }
                           />
+                          {(formData.subjectFaceToFaceCount > 0 ||
+                            formData.subjectPracticeCount > 0) && (
+                            <p className="text-xs text-red-500 mt-1">
+                              다른 과목이 이미 입력되었습니다
+                            </p>
+                          )}
                         </div>
                         <div>
                           <label className="block text-xs font-medium  mb-1">
@@ -914,17 +1055,38 @@ export default function CRMPage() {
                           <input
                             type="number"
                             min="0"
-                            className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-green-500 focus:bg-white transition-all shadow-sm"
+                            max="8"
+                            className={`w-full border-0 rounded-lg px-3 py-2 text-sm transition-all shadow-sm ${
+                              formData.subjectTheoryCount > 0 ||
+                              formData.subjectPracticeCount > 0
+                                ? "bg-gray-100 text-gray-400 cursor-not-allowed"
+                                : "bg-white text-gray-700 focus:ring-2 focus:ring-green-500 focus:bg-white"
+                            }`}
                             value={formData.subjectFaceToFaceCount}
-                            onChange={(e) =>
-                              setFormData({
-                                ...formData,
-                                subjectFaceToFaceCount:
-                                  parseInt(e.target.value) || 0,
-                              })
-                            }
+                            onChange={(e) => {
+                              if (
+                                formData.subjectTheoryCount === 0 &&
+                                formData.subjectPracticeCount === 0
+                              ) {
+                                const value = parseInt(e.target.value) || 0;
+                                setFormData({
+                                  ...formData,
+                                  subjectFaceToFaceCount: Math.min(value, 8),
+                                });
+                              }
+                            }}
                             placeholder="0"
+                            disabled={
+                              formData.subjectTheoryCount > 0 ||
+                              formData.subjectPracticeCount > 0
+                            }
                           />
+                          {(formData.subjectTheoryCount > 0 ||
+                            formData.subjectPracticeCount > 0) && (
+                            <p className="text-xs text-red-500 mt-1">
+                              다른 과목이 이미 입력되었습니다
+                            </p>
+                          )}
                         </div>
                         <div>
                           <label className="block text-xs font-medium  mb-1">
@@ -933,25 +1095,43 @@ export default function CRMPage() {
                           <input
                             type="number"
                             min="0"
-                            className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-green-500 focus:bg-white transition-all shadow-sm"
+                            max="1"
+                            className={`w-full border-0 rounded-lg px-3 py-2 text-sm transition-all shadow-sm ${
+                              formData.subjectTheoryCount > 0 ||
+                              formData.subjectFaceToFaceCount > 0
+                                ? "bg-gray-100 text-gray-400 cursor-not-allowed"
+                                : "bg-white text-gray-700 focus:ring-2 focus:ring-green-500 focus:bg-white"
+                            }`}
                             value={formData.subjectPracticeCount}
-                            onChange={(e) =>
-                              setFormData({
-                                ...formData,
-                                subjectPracticeCount:
-                                  parseInt(e.target.value) || 0,
-                              })
-                            }
+                            onChange={(e) => {
+                              if (
+                                formData.subjectTheoryCount === 0 &&
+                                formData.subjectFaceToFaceCount === 0
+                              ) {
+                                const value = parseInt(e.target.value) || 0;
+                                setFormData({
+                                  ...formData,
+                                  subjectPracticeCount: Math.min(value, 1),
+                                });
+                              }
+                            }}
                             placeholder="0"
+                            disabled={
+                              formData.subjectTheoryCount > 0 ||
+                              formData.subjectFaceToFaceCount > 0
+                            }
                           />
+                          {(formData.subjectTheoryCount > 0 ||
+                            formData.subjectFaceToFaceCount > 0) && (
+                            <p className="text-xs text-red-500 mt-1">
+                              다른 과목이 이미 입력되었습니다
+                            </p>
+                          )}
                         </div>
                       </div>
-                      <div className="mt-2 text-xs ">
-                        총 과목수:{" "}
-                        {formData.subjectTheoryCount +
-                          formData.subjectFaceToFaceCount +
-                          formData.subjectPracticeCount}
-                        과목
+
+                      <div className="mt-1 text-xs text-orange-600">
+                        ⚠️ 이론, 대면, 실습 중 하나만 선택 가능합니다
                       </div>
                     </div>
                   )}
@@ -1131,6 +1311,17 @@ export default function CRMPage() {
               </div>
             </div>
             <div className="flex space-x-3">
+              <button
+                onClick={handleExcelDownload}
+                disabled={filteredCRMData.length === 0}
+                className={`px-6 py-3 rounded-xl transition-all font-semibold shadow-sm ${
+                  filteredCRMData.length === 0
+                    ? "bg-gray-300 text-gray-500 cursor-not-allowed"
+                    : "bg-blue-500 text-white hover:bg-blue-600"
+                }`}
+              >
+                엑셀 다운로드
+              </button>
               {selectedItems.length > 0 && (
                 <>
                   <button
@@ -1153,7 +1344,7 @@ export default function CRMPage() {
                     }}
                     className={`px-6 py-3 rounded-xl transition-all font-semibold shadow-sm ${
                       selectedItems.length === 1
-                        ? "bg-blue-500 text-white hover:bg-blue-600"
+                        ? "bg-green-500 text-white hover:bg-green-600"
                         : "bg-gray-300 text-gray-500 cursor-not-allowed"
                     }`}
                     disabled={selectedItems.length !== 1}
@@ -1276,22 +1467,27 @@ export default function CRMPage() {
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
                         {item.courseType === "학점은행제" ? (
-                          <div className="space-y-1">
-                            <div className="text-xs">
-                              이론: {item.subjectTheoryCount}
-                            </div>
-                            <div className="text-xs">
-                              대면: {item.subjectFaceToFaceCount}
-                            </div>
-                            <div className="text-xs">
-                              실습: {item.subjectPracticeCount}
-                            </div>
-                            <div className="text-xs font-semibold text-blue-600">
-                              총:{" "}
-                              {item.subjectTheoryCount +
-                                item.subjectFaceToFaceCount +
-                                item.subjectPracticeCount}
-                            </div>
+                          <div className="text-xs space-y-1">
+                            {item.subjectTheoryCount > 0 && (
+                              <div className="text-blue-600 font-medium">
+                                이론: {item.subjectTheoryCount}
+                              </div>
+                            )}
+                            {item.subjectFaceToFaceCount > 0 && (
+                              <div className="text-blue-600 font-medium">
+                                대면: {item.subjectFaceToFaceCount}
+                              </div>
+                            )}
+                            {item.subjectPracticeCount > 0 && (
+                              <div className="text-blue-600 font-medium">
+                                실습: {item.subjectPracticeCount}
+                              </div>
+                            )}
+                            {item.subjectTheoryCount === 0 &&
+                              item.subjectFaceToFaceCount === 0 &&
+                              item.subjectPracticeCount === 0 && (
+                                <div className="text-gray-400">미입력</div>
+                              )}
                           </div>
                         ) : (
                           "-"

@@ -88,11 +88,11 @@ export function getApproverInfo(approverType: string): {
   dept: string;
 } {
   const approverMap: Record<string, { name: string; dept: string }> = {
-    hr_manager: { name: "경영실장", dept: "경영지원본부" },
-    general_manager: { name: "경영실장", dept: "경영지원본부" },
-    accounting_manager: { name: "경영실장", dept: "경영지원본부" },
-    purchase_manager: { name: "경영실장", dept: "경영지원본부" },
-    sales_manager: { name: "경영실장", dept: "경영지원본부" },
+    hr_manager: { name: "경영", dept: "경영지원본부" },
+    general_manager: { name: "경영", dept: "경영지원본부" },
+    accounting_manager: { name: "경영", dept: "경영지원본부" },
+    purchase_manager: { name: "경영", dept: "경영지원본부" },
+    sales_manager: { name: "경영", dept: "경영지원본부" },
     director: { name: "이사", dept: "경영지원본부" },
     ceo: { name: "대표이사", dept: "경영지원본부" },
   };

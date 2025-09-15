@@ -384,8 +384,6 @@ export default function CRMPage() {
         });
 
         alert("계약고객이 성공적으로 등록되었습니다.");
-        // CRM-DB 페이지로 리다이렉트
-        router.push("/crm-db");
       } catch (error) {
         console.error("CRM 데이터 저장 오류:", error);
         alert("데이터 저장에 실패했습니다.");

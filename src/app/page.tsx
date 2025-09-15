@@ -401,10 +401,10 @@ export default function HomePage() {
         </div>
       )}
 
-      <div className="max-w-full mx-auto px-6 py-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="max-w-Full mx-auto px-6 py-8">
+        <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
           {/* 왼쪽 컬럼 - 사용자 정보 및 근태관리 */}
-          <div className="lg:col-span-4 space-y-6">
+          <div className="lg:col-span-1 space-y-6">
             {/* 사용자 프로필 카드 */}
             <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
               <div className="flex items-center space-x-4">
@@ -623,7 +623,7 @@ export default function HomePage() {
           </div>
 
           {/* 중앙 컬럼 - 전사게시판 */}
-          <div className="lg:col-span-4 space-y-6">
+          <div className="lg:col-span-2 space-y-6">
             {/* 전사게시판 */}
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100">
               <div className="p-6 border-b border-gray-100">
@@ -733,7 +733,7 @@ export default function HomePage() {
           </div>
 
           {/* 오른쪽 컬럼 - KPI 목표, 회의 알림 및 캘린더 */}
-          <div className="lg:col-span-4 space-y-6">
+          <div className="lg:col-span-2 space-y-6">
             {/* KPI 목표 */}
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100">
               <div className="p-6 border-b border-gray-100">

@@ -47,10 +47,41 @@ export default function RankingPage() {
   const [rankChanges, setRankChanges] = useState<{
     [key: string]: "up" | "down" | "same" | "new";
   }>({});
+  const [priceChanges, setPriceChanges] = useState<{
+    [key: string]: "up" | "down" | "same";
+  }>({});
   const [previousData, setPreviousData] = useState<RankingData[]>([]);
   const [backgroundPulse, setBackgroundPulse] = useState<
     "up" | "down" | "new" | null
   >(null);
+  const [animatingItems, setAnimatingItems] = useState<{
+    [key: string]: "up" | "down" | "new" | null;
+  }>({});
+
+  // 테스트용 순위 변동 함수
+  const testRankChange = () => {
+    console.log("테스트 순위 변동 시작");
+    const testChanges: { [key: string]: "up" | "down" | "same" | "new" } = {
+      강해린: "up",
+      윈터: "down",
+      테스트2: "new",
+    };
+    const testAnimations: { [key: string]: "up" | "down" | "new" | null } = {
+      강해린: "up",
+      윈터: "down",
+      테스트2: "new",
+    };
+
+    setRankChanges(testChanges);
+    setAnimatingItems(testAnimations);
+    setBackgroundPulse("up");
+
+    setTimeout(() => {
+      setRankChanges({});
+      setAnimatingItems({});
+      setBackgroundPulse(null);
+    }, 2000);
+  };
 
   const [individualFilters, setIndividualFilters] = useState<FilterState>({
     year: new Date().getFullYear().toString(),
@@ -82,8 +113,14 @@ export default function RankingPage() {
   // 순위 변동 감지 함수
   const detectRankChanges = (newData: RankingData[]) => {
     const changes: { [key: string]: "up" | "down" | "same" | "new" } = {};
+    const animations: { [key: string]: "up" | "down" | "new" | null } = {};
     let hasUpChange = false;
     let hasNewEntry = false;
+
+    console.log("순위 변동 감지 시작:", {
+      newData: newData.length,
+      previousData: previousData.length,
+    });
 
     newData.forEach((newItem) => {
       const oldItem = previousData.find(
@@ -92,18 +129,31 @@ export default function RankingPage() {
 
       if (!oldItem) {
         changes[newItem.manager] = "new";
+        animations[newItem.manager] = "new";
         hasNewEntry = true;
+        console.log(`${newItem.manager}: 신규 등록`);
       } else if (newItem.rank < oldItem.rank) {
         changes[newItem.manager] = "up";
+        animations[newItem.manager] = "up";
         hasUpChange = true;
+        console.log(
+          `${newItem.manager}: 순위 상승 (${oldItem.rank} → ${newItem.rank})`
+        );
       } else if (newItem.rank > oldItem.rank) {
         changes[newItem.manager] = "down";
+        animations[newItem.manager] = "down";
+        console.log(
+          `${newItem.manager}: 순위 하락 (${oldItem.rank} → ${newItem.rank})`
+        );
       } else {
         changes[newItem.manager] = "same";
+        animations[newItem.manager] = null;
       }
     });
 
+    console.log("순위 변동 결과:", changes);
     setRankChanges(changes);
+    setAnimatingItems(animations);
 
     // 바탕화면 펄스 효과 설정
     if (hasNewEntry) {
@@ -115,6 +165,44 @@ export default function RankingPage() {
     // 3초 후 애니메이션 상태 초기화
     setTimeout(() => {
       setRankChanges({});
+      setAnimatingItems({});
+      setBackgroundPulse(null);
+    }, 3000);
+  };
+
+  // 가격 변동 감지 함수
+  const detectPriceChanges = (newData: RankingData[]) => {
+    const changes: { [key: string]: "up" | "down" | "same" } = {};
+    let hasPriceChange = false;
+
+    newData.forEach((newItem) => {
+      const oldItem = previousData.find(
+        (item) => item.manager === newItem.manager
+      );
+
+      if (oldItem) {
+        if (newItem.totalPaymentAmount > oldItem.totalPaymentAmount) {
+          changes[newItem.manager] = "up";
+          hasPriceChange = true;
+        } else if (newItem.totalPaymentAmount < oldItem.totalPaymentAmount) {
+          changes[newItem.manager] = "down";
+          hasPriceChange = true;
+        } else {
+          changes[newItem.manager] = "same";
+        }
+      }
+    });
+
+    setPriceChanges(changes);
+
+    // 가격 변동이 있을 때 배경 펄스 효과
+    if (hasPriceChange) {
+      setBackgroundPulse("up");
+    }
+
+    // 3초 후 애니메이션 상태 초기화
+    setTimeout(() => {
+      setPriceChanges({});
       setBackgroundPulse(null);
     }, 3000);
   };
@@ -231,6 +319,16 @@ export default function RankingPage() {
           managerAvatar: avatarMap.get(item.manager),
         }));
 
+      // 순위 계산 결과 로그
+      console.log(
+        "순위 계산 결과:",
+        sortedIndividualData.map((item) => ({
+          manager: item.manager,
+          rank: item.rank,
+          totalPaymentAmount: item.totalPaymentAmount,
+        }))
+      );
+
       // 지점별 순위 (총 결제금액 기준)
       const sortedBranchData = Array.from(branchStats.entries())
         .map(([branch, stats]) => ({
@@ -247,6 +345,7 @@ export default function RankingPage() {
       // 순위 변동 감지
       if (previousData.length > 0) {
         detectRankChanges(sortedIndividualData);
+        detectPriceChanges(sortedIndividualData);
       }
 
       setPreviousData(sortedIndividualData);
@@ -419,6 +518,12 @@ export default function RankingPage() {
             <div className="flex items-center justify-between mb-6">
               <h2 className="text-lg font-semibold text-gray-900">개인 순위</h2>
               <div className="flex items-center space-x-2">
+                <button
+                  onClick={testRankChange}
+                  className="bg-purple-500 text-white px-3 py-1 rounded text-xs hover:bg-purple-600 transition-colors"
+                >
+                  테스트 애니메이션
+                </button>
                 <select
                   className="bg-gray-50 border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
                   value={individualFilters.year}
@@ -511,68 +616,133 @@ export default function RankingPage() {
             {/* 개인 순위 리스트 */}
             <div className="space-y-3">
               {filteredIndividualData.map((item, index) => {
-                const change = rankChanges[item.manager];
+                const rankChange = rankChanges[item.manager];
+                const priceChange = priceChanges[item.manager];
+                const animation = animatingItems[item.manager];
+
                 const getAnimationClass = () => {
-                  switch (change) {
-                    case "up":
-                      return "animate-bounce bg-green-50 border-2 border-green-200 shadow-lg";
-                    case "down":
-                      return "animate-pulse bg-red-50 border-2 border-red-200 shadow-lg";
-                    case "new":
-                      return "animate-pulse bg-blue-50 border-2 border-blue-200 shadow-lg";
-                    default:
-                      return "bg-gray-50 hover:bg-gray-100";
+                  // 가격 변동이 있으면 가격 변동 우선
+                  if (priceChange && priceChange !== "same") {
+                    switch (priceChange) {
+                      case "up":
+                        return "bg-green-100 border-4 border-green-400 shadow-xl";
+                      case "down":
+                        return "bg-red-100 border-4 border-red-400 shadow-xl";
+                      default:
+                        return "bg-gray-50 hover:bg-gray-100";
+                    }
                   }
+
+                  // 순위 변동이 있으면 순위 변동 적용
+                  if (rankChange && rankChange !== "same") {
+                    switch (rankChange) {
+                      case "up":
+                        return "bg-green-100 border-4 border-green-400 shadow-xl";
+                      case "down":
+                        return "bg-red-100 border-4 border-red-400 shadow-xl";
+                      case "new":
+                        return "bg-blue-100 border-4 border-blue-400 shadow-xl";
+                      default:
+                        return "bg-gray-50 hover:bg-gray-100";
+                    }
+                  }
+
+                  return "bg-gray-50 hover:bg-gray-100";
+                };
+
+                // 디버깅용 로그
+                if (rankChange && rankChange !== "same") {
+                  console.log(
+                    `${item.manager} 순위 변동:`,
+                    rankChange,
+                    getAnimationClass()
+                  );
+                }
+
+                const getSlideAnimation = () => {
+                  if (animation === "up") {
+                    return "animate-slide-up";
+                  } else if (animation === "down") {
+                    return "animate-slide-down";
+                  } else if (animation === "new") {
+                    return "animate-fade-in-scale";
+                  }
+                  return "";
                 };
 
                 const getChangeIcon = () => {
-                  switch (change) {
-                    case "up":
-                      return "📈";
-                    case "down":
-                      return "📉";
-                    case "new":
-                      return "🆕";
-                    default:
-                      return "";
+                  // 가격 변동이 있으면 가격 변동 아이콘 우선
+                  if (priceChange && priceChange !== "same") {
+                    switch (priceChange) {
+                      case "up":
+                        return "💰";
+                      case "down":
+                        return "💸";
+                      default:
+                        return "";
+                    }
                   }
+
+                  // 순위 변동이 있으면 순위 변동 아이콘 적용
+                  if (rankChange) {
+                    switch (rankChange) {
+                      case "up":
+                        return "📈";
+                      case "down":
+                        return "📉";
+                      case "new":
+                        return "🆕";
+                      default:
+                        return "";
+                    }
+                  }
+
+                  return "";
                 };
 
                 return (
                   <div
                     key={item.manager}
-                    className={`flex items-center justify-between p-4 rounded-xl transition-all duration-500 ${getAnimationClass()}`}
+                    className={`flex items-center justify-between p-4 rounded-xl ${getAnimationClass()} ${getSlideAnimation()}`}
                   >
                     <div className="flex items-center space-x-4">
                       <div className="flex items-center justify-center w-8 h-8 rounded-full text-sm font-semibold text-white">
                         {item.rank === 1 ? (
                           <div
-                            className={`w-8 h-8 bg-gradient-to-r from-yellow-400 to-yellow-500 rounded-full flex items-center justify-center ${
-                              change === "up" ? "animate-pulse scale-110" : ""
+                            className={`w-8 h-8 bg-gradient-to-r from-yellow-400 to-yellow-500 rounded-full flex items-center justify-center transition-all duration-500 ease-in-out ${
+                              rankChange === "up" || priceChange === "up"
+                                ? "scale-105 shadow-lg"
+                                : ""
                             }`}
                           >
                             🥇
                           </div>
                         ) : item.rank === 2 ? (
                           <div
-                            className={`w-8 h-8 bg-gradient-to-r from-gray-400 to-gray-500 rounded-full flex items-center justify-center ${
-                              change === "up" ? "animate-pulse scale-110" : ""
+                            className={`w-8 h-8 bg-gradient-to-r from-gray-400 to-gray-500 rounded-full flex items-center justify-center transition-all duration-500 ease-in-out ${
+                              rankChange === "up" || priceChange === "up"
+                                ? "scale-105 shadow-lg"
+                                : ""
                             }`}
                           >
                             🥈
                           </div>
                         ) : item.rank === 3 ? (
                           <div
-                            className={`w-8 h-8 bg-gradient-to-r from-orange-400 to-orange-500 rounded-full flex items-center justify-center ${
-                              change === "up" ? "animate-pulse scale-110" : ""
+                            className={`w-8 h-8 bg-gradient-to-r from-orange-400 to-orange-500 rounded-full flex items-center justify-center transition-all duration-500 ease-in-out ${
+                              rankChange === "up" || priceChange === "up"
+                                ? "scale-105 shadow-lg"
+                                : ""
                             }`}
                           >
                             🥉
                           </div>
                         ) : (
                           <div
-                            className={`w-8 h-8 bg-gradient-to-r from-blue-400 to-blue-500 rounded-full flex items-center justify-center ${
-                              change === "up" ? "animate-pulse scale-110" : ""
+                            className={`w-8 h-8 bg-gradient-to-r from-blue-400 to-blue-500 rounded-full flex items-center justify-center transition-all duration-500 ease-in-out ${
+                              rankChange === "up" || priceChange === "up"
+                                ? "scale-105 shadow-lg"
+                                : ""
                             }`}
                           >
                             {item.rank}
@@ -583,14 +753,15 @@ export default function RankingPage() {
                         <div>
                           <div className="font-medium text-gray-900 flex items-center space-x-2">
                             <span>{item.manager}</span>
-                            {change && (
+                            {(rankChange || priceChange) && (
                               <span
-                                className={`text-lg animate-bounce ${
-                                  change === "up"
-                                    ? "text-green-500"
-                                    : change === "down"
-                                    ? "text-red-500"
-                                    : "text-blue-500"
+                                className={`text-lg transition-all duration-500 ease-in-out ${
+                                  rankChange === "up" || priceChange === "up"
+                                    ? "text-green-500 transform translate-y-[-2px]"
+                                    : rankChange === "down" ||
+                                      priceChange === "down"
+                                    ? "text-red-500 transform translate-y-[2px]"
+                                    : "text-blue-500 transform scale-110"
                                 }`}
                               >
                                 {getChangeIcon()}
@@ -605,29 +776,33 @@ export default function RankingPage() {
                     </div>
                     <div className="text-right">
                       <div
-                        className={`font-bold text-lg transition-all duration-500 ${
-                          change === "up"
-                            ? "text-green-600 scale-105"
-                            : change === "down"
-                            ? "text-red-600"
+                        className={`font-bold text-lg transition-all duration-500 ease-in-out ${
+                          rankChange === "up" || priceChange === "up"
+                            ? "text-green-600 transform translate-y-[-1px]"
+                            : rankChange === "down" || priceChange === "down"
+                            ? "text-red-600 transform translate-y-[1px]"
                             : "text-gray-900"
                         }`}
                       >
                         {item.totalPaymentAmount.toLocaleString()}원
                       </div>
-                      {change && (
+                      {(rankChange || priceChange) && (
                         <div
                           className={`text-xs font-medium ${
-                            change === "up"
+                            rankChange === "up" || priceChange === "up"
                               ? "text-green-500"
-                              : change === "down"
+                              : rankChange === "down" || priceChange === "down"
                               ? "text-red-500"
                               : "text-blue-500"
                           }`}
                         >
-                          {change === "up"
+                          {priceChange && priceChange !== "same"
+                            ? priceChange === "up"
+                              ? "💰 증가"
+                              : "💸 감소"
+                            : rankChange === "up"
                             ? "↗ 상승"
-                            : change === "down"
+                            : rankChange === "down"
                             ? "↘ 하락"
                             : "🆕 신규"}
                         </div>

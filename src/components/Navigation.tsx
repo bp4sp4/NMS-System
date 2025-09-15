@@ -116,10 +116,11 @@ export default function Navigation() {
                       className={styles.dropdownMenu}
                       onMouseLeave={() => setIsCustomerDropdownOpen(false)}
                     >
-                      <Link href="/crm" className={styles.dropdownItem}>
+                      {" "}
+                      <Link href="/sales" className={styles.dropdownItem}>
                         매출등록
                       </Link>
-                      <Link href="/crm-db" className={styles.dropdownItem}>
+                      <Link href="/crm" className={styles.dropdownItem}>
                         CRM
                       </Link>
                       <Link
@@ -303,10 +304,10 @@ export default function Navigation() {
               </button>
               {isCustomerDropdownOpen && (
                 <div className={styles.mobileDropdownMenu}>
-                  <Link href="/crm" className={styles.mobileDropdownItem}>
+                  <Link href="/sales" className={styles.mobileDropdownItem}>
                     매출등록
                   </Link>
-                  <Link href="/crm-db" className={styles.mobileDropdownItem}>
+                  <Link href="/sales" className={styles.mobileDropdownItem}>
                     CRM
                   </Link>
                   <Link

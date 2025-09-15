@@ -42,6 +42,15 @@ export default function RankingPage() {
   const [branchRankingData, setBranchRankingData] = useState<
     BranchRankingData[]
   >([]);
+  const [isUpdating, setIsUpdating] = useState(false);
+  const [realtimeConnected, setRealtimeConnected] = useState(false);
+  const [rankChanges, setRankChanges] = useState<{
+    [key: string]: "up" | "down" | "same" | "new";
+  }>({});
+  const [previousData, setPreviousData] = useState<RankingData[]>([]);
+  const [backgroundPulse, setBackgroundPulse] = useState<
+    "up" | "down" | "new" | null
+  >(null);
 
   const [individualFilters, setIndividualFilters] = useState<FilterState>({
     year: new Date().getFullYear().toString(),
@@ -70,8 +79,49 @@ export default function RankingPage() {
     }
   }, [user, isLoading, router]);
 
+  // 순위 변동 감지 함수
+  const detectRankChanges = (newData: RankingData[]) => {
+    const changes: { [key: string]: "up" | "down" | "same" | "new" } = {};
+    let hasUpChange = false;
+    let hasNewEntry = false;
+
+    newData.forEach((newItem) => {
+      const oldItem = previousData.find(
+        (item) => item.manager === newItem.manager
+      );
+
+      if (!oldItem) {
+        changes[newItem.manager] = "new";
+        hasNewEntry = true;
+      } else if (newItem.rank < oldItem.rank) {
+        changes[newItem.manager] = "up";
+        hasUpChange = true;
+      } else if (newItem.rank > oldItem.rank) {
+        changes[newItem.manager] = "down";
+      } else {
+        changes[newItem.manager] = "same";
+      }
+    });
+
+    setRankChanges(changes);
+
+    // 바탕화면 펄스 효과 설정
+    if (hasNewEntry) {
+      setBackgroundPulse("new");
+    } else if (hasUpChange) {
+      setBackgroundPulse("up");
+    }
+
+    // 3초 후 애니메이션 상태 초기화
+    setTimeout(() => {
+      setRankChanges({});
+      setBackgroundPulse(null);
+    }, 3000);
+  };
+
   // CRM 데이터에서 순위 계산
   const fetchRankingData = async () => {
+    setIsUpdating(true);
     try {
       const { data, error } = await supabase
         .from("customers")
@@ -194,18 +244,68 @@ export default function RankingPage() {
           rank: index + 1,
         }));
 
+      // 순위 변동 감지
+      if (previousData.length > 0) {
+        detectRankChanges(sortedIndividualData);
+      }
+
+      setPreviousData(sortedIndividualData);
       setIndividualRankingData(sortedIndividualData);
       setBranchRankingData(sortedBranchData);
     } catch (error) {
       console.error("순위 데이터 가져오기 오류:", error);
+    } finally {
+      setIsUpdating(false);
     }
   };
 
   useEffect(() => {
     if (user) {
       fetchRankingData();
+
+      // 실시간 구독 설정
+      const subscription = supabase
+        .channel("customers_changes")
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "customers",
+          },
+          (payload) => {
+            console.log("고객 데이터 변경 감지:", payload);
+            // 데이터 변경 시 순위 다시 계산
+            fetchRankingData();
+          }
+        )
+        .subscribe((status) => {
+          console.log("Realtime 연결 상태:", status);
+          if (status === "SUBSCRIBED") {
+            console.log("실시간 연결 성공!");
+            setRealtimeConnected(true);
+          } else if (status === "CHANNEL_ERROR") {
+            console.error("실시간 연결 오류");
+            setRealtimeConnected(false);
+          }
+        });
+
+      // 폴링 방식 백업 (30초마다 체크)
+      const pollingInterval = setInterval(() => {
+        if (!realtimeConnected) {
+          console.log("폴링으로 데이터 업데이트");
+          fetchRankingData();
+        }
+      }, 30000);
+
+      // 컴포넌트 언마운트 시 구독 해제
+      return () => {
+        console.log("실시간 구독 해제");
+        subscription.unsubscribe();
+        clearInterval(pollingInterval);
+      };
     }
-  }, [user]);
+  }, [user, realtimeConnected]);
 
   // 필터링된 데이터 계산
   const filteredIndividualData = individualRankingData.filter((item) => {
@@ -255,27 +355,62 @@ export default function RankingPage() {
     return null;
   }
 
+  const getBackgroundClass = () => {
+    switch (backgroundPulse) {
+      case "up":
+        return "min-h-screen bg-gradient-to-br from-green-50 to-white transition-all duration-1000";
+      case "new":
+        return "min-h-screen bg-gradient-to-br from-blue-50 to-white transition-all duration-1000";
+      default:
+        return "min-h-screen bg-white transition-all duration-1000";
+    }
+  };
+
   return (
-    <div className="min-h-screen bg-white">
+    <div className={getBackgroundClass()}>
       <Header />
 
       <div className="max-w-6xl mx-auto px-4 py-8">
         {/* 헤더 섹션 */}
         <div className="mb-8">
-          <h1 className="text-2xl font-bold text-gray-900 mb-2">
-            순위
-            <span className="text-sm font-normal text-gray-500 ml-3">
-              {new Date().toLocaleDateString("ko-KR", {
-                year: "numeric",
-                month: "2-digit",
-                day: "2-digit",
-              })}{" "}
-              기준
-            </span>
-          </h1>
-          <p className="text-gray-600">
-            개인별 및 지점별 실적 순위를 확인하세요
-          </p>
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-2xl font-bold text-gray-900 mb-2">
+                순위
+                <span className="text-sm font-normal text-gray-500 ml-3">
+                  {new Date().toLocaleDateString("ko-KR", {
+                    year: "numeric",
+                    month: "2-digit",
+                    day: "2-digit",
+                  })}{" "}
+                  기준
+                </span>
+              </h1>
+              <p className="text-gray-600">
+                개인별 및 지점별 실적 순위를 확인하세요
+              </p>
+            </div>
+            <div className="flex items-center space-x-2">
+              {isUpdating ? (
+                <div className="flex items-center text-blue-600">
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600 mr-2"></div>
+                  <span className="text-sm font-medium">
+                    실시간 업데이트 중...
+                  </span>
+                </div>
+              ) : realtimeConnected ? (
+                <div className="flex items-center text-green-600">
+                  <div className="w-2 h-2 bg-green-500 rounded-full mr-2 animate-pulse"></div>
+                  <span className="text-sm font-medium">실시간 연결됨</span>
+                </div>
+              ) : (
+                <div className="flex items-center text-orange-600">
+                  <div className="w-2 h-2 bg-orange-500 rounded-full mr-2"></div>
+                  <span className="text-sm font-medium">폴링 모드 (30초)</span>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
@@ -375,60 +510,132 @@ export default function RankingPage() {
 
             {/* 개인 순위 리스트 */}
             <div className="space-y-3">
-              {filteredIndividualData.map((item, index) => (
-                <div
-                  key={item.manager}
-                  className="flex items-center justify-between p-4 bg-gray-50 rounded-xl hover:bg-gray-100 transition-colors"
-                >
-                  <div className="flex items-center space-x-4">
-                    <div className="flex items-center justify-center w-8 h-8 rounded-full text-sm font-semibold text-white">
-                      {item.rank === 1 ? (
-                        <div className="w-8 h-8 bg-gradient-to-r from-yellow-400 to-yellow-500 rounded-full flex items-center justify-center">
-                          🥇
-                        </div>
-                      ) : item.rank === 2 ? (
-                        <div className="w-8 h-8 bg-gradient-to-r from-gray-400 to-gray-500 rounded-full flex items-center justify-center">
-                          🥈
-                        </div>
-                      ) : item.rank === 3 ? (
-                        <div className="w-8 h-8 bg-gradient-to-r from-orange-400 to-orange-500 rounded-full flex items-center justify-center">
-                          🥉
-                        </div>
-                      ) : (
-                        <div className="w-8 h-8 bg-gradient-to-r from-blue-400 to-blue-500 rounded-full flex items-center justify-center">
-                          {item.rank}
-                        </div>
-                      )}
-                    </div>
-                    <div className="flex items-center space-x-3">
-                      {item.managerAvatar ? (
-                        <img
-                          src={item.managerAvatar}
-                          alt={`${item.manager} 프로필`}
-                          className="w-10 h-10 rounded-full object-cover border-2 border-white shadow-sm"
-                        />
-                      ) : (
-                        <div className="w-10 h-10 rounded-full bg-blue-500 text-white flex items-center justify-center font-semibold text-sm border-2 border-white shadow-sm">
-                          {item.manager.charAt(0)}
-                        </div>
-                      )}
-                      <div>
-                        <div className="font-medium text-gray-900">
-                          {item.manager}
-                        </div>
-                        <div className="text-sm text-gray-500">
-                          {item.branch} • {item.team} • {item.customerCount}명
+              {filteredIndividualData.map((item, index) => {
+                const change = rankChanges[item.manager];
+                const getAnimationClass = () => {
+                  switch (change) {
+                    case "up":
+                      return "animate-bounce bg-green-50 border-2 border-green-200 shadow-lg";
+                    case "down":
+                      return "animate-pulse bg-red-50 border-2 border-red-200 shadow-lg";
+                    case "new":
+                      return "animate-pulse bg-blue-50 border-2 border-blue-200 shadow-lg";
+                    default:
+                      return "bg-gray-50 hover:bg-gray-100";
+                  }
+                };
+
+                const getChangeIcon = () => {
+                  switch (change) {
+                    case "up":
+                      return "📈";
+                    case "down":
+                      return "📉";
+                    case "new":
+                      return "🆕";
+                    default:
+                      return "";
+                  }
+                };
+
+                return (
+                  <div
+                    key={item.manager}
+                    className={`flex items-center justify-between p-4 rounded-xl transition-all duration-500 ${getAnimationClass()}`}
+                  >
+                    <div className="flex items-center space-x-4">
+                      <div className="flex items-center justify-center w-8 h-8 rounded-full text-sm font-semibold text-white">
+                        {item.rank === 1 ? (
+                          <div
+                            className={`w-8 h-8 bg-gradient-to-r from-yellow-400 to-yellow-500 rounded-full flex items-center justify-center ${
+                              change === "up" ? "animate-pulse scale-110" : ""
+                            }`}
+                          >
+                            🥇
+                          </div>
+                        ) : item.rank === 2 ? (
+                          <div
+                            className={`w-8 h-8 bg-gradient-to-r from-gray-400 to-gray-500 rounded-full flex items-center justify-center ${
+                              change === "up" ? "animate-pulse scale-110" : ""
+                            }`}
+                          >
+                            🥈
+                          </div>
+                        ) : item.rank === 3 ? (
+                          <div
+                            className={`w-8 h-8 bg-gradient-to-r from-orange-400 to-orange-500 rounded-full flex items-center justify-center ${
+                              change === "up" ? "animate-pulse scale-110" : ""
+                            }`}
+                          >
+                            🥉
+                          </div>
+                        ) : (
+                          <div
+                            className={`w-8 h-8 bg-gradient-to-r from-blue-400 to-blue-500 rounded-full flex items-center justify-center ${
+                              change === "up" ? "animate-pulse scale-110" : ""
+                            }`}
+                          >
+                            {item.rank}
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex items-center space-x-3">
+                        <div>
+                          <div className="font-medium text-gray-900 flex items-center space-x-2">
+                            <span>{item.manager}</span>
+                            {change && (
+                              <span
+                                className={`text-lg animate-bounce ${
+                                  change === "up"
+                                    ? "text-green-500"
+                                    : change === "down"
+                                    ? "text-red-500"
+                                    : "text-blue-500"
+                                }`}
+                              >
+                                {getChangeIcon()}
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-sm text-gray-500">
+                            {item.branch} • {item.team}
+                          </div>
                         </div>
                       </div>
                     </div>
-                  </div>
-                  <div className="text-right">
-                    <div className="font-bold text-lg text-gray-900">
-                      {item.totalPaymentAmount.toLocaleString()}원
+                    <div className="text-right">
+                      <div
+                        className={`font-bold text-lg transition-all duration-500 ${
+                          change === "up"
+                            ? "text-green-600 scale-105"
+                            : change === "down"
+                            ? "text-red-600"
+                            : "text-gray-900"
+                        }`}
+                      >
+                        {item.totalPaymentAmount.toLocaleString()}원
+                      </div>
+                      {change && (
+                        <div
+                          className={`text-xs font-medium ${
+                            change === "up"
+                              ? "text-green-500"
+                              : change === "down"
+                              ? "text-red-500"
+                              : "text-blue-500"
+                          }`}
+                        >
+                          {change === "up"
+                            ? "↗ 상승"
+                            : change === "down"
+                            ? "↘ 하락"
+                            : "🆕 신규"}
+                        </div>
+                      )}
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
 
@@ -539,9 +746,6 @@ export default function RankingPage() {
                     <div>
                       <div className="font-medium text-gray-900">
                         {item.branch}
-                      </div>
-                      <div className="text-sm text-gray-500">
-                        {item.customerCount}명
                       </div>
                     </div>
                   </div>

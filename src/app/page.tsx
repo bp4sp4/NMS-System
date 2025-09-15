@@ -401,7 +401,7 @@ export default function HomePage() {
         </div>
       )}
 
-      <div className="max-w-7xl mx-auto px-6 py-8">
+      <div className="max-w-full mx-auto px-6 py-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* 왼쪽 컬럼 - 사용자 정보 및 근태관리 */}
           <div className="lg:col-span-4 space-y-6">

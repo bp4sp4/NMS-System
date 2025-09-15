@@ -165,47 +165,24 @@ export default function BulkUploadModal({
         // 빈 행 건너뛰기
         if (values.every((v) => !v.trim())) continue;
 
-        const customerType = values[0] || "가망고객";
-
-        // 고객분류에 따라 다른 필드 매핑
-        if (customerType === "가망고객") {
-          data.push({
-            customerType: customerType,
-            courseType: values[1] || "학점은행제",
-            course: values[2] || "사회복지사2급",
-            institution: values[3] || "한평생학점은행",
-            customerName: values[4] || "",
-            contact: values[5] || "",
-            education: values[6] || "고등학교 졸업",
-            region: values[7] || "서울",
-            subRegion: values[8] || "도봉구",
-            paymentDate: "", // 가망고객은 결제 정보 없음
-            paymentAmount: "", // 가망고객은 결제 정보 없음
-            subjectTheoryCount: 0, // 가망고객은 과목분류 없음
-            subjectFaceToFaceCount: 0,
-            subjectPracticeCount: 0,
-            inflowPath: values[9] || "기타",
-          });
-        } else {
-          // 계약고객
-          data.push({
-            customerType: customerType,
-            courseType: values[1] || "학점은행제",
-            course: values[2] || "사회복지사2급",
-            institution: values[3] || "한평생학점은행",
-            customerName: values[4] || "",
-            contact: values[5] || "",
-            education: values[6] || "고등학교 졸업",
-            region: values[7] || "서울",
-            subRegion: values[8] || "도봉구",
-            paymentDate: values[9] || "",
-            paymentAmount: values[10] || "",
-            subjectTheoryCount: parseInt(values[11]) || 0,
-            subjectFaceToFaceCount: parseInt(values[12]) || 0,
-            subjectPracticeCount: parseInt(values[13]) || 0,
-            inflowPath: values[14] || "기타",
-          });
-        }
+        // CRM에서는 계약고객만 등록
+        data.push({
+          customerType: "계약고객",
+          courseType: values[1] || "학점은행제",
+          course: values[2] || "사회복지사2급",
+          institution: values[3] || "한평생학점은행",
+          customerName: values[4] || "",
+          contact: values[5] || "",
+          education: values[6] || "고등학교 졸업",
+          region: values[7] || "서울",
+          subRegion: values[8] || "도봉구",
+          paymentDate: values[9] || "",
+          paymentAmount: values[10] || "",
+          subjectTheoryCount: parseInt(values[11]) || 0,
+          subjectFaceToFaceCount: parseInt(values[12]) || 0,
+          subjectPracticeCount: parseInt(values[13]) || 0,
+          inflowPath: values[14] || "기타",
+        });
       } catch (error) {
         console.warn(`행 ${i + 1} 파싱 오류:`, error);
         // 오류가 있는 행은 건너뛰고 계속 진행
@@ -258,26 +235,75 @@ export default function BulkUploadModal({
       errors.push(...validateOption(row.inflowPath, "inflowPath", rowNum));
 
       // CRM에서는 계약고객만 등록하므로 결제일자 검증
-      if (true) {
-        if (!row.paymentDate) {
+      if (!row.paymentDate) {
+        errors.push({
+          row: rowNum,
+          field: "paymentDate",
+          message: "결제일자가 필요합니다",
+        });
+      } else if (!/^\d{4}-\d{2}-\d{2}$/.test(row.paymentDate)) {
+        errors.push({
+          row: rowNum,
+          field: "paymentDate",
+          message: "결제일자는 YYYY-MM-DD 형식이어야 합니다 (예: 2025-12-12)",
+        });
+      }
+
+      if (!row.paymentAmount || parseInt(row.paymentAmount) <= 0) {
+        errors.push({
+          row: rowNum,
+          field: "paymentAmount",
+          message: "계약고객은 결제금액이 필요합니다",
+        });
+      }
+
+      // 과목분류 검증 (학점은행제인 경우)
+      if (row.courseType === "학점은행제") {
+        const theoryCount = row.subjectTheoryCount || 0;
+        const faceToFaceCount = row.subjectFaceToFaceCount || 0;
+        const practiceCount = row.subjectPracticeCount || 0;
+
+        const totalSelected =
+          (theoryCount > 0 ? 1 : 0) +
+          (faceToFaceCount > 0 ? 1 : 0) +
+          (practiceCount > 0 ? 1 : 0);
+
+        if (totalSelected === 0) {
           errors.push({
             row: rowNum,
-            field: "paymentDate",
-            message: "결제일자가 필요합니다",
+            field: "subjectTheoryCount",
+            message: "학점은행제는 이론, 대면, 실습 중 하나를 선택해야 합니다",
           });
-        } else if (!/^\d{4}-\d{2}-\d{2}$/.test(row.paymentDate)) {
+        } else if (totalSelected > 1) {
           errors.push({
             row: rowNum,
-            field: "paymentDate",
-            message: "결제일자는 YYYY-MM-DD 형식이어야 합니다 (예: 2025-12-12)",
+            field: "subjectTheoryCount",
+            message: "이론, 대면, 실습 중 하나만 선택할 수 있습니다",
           });
         }
 
-        if (!row.paymentAmount || parseInt(row.paymentAmount) <= 0) {
+        // 각 과목 유형별 최대값 검증
+        if (theoryCount > 8) {
           errors.push({
             row: rowNum,
-            field: "paymentAmount",
-            message: "계약고객은 결제금액이 필요합니다",
+            field: "subjectTheoryCount",
+            message: "이론과목은 최대 8개까지 선택 가능합니다",
+          });
+        }
+
+        if (faceToFaceCount > 8) {
+          errors.push({
+            row: rowNum,
+            field: "subjectFaceToFaceCount",
+            message: "대면과목은 최대 8개까지 선택 가능합니다",
+          });
+        }
+
+        if (practiceCount > 1) {
+          errors.push({
+            row: rowNum,
+            field: "subjectPracticeCount",
+            message: "실습과목은 최대 1개까지 선택 가능합니다",
           });
         }
       }
@@ -508,106 +534,126 @@ export default function BulkUploadModal({
     onClose();
   };
 
-  // CSV 템플릿 다운로드
-  const downloadTemplate = (customerType: "가망고객" | "계약고객") => {
-    let headers: string[];
-    let sampleData: string[];
+  // CSV 템플릿 다운로드 (계약고객만)
+  const downloadTemplate = () => {
+    const headers = [
+      "고객분류",
+      "과정분류",
+      "과정",
+      "기관",
+      "고객명",
+      "연락처",
+      "최종학력",
+      "지역",
+      "세부지역",
+      "결제일자",
+      "결제금액",
+      "이론과목",
+      "대면과목",
+      "실습과목",
+      "유입경로",
+    ];
 
-    if (customerType === "가망고객") {
-      headers = [
-        "고객분류",
-        "과정분류",
-        "과정",
-        "기관",
-        "고객명",
-        "연락처",
-        "최종학력",
-        "지역",
-        "세부지역",
-        "유입경로",
-      ];
+    // 샘플 데이터 (이론과목 8개 예시)
+    const sampleData1 = [
+      "계약고객",
+      "학점은행제",
+      "사회복지사2급",
+      "한평생학점은행",
+      "김영희",
+      "010-9876-5432",
+      "고등학교 졸업",
+      "부산",
+      "해운대구",
+      "2025-12-12",
+      "600000",
+      "8",
+      "0",
+      "0",
+      "기타",
+    ];
 
-      sampleData = [
-        "가망고객",
-        "학점은행제",
-        "사회복지사2급",
-        "한평생학점은행",
-        "홍길동",
-        "010-1234-5678",
-        "고등학교 졸업",
-        "서울",
-        "도봉구",
-        "기타",
-      ];
-    } else {
-      headers = [
-        "고객분류",
-        "과정분류",
-        "과정",
-        "기관",
-        "고객명",
-        "연락처",
-        "최종학력",
-        "지역",
-        "세부지역",
-        "결제일자",
-        "결제금액",
-        "이론과목",
-        "대면과목",
-        "실습과목",
-        "유입경로",
-      ];
+    // 샘플 데이터 (대면과목 5개 예시)
+    const sampleData2 = [
+      "계약고객",
+      "학점은행제",
+      "보육교사2급",
+      "올티칭학점은행",
+      "박민수",
+      "010-1234-5678",
+      "대학교 졸업",
+      "서울",
+      "강남구",
+      "2025-12-15",
+      "600000",
+      "0",
+      "5",
+      "0",
+      "네이버",
+    ];
 
-      sampleData = [
-        "계약고객",
-        "학점은행제",
-        "사회복지사2급",
-        "한평생학점은행",
-        "김영희",
-        "010-9876-5432",
-        "고등학교 졸업",
-        "부산",
-        "해운대구",
-        "2025-12-12",
-        "600000",
-        "5",
-        "3",
-        "2",
-        "기타",
-      ];
-    }
+    // 샘플 데이터 (실습과목 1개 예시)
+    const sampleData3 = [
+      "계약고객",
+      "학점은행제",
+      "평생교육사2급",
+      "서울사이버평생교육원",
+      "이지은",
+      "010-5555-7777",
+      "대학교 졸업",
+      "경기",
+      "수원시",
+      "2025-12-20",
+      "600000",
+      "0",
+      "0",
+      "1",
+      "유튜브",
+    ];
 
-    // 안전한 CSV 생성
+    // 안전한 CSV 생성 (모든 필드를 따옴표로 감싸서 안정성 확보)
     const escapeCSVField = (field: string): string => {
-      // 쉼표, 따옴표, 줄바꿈이 포함된 경우 따옴표로 감싸기
-      if (field.includes(",") || field.includes('"') || field.includes("\n")) {
-        return `"${field.replace(/"/g, '""')}"`;
-      }
-      return field;
+      // 모든 필드를 따옴표로 감싸고 내부 따옴표는 두 개로 이스케이프
+      return `"${String(field).replace(/"/g, '""')}"`;
     };
 
-    const csvContent = [headers, sampleData]
-      .map((row) => row.map(escapeCSVField).join(","))
-      .join("\n");
+    // 헤더와 여러 샘플 데이터를 CSV 형식으로 변환
+    const csvRows = [
+      headers.map(escapeCSVField).join(","),
+      sampleData1.map(escapeCSVField).join(","),
+      sampleData2.map(escapeCSVField).join(","),
+      sampleData3.map(escapeCSVField).join(","),
+    ];
+
+    const csvContent = csvRows.join("\n");
 
     // BOM 추가하여 Excel에서 한글 깨짐 방지
     const BOM = "\uFEFF";
     const blob = new Blob([BOM + csvContent], {
       type: "text/csv;charset=utf-8",
-      endings: "native",
     });
 
-    const link = document.createElement("a");
-    const url = URL.createObjectURL(blob);
-    link.setAttribute("href", url);
-    link.setAttribute("download", `CRM_${customerType}_일괄등록_템플릿.csv`);
-    link.style.visibility = "hidden";
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    // 다운로드 실행
+    try {
+      const link = document.createElement("a");
+      const url = URL.createObjectURL(blob);
+      link.href = url;
+      link.download = `CRM_계약고객_일괄등록_템플릿.csv`;
+      link.style.display = "none";
 
-    // 메모리 정리
-    setTimeout(() => URL.revokeObjectURL(url), 100);
+      // DOM에 추가하고 클릭 실행
+      document.body.appendChild(link);
+      link.click();
+
+      // 정리
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      console.log("CSV 템플릿 다운로드 완료:", csvContent);
+    } catch (error) {
+      console.error("CSV 다운로드 오류:", error);
+      alert("CSV 파일 다운로드 중 오류가 발생했습니다. 다시 시도해주세요.");
+    }
   };
 
   if (!isOpen) return null;
@@ -649,28 +695,23 @@ export default function BulkUploadModal({
 
               <div className={styles.templateSection}>
                 <h4>CSV 템플릿 다운로드</h4>
-                <p>고객분류에 따라 다른 형식의 CSV 파일을 사용하세요.</p>
+                <p>계약고객 등록을 위한 CSV 템플릿을 다운로드하세요.</p>
                 <div className={styles.templateButtons}>
                   <button
                     className={styles.templateButton}
-                    onClick={() => downloadTemplate("가망고객")}
-                  >
-                    가망고객 템플릿
-                  </button>
-                  <button
-                    className={styles.templateButton}
-                    onClick={() => downloadTemplate("계약고객")}
+                    onClick={() => downloadTemplate()}
                   >
                     계약고객 템플릿
                   </button>
                 </div>
                 <div className={styles.templateInfo}>
                   <div className={styles.templateInfoItem}>
-                    <strong>가망고객:</strong> 기본 정보만 필요 (결제 정보 제외)
-                  </div>
-                  <div className={styles.templateInfoItem}>
                     <strong>계약고객:</strong> 결제일자(YYYY-MM-DD), 결제금액,
                     과목분류 필수
+                  </div>
+                  <div className={styles.templateInfoItem}>
+                    <strong>과목분류:</strong> 이론과목, 대면과목, 실습과목 중
+                    하나만 선택 (나머지는 0)
                   </div>
                 </div>
 
@@ -718,6 +759,14 @@ export default function BulkUploadModal({
                     <li>
                       <strong>유입경로:</strong> 기타, 네이버, 구글, 페이스북,
                       인스타, 유튜브
+                    </li>
+                    <li>
+                      <strong>과목분류:</strong> 이론과목(최대 8개),
+                      대면과목(최대 8개), 실습과목(최대 1개) 중 하나만 선택
+                    </li>
+                    <li>
+                      <strong>과목분류 예시:</strong> 이론과목 8개 선택 시 →
+                      "8,0,0" (대면, 실습은 0)
                     </li>
                   </ul>
                 </div>
@@ -782,13 +831,9 @@ export default function BulkUploadModal({
                         <td>{row.contact}</td>
                         <td>
                           <span
-                            className={`${styles.customerType} ${
-                              row.customerType === "계약고객"
-                                ? styles.contractCustomer
-                                : styles.prospectCustomer
-                            }`}
+                            className={`${styles.customerType} ${styles.contractCustomer}`}
                           >
-                            {row.customerType}
+                            계약고객
                           </span>
                         </td>
                         <td>{row.courseType}</td>
@@ -812,19 +857,15 @@ export default function BulkUploadModal({
                           )}
                         </td>
                         <td>
-                          {row.customerType === "계약고객" ? (
-                            <span className={styles.subjectClassification}>
-                              {row.subjectTheoryCount || 0}/
-                              {row.subjectFaceToFaceCount || 0}/
-                              {row.subjectPracticeCount || 0} (총{" "}
-                              {(row.subjectTheoryCount || 0) +
-                                (row.subjectFaceToFaceCount || 0) +
-                                (row.subjectPracticeCount || 0)}
-                              )
-                            </span>
-                          ) : (
-                            "-"
-                          )}
+                          <span className={styles.subjectClassification}>
+                            {row.subjectTheoryCount || 0}/
+                            {row.subjectFaceToFaceCount || 0}/
+                            {row.subjectPracticeCount || 0} (총{" "}
+                            {(row.subjectTheoryCount || 0) +
+                              (row.subjectFaceToFaceCount || 0) +
+                              (row.subjectPracticeCount || 0)}
+                            )
+                          </span>
                         </td>
                         <td>
                           <span className={styles.inflowPath}>

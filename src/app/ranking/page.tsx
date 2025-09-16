@@ -561,6 +561,20 @@ export default function RankingPage() {
             {/* 하단 필터 옵션 */}
             <div className={styles.filterOptions}>
               {/* 년도/월 필터 */}
+              <div className={styles.searchInputWrapper}>
+                <input
+                  type="text"
+                  className={styles.tossSearchInput}
+                  placeholder="담당자 검색"
+                  value={individualFilters.searchName}
+                  onChange={(e) =>
+                    setIndividualFilters({
+                      ...individualFilters,
+                      searchName: e.target.value,
+                    })
+                  }
+                />
+              </div>
               <div className={styles.dateFilter}>
                 <select
                   className={styles.tossSelect}
@@ -653,21 +667,6 @@ export default function RankingPage() {
 
               {/* 검색 및 초기화 */}
               <div className={styles.searchFilter}>
-                <div className={styles.searchInputWrapper}>
-                  <input
-                    type="text"
-                    className={styles.tossSearchInput}
-                    placeholder="담당자 검색"
-                    value={individualFilters.searchName}
-                    onChange={(e) =>
-                      setIndividualFilters({
-                        ...individualFilters,
-                        searchName: e.target.value,
-                      })
-                    }
-                  />
-                  <div className={styles.searchIcon}>🔍</div>
-                </div>
                 <button
                   className={styles.tossResetButton}
                   onClick={() =>
@@ -691,10 +690,9 @@ export default function RankingPage() {
             <div className={styles.rankingHeader}>
               <div>순위</div>
               <div>담당자</div>
-              <div>거래대금</div>
-              <div>수수료</div>
-              <div>고객수</div>
-              <div>변동</div>
+              <div className={styles.metricValue}>거래대금</div>
+              <div className={styles.metricValue}>수수료</div>
+              <div className={styles.metricValue}>고객수</div>
             </div>
 
             {filteredIndividualData.map((item, index) => {
@@ -717,21 +715,6 @@ export default function RankingPage() {
                       <div className={styles.userBranch}>
                         {item.branch} • {item.team}
                       </div>
-                      {(rankChange || priceChange) && (
-                        <div
-                          className={`${styles.rankChange} ${
-                            rankChange || priceChange
-                          }`}
-                        >
-                          {rankChange === "up" || priceChange === "up"
-                            ? "▲"
-                            : rankChange === "down" || priceChange === "down"
-                            ? "▼"
-                            : rankChange === "new"
-                            ? "NEW"
-                            : ""}
-                        </div>
-                      )}
                     </div>
                   </div>
 
@@ -753,42 +736,6 @@ export default function RankingPage() {
 
                   <div className={styles.metricValue}>
                     {item.customerCount}명
-                  </div>
-
-                  <div className={styles.changeColumn}>
-                    {item.rankChange && item.rankChange !== 0 && (
-                      <div className={styles.rankChangeIndicator}>
-                        <span
-                          className={`${styles.changeText} ${
-                            item.rankChange > 0
-                              ? styles.positive
-                              : styles.negative
-                          }`}
-                        >
-                          {item.rankChange > 0 ? "▲" : "▼"}{" "}
-                          {Math.abs(item.rankChange)}
-                        </span>
-                      </div>
-                    )}
-                    {item.amountChange && item.amountChange !== 0 && (
-                      <div className={styles.amountChangeIndicator}>
-                        <span
-                          className={`${styles.changeText} ${
-                            item.amountChange > 0
-                              ? styles.positive
-                              : styles.negative
-                          }`}
-                        >
-                          {item.amountChange > 0 ? "↗" : "↘"}
-                          {item.amountChange > 0 ? "+" : ""}
-                          {item.amountChange.toLocaleString()}원
-                        </span>
-                      </div>
-                    )}
-                    {(!item.rankChange || item.rankChange === 0) &&
-                      (!item.amountChange || item.amountChange === 0) && (
-                        <div className={styles.noChange}>-</div>
-                      )}
                   </div>
                 </div>
               );

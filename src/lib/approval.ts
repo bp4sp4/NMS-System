@@ -1346,6 +1346,111 @@ async function sendUrgentNotifications(
   }
 }
 
+// 자기가 올린 결재 완료된 문서들 조회 (승인/반려 완료)
+export async function getMyCompletedDocuments(
+  userId?: string,
+  page: number = 1,
+  pageSize: number = 10
+): Promise<
+  ApprovalApiResponse<{
+    documents: ApprovalDocument[];
+    totalCount: number;
+    totalPages: number;
+  }>
+> {
+  try {
+    if (!userId) {
+      return { success: false, error: "사용자 ID가 필요합니다." };
+    }
+
+    let query = supabase
+      .from("approval_documents")
+      .select(
+        `
+        *,
+        applicant:users!approval_documents_applicant_id_fkey(name),
+        current_approver:users!approval_documents_current_approver_id_fkey(name),
+        template:approval_form_templates(*),
+        approval_attachments(*)
+      `
+      )
+      .eq("applicant_id", userId) // 자기가 올린 문서만
+      .in("status", ["approved", "rejected"]) // 승인 또는 반려 완료된 문서만
+      .order("created_at", { ascending: false });
+
+    // 전체 개수 조회 (별도 쿼리)
+    let countQuery = supabase
+      .from("approval_documents")
+      .select("*", { count: "exact", head: true })
+      .eq("applicant_id", userId)
+      .in("status", ["approved", "rejected"]);
+
+    const { count, error: countError } = await countQuery;
+    if (countError) throw countError;
+
+    const totalCount = count || 0;
+    const totalPages = Math.ceil(totalCount / pageSize);
+
+    // 페이징 적용
+    const from = (page - 1) * pageSize;
+    const to = from + pageSize - 1;
+    query = query.range(from, to);
+
+    const { data, error } = await query;
+
+    if (error) throw error;
+
+    console.log("getMyCompletedDocuments 결과:", data);
+
+    // 첨부파일 정보를 별도로 조회하여 추가
+    if (data && data.length > 0) {
+      const documentIds = data.map((doc) => doc.id);
+      const { data: attachmentsData, error: attachmentsError } = await supabase
+        .from("approval_attachments")
+        .select("*")
+        .in("document_id", documentIds);
+
+      if (!attachmentsError && attachmentsData) {
+        // 각 문서에 첨부파일 정보 추가
+        const documentsWithAttachments = data.map((doc) => ({
+          ...doc,
+          attachments: attachmentsData.filter(
+            (att) => att.document_id === doc.id
+          ),
+        }));
+
+        console.log(
+          "getMyCompletedDocuments 첨부파일 포함된 문서들:",
+          documentsWithAttachments
+        );
+        return {
+          success: true,
+          data: {
+            documents: documentsWithAttachments,
+            totalCount,
+            totalPages,
+          },
+        };
+      }
+    }
+
+    return {
+      success: true,
+      data: {
+        documents: data || [],
+        totalCount,
+        totalPages,
+      },
+    };
+  } catch (error) {
+    console.error("내 완료 문서 조회 오류:", error);
+    return {
+      success: false,
+      error: "완료된 문서를 불러오는데 실패했습니다.",
+    };
+  }
+}
+
 // 통계 관련 함수
 export async function getApprovalStats(
   userId: string

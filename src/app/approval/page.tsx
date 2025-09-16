@@ -20,6 +20,7 @@ import {
   getApprovalDocuments,
   getPendingApprovalDocuments,
   getApprovedDocuments,
+  getMyCompletedDocuments,
 } from "@/lib/approval";
 import type { ApprovalDocument } from "@/types/approval";
 import styles from "./page.module.css";
@@ -236,12 +237,11 @@ export default function ApprovalPage() {
           currentPage,
           pageSize
         );
-      } else if (
-        activeTab === "draft-box" ||
-        activeTab === "approved-box" ||
-        activeTab === "sent-box"
-      ) {
-        // 기안 문서함, 결재 문서함, 발송 문서함 (현재는 빈 상태)
+      } else if (activeTab === "approved-box") {
+        // 자기가 올린 결재 완료된 문서들 조회 (승인/반려 완료)
+        result = await getMyCompletedDocuments(user.id, currentPage, pageSize);
+      } else if (activeTab === "draft-box" || activeTab === "sent-box") {
+        // 기안 문서함, 발송 문서함 (현재는 빈 상태)
         result = {
           success: true,
           data: { documents: [], totalCount: 0, totalPages: 0 },
@@ -484,7 +484,7 @@ export default function ApprovalPage() {
                     onClick={() => setActiveTab("approved-box")}
                   >
                     <CheckCircle size={16} />
-                    결재 문서함
+                    결재완료 문서함
                   </button>
                 </li>
                 <li>
@@ -511,7 +511,7 @@ export default function ApprovalPage() {
               {activeTab === "approved-documents" && "결재 완료 문서함"}
               {activeTab === "my-documents" && "내가 작성한 결재 문서"}
               {activeTab === "draft-box" && "기안 문서함"}
-              {activeTab === "approved-box" && "결재 문서함"}
+              {activeTab === "approved-box" && "결재완료 문서함"}
               {activeTab === "reference-box" && "참조/열람 대기 문서"}
               {activeTab === "sent-box" && "발송 문서함"}
             </h1>
@@ -534,8 +534,7 @@ export default function ApprovalPage() {
                   {activeTab === "approved-documents" &&
                     "결재 완료된 문서가 없습니다"}
                   {activeTab === "draft-box" && "임시저장된 문서가 없습니다"}
-                  {activeTab === "approved-box" &&
-                    "결재 완료된 문서가 없습니다"}
+                  {activeTab === "approved-box" && "결재완료된 문서가 없습니다"}
                   {activeTab === "reference-box" &&
                     "참조/열람할 문서가 없습니다"}
                   {activeTab === "sent-box" && "발송된 문서가 없습니다"}
@@ -549,7 +548,7 @@ export default function ApprovalPage() {
                     "결재가 완료된 문서가 없습니다."}
                   {activeTab === "draft-box" && "임시저장된 문서가 없습니다."}
                   {activeTab === "approved-box" &&
-                    "결재가 완료된 문서가 없습니다."}
+                    "결재완료된 문서가 없습니다."}
                   {activeTab === "reference-box" &&
                     "참조/열람이 필요한 문서가 없습니다."}
                   {activeTab === "sent-box" && "발송된 문서가 없습니다."}

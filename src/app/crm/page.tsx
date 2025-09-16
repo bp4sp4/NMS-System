@@ -414,17 +414,6 @@ export default function CRMDBPage() {
               </select>
               <select
                 className={styles.filterSelect}
-                value={filters.customerType}
-                onChange={(e) =>
-                  setFilters({ ...filters, customerType: e.target.value })
-                }
-              >
-                <option value="전체">전체</option>
-                <option value="계약고객">계약고객</option>
-                <option value="가망고객">가망고객</option>
-              </select>
-              <select
-                className={styles.filterSelect}
                 value={filters.courseType}
                 onChange={(e) =>
                   setFilters({ ...filters, courseType: e.target.value })
@@ -544,16 +533,6 @@ export default function CRMDBPage() {
             <div className={styles.quickStatItem}>
               <span className={styles.quickStatLabel}>총 고객:</span>
               <span className={styles.quickStatValue}>{crmData.length}명</span>
-            </div>
-            <div className={styles.quickStatItem}>
-              <span className={styles.quickStatLabel}>계약고객:</span>
-              <span className={styles.quickStatValue}>
-                {
-                  crmData.filter((item) => item.customerType === "계약고객")
-                    .length
-                }
-                명
-              </span>
             </div>
           </div>
 

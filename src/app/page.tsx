@@ -402,9 +402,9 @@ export default function HomePage() {
       )}
 
       <div className="max-w-Full mx-auto px-6 py-8">
-        <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-7 gap-6">
           {/* 왼쪽 컬럼 - 사용자 정보 및 근태관리 */}
-          <div className="lg:col-span-1 space-y-6">
+          <div className="lg:col-span-2 space-y-6">
             {/* 사용자 프로필 카드 */}
             <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
               <div className="flex items-center space-x-4">
@@ -730,10 +730,72 @@ export default function HomePage() {
                 </div>
               )}
             </div>
+            <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-semibold text-gray-900">2025.08</h3>
+                <div className="flex space-x-1">
+                  <button className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center">
+                    ‹
+                  </button>
+                  <button className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center">
+                    ›
+                  </button>
+                </div>
+              </div>
+
+              {/* 요일 헤더 */}
+              <div className="grid grid-cols-7 gap-1 mb-2">
+                {["일", "월", "화", "수", "목", "금", "토"].map((day) => (
+                  <div
+                    key={day}
+                    className="text-center text-xs font-medium text-gray-500 py-2"
+                  >
+                    {day}
+                  </div>
+                ))}
+              </div>
+
+              {/* 캘린더 그리드 */}
+              <div className="grid grid-cols-7 gap-1">
+                {Array.from({ length: 35 }, (_, i) => {
+                  const day = i - 3; // 7월 27일부터 시작
+                  const isCurrentMonth = day > 0 && day <= 31;
+                  const isToday = day === 27; // 8월 27일이 오늘
+                  const hasEvent = [
+                    6, 7, 8, 13, 14, 18, 19, 20, 21, 22, 25, 28, 29,
+                  ].includes(day);
+                  const isHoliday = day === 15;
+
+                  return (
+                    <div
+                      key={i}
+                      className={`aspect-square rounded-lg flex items-center justify-center text-xs font-medium cursor-pointer transition-colors ${
+                        isToday
+                          ? "bg-blue-500 text-white"
+                          : isHoliday
+                          ? "text-red-500"
+                          : isCurrentMonth
+                          ? "text-gray-900 hover:bg-gray-100"
+                          : "text-gray-300"
+                      }`}
+                    >
+                      {isCurrentMonth && (
+                        <div className="text-center">
+                          <div>{day}</div>
+                          {hasEvent && (
+                            <div className="w-1 h-1 bg-blue-400 rounded-full mx-auto mt-1"></div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
           {/* 오른쪽 컬럼 - KPI 목표, 회의 알림 및 캘린더 */}
-          <div className="lg:col-span-1 space-y-6">
+          <div className="lg:col-span-2 space-y-6">
             {/* KPI 목표 */}
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100">
               <div className="p-6 border-b border-gray-100">
@@ -865,68 +927,6 @@ export default function HomePage() {
             </div>
 
             {/* 캘린더 */}
-            <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-semibold text-gray-900">2025.08</h3>
-                <div className="flex space-x-1">
-                  <button className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center">
-                    ‹
-                  </button>
-                  <button className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center">
-                    ›
-                  </button>
-                </div>
-              </div>
-
-              {/* 요일 헤더 */}
-              <div className="grid grid-cols-7 gap-1 mb-2">
-                {["일", "월", "화", "수", "목", "금", "토"].map((day) => (
-                  <div
-                    key={day}
-                    className="text-center text-xs font-medium text-gray-500 py-2"
-                  >
-                    {day}
-                  </div>
-                ))}
-              </div>
-
-              {/* 캘린더 그리드 */}
-              <div className="grid grid-cols-7 gap-1">
-                {Array.from({ length: 35 }, (_, i) => {
-                  const day = i - 3; // 7월 27일부터 시작
-                  const isCurrentMonth = day > 0 && day <= 31;
-                  const isToday = day === 27; // 8월 27일이 오늘
-                  const hasEvent = [
-                    6, 7, 8, 13, 14, 18, 19, 20, 21, 22, 25, 28, 29,
-                  ].includes(day);
-                  const isHoliday = day === 15;
-
-                  return (
-                    <div
-                      key={i}
-                      className={`aspect-square rounded-lg flex items-center justify-center text-xs font-medium cursor-pointer transition-colors ${
-                        isToday
-                          ? "bg-blue-500 text-white"
-                          : isHoliday
-                          ? "text-red-500"
-                          : isCurrentMonth
-                          ? "text-gray-900 hover:bg-gray-100"
-                          : "text-gray-300"
-                      }`}
-                    >
-                      {isCurrentMonth && (
-                        <div className="text-center">
-                          <div>{day}</div>
-                          {hasEvent && (
-                            <div className="w-1 h-1 bg-blue-400 rounded-full mx-auto mt-1"></div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
           </div>
         </div>
       </div>

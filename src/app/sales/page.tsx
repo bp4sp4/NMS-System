@@ -1039,12 +1039,6 @@ export default function CRMPage() {
                               formData.subjectPracticeCount > 0
                             }
                           />
-                          {(formData.subjectFaceToFaceCount > 0 ||
-                            formData.subjectPracticeCount > 0) && (
-                            <p className="text-xs text-red-500 mt-1">
-                              다른 과목이 이미 입력되었습니다
-                            </p>
-                          )}
                         </div>
                         <div>
                           <label className="block text-xs font-medium  mb-1">
@@ -1079,12 +1073,6 @@ export default function CRMPage() {
                               formData.subjectPracticeCount > 0
                             }
                           />
-                          {(formData.subjectTheoryCount > 0 ||
-                            formData.subjectPracticeCount > 0) && (
-                            <p className="text-xs text-red-500 mt-1">
-                              다른 과목이 이미 입력되었습니다
-                            </p>
-                          )}
                         </div>
                         <div>
                           <label className="block text-xs font-medium  mb-1">
@@ -1119,12 +1107,6 @@ export default function CRMPage() {
                               formData.subjectFaceToFaceCount > 0
                             }
                           />
-                          {(formData.subjectTheoryCount > 0 ||
-                            formData.subjectFaceToFaceCount > 0) && (
-                            <p className="text-xs text-red-500 mt-1">
-                              다른 과목이 이미 입력되었습니다
-                            </p>
-                          )}
                         </div>
                       </div>
 

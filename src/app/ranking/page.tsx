@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import Header from "@/components/Navigation";
+import styles from "./page.module.css";
 
 interface RankingData {
   rank: number;
@@ -15,6 +16,9 @@ interface RankingData {
   totalPaymentAmount: number;
   totalCommission: number;
   customerCount: number;
+  previousRank?: number;
+  rankChange?: number;
+  amountChange?: number;
 }
 
 interface BranchRankingData {
@@ -44,6 +48,11 @@ export default function RankingPage() {
   >([]);
   const [isUpdating, setIsUpdating] = useState(false);
   const [realtimeConnected, setRealtimeConnected] = useState(false);
+  const [connectionStable, setConnectionStable] = useState(false);
+  const [connectionDebounceTimer, setConnectionDebounceTimer] =
+    useState<NodeJS.Timeout | null>(null);
+  const [connectionAttempts, setConnectionAttempts] = useState(0);
+  const [maxConnectionAttempts] = useState(3);
   const [rankChanges, setRankChanges] = useState<{
     [key: string]: "up" | "down" | "same" | "new";
   }>({});
@@ -57,6 +66,7 @@ export default function RankingPage() {
   const [animatingItems, setAnimatingItems] = useState<{
     [key: string]: "up" | "down" | "new" | null;
   }>({});
+  const [lastUpdateTime, setLastUpdateTime] = useState<Date>(() => new Date());
 
   // 테스트용 순위 변동 함수
   const testRankChange = () => {
@@ -337,11 +347,23 @@ export default function RankingPage() {
       // 담당자별 순위 (총 결제금액 기준)
       const sortedIndividualData = Array.from(managerStats.values())
         .sort((a, b) => b.totalPaymentAmount - a.totalPaymentAmount)
-        .map((item, index) => ({
-          rank: index + 1,
-          ...item,
-          managerAvatar: avatarMap.get(item.manager),
-        }));
+        .map((item, index) => {
+          const newRank = index + 1;
+          const oldItem = previousData.find(
+            (prev) => prev.manager === item.manager
+          );
+
+          return {
+            rank: newRank,
+            ...item,
+            managerAvatar: avatarMap.get(item.manager),
+            previousRank: oldItem?.rank,
+            rankChange: oldItem ? oldItem.rank - newRank : 0,
+            amountChange: oldItem
+              ? item.totalPaymentAmount - oldItem.totalPaymentAmount
+              : 0,
+          };
+        });
 
       // 순위 계산 결과 로그
       console.log(
@@ -388,9 +410,27 @@ export default function RankingPage() {
         detectPriceChanges(sortedIndividualData);
       }
 
+      // 데이터가 실제로 변경되었는지 확인 (순위나 금액 변화)
+      const hasDataChanged =
+        previousData.length > 0 &&
+        (sortedIndividualData.length !== previousData.length ||
+          sortedIndividualData.some((newItem, index) => {
+            const oldItem = previousData[index];
+            return (
+              !oldItem ||
+              newItem.rank !== oldItem.rank ||
+              newItem.totalPaymentAmount !== oldItem.totalPaymentAmount
+            );
+          }));
+
       setPreviousData(sortedIndividualData);
       setIndividualRankingData(sortedIndividualData);
       setBranchRankingData(sortedBranchData);
+
+      // 데이터가 실제로 변경되었을 때만 시간 업데이트
+      if (hasDataChanged || previousData.length === 0) {
+        setLastUpdateTime(new Date());
+      }
     } catch (error) {
       console.error("순위 데이터 가져오기 오류:", error);
     } finally {
@@ -402,49 +442,27 @@ export default function RankingPage() {
     if (user) {
       fetchRankingData();
 
-      // 실시간 구독 설정
-      const subscription = supabase
-        .channel("customers_changes")
-        .on(
-          "postgres_changes",
-          {
-            event: "*",
-            schema: "public",
-            table: "customers",
-          },
-          (payload) => {
-            console.log("고객 데이터 변경 감지:", payload);
-            // 데이터 변경 시 순위 다시 계산
-            fetchRankingData();
-          }
-        )
-        .subscribe((status) => {
-          console.log("Realtime 연결 상태:", status);
-          if (status === "SUBSCRIBED") {
-            console.log("실시간 연결 성공!");
-            setRealtimeConnected(true);
-          } else if (status === "CHANNEL_ERROR") {
-            console.error("실시간 연결 오류");
-            setRealtimeConnected(false);
-          }
-        });
+      // 실시간 연결 비활성화 - 폴링 모드만 사용
+      console.log("폴링 모드로 설정됨");
+      setRealtimeConnected(false);
+      setConnectionStable(false);
 
-      // 폴링 방식 백업 (30초마다 체크)
+      // 폴링 방식 (30분마다 체크)
       const pollingInterval = setInterval(() => {
-        if (!realtimeConnected) {
-          console.log("폴링으로 데이터 업데이트");
-          fetchRankingData();
-        }
-      }, 30000);
+        console.log("폴링으로 데이터 업데이트");
+        fetchRankingData();
+      }, 30 * 60 * 1000); // 30분 = 30 * 60 * 1000ms
 
-      // 컴포넌트 언마운트 시 구독 해제
+      // 컴포넌트 언마운트 시 정리
       return () => {
-        console.log("실시간 구독 해제");
-        subscription.unsubscribe();
+        console.log("폴링 정리");
         clearInterval(pollingInterval);
+        if (connectionDebounceTimer) {
+          clearTimeout(connectionDebounceTimer);
+        }
       };
     }
-  }, [user, realtimeConnected]);
+  }, [user]);
 
   // 필터링된 데이터 계산
   const filteredIndividualData = individualRankingData.filter((item) => {
@@ -508,66 +526,44 @@ export default function RankingPage() {
   };
 
   return (
-    <div className={getBackgroundClass()}>
+    <div className={styles.container}>
       <Header />
 
-      <div className="max-w-6xl mx-auto px-4 py-8">
-        {/* 헤더 섹션 */}
-        <div className="mb-8">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-2xl font-bold text-gray-900 mb-2">
-                순위
-                <span className="text-sm font-normal text-gray-500 ml-3">
-                  2025년 9월 16일{" "}
-                  {new Date().toLocaleTimeString("ko-KR", {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}{" "}
-                  기준
-                </span>
-              </h1>
-              <p className="text-gray-600">
-                개인별 및 지점별 실적 순위를 확인하세요
-              </p>
-            </div>
-            <div className="flex items-center space-x-2">
-              {isUpdating ? (
-                <div className="flex items-center text-blue-600">
-                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600 mr-2"></div>
-                  <span className="text-sm font-medium">
-                    실시간 업데이트 중...
-                  </span>
-                </div>
-              ) : realtimeConnected ? (
-                <div className="flex items-center text-green-600">
-                  <div className="w-2 h-2 bg-green-500 rounded-full mr-2 animate-pulse"></div>
-                  <span className="text-sm font-medium">실시간 연결됨</span>
-                </div>
-              ) : (
-                <div className="flex items-center text-orange-600">
-                  <div className="w-2 h-2 bg-orange-500 rounded-full mr-2"></div>
-                  <span className="text-sm font-medium">폴링 모드 (30초)</span>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          {/* 개인 순위 */}
-          <div className="bg-white rounded-2xl border border-gray-100 p-6">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-lg font-semibold text-gray-900">개인 순위</h2>
-              <div className="flex items-center space-x-2">
-                <button
-                  onClick={testRankChange}
-                  className="bg-purple-500 text-white px-3 py-1 rounded text-xs hover:bg-purple-600 transition-colors"
+      <div className={styles.layout}>
+        {/* 왼쪽 메인 콘텐츠 */}
+        <div className={styles.mainContent}>
+          {/* 헤더 */}
+          <div className={styles.header}>
+            <h1 className={styles.title}>
+              랭킹 {new Date().getMonth() + 1}월 기준
+            </h1>
+            <p className={styles.subtitle}>
+              실시간 순위 변동을 확인하세요
+              <br />
+              <span className={styles.updateTime}>
+                마지막 업데이트:{" "}
+                {lastUpdateTime.toLocaleString("ko-KR", {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+                <span
+                  className={`${styles.connectionStatus} ${styles.offline}`}
                 >
-                  테스트 애니메이션
-                </button>
+                  {" "}
+                  • 폴링 모드 (30분)
+                </span>
+              </span>
+            </p>
+          </div>
+
+          {/* 토스 스타일 필터 섹션 */}
+          <div className={styles.tossFilterSection}>
+            {/* 하단 필터 옵션 */}
+            <div className={styles.filterOptions}>
+              {/* 년도/월 필터 */}
+              <div className={styles.dateFilter}>
                 <select
-                  className="bg-gray-50 border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
+                  className={styles.tossSelect}
                   value={individualFilters.year}
                   onChange={(e) =>
                     setIndividualFilters({
@@ -576,13 +572,12 @@ export default function RankingPage() {
                     })
                   }
                 >
-                  <option value="2024">2024</option>
-                  <option value="2025">2025</option>
-                  <option value="2026">2026</option>
+                  <option value="2025년">2025년</option>
+                  <option value="2026년">2026년</option>
+                  <option value="2027년">2027년</option>
                 </select>
-
                 <select
-                  className="bg-gray-50 border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
+                  className={styles.tossSelect}
                   value={individualFilters.month}
                   onChange={(e) =>
                     setIndividualFilters({
@@ -605,255 +600,133 @@ export default function RankingPage() {
                   <option value="12">12월</option>
                 </select>
               </div>
+
+              {/* 지점/팀 필터 */}
+              <div className={styles.locationFilter}>
+                <select
+                  className={styles.tossSelect}
+                  value={individualFilters.branch}
+                  onChange={(e) =>
+                    setIndividualFilters({
+                      ...individualFilters,
+                      branch: e.target.value,
+                    })
+                  }
+                >
+                  <option value="전체 지점">전체 지점</option>
+                  {Array.from(
+                    new Set(individualRankingData.map((item) => item.branch))
+                  ).map((branch) => (
+                    <option key={branch} value={branch}>
+                      {branch}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  className={styles.tossSelect}
+                  value={individualFilters.team}
+                  onChange={(e) =>
+                    setIndividualFilters({
+                      ...individualFilters,
+                      team: e.target.value,
+                    })
+                  }
+                >
+                  <option value="전체">전체 팀</option>
+                  {Array.from(
+                    new Set(
+                      individualRankingData
+                        .filter(
+                          (item) =>
+                            individualFilters.branch === "전체 지점" ||
+                            item.branch === individualFilters.branch
+                        )
+                        .map((item) => item.team)
+                    )
+                  ).map((team) => (
+                    <option key={team} value={team}>
+                      {team}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* 검색 및 초기화 */}
+              <div className={styles.searchFilter}>
+                <div className={styles.searchInputWrapper}>
+                  <input
+                    type="text"
+                    className={styles.tossSearchInput}
+                    placeholder="담당자 검색"
+                    value={individualFilters.searchName}
+                    onChange={(e) =>
+                      setIndividualFilters({
+                        ...individualFilters,
+                        searchName: e.target.value,
+                      })
+                    }
+                  />
+                  <div className={styles.searchIcon}>🔍</div>
+                </div>
+                <button
+                  className={styles.tossResetButton}
+                  onClick={() =>
+                    setIndividualFilters({
+                      year: new Date().getFullYear().toString(),
+                      branch: "전체 지점",
+                      month: (new Date().getMonth() + 1).toString(),
+                      team: "전체",
+                      searchName: "",
+                    })
+                  }
+                >
+                  초기화
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* 랭킹 리스트 */}
+          <div className={styles.rankingList}>
+            <div className={styles.rankingHeader}>
+              <div>순위</div>
+              <div>담당자</div>
+              <div>거래대금</div>
+              <div>수수료</div>
+              <div>고객수</div>
+              <div>변동</div>
             </div>
 
-            {/* 검색 및 필터 */}
-            <div className="mb-6 flex flex-wrap gap-3">
-              <select
-                className="bg-gray-50 border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
-                value={individualFilters.branch}
-                onChange={(e) =>
-                  setIndividualFilters({
-                    ...individualFilters,
-                    branch: e.target.value,
-                  })
-                }
-              >
-                <option value="전체 지점">전체 지점</option>
-                <option value="AIO">AIO</option>
-                <option value="위드업">위드업</option>
-              </select>
+            {filteredIndividualData.map((item, index) => {
+              const rankChange = rankChanges[item.manager];
+              const priceChange = priceChanges[item.manager];
 
-              <select
-                className="bg-gray-50 border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
-                value={individualFilters.team}
-                onChange={(e) =>
-                  setIndividualFilters({
-                    ...individualFilters,
-                    team: e.target.value,
-                  })
-                }
-              >
-                <option value="전체">전체</option>
-                <option value="1팀">1팀</option>
-                <option value="2팀">2팀</option>
-                <option value="3팀">3팀</option>
-                <option value="4팀">4팀</option>
-              </select>
-
-              <input
-                type="text"
-                placeholder="담당자명 검색"
-                className="bg-gray-50 border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all flex-1 min-w-0"
-                value={individualFilters.searchName}
-                onChange={(e) =>
-                  setIndividualFilters({
-                    ...individualFilters,
-                    searchName: e.target.value,
-                  })
-                }
-              />
-            </div>
-
-            {/* 개인 순위 리스트 */}
-            <div className="space-y-3">
-              {filteredIndividualData.map((item, index) => {
-                const rankChange = rankChanges[item.manager];
-                const priceChange = priceChanges[item.manager];
-                const animation = animatingItems[item.manager];
-
-                const getAnimationClass = () => {
-                  // 가격 변동이 있으면 가격 변동 우선
-                  if (priceChange && priceChange !== "same") {
-                    switch (priceChange) {
-                      case "up":
-                        return "bg-green-100 border-4 border-green-400 shadow-xl";
-                      case "down":
-                        return "bg-red-100 border-4 border-red-400 shadow-xl";
-                      default:
-                        return "bg-gray-50 hover:bg-gray-100";
-                    }
-                  }
-
-                  // 순위 변동이 있으면 순위 변동 적용
-                  if (rankChange && rankChange !== "same") {
-                    switch (rankChange) {
-                      case "up":
-                        return "bg-green-100 border-4 border-green-400 shadow-xl";
-                      case "down":
-                        return "bg-red-100 border-4 border-red-400 shadow-xl";
-                      case "new":
-                        return "bg-blue-100 border-4 border-blue-400 shadow-xl";
-                      default:
-                        return "bg-gray-50 hover:bg-gray-100";
-                    }
-                  }
-
-                  return "bg-gray-50 hover:bg-gray-100";
-                };
-
-                // 디버깅용 로그
-                if (rankChange && rankChange !== "same") {
-                  console.log(
-                    `${item.manager} 순위 변동:`,
-                    rankChange,
-                    getAnimationClass()
-                  );
-                }
-
-                const getSlideAnimation = () => {
-                  if (animation === "up") {
-                    return "animate-slide-up";
-                  } else if (animation === "down") {
-                    return "animate-slide-down";
-                  } else if (animation === "new") {
-                    return "animate-fade-in-scale";
-                  }
-                  return "";
-                };
-
-                const getChangeIcon = () => {
-                  // 가격 변동이 있으면 가격 변동 아이콘 우선
-                  if (priceChange && priceChange !== "same") {
-                    switch (priceChange) {
-                      case "up":
-                        return "▲";
-                      case "down":
-                        return "▼";
-                      default:
-                        return "";
-                    }
-                  }
-
-                  // 순위 변동이 있으면 순위 변동 아이콘 적용
-                  if (rankChange) {
-                    switch (rankChange) {
-                      case "up":
-                        return "▲";
-                      case "down":
-                        return "▼";
-                      case "new":
-                        return "NEW";
-                      default:
-                        return "";
-                    }
-                  }
-
-                  return "";
-                };
-
-                return (
+              return (
+                <div key={item.manager} className={styles.rankingItem}>
                   <div
-                    key={item.manager}
-                    className={`flex items-center justify-between p-4 rounded-xl ${getAnimationClass()} ${getSlideAnimation()}`}
+                    className={`${styles.rankNumber} ${
+                      item.rank <= 3 ? styles.top3 : ""
+                    }`}
                   >
-                    <div className="flex items-center space-x-4">
-                      <div className="flex items-center justify-center w-8 h-8 rounded-full text-sm font-semibold text-white">
-                        {item.rank === 1 ? (
-                          <div
-                            className={`w-8 h-8 bg-gradient-to-r from-yellow-500 to-yellow-600 rounded-lg flex items-center justify-center transition-all duration-500 ease-in-out ${
-                              rankChange === "up" || priceChange === "up"
-                                ? "scale-105 shadow-lg"
-                                : ""
-                            }`}
-                          >
-                            <span className="text-white font-bold text-sm">
-                              1
-                            </span>
-                          </div>
-                        ) : item.rank === 2 ? (
-                          <div
-                            className={`w-8 h-8 bg-gradient-to-r from-gray-500 to-gray-600 rounded-lg flex items-center justify-center transition-all duration-500 ease-in-out ${
-                              rankChange === "up" || priceChange === "up"
-                                ? "scale-105 shadow-lg"
-                                : ""
-                            }`}
-                          >
-                            <span className="text-white font-bold text-sm">
-                              2
-                            </span>
-                          </div>
-                        ) : item.rank === 3 ? (
-                          <div
-                            className={`w-8 h-8 bg-gradient-to-r from-orange-500 to-orange-600 rounded-lg flex items-center justify-center transition-all duration-500 ease-in-out ${
-                              rankChange === "up" || priceChange === "up"
-                                ? "scale-105 shadow-lg"
-                                : ""
-                            }`}
-                          >
-                            <span className="text-white font-bold text-sm">
-                              3
-                            </span>
-                          </div>
-                        ) : (
-                          <div
-                            className={`w-8 h-8 bg-gradient-to-r from-slate-500 to-slate-600 rounded-lg flex items-center justify-center transition-all duration-500 ease-in-out ${
-                              rankChange === "up" || priceChange === "up"
-                                ? "scale-105 shadow-lg"
-                                : ""
-                            }`}
-                          >
-                            <span className="text-white font-bold text-sm">
-                              {item.rank}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                      <div className="flex items-center space-x-3">
-                        <div>
-                          <div className="font-medium text-gray-900 flex items-center space-x-2">
-                            <span>{item.manager}</span>
-                            {(rankChange || priceChange) && (
-                              <span
-                                className={`text-lg transition-all duration-500 ease-in-out ${
-                                  rankChange === "up" || priceChange === "up"
-                                    ? "text-green-500 transform translate-y-[-2px]"
-                                    : rankChange === "down" ||
-                                      priceChange === "down"
-                                    ? "text-red-500 transform translate-y-[2px]"
-                                    : "text-blue-500 transform scale-110"
-                                }`}
-                              >
-                                {getChangeIcon()}
-                              </span>
-                            )}
-                          </div>
-                          <div className="text-sm text-gray-500">
-                            {item.branch} • {item.team}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <div
-                        className={`font-bold text-lg transition-all duration-500 ease-in-out ${
-                          rankChange === "up" || priceChange === "up"
-                            ? "text-green-600 transform translate-y-[-1px]"
-                            : rankChange === "down" || priceChange === "down"
-                            ? "text-red-600 transform translate-y-[1px]"
-                            : "text-gray-900"
-                        }`}
-                      >
-                        {item.totalPaymentAmount.toLocaleString()}원
+                    {item.rank}
+                  </div>
+
+                  <div className={styles.userInfo}>
+                    <div className={styles.userDetails}>
+                      <div className={styles.userName}>{item.manager}</div>
+                      <div className={styles.userBranch}>
+                        {item.branch} • {item.team}
                       </div>
                       {(rankChange || priceChange) && (
                         <div
-                          className={`text-xs font-medium ${
-                            rankChange === "up" || priceChange === "up"
-                              ? "text-green-500"
-                              : rankChange === "down" || priceChange === "down"
-                              ? "text-red-500"
-                              : "text-blue-500"
+                          className={`${styles.rankChange} ${
+                            rankChange || priceChange
                           }`}
                         >
-                          {priceChange && priceChange !== "same"
-                            ? priceChange === "up"
-                              ? "▲ 증가"
-                              : "▼ 감소"
-                            : rankChange === "up"
-                            ? "▲ 상승"
-                            : rankChange === "down"
-                            ? "▼ 하락"
+                          {rankChange === "up" || priceChange === "up"
+                            ? "▲"
+                            : rankChange === "down" || priceChange === "down"
+                            ? "▼"
                             : rankChange === "new"
                             ? "NEW"
                             : ""}
@@ -861,133 +734,98 @@ export default function RankingPage() {
                       )}
                     </div>
                   </div>
-                );
-              })}
-            </div>
+
+                  <div
+                    className={`${styles.metricValue} ${
+                      priceChange === "up"
+                        ? styles.positive
+                        : priceChange === "down"
+                        ? styles.negative
+                        : ""
+                    }`}
+                  >
+                    {item.totalPaymentAmount.toLocaleString()}원
+                  </div>
+
+                  <div className={styles.metricValue}>
+                    {item.totalCommission.toLocaleString()}원
+                  </div>
+
+                  <div className={styles.metricValue}>
+                    {item.customerCount}명
+                  </div>
+
+                  <div className={styles.changeColumn}>
+                    {item.rankChange && item.rankChange !== 0 && (
+                      <div className={styles.rankChangeIndicator}>
+                        <span
+                          className={`${styles.changeText} ${
+                            item.rankChange > 0
+                              ? styles.positive
+                              : styles.negative
+                          }`}
+                        >
+                          {item.rankChange > 0 ? "▲" : "▼"}{" "}
+                          {Math.abs(item.rankChange)}
+                        </span>
+                      </div>
+                    )}
+                    {item.amountChange && item.amountChange !== 0 && (
+                      <div className={styles.amountChangeIndicator}>
+                        <span
+                          className={`${styles.changeText} ${
+                            item.amountChange > 0
+                              ? styles.positive
+                              : styles.negative
+                          }`}
+                        >
+                          {item.amountChange > 0 ? "↗" : "↘"}
+                          {item.amountChange > 0 ? "+" : ""}
+                          {item.amountChange.toLocaleString()}원
+                        </span>
+                      </div>
+                    )}
+                    {(!item.rankChange || item.rankChange === 0) &&
+                      (!item.amountChange || item.amountChange === 0) && (
+                        <div className={styles.noChange}>-</div>
+                      )}
+                  </div>
+                </div>
+              );
+            })}
           </div>
 
-          {/* 지점 순위 */}
-          <div className="bg-white rounded-2xl border border-gray-100 p-6">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-lg font-semibold text-gray-900">지점 순위</h2>
-              <div className="flex items-center space-x-2">
-                <select
-                  className="bg-gray-50 border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
-                  value={branchFilters.year}
-                  onChange={(e) =>
-                    setBranchFilters({
-                      ...branchFilters,
-                      year: e.target.value,
-                    })
-                  }
-                >
-                  <option value="2024">2024</option>
-                  <option value="2025">2025</option>
-                  <option value="2026">2026</option>
-                </select>
+          {/* 페이징 */}
+          <div className={styles.pagination}>
+            <button className={styles.paginationButton}>←</button>
+            <button className={`${styles.paginationButton} ${styles.active}`}>
+              1
+            </button>
+            <button className={styles.paginationButton}>2</button>
+            <button className={styles.paginationButton}>3</button>
+            <button className={styles.paginationButton}>4</button>
+            <button className={styles.paginationButton}>5</button>
+            <span>...</span>
+            <button className={styles.paginationButton}>10</button>
+            <button className={styles.paginationButton}>→</button>
+          </div>
+        </div>
 
-                <select
-                  className="bg-gray-50 border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
-                  value={branchFilters.month}
-                  onChange={(e) =>
-                    setBranchFilters({
-                      ...branchFilters,
-                      month: e.target.value,
-                    })
-                  }
-                >
-                  <option value="1">1월</option>
-                  <option value="2">2월</option>
-                  <option value="3">3월</option>
-                  <option value="4">4월</option>
-                  <option value="5">5월</option>
-                  <option value="6">6월</option>
-                  <option value="7">7월</option>
-                  <option value="8">8월</option>
-                  <option value="9">9월</option>
-                  <option value="10">10월</option>
-                  <option value="11">11월</option>
-                  <option value="12">12월</option>
-                </select>
-              </div>
-            </div>
+        {/* 오른쪽 패널 - 지점순위 */}
+        <div className={styles.rightPanel}>
+          {/* 지점순위 */}
+          <div className={styles.branchRanking}>
+            <h2 className={styles.branchRankingTitle}>지점순위</h2>
 
-            {/* 검색 및 필터 */}
-            <div className="mb-6 flex flex-wrap gap-3">
-              <select
-                className="bg-gray-50 border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
-                value={branchFilters.branch}
-                onChange={(e) =>
-                  setBranchFilters({
-                    ...branchFilters,
-                    branch: e.target.value,
-                  })
-                }
-              >
-                <option value="전체 지점">전체 지점</option>
-                <option value="AIO">AIO</option>
-                <option value="위드업">위드업</option>
-              </select>
-
-              <input
-                type="text"
-                placeholder="지점명 검색"
-                className="bg-gray-50 border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all flex-1 min-w-0"
-                value={branchFilters.searchName}
-                onChange={(e) =>
-                  setBranchFilters({
-                    ...branchFilters,
-                    searchName: e.target.value,
-                  })
-                }
-              />
-            </div>
-
-            {/* 지점 순위 리스트 */}
-            <div className="space-y-3">
+            <div className={styles.branchList}>
               {filteredBranchData.map((item) => (
-                <div
-                  key={item.branch}
-                  className="flex items-center justify-between p-4 bg-gray-50 rounded-xl hover:bg-gray-100 transition-colors"
-                >
-                  <div className="flex items-center space-x-4">
-                    <div className="flex items-center justify-center w-8 h-8 rounded-full text-sm font-semibold text-white">
-                      {item.rank === 1 ? (
-                        <div className="w-8 h-8 bg-gradient-to-r from-yellow-500 to-yellow-600 rounded-lg flex items-center justify-center">
-                          <span className="text-white font-bold text-sm">
-                            1
-                          </span>
-                        </div>
-                      ) : item.rank === 2 ? (
-                        <div className="w-8 h-8 bg-gradient-to-r from-gray-500 to-gray-600 rounded-lg flex items-center justify-center">
-                          <span className="text-white font-bold text-sm">
-                            2
-                          </span>
-                        </div>
-                      ) : item.rank === 3 ? (
-                        <div className="w-8 h-8 bg-gradient-to-r from-orange-500 to-orange-600 rounded-lg flex items-center justify-center">
-                          <span className="text-white font-bold text-sm">
-                            3
-                          </span>
-                        </div>
-                      ) : (
-                        <div className="w-8 h-8 bg-gradient-to-r from-slate-500 to-slate-600 rounded-lg flex items-center justify-center">
-                          <span className="text-white font-bold text-sm">
-                            {item.rank}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                    <div>
-                      <div className="font-medium text-gray-900">
-                        {item.branch}
-                      </div>
-                    </div>
+                <div key={item.branch} className={styles.branchItem}>
+                  <div className={styles.branchInfo}>
+                    <div className={styles.branchRank}>{item.rank}</div>
+                    <div className={styles.branchName}>{item.branch}</div>
                   </div>
-                  <div className="text-right">
-                    <div className="font-bold text-lg text-gray-900">
-                      {item.totalPaymentAmount.toLocaleString()}원
-                    </div>
+                  <div className={styles.branchValue}>
+                    {item.totalPaymentAmount.toLocaleString()}원
                   </div>
                 </div>
               ))}

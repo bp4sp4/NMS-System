@@ -1,0 +1,707 @@
+/* 토스 스타일 랭킹 페이지 */
+.container {
+  min-height: 100vh;
+  background-color: #ffffff;
+  color: #1f2937;
+}
+
+.layout {
+  display: flex;
+  height: 100vh;
+}
+
+/* 왼쪽 메인 콘텐츠 (랭킹 리스트) */
+.mainContent {
+  flex: 1;
+  padding: 1.5rem;
+  overflow-y: auto;
+  min-width: 0;
+}
+
+/* 오른쪽 사이드바 (지점순위) */
+.rightPanel {
+  width: 350px;
+  background-color: #f9fafb;
+  padding: 1.5rem;
+  overflow-y: auto;
+  border-left: 1px solid #e5e7eb;
+}
+
+/* 헤더 */
+.header {
+  margin-bottom: 2rem;
+}
+
+.title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #1f2937;
+  margin-bottom: 0.5rem;
+}
+
+.subtitle {
+  font-size: 0.875rem;
+  color: #6b7280;
+  margin-bottom: 1.5rem;
+}
+
+.updateTime {
+  font-size: 0.75rem;
+  color: #6b7280;
+  font-weight: 500;
+}
+
+.connectionStatus {
+  font-weight: 600;
+  color: #10b981;
+}
+
+.connectionStatus.offline {
+  color: #f59e0b;
+}
+
+/* 토스 스타일 필터 섹션 */
+.tossFilterSection {
+  background-color: #f8fafc;
+  border-radius: 1rem;
+  padding: 1.5rem;
+  margin-bottom: 2rem;
+  border: 1px solid #e2e8f0;
+}
+
+/* 필터 탭 */
+.filterTabs {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+  flex-wrap: wrap;
+}
+
+.filterTab {
+  padding: 0.75rem 1.5rem;
+  background-color: white;
+  color: #64748b;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.filterTab.active {
+  background-color: #3b82f6;
+  color: white;
+  border-color: #3b82f6;
+  box-shadow: 0 4px 6px rgba(59, 130, 246, 0.15);
+}
+
+.filterTab:hover {
+  background-color: #f1f5f9;
+  border-color: #cbd5e1;
+}
+
+.filterTab.active:hover {
+  background-color: #2563eb;
+  border-color: #2563eb;
+}
+
+/* 필터 옵션 */
+.filterOptions {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.dateFilter,
+.locationFilter,
+.searchFilter {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+/* 토스 스타일 셀렉트 */
+.tossSelect {
+  padding: 0.75rem 1rem;
+  background-color: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  color: #374151;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  min-width: 120px;
+}
+
+.tossSelect:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.tossSelect:hover {
+  border-color: #cbd5e1;
+}
+
+/* 검색 입력 */
+.searchInputWrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.tossSearchInput {
+  padding: 0.75rem 1rem 0.75rem 2.5rem;
+  background-color: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  color: #374151;
+  width: 200px;
+  transition: all 0.2s ease;
+}
+
+.tossSearchInput:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.tossSearchInput::placeholder {
+  color: #94a3b8;
+}
+
+.searchIcon {
+  position: absolute;
+  left: 0.75rem;
+  color: #94a3b8;
+  font-size: 0.875rem;
+}
+
+/* 토스 스타일 리셋 버튼 */
+.tossResetButton {
+  padding: 0.75rem 1.5rem;
+  background-color: #f1f5f9;
+  color: #64748b;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.tossResetButton:hover {
+  background-color: #e2e8f0;
+  color: #475569;
+}
+
+/* 추가 필터 */
+.additionalFilters {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+  flex-wrap: wrap;
+}
+
+.filterButton {
+  padding: 0.375rem 0.75rem;
+  background-color: transparent;
+  color: #9ca3af;
+  border: 1px solid #374151;
+  border-radius: 0.375rem;
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.filterButton.active {
+  background-color: #3b82f6;
+  color: white;
+  border-color: #3b82f6;
+}
+
+.filterButton:hover {
+  border-color: #6b7280;
+}
+
+.filterButton.active:hover {
+  background-color: #2563eb;
+}
+
+/* 랭킹 리스트 */
+.rankingList {
+  background-color: #ffffff;
+  border-radius: 1rem;
+  overflow: hidden;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.rankingHeader {
+  display: grid;
+  grid-template-columns: 80px 1fr 140px 140px 100px 120px;
+  gap: 1rem;
+  padding: 1rem 1.5rem;
+  background-color: #f9fafb;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #6b7280;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.rankingItem {
+  display: grid;
+  grid-template-columns: 80px 1fr 140px 140px 100px 120px;
+  gap: 1rem;
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid #e5e7eb;
+  transition: background-color 0.2s ease;
+  cursor: pointer;
+}
+
+.rankingItem:hover {
+  background-color: #f9fafb;
+}
+
+.rankingItem:last-child {
+  border-bottom: none;
+}
+
+.rankNumber {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #1f2937;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rankNumber.top3 {
+  background: linear-gradient(135deg, #fbbf24, #f59e0b);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.userInfo {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.userAvatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background-color: #3b82f6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: white;
+}
+
+.userDetails {
+  display: flex;
+  flex-direction: column;
+}
+
+.userName {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #1f2937;
+  margin-bottom: 0.125rem;
+}
+
+.userBranch {
+  font-size: 0.75rem;
+  color: #6b7280;
+}
+
+.metricValue {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #1f2937;
+
+}
+
+.metricValue.positive {
+  color: #ef4444;
+}
+
+.metricValue.negative {
+  color: #3b82f6;
+}
+
+/* 변동 컬럼 */
+.changeColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  align-items: center;
+  justify-content: center;
+}
+
+.rankChangeIndicator,
+.amountChangeIndicator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.changeText {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.375rem;
+  white-space: nowrap;
+}
+
+.changeText.positive {
+  color: #dc2626;
+  background-color: #fef2f2;
+}
+
+.changeText.negative {
+  color: #2563eb;
+  background-color: #eff6ff;
+}
+
+.noChange {
+  color: #9ca3af;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+/* 순위 변화 표시 */
+.rankChange {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+  margin-top: 0.25rem;
+}
+
+.rankChange.up {
+  color: #ef4444;
+}
+
+.rankChange.down {
+  color: #3b82f6;
+}
+
+.rankChange.same {
+  color: #9ca3af;
+}
+
+.rankChange.new {
+  color: #fbbf24;
+}
+
+/* 오른쪽 패널 - 지점순위 */
+.branchRanking {
+  margin-bottom: 2rem;
+}
+
+.branchRankingTitle {
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: #1f2937;
+  margin-bottom: 1rem;
+}
+
+.branchTabs {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.branchTab {
+  padding: 0.5rem 1rem;
+  background-color: #f3f4f6;
+  color: #6b7280;
+  border: none;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.branchTab.active {
+  background-color: #3b82f6;
+  color: white;
+}
+
+.branchTab:hover {
+  background-color: #e5e7eb;
+}
+
+.branchTab.active:hover {
+  background-color: #2563eb;
+}
+
+.branchList {
+  background-color: #ffffff;
+  border-radius: 0.75rem;
+  overflow: hidden;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.branchItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem;
+  border-bottom: 1px solid #e5e7eb;
+  transition: background-color 0.2s ease;
+}
+
+.branchItem:hover {
+  background-color: #f9fafb;
+}
+
+.branchItem:last-child {
+  border-bottom: none;
+}
+
+.branchInfo {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.branchRank {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #1f2937;
+  min-width: 24px;
+}
+
+.branchName {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.branchValue {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+/* 차트 영역 */
+.chartSection {
+  margin-bottom: 2rem;
+}
+
+.chartTitle {
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: #1f2937;
+  margin-bottom: 1rem;
+}
+
+.chartContainer {
+  background-color: #ffffff;
+  border-radius: 0.75rem;
+  padding: 1rem;
+  height: 200px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #6b7280;
+  border: 1px solid #e5e7eb;
+}
+
+/* 뉴스 섹션 */
+.newsSection {
+  margin-bottom: 2rem;
+}
+
+.newsTabs {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.newsTab {
+  padding: 0.5rem 1rem;
+  background-color: #f3f4f6;
+  color: #6b7280;
+  border: none;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.newsTab.active {
+  background-color: #3b82f6;
+  color: white;
+}
+
+.newsTab:hover {
+  background-color: #e5e7eb;
+}
+
+.newsTab.active:hover {
+  background-color: #2563eb;
+}
+
+.newsList {
+  background-color: #ffffff;
+  border-radius: 0.75rem;
+  overflow: hidden;
+  border: 1px solid #e5e7eb;
+}
+
+.newsItem {
+  padding: 1rem;
+  border-bottom: 1px solid #e5e7eb;
+  transition: background-color 0.2s ease;
+  cursor: pointer;
+}
+
+.newsItem:hover {
+  background-color: #f9fafb;
+}
+
+.newsItem:last-child {
+  border-bottom: none;
+}
+
+.newsTitle {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #1f2937;
+  margin-bottom: 0.5rem;
+  line-height: 1.4;
+}
+
+.newsMeta {
+  font-size: 0.75rem;
+  color: #6b7280;
+}
+
+/* 페이징 */
+.pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 2rem;
+}
+
+.paginationButton {
+  padding: 0.5rem 0.75rem;
+  background-color: #f3f4f6;
+  color: #6b7280;
+  border: none;
+  border-radius: 0.375rem;
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.paginationButton:hover {
+  background-color: #e5e7eb;
+  color: #374151;
+}
+
+.paginationButton.active {
+  background-color: #3b82f6;
+  color: white;
+}
+
+.paginationButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* 반응형 */
+@media (max-width: 1024px) {
+  .layout {
+    flex-direction: column;
+  }
+
+  .rightPanel {
+    width: 100%;
+    border-left: none;
+    border-top: 1px solid #e5e7eb;
+  }
+}
+
+@media (max-width: 768px) {
+  .mainContent {
+    padding: 1rem;
+  }
+
+  .rightPanel {
+    padding: 1rem;
+  }
+
+  .rankingHeader,
+  .rankingItem {
+    grid-template-columns: 60px 1fr 120px 120px 80px 100px;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+  }
+
+  .filterTabs,
+  .additionalFilters {
+    flex-wrap: wrap;
+  }
+
+  /* 토스 필터 반응형 */
+  .tossFilterSection {
+    padding: 1rem;
+  }
+
+  .filterOptions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1rem;
+  }
+
+  .dateFilter,
+  .locationFilter,
+  .searchFilter {
+    justify-content: space-between;
+  }
+
+  .tossSearchInput {
+    width: 100%;
+    min-width: 150px;
+  }
+
+  .tossSelect {
+    min-width: 100px;
+  }
+}
+
+@media (max-width: 480px) {
+  .filterTabs {
+    gap: 0.25rem;
+  }
+
+  .filterTab {
+    padding: 0.5rem 1rem;
+    font-size: 0.8rem;
+  }
+
+  .dateFilter,
+  .locationFilter {
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .tossSelect {
+    width: 100%;
+  }
+}

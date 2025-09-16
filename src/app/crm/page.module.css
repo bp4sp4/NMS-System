@@ -164,10 +164,12 @@
     gap: 0.25rem;
     font-size: 0.875rem;
     color: #6b7280;
+    margin-bottom: 1rem;
 }
 
 .quickStatLabel {
     font-weight: 500;
+
 }
 
 .quickStatValue {
@@ -183,7 +185,7 @@
 }
 
 .upsellingButton {
-    background-color: #10b981;
+    background-color: #3b82f6;
     color: white;
     padding: 0.75rem 1rem;
     border: none;
@@ -196,7 +198,7 @@
 }
 
 .upsellingButton:hover {
-    background-color: #059669;
+    background-color: #2563eb;
 }
 
 .upsellingDropdown {
@@ -226,7 +228,7 @@
 .upsellingOption {
     padding: 0.5rem 0.75rem;
     cursor: pointer;
-    transition: background-color 0.2s ease;
+    transition: all 0.2s ease;
     font-size: 0.875rem;
     color: #374151;
     background-color: #f9fafb;
@@ -272,7 +274,7 @@
 }
 
 .deleteButton {
-    background-color: #ef4444;
+    background-color: #3b82f6;
     color: white;
     padding: 0.75rem 1.5rem;
     border-radius: 0.75rem;
@@ -280,16 +282,16 @@
     font-weight: 600;
     font-size: 0.875rem;
     cursor: pointer;
-    transition: background-color 0.2s ease;
+    transition: all 0.2s ease;
     box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
 }
 
 .deleteButton:hover {
-    background-color: #dc2626;
+    background-color: #2563eb;
 }
 
 .kakaoSendButton {
-    background-color: #fbbf24;
+    background-color: #3b82f6;
     color: white;
     padding: 0.75rem 1.5rem;
     border-radius: 0.75rem;
@@ -297,12 +299,12 @@
     font-weight: 600;
     font-size: 0.875rem;
     cursor: pointer;
-    transition: background-color 0.2s ease;
+    transition: all 0.2s ease;
     box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
 }
 
 .kakaoSendButton:hover {
-    background-color: #f59e0b;
+    background-color: #2563eb;
 }
 
 .excelDownloadButton {
@@ -314,7 +316,7 @@
     font-weight: 600;
     font-size: 0.875rem;
     cursor: pointer;
-    transition: background-color 0.2s ease;
+    transition: all 0.2s ease;
     box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
 }
 
@@ -363,23 +365,17 @@
 }
 
 .tableBody tr {
-    transition: background-color 0.2s ease;
+    transition: all 0.2s ease;
 }
 
 /* 계약고객 행 스타일 - 파란색 배경 */
-.contractCustomerRow {
-    background-color: #eff6ff !important;
-    border-left: 4px solid #3b82f6;
-}
+
 
 .contractCustomerRow:hover {
     background-color: #dbeafe !important;
 }
 
-.contractCustomerRow td {
-    color: #1e40af;
-    font-weight: 500;
-}
+
 
 /* 가망고객 행 스타일 */
 .prospectiveCustomerRow {

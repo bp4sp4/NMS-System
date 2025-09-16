@@ -5,7 +5,11 @@ import { useAuth } from "@/components/AuthContext";
 import { useRouter, useSearchParams } from "next/navigation";
 import Header from "@/components/Navigation";
 import ApprovalFormRenderer from "@/components/ApprovalFormRenderer";
-import { getFormTemplate, createApprovalDocument } from "@/lib/approval";
+import {
+  getFormTemplate,
+  createApprovalDocument,
+  linkAttachmentsToDocument,
+} from "@/lib/approval";
 import type { FormTemplate } from "@/types/approval";
 import styles from "./page.module.css";
 
@@ -71,15 +75,24 @@ function CreateApprovalContent() {
           template_id: template.id,
           title,
           form_data: formData,
-          priority: "normal",
+          priority: formData.priority || "normal",
         },
         user.id,
         true // 결재요청이므로 바로 제출 상태로 생성
       );
 
-      if (result.success) {
-        // 성공 시 결재 문서 상세 페이지로 이동
-        router.push(`/approval/${result.data?.id}`);
+      if (result.success && result.data) {
+        // 첨부파일 ID가 있으면 문서와 연결
+        if (formData.attachmentIds && formData.attachmentIds.length > 0) {
+          await linkAttachmentsToDocument(
+            result.data.id,
+            formData.attachmentIds
+          );
+        }
+
+        alert("결재 문서가 성공적으로 제출되었습니다.");
+        // 성공 시 메인 화면으로 이동
+        router.push("/approval");
       } else {
         alert(result.error || "결재 문서 생성에 실패했습니다.");
       }
@@ -109,7 +122,7 @@ function CreateApprovalContent() {
           template_id: template.id,
           title,
           form_data: formData,
-          priority: "normal",
+          priority: formData.priority || "normal",
         },
         user.id
       );

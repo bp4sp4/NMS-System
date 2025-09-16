@@ -142,6 +142,13 @@
     font-weight: 500;
 }
 
+.priorityVery_urgent {
+    background: #fef2f2;
+    color: #dc2626;
+    border: 1px solid #dc2626;
+    font-weight: 600;
+}
+
 .priorityUrgent {
     background: #fef2f2;
     color: #dc2626;

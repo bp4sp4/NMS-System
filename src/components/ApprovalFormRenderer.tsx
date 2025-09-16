@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Calendar,
   Upload,
@@ -10,6 +10,7 @@ import {
   Send,
   Info,
   X,
+  Download,
 } from "lucide-react";
 import type {
   FormTemplate,
@@ -29,15 +30,37 @@ export default function ApprovalFormRenderer({
   loading = false,
   documentInfo,
 }: DynamicFormProps & {
-  documentInfo?: { applicant_name?: string; applicant_branch?: string };
+  documentInfo?: {
+    id?: string;
+    applicant_name?: string;
+    applicant_branch?: string;
+    approval_history?: Array<{
+      approver_type?: string;
+      status?: string;
+      approved_at?: string;
+      action?: string;
+      approver_name?: string;
+      created_at?: string;
+    }>;
+    attachments?: Array<{
+      id: string;
+      file_name: string;
+      file_path: string;
+      file_size: number;
+      mime_type: string;
+    }>;
+  };
 }) {
   const { user } = useAuth();
   const [formData, setFormData] = useState<Record<string, any>>(initialData);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [attachedFiles, setAttachedFiles] = useState<File[]>([]);
+  const [attachmentIds, setAttachmentIds] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isDragOver, setIsDragOver] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
 
-  // 휴가 기간 계산
+  // 휴가 기간 계산 - 시작일/종료일로 사용일수 자동 계산
   useEffect(() => {
     if (formData.startDate && formData.endDate) {
       const start = new Date(formData.startDate);
@@ -47,6 +70,31 @@ export default function ApprovalFormRenderer({
       setFormData((prev) => ({ ...prev, days: diffDays }));
     }
   }, [formData.startDate, formData.endDate]);
+
+  // 기존 첨부파일 로드
+  useEffect(() => {
+    if (documentInfo?.attachments && documentInfo.attachments.length > 0) {
+      const existingFiles = documentInfo.attachments.map((attachment: any) => {
+        // 가상의 File 객체 생성 (기존 첨부파일용)
+        const virtualFile = new File([], attachment.file_name, {
+          type: attachment.mime_type,
+        });
+
+        // 업로드된 정보 추가
+        (virtualFile as any).uploadedInfo = {
+          id: attachment.id,
+          originalName: attachment.file_name,
+          size: attachment.file_size,
+          path: attachment.file_path,
+          url: attachment.file_path, // Supabase Storage 경로
+        };
+
+        return virtualFile;
+      });
+
+      setAttachedFiles(existingFiles);
+    }
+  }, [documentInfo?.attachments]);
 
   const handleFieldChange = (fieldName: string, value: any) => {
     setFormData((prev) => ({ ...prev, [fieldName]: value }));
@@ -101,12 +149,28 @@ export default function ApprovalFormRenderer({
 
     setIsSubmitting(true);
     try {
+      // 첨부파일 정보를 formData에 포함
+      const formDataWithFiles = {
+        ...formData,
+        attachedFiles: attachedFiles.map((file) => ({
+          name: file.name,
+          size: file.size,
+          type: file.type,
+          lastModified: file.lastModified,
+          uploadedInfo: (file as any).uploadedInfo, // 업로드된 파일 정보 포함
+        })),
+        attachmentIds: attachmentIds, // 첨부파일 ID 배열 추가
+      };
+
+      console.log("제출할 데이터:", formDataWithFiles);
+      console.log("선택된 긴급도:", formData.priority);
+
       if (action === "submit") {
         // 결재요청 - 바로 결재 프로세스 시작
-        await onSubmit(formData);
+        await onSubmit(formDataWithFiles);
       } else if (action === "save" && onSave) {
         // 임시저장 - 나중에 수정 가능
-        await onSave(formData);
+        await onSave(formDataWithFiles);
       }
     } catch (error) {
       console.error("양식 처리 오류:", error);
@@ -116,13 +180,140 @@ export default function ApprovalFormRenderer({
     }
   };
 
-  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
     const files = Array.from(event.target.files || []);
-    setAttachedFiles((prev) => [...prev, ...files]);
+    await processFiles(files);
+
+    // 파일 입력 초기화
+    event.target.value = "";
   };
 
   const removeFile = (index: number) => {
     setAttachedFiles((prev) => prev.filter((_, i) => i !== index));
+    setAttachmentIds((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  // 파일 크기 포맷팅 함수
+  const formatFileSize = (bytes: number): string => {
+    if (bytes === 0) return "0 Bytes";
+    const k = 1024;
+    const sizes = ["Bytes", "KB", "MB", "GB"];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
+  };
+
+  // 드래그 앤 드롭 핸들러
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  const handleDragEnter = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragOver(true);
+  };
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragOver(false);
+  };
+
+  const handleDrop = async (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragOver(false);
+
+    if (isUploading) return; // 업로드 중일 때는 드롭 무시
+
+    const files = Array.from(e.dataTransfer.files);
+    await processFiles(files);
+  };
+
+  // 파일 처리 공통 함수
+  const processFiles = async (files: File[]) => {
+    setIsUploading(true);
+
+    try {
+      for (const file of files) {
+        // 파일 크기 제한 (10MB)
+        if (file.size > 10 * 1024 * 1024) {
+          alert(`${file.name}은(는) 10MB를 초과합니다.`);
+          continue;
+        }
+
+        // 파일 타입 제한 (이미지, 문서, PDF 등)
+        const allowedTypes = [
+          "image/jpeg",
+          "image/png",
+          "image/gif",
+          "application/pdf",
+          "application/msword",
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          "application/vnd.ms-excel",
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "text/plain",
+        ];
+
+        if (!allowedTypes.includes(file.type)) {
+          alert(`${file.name}은(는) 지원되지 않는 파일 형식입니다.`);
+          continue;
+        }
+
+        try {
+          console.log("파일 업로드 시작:", file.name);
+
+          // 파일 업로드
+          const formData = new FormData();
+          formData.append("file", file);
+          if (documentInfo?.id) {
+            formData.append("documentId", documentInfo.id);
+          }
+
+          const response = await fetch("/api/upload", {
+            method: "POST",
+            body: formData,
+          });
+
+          console.log("업로드 응답 받음:", response.status);
+
+          if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+          }
+
+          const result = await response.json();
+          console.log("업로드 결과:", result);
+
+          if (result.success) {
+            console.log("업로드 성공:", file.name);
+            // 업로드 성공 시 파일을 상태에 추가
+            setAttachedFiles((prev) => [
+              ...prev,
+              {
+                ...file,
+                uploadedInfo: result.data,
+              },
+            ]);
+
+            // 첨부파일 ID 저장
+            if (result.data.id) {
+              setAttachmentIds((prev) => [...prev, result.data.id]);
+            }
+          } else {
+            console.log("업로드 실패:", file.name, result.error);
+            alert(`${file.name} 업로드 실패: ${result.error}`);
+          }
+        } catch (error) {
+          console.error("파일 업로드 오류:", error);
+          alert(`${file.name} 업로드 중 오류가 발생했습니다.`);
+        }
+      }
+    } finally {
+      setIsUploading(false);
+    }
   };
 
   const renderField = (field: FormField) => {
@@ -211,26 +402,99 @@ export default function ApprovalFormRenderer({
     return `${date.toLocaleDateString("ko-KR")}(${days[date.getDay()]})`;
   };
 
-  // 동적 결재선 렌더링
+  // 동적 결재선 렌더링 (테이블 형식)
   const renderApprovalLine = () => {
     if (!template.approval_flow?.steps) return null;
 
     return (
-      <>
-        {/* 승인자들만 표시 */}
-        {template.approval_flow.steps.map((step, index) => {
-          const title = getApproverTitle(step.approverType);
-          const approverInfo = getApproverInfo(step.approverType);
+      <table className={styles.approvalTable}>
+        <thead>
+          <tr>
+            <th className={styles.approvalLabel}>결재선</th>
+            {template.approval_flow.steps.map((step, index) => {
+              const title = getApproverTitle(step.approverType);
+              return (
+                <th key={index} className={styles.approverHeader}>
+                  {title}
+                </th>
+              );
+            })}
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td className={styles.approvalLabel}></td>
+            {template.approval_flow.steps.map((step, index) => {
+              const approverInfo = getApproverInfo(step.approverType);
+              const title = getApproverTitle(step.approverType);
+              return (
+                <td key={index} className={styles.approverCell}>
+                  <div className={styles.approverName}>{approverInfo.name}</div>
+                  <div className={styles.approverTitle}>{title}</div>
+                  <div className={styles.approverDept}>{approverInfo.dept}</div>
+                </td>
+              );
+            })}
+          </tr>
+          <tr>
+            <td className={styles.approvalLabel}></td>
+            {template.approval_flow.steps.map((step, index) => {
+              // 승인 상태에 따라 날짜 표시
+              const approvalHistory = documentInfo?.approval_history || [];
+              console.log("승인 이력:", approvalHistory);
+              console.log("현재 단계:", step.approverType);
 
-          return (
-            <div key={index} className={styles.approverItem}>
-              <div className={styles.approverTitle}>{title}</div>
-              <div className={styles.approverName}>{approverInfo.name}</div>
-              <div className={styles.approverDept}>{approverInfo.dept}</div>
-            </div>
-          );
-        })}
-      </>
+              const approverHistory = approvalHistory.find((history) => {
+                if (
+                  history.action !== "approve" &&
+                  history.action !== "reject"
+                ) {
+                  return false;
+                }
+
+                // 승인자 이름으로 직접 매칭
+                if (
+                  step.approverType === "general_manager" &&
+                  history.approver_name === "유현모"
+                ) {
+                  return true;
+                }
+                if (
+                  step.approverType === "ceo" &&
+                  history.approver_name === "양병웅 대표이사"
+                ) {
+                  return true;
+                }
+
+                return false;
+              });
+
+              console.log("찾은 승인 이력:", approverHistory);
+
+              let approvalDate = "";
+              if (approverHistory?.created_at) {
+                const date = new Date(approverHistory.created_at);
+                approvalDate = `${date.getFullYear()}.${String(
+                  date.getMonth() + 1
+                ).padStart(2, "0")}.${String(date.getDate()).padStart(2, "0")}`;
+                console.log("승인 날짜:", approvalDate);
+              }
+
+              return (
+                <td
+                  key={index}
+                  className={styles.approverCell}
+                  style={{
+                    backgroundColor: approvalDate ? "#f0f9ff" : "#ffffff",
+                  }}
+                >
+                  {approvalDate}
+                </td>
+              );
+            })}
+          </tr>
+        </tbody>
+      </table>
     );
   };
 
@@ -292,86 +556,131 @@ export default function ApprovalFormRenderer({
             </div>
           </div>
 
+          {/* 긴급도 선택 */}
+          <div className={styles.prioritySection}>
+            <table className={styles.formTable}>
+              <tbody>
+                <tr className={styles.tableRow}>
+                  <td className={styles.tableLabel}>
+                    <span className={styles.required}>*</span>
+                    긴급도
+                  </td>
+                  <td className={styles.tableValue}>
+                    <select
+                      value={formData.priority || "normal"}
+                      onChange={(e) =>
+                        handleFieldChange("priority", e.target.value)
+                      }
+                      disabled={readonly}
+                      className={`${styles.input} ${styles.prioritySelect}`}
+                    >
+                      <option value="normal">보통</option>
+                      <option value="urgent">긴급</option>
+                      <option value="very_urgent">매우긴급</option>
+                    </select>
+                    {formData.priority === "very_urgent" && (
+                      <div className={styles.urgentWarning}>
+                        ⚠️ 매우긴급 문서는 결재자들에게 즉시 알림이 전송됩니다.
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
           {/* 양식 필드들 - 테이블 형태 */}
           <div className={styles.formFields}>
             <table className={styles.formTable}>
               <tbody>
                 {Array.isArray(template.fields) &&
-                  template.fields.map((field) => (
-                    <tr key={field.name} className={styles.tableRow}>
-                      <td className={styles.tableLabel}>
-                        {field.required && (
-                          <span className={styles.required}>*</span>
-                        )}
-                        {field.label}
-                      </td>
-                      <td className={styles.tableValue}>
-                        {renderField(field)}
-                        {errors[field.name] && (
-                          <div className={styles.errorMessage}>
-                            {errors[field.name]}
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
+                  template.fields.map((field, index) => (
+                    <React.Fragment key={field.name}>
+                      <tr className={styles.tableRow}>
+                        <td className={styles.tableLabel}>
+                          {field.required && (
+                            <span className={styles.required}>*</span>
+                          )}
+                          {field.label}
+                        </td>
+                        <td className={styles.tableValue}>
+                          {renderField(field)}
+                          {errors[field.name] && (
+                            <div className={styles.errorMessage}>
+                              {errors[field.name]}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
 
-                {/* 휴가 기간 특별 처리 */}
-                {template.name === "휴가신청서" && (
-                  <tr className={styles.tableRow}>
-                    <td className={styles.tableLabel}>
-                      <span className={styles.required}>*</span>
-                      휴가 기간
-                    </td>
-                    <td className={styles.tableValue}>
-                      <div className={styles.dateRangeInput}>
-                        <div className={styles.dateInput}>
-                          <input
-                            type="date"
-                            value={formData.startDate || ""}
-                            onChange={(e) =>
-                              handleFieldChange("startDate", e.target.value)
-                            }
-                            disabled={readonly}
-                            className={`${styles.input} ${
-                              errors.startDate ? styles.inputError : ""
-                            }`}
-                          />
-                          <Calendar size={16} className={styles.dateIcon} />
-                        </div>
-                        <span className={styles.dateSeparator}>~</span>
-                        <div className={styles.dateInput}>
-                          <input
-                            type="date"
-                            value={formData.endDate || ""}
-                            onChange={(e) =>
-                              handleFieldChange("endDate", e.target.value)
-                            }
-                            disabled={readonly}
-                            className={`${styles.input} ${
-                              errors.endDate ? styles.inputError : ""
-                            }`}
-                          />
-                          <Calendar size={16} className={styles.dateIcon} />
-                        </div>
-                        <div className={styles.daysInfo}>
-                          <span>사용일수:</span>
-                          <input
-                            type="number"
-                            value={formData.days || 0}
-                            onChange={(e) =>
-                              handleFieldChange("days", e.target.value)
-                            }
-                            disabled={readonly}
-                            className={styles.daysInput}
-                            min="1"
-                          />
-                          <span>일</span>
-                        </div>
-                      </div>
-                    </td>
-                  </tr>
-                )}
+                      {/* 휴가 기간 특별 처리 - 휴가 종류 다음에 표시 */}
+                      {template.name === "휴가신청서" &&
+                        field.name === "leaveType" && (
+                          <tr className={styles.tableRow}>
+                            <td className={styles.tableLabel}>
+                              <span className={styles.required}>*</span>
+                              휴가 기간
+                            </td>
+                            <td className={styles.tableValue}>
+                              <div className={styles.dateRangeInput}>
+                                <div className={styles.dateInput}>
+                                  <input
+                                    type="date"
+                                    value={formData.startDate || ""}
+                                    onChange={(e) =>
+                                      handleFieldChange(
+                                        "startDate",
+                                        e.target.value
+                                      )
+                                    }
+                                    disabled={readonly}
+                                    className={`${styles.input} ${
+                                      errors.startDate ? styles.inputError : ""
+                                    }`}
+                                  />
+                                  <Calendar
+                                    size={16}
+                                    className={styles.dateIcon}
+                                  />
+                                </div>
+                                <span className={styles.dateSeparator}>~</span>
+                                <div className={styles.dateInput}>
+                                  <input
+                                    type="date"
+                                    value={formData.endDate || ""}
+                                    onChange={(e) =>
+                                      handleFieldChange(
+                                        "endDate",
+                                        e.target.value
+                                      )
+                                    }
+                                    disabled={readonly}
+                                    className={`${styles.input} ${
+                                      errors.endDate ? styles.inputError : ""
+                                    }`}
+                                  />
+                                  <Calendar
+                                    size={16}
+                                    className={styles.dateIcon}
+                                  />
+                                </div>
+                                <span className={styles.daysLabel}>
+                                  사용일수:
+                                </span>
+                                <input
+                                  type="number"
+                                  value={formData.days || 0}
+                                  disabled={true}
+                                  className={styles.daysInput}
+                                  readOnly
+                                />
+                                <span className={styles.daysUnit}>일</span>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                    </React.Fragment>
+                  ))}
               </tbody>
             </table>
           </div>
@@ -389,51 +698,103 @@ export default function ApprovalFormRenderer({
               </div>
             )}
 
-          {/* 파일 첨부 영역 */}
-          <div className={styles.fileUploadSection}>
-            <div className={styles.fileUploadHeader}>
-              <label className={styles.fileUploadLabel}>
-                파일첨부
-                <Info size={14} className={styles.infoIcon} />
-              </label>
-            </div>
-            <div className={styles.fileUploadArea}>
-              <input
-                type="file"
-                multiple
-                onChange={handleFileUpload}
-                className={styles.fileInput}
-                disabled={readonly}
-              />
-              <div className={styles.fileUploadContent}>
-                <Upload size={24} className={styles.uploadIcon} />
-                <p>이 곳에 파일을 드래그 하세요. 또는 파일선택 (0MB)</p>
+          {/* 파일 첨부 영역 - 읽기 전용 모드에서는 숨김 */}
+          {!readonly && (
+            <div className={styles.fileUploadSection}>
+              <div className={styles.fileUploadHeader}>
+                <label className={styles.fileUploadLabel}>
+                  파일첨부
+                  <Info size={14} className={styles.infoIcon} />
+                </label>
+              </div>
+              <div
+                className={`${styles.fileUploadArea} ${
+                  isDragOver ? styles.dragOver : ""
+                } ${isUploading ? styles.uploading : ""}`}
+                onDragOver={handleDragOver}
+                onDragEnter={handleDragEnter}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+              >
+                <input
+                  type="file"
+                  multiple
+                  onChange={handleFileUpload}
+                  className={styles.fileInput}
+                  disabled={readonly || isUploading}
+                />
+                <div className={styles.fileUploadContent}>
+                  <Upload size={24} className={styles.uploadIcon} />
+                  <p>이 곳에 파일을 드래그 하세요. 또는 파일선택</p>
+                  <p className={styles.fileLimit}>최대 10MB까지 업로드 가능</p>
+                </div>
               </div>
             </div>
+          )}
 
-            {/* 첨부된 파일 목록 */}
-            {attachedFiles.length > 0 && (
-              <div className={styles.attachedFiles}>
-                {attachedFiles.map((file, index) => (
-                  <div key={index} className={styles.attachedFile}>
-                    <FileText size={16} />
-                    <span className={styles.fileName}>{file.name}</span>
-                    <span className={styles.fileSize}>
-                      ({(file.size / 1024 / 1024).toFixed(2)}MB)
-                    </span>
-                    {!readonly && (
-                      <button
-                        onClick={() => removeFile(index)}
-                        className={styles.removeFileButton}
-                      >
-                        <X size={14} />
-                      </button>
-                    )}
-                  </div>
-                ))}
+          {/* 첨부된 파일 목록 - 항상 표시 */}
+          {attachedFiles.length > 0 && (
+            <div className={styles.attachedFiles}>
+              <div className={styles.fileUploadHeader}>
+                <label className={styles.fileUploadLabel}>첨부파일</label>
               </div>
-            )}
-          </div>
+              {attachedFiles.map((file, index) => (
+                <div key={index} className={styles.attachedFile}>
+                  <div className={styles.fileIcon}>
+                    <FileText size={16} />
+                  </div>
+                  <div className={styles.fileInfo}>
+                    <span className={styles.fileName}>
+                      {(file as any).uploadedInfo?.originalName || file.name}
+                    </span>
+                    <span className={styles.fileSize}>
+                      (
+                      {formatFileSize(
+                        (file as any).uploadedInfo?.size || file.size
+                      )}
+                      )
+                    </span>
+                  </div>
+                  {(file as any).uploadedInfo ? (
+                    <div className={styles.fileActions}>
+                      <button
+                        onClick={() => {
+                          const uploadedInfo = (file as any).uploadedInfo;
+                          if (uploadedInfo?.path) {
+                            const downloadUrl = `/api/download?path=${encodeURIComponent(
+                              uploadedInfo.path
+                            )}&name=${encodeURIComponent(
+                              uploadedInfo.originalName
+                            )}`;
+                            window.open(downloadUrl, "_blank");
+                          }
+                        }}
+                        className={styles.downloadButton}
+                        title="다운로드"
+                      >
+                        <Download size={14} />
+                      </button>
+                      <span className={styles.uploadStatus}>
+                        ✅ 업로드 완료
+                      </span>
+                    </div>
+                  ) : (
+                    <span className={styles.uploadPending}>
+                      ⏳ 업로드 중...
+                    </span>
+                  )}
+                  {!readonly && (
+                    <button
+                      onClick={() => removeFile(index)}
+                      className={styles.removeFileButton}
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
 
           {/* 관련 문서 */}
           <div className={styles.relatedDocuments}>
@@ -472,23 +833,81 @@ export default function ApprovalFormRenderer({
               const title = getApproverTitle(step.approverType);
               const approverInfo = getApproverInfo(step.approverType);
 
+              // 승인 이력에서 해당 승인자의 상태 확인
+              const approvalHistory = documentInfo?.approval_history || [];
+              const approverHistory = approvalHistory.find((history) => {
+                if (
+                  history.action !== "approve" &&
+                  history.action !== "reject"
+                ) {
+                  return false;
+                }
+
+                // 승인자 이름으로 직접 매칭
+                if (
+                  step.approverType === "general_manager" &&
+                  history.approver_name === "유현모"
+                ) {
+                  return true;
+                }
+                if (
+                  step.approverType === "ceo" &&
+                  history.approver_name === "양병웅 대표이사"
+                ) {
+                  return true;
+                }
+
+                return false;
+              });
+
+              let statusText = "결재 대기";
+              let statusClass = "";
+              let approvalDate = "";
+
+              if (approverHistory?.created_at) {
+                const date = new Date(approverHistory.created_at);
+                approvalDate = `${date.getFullYear()}-${String(
+                  date.getMonth() + 1
+                ).padStart(2, "0")}-${String(date.getDate()).padStart(
+                  2,
+                  "0"
+                )}(${
+                  ["일", "월", "화", "수", "목", "금", "토"][date.getDay()]
+                }) ${String(date.getHours()).padStart(2, "0")}:${String(
+                  date.getMinutes()
+                ).padStart(2, "0")}`;
+
+                if (approverHistory.action === "approve") {
+                  statusText = "결재 승인";
+                  statusClass = styles.approved;
+                } else if (approverHistory.action === "reject") {
+                  statusText = "결재 반려";
+                  statusClass = styles.rejected;
+                }
+              } else if (index === 0) {
+                statusText = "결재 대기";
+              }
+
               return (
                 <div key={index}>
                   <div className={styles.approvalArrow}>↓</div>
-                  <div className={styles.approvalStep}>
+                  <div className={`${styles.approvalStep} ${statusClass}`}>
                     <div className={styles.approverAvatar}>
                       <User size={20} />
                     </div>
                     <div className={styles.approverDetails}>
                       <div className={styles.approverName}>
-                        {approverInfo.name} {title}
+                        {approverInfo.name}
                       </div>
                       <div className={styles.approverDept}>
                         {approverInfo.dept}
                       </div>
-                      <div className={styles.approvalStatus}>
-                        {index === 0 ? "결재 예정" : "결재 대기"}
-                      </div>
+                      <div className={styles.approvalStatus}>{statusText}</div>
+                      {approvalDate && (
+                        <div className={styles.approvalDate}>
+                          {approvalDate}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>

@@ -623,7 +623,7 @@ export default function HomePage() {
           </div>
 
           {/* 중앙 컬럼 - 전사게시판 */}
-          <div className="lg:col-span-2 space-y-6">
+          <div className="lg:col-span-3 space-y-6">
             {/* 전사게시판 */}
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100">
               <div className="p-6 border-b border-gray-100">
@@ -733,7 +733,7 @@ export default function HomePage() {
           </div>
 
           {/* 오른쪽 컬럼 - KPI 목표, 회의 알림 및 캘린더 */}
-          <div className="lg:col-span-2 space-y-6">
+          <div className="lg:col-span-1 space-y-6">
             {/* KPI 목표 */}
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100">
               <div className="p-6 border-b border-gray-100">

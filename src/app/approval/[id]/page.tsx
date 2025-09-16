@@ -45,12 +45,12 @@ function ApprovalDetailContent() {
         console.log("Document loaded:", result.data);
         console.log("Applicant name:", result.data.applicant_name);
         console.log("Applicant branch:", result.data.applicant_branch);
+        console.log("Approval history:", result.data.approval_history);
         setDocument(result.data);
 
-        // 승인 이력도 함께 로드
-        const historyResult = await getApprovalHistory(documentId);
-        if (historyResult.success && historyResult.data) {
-          setApprovalHistory(historyResult.data);
+        // 승인 이력은 이미 document에 포함되어 있음
+        if (result.data.approval_history) {
+          setApprovalHistory(result.data.approval_history);
         }
       } else {
         setError(result.error || "문서를 불러오는데 실패했습니다.");
@@ -79,7 +79,8 @@ function ApprovalDetailContent() {
 
       if (result.success) {
         alert(action === "approve" ? "승인되었습니다." : "반려되었습니다.");
-        loadDocument(); // 문서 상태 새로고침
+        // 문서 상태 업데이트 후 다시 로드
+        await loadDocument();
       } else {
         alert(result.error || "처리에 실패했습니다.");
       }
@@ -140,8 +141,35 @@ function ApprovalDetailContent() {
   const canApprove = () => {
     if (!user || !document) return false;
 
-    // 경영지원본부 실장만 승인 가능
-    const isApprover = user.branch === "경영지원본부" && user.name === "경영";
+    // 양병웅 대표이사는 무조건 승인 가능 (최우선 체크)
+    if (user.name === "양병웅 대표이사") {
+      console.log("양병웅 대표이사 승인 권한 확인:", {
+        user: user.name,
+        documentStatus: document.status,
+        applicantId: document.applicant_id,
+        currentApproverId: document.current_approver_id,
+        userId: user.id,
+        canApprove:
+          document.status === "submitted" || document.status === "pending",
+      });
+      return document.status === "submitted" || document.status === "pending";
+    }
+
+    // 유현모 실장은 무조건 승인 가능
+    if (user.name === "유현모") {
+      console.log("유현모 실장 승인 권한 확인:", {
+        user: user.name,
+        documentStatus: document.status,
+        canApprove:
+          document.status === "submitted" || document.status === "pending",
+      });
+      return document.status === "submitted" || document.status === "pending";
+    }
+
+    // 경영지원본부 실장 또는 대표이사만 승인 가능
+    const userLevel = user?.positions?.level ?? 0;
+    const isApprover =
+      (user.branch === "경영지원본부" && userLevel >= 8) || userLevel === 6;
 
     return (
       isApprover &&
@@ -244,10 +272,10 @@ function ApprovalDetailContent() {
                 ]
               }`}
             >
-              {document.priority === "urgent"
+              {document.priority === "very_urgent"
+                ? "매우긴급"
+                : document.priority === "urgent"
                 ? "긴급"
-                : document.priority === "high"
-                ? "높음"
                 : document.priority === "normal"
                 ? "보통"
                 : "낮음"}
@@ -285,6 +313,8 @@ function ApprovalDetailContent() {
                 documentInfo={{
                   applicant_name: document.applicant_name,
                   applicant_branch: document.applicant_branch,
+                  approval_history: approvalHistory,
+                  attachments: document.attachments || [],
                 }}
               />
             </>

@@ -5,6 +5,7 @@ import { useAuth } from "@/components/AuthContext";
 import { useRouter } from "next/navigation";
 import Header from "@/components/Navigation";
 import ApprovalFormSelectModal from "@/components/ApprovalFormSelectModal";
+import Pagination from "@/components/Pagination";
 import {
   Plus,
   FileText,
@@ -12,29 +13,16 @@ import {
   CheckCircle,
   XCircle,
   AlertCircle,
+  Send,
+  Inbox,
 } from "lucide-react";
 import {
   getApprovalDocuments,
   getPendingApprovalDocuments,
+  getApprovedDocuments,
 } from "@/lib/approval";
+import type { ApprovalDocument } from "@/types/approval";
 import styles from "./page.module.css";
-
-interface ApprovalDocument {
-  id: string;
-  title: string;
-  status:
-    | "draft"
-    | "submitted"
-    | "pending"
-    | "approved"
-    | "rejected"
-    | "cancelled";
-  priority: "low" | "normal" | "high" | "urgent";
-  applicant_name: string;
-  current_approver_name?: string;
-  created_at: string;
-  updated_at: string;
-}
 
 interface FormTemplate {
   id: string;
@@ -47,14 +35,24 @@ interface FormTemplate {
 }
 
 export default function ApprovalPage() {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, updateUser } = useAuth();
   const router = useRouter();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [documents, setDocuments] = useState<ApprovalDocument[]>([]);
   const [loading, setLoading] = useState(true);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [pageSize, setPageSize] = useState(10);
   const [activeTab, setActiveTab] = useState<
-    "my-documents" | "pending-approvals"
-  >("my-documents");
+    | "pending-approvals"
+    | "approved-documents"
+    | "my-documents"
+    | "draft-box"
+    | "approved-box"
+    | "reference-box"
+    | "sent-box"
+  >("pending-approvals");
   const [canApprove, setCanApprove] = useState(false);
 
   // 인증 상태 확인 및 리다이렉트
@@ -68,25 +66,145 @@ export default function ApprovalPage() {
   // 사용자 직급 확인 및 문서 목록 로드
   useEffect(() => {
     if (user) {
+      // positions 정보가 없으면 다시 로드
+      if (!user.positions) {
+        loadUserWithPositions();
+        return;
+      }
+
       checkApprovalPermission();
+
+      // 권한에 따른 초기 탭 설정
+      if (canViewPendingApprovals()) {
+        setActiveTab("pending-approvals");
+      } else {
+        setActiveTab("my-documents");
+      }
+
+      // 권한 체크 후 탭 조정 (초기 로드 시에만)
+      if (activeTab === "pending-approvals" && !canViewPendingApprovals()) {
+        setActiveTab("my-documents");
+        return;
+      }
+
       loadDocuments();
     }
-  }, [user, activeTab]);
+  }, [user]);
+
+  // 탭 변경 시 문서 로드
+  useEffect(() => {
+    if (user?.id) {
+      setCurrentPage(1); // 탭 변경 시 첫 페이지로 이동
+      loadDocuments();
+    }
+  }, [activeTab, user?.id]);
+
+  // 페이지 변경 시 문서 로드
+  useEffect(() => {
+    if (user?.id) {
+      loadDocuments();
+    }
+  }, [currentPage, pageSize, user?.id]);
+
+  // 페이지 변경 핸들러
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+  };
+
+  // 페이지 크기 변경 핸들러
+  const handlePageSizeChange = (newPageSize: number) => {
+    setPageSize(newPageSize);
+    setCurrentPage(1); // 페이지 크기 변경 시 첫 페이지로 이동
+  };
+
+  const loadUserWithPositions = async () => {
+    if (!user?.id) return;
+
+    try {
+      const { getUserProfile } = await import("@/lib/auth");
+      const userWithPositions = await getUserProfile(user.id);
+      if (userWithPositions) {
+        // AuthContext의 updateUser 함수를 사용하여 사용자 정보 업데이트
+        updateUser(userWithPositions);
+      }
+    } catch (error) {
+      console.error("사용자 정보 로드 실패:", error);
+    }
+  };
 
   const checkApprovalPermission = () => {
-    // 경영지원본부는 직급과 관계없이 결재 권한 있음
-    if (user?.branch === "경영지원본부") {
+    const userLevel = user?.positions?.level ?? 0;
+
+    // 양병웅 대표이사와 유현모 실장은 무조건 결재 권한 있음
+    if (user?.name === "양병웅 대표이사" || user?.name === "유현모") {
       setCanApprove(true);
       return;
     }
 
-    // 그 외는 이사(level 5) 이상만 결재 권한 있음
-    if (!user?.positions?.level) {
-      setCanApprove(false);
+    // 경영지원본부 실장(level 8+) 또는 대표이사(level 6)만 결재 권한 있음
+    if (
+      (user?.branch === "경영지원본부" && userLevel >= 8) ||
+      userLevel === 6
+    ) {
+      setCanApprove(true);
       return;
     }
 
-    setCanApprove(user.positions.level >= 5);
+    setCanApprove(false);
+  };
+
+  // 권한 체크 함수들
+  const canViewPendingApprovals = () => {
+    // 경영지원본부 실장 또는 대표이사만 결재 대기 문서 볼 수 있음
+    const userLevel = user?.positions?.level ?? 0;
+
+    // 양병웅 대표이사는 무조건 권한 있음 (최우선 체크)
+    if (user?.name === "양병웅 대표이사") {
+      console.log("양병웅 대표이사 결재 권한 확인:", {
+        user: user?.name,
+        branch: user?.branch,
+        level: userLevel,
+        positions: user?.positions,
+        email: user?.email,
+      });
+      return true;
+    }
+
+    // 유현모 실장은 무조건 권한 있음
+    if (user?.name === "유현모") {
+      console.log("유현모 실장 결재 권한 확인:", {
+        user: user?.name,
+        branch: user?.branch,
+        level: userLevel,
+        positions: user?.positions,
+      });
+      return true;
+    }
+
+    // positions 정보가 없으면 임시로 사용자 이름으로 체크
+    if (!user?.positions) {
+      console.log("positions 정보 없음, 사용자 이름으로 체크:", user?.name);
+      return user?.name === "유현모";
+    }
+
+    const canView =
+      (user?.branch === "경영지원본부" && userLevel >= 8) || userLevel === 6;
+
+    // 임시 디버깅
+    console.log("결재하기 권한 체크:", {
+      user: user?.name,
+      branch: user?.branch,
+      level: userLevel,
+      positions: user?.positions,
+      canView,
+    });
+
+    return canView;
+  };
+
+  const canViewReferenceDocuments = () => {
+    // 참조/열람 대기 문서는 결재 권한과 동일
+    return canViewPendingApprovals();
   };
 
   const loadDocuments = async () => {
@@ -102,15 +220,49 @@ export default function ApprovalPage() {
 
       if (activeTab === "my-documents") {
         // 내가 작성한 문서들 조회
-        result = await getApprovalDocuments(user.id);
+        result = await getApprovalDocuments(
+          user.id,
+          undefined,
+          currentPage,
+          pageSize
+        );
+      } else if (activeTab === "approved-documents") {
+        // 결재 완료된 문서들 조회
+        result = await getApprovedDocuments(user.id, currentPage, pageSize);
+      } else if (activeTab === "reference-box") {
+        // 참조/열람 대기 문서 조회 (현재는 결재 대기 문서와 동일)
+        result = await getPendingApprovalDocuments(
+          user.id,
+          currentPage,
+          pageSize
+        );
+      } else if (
+        activeTab === "draft-box" ||
+        activeTab === "approved-box" ||
+        activeTab === "sent-box"
+      ) {
+        // 기안 문서함, 결재 문서함, 발송 문서함 (현재는 빈 상태)
+        result = {
+          success: true,
+          data: { documents: [], totalCount: 0, totalPages: 0 },
+        };
       } else {
         // 내가 결재해야 할 문서들 조회
-        result = await getPendingApprovalDocuments(user.id);
+        result = await getPendingApprovalDocuments(
+          user.id,
+          currentPage,
+          pageSize
+        );
       }
 
       if (result.success && result.data) {
+        // 페이징 데이터 구조 처리
+        const documents = result.data.documents || [];
+        const totalCount = result.data.totalCount || 0;
+        const totalPages = result.data.totalPages || 0;
+
         // 데이터 변환
-        const transformedDocuments: ApprovalDocument[] = result.data.map(
+        const transformedDocuments: ApprovalDocument[] = documents.map(
           (doc: any) => ({
             id: doc.id,
             title: doc.title,
@@ -120,13 +272,18 @@ export default function ApprovalPage() {
             current_approver_name: doc.current_approver?.name || null,
             created_at: doc.created_at,
             updated_at: doc.updated_at,
+            attachments: doc.attachments || [],
           })
         );
 
         setDocuments(transformedDocuments);
+        setTotalCount(totalCount);
+        setTotalPages(totalPages);
       } else {
         console.error("문서 로드 실패:", result.error);
         setDocuments([]);
+        setTotalCount(0);
+        setTotalPages(0);
       }
     } catch (error) {
       console.error("문서 로드 오류:", error);
@@ -181,6 +338,8 @@ export default function ApprovalPage() {
 
   const getPriorityColor = (priority: string) => {
     switch (priority) {
+      case "very_urgent":
+        return styles.priorityVeryUrgent;
       case "urgent":
         return styles.priorityUrgent;
       case "high":
@@ -217,126 +376,282 @@ export default function ApprovalPage() {
     <div className={styles.container}>
       <Header />
 
-      <main className={styles.main}>
-        <div className={styles.header}>
-          <h1 className={styles.title}>전자결재</h1>
-          <p className={styles.subtitle}>
-            {user?.branch} - {user?.name}님의 결재 문서를 관리하세요
-          </p>
-        </div>
-
-        <div className={styles.tabs}>
-          <button
-            className={`${styles.tab} ${
-              activeTab === "my-documents" ? styles.activeTab : ""
-            }`}
-            onClick={() => setActiveTab("my-documents")}
-          >
-            내 문서
-          </button>
-          {canApprove && (
+      <div className={styles.layout}>
+        {/* 사이드메뉴 */}
+        <aside className={styles.sidebar}>
+          <div className={styles.sidebarHeader}>
             <button
-              className={`${styles.tab} ${
-                activeTab === "pending-approvals" ? styles.activeTab : ""
-              }`}
-              onClick={() => setActiveTab("pending-approvals")}
+              className={styles.newApprovalButton}
+              onClick={() => setIsModalOpen(true)}
             >
-              결재 대기
+              <Plus size={20} />새 결재 진행
             </button>
-          )}
-        </div>
+          </div>
 
-        <div className={styles.actions}>
-          <button
-            className={styles.createButton}
-            onClick={() => setIsModalOpen(true)}
-          >
-            <Plus size={20} />새 결재 작성
-          </button>
-        </div>
-
-        <div className={styles.content}>
-          {loading ? (
-            <div className={styles.loading}>문서를 불러오는 중...</div>
-          ) : documents.length === 0 ? (
-            <div className={styles.emptyState}>
-              <FileText size={48} className={styles.emptyIcon} />
-              <h3 className={styles.emptyTitle}>결재할 문서가 없습니다</h3>
-              <p className={styles.emptyDescription}>
-                아직 작성한 결재 문서가 없습니다.
-              </p>
-              <button
-                className={styles.createButton}
-                onClick={() => setIsModalOpen(true)}
-              >
-                <Plus size={20} />새 결재 작성
-              </button>
-            </div>
-          ) : (
-            <div className={styles.documentList}>
-              <div className={styles.tableHeader}>
-                <div className={styles.headerCell}>긴급</div>
-                <div className={styles.headerCell}>제목</div>
-                <div className={styles.headerCell}>상태</div>
-                <div className={styles.headerCell}>신청자</div>
-                <div className={styles.headerCell}>승인자</div>
-                <div className={styles.headerCell}>작성일</div>
-              </div>
-
-              {documents.map((document) => (
-                <div
-                  key={document.id}
-                  className={styles.documentRow}
-                  onClick={() => router.push(`/approval/${document.id}`)}
-                >
-                  <div className={styles.cell}>
-                    <span
-                      className={`${styles.priorityBadge} ${getPriorityColor(
-                        document.priority
-                      )}`}
+          <nav className={styles.sidebarNav}>
+            {/* 결재하기 섹션 - 경영지원본부 실장만 */}
+            {canViewPendingApprovals() && (
+              <div className={styles.navSection}>
+                <h3 className={styles.navSectionTitle}>결재하기</h3>
+                <ul className={styles.navList}>
+                  <li>
+                    <button
+                      className={`${styles.navItem} ${
+                        activeTab === "pending-approvals"
+                          ? styles.activeNavItem
+                          : ""
+                      }`}
+                      onClick={() => {
+                        if (canViewPendingApprovals()) {
+                          setActiveTab("pending-approvals");
+                        }
+                      }}
                     >
-                      {document.priority === "urgent"
-                        ? "긴급"
-                        : document.priority === "high"
-                        ? "높음"
-                        : document.priority === "normal"
-                        ? "보통"
-                        : "낮음"}
-                    </span>
-                  </div>
-                  <div className={styles.cell}>
-                    <div className={styles.documentTitle}>
-                      {getStatusIcon(document.status)}
-                      {document.title}
+                      <Clock size={16} />
+                      결재 대기 문서
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      className={`${styles.navItem} ${
+                        activeTab === "approved-documents"
+                          ? styles.activeNavItem
+                          : ""
+                      }`}
+                      onClick={() => {
+                        if (canViewPendingApprovals()) {
+                          setActiveTab("approved-documents");
+                        }
+                      }}
+                    >
+                      <CheckCircle size={16} />
+                      결재 완료 문서함
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      className={`${styles.navItem} ${
+                        activeTab === "reference-box"
+                          ? styles.activeNavItem
+                          : ""
+                      }`}
+                      onClick={() => {
+                        if (canViewReferenceDocuments()) {
+                          setActiveTab("reference-box");
+                        }
+                      }}
+                    >
+                      <Inbox size={16} />
+                      참조/열람 대기 문서
+                    </button>
+                  </li>
+                </ul>
+              </div>
+            )}
+
+            {/* 개인 문서함 섹션 */}
+            <div className={styles.navSection}>
+              <div className={styles.navSectionHeader}>
+                <h3 className={styles.navSectionTitle}>개인 문서함</h3>
+              </div>
+              <ul className={styles.navList}>
+                <li>
+                  <button
+                    className={`${styles.navItem} ${
+                      activeTab === "my-documents" ? styles.activeNavItem : ""
+                    }`}
+                    onClick={() => setActiveTab("my-documents")}
+                  >
+                    <FileText size={16} />내 문서
+                  </button>
+                </li>
+                <li>
+                  <button
+                    className={`${styles.navItem} ${
+                      activeTab === "draft-box" ? styles.activeNavItem : ""
+                    }`}
+                    onClick={() => setActiveTab("draft-box")}
+                  >
+                    <FileText size={16} />
+                    기안 문서함
+                  </button>
+                </li>
+                <li>
+                  <button
+                    className={`${styles.navItem} ${
+                      activeTab === "approved-box" ? styles.activeNavItem : ""
+                    }`}
+                    onClick={() => setActiveTab("approved-box")}
+                  >
+                    <CheckCircle size={16} />
+                    결재 문서함
+                  </button>
+                </li>
+                <li>
+                  <button
+                    className={`${styles.navItem} ${
+                      activeTab === "sent-box" ? styles.activeNavItem : ""
+                    }`}
+                    onClick={() => setActiveTab("sent-box")}
+                  >
+                    <Send size={16} />
+                    발송 문서함
+                  </button>
+                </li>
+              </ul>
+            </div>
+          </nav>
+        </aside>
+
+        {/* 메인 콘텐츠 */}
+        <main className={styles.main}>
+          <div className={styles.header}>
+            <h1 className={styles.title}>
+              {activeTab === "pending-approvals" && "결재 대기 문서"}
+              {activeTab === "approved-documents" && "결재 완료 문서함"}
+              {activeTab === "my-documents" && "내가 작성한 결재 문서"}
+              {activeTab === "draft-box" && "기안 문서함"}
+              {activeTab === "approved-box" && "결재 문서함"}
+              {activeTab === "reference-box" && "참조/열람 대기 문서"}
+              {activeTab === "sent-box" && "발송 문서함"}
+            </h1>
+            <p className={styles.subtitle}>
+              {user?.branch} - {user?.name}님의 결재 문서를 관리하세요
+            </p>
+          </div>
+
+          <div className={styles.content}>
+            {loading ? (
+              <div className={styles.loading}>문서를 불러오는 중...</div>
+            ) : documents.length === 0 ? (
+              <div className={styles.emptyState}>
+                <FileText size={48} className={styles.emptyIcon} />
+                <h3 className={styles.emptyTitle}>
+                  {activeTab === "my-documents" &&
+                    "작성한 결재 문서가 없습니다"}
+                  {activeTab === "pending-approvals" &&
+                    "결재할 문서가 없습니다"}
+                  {activeTab === "approved-documents" &&
+                    "결재 완료된 문서가 없습니다"}
+                  {activeTab === "draft-box" && "임시저장된 문서가 없습니다"}
+                  {activeTab === "approved-box" &&
+                    "결재 완료된 문서가 없습니다"}
+                  {activeTab === "reference-box" &&
+                    "참조/열람할 문서가 없습니다"}
+                  {activeTab === "sent-box" && "발송된 문서가 없습니다"}
+                </h3>
+                <p className={styles.emptyDescription}>
+                  {activeTab === "my-documents" &&
+                    "아직 작성한 결재 문서가 없습니다."}
+                  {activeTab === "pending-approvals" &&
+                    "결재 대기 중인 문서가 없습니다."}
+                  {activeTab === "approved-documents" &&
+                    "결재가 완료된 문서가 없습니다."}
+                  {activeTab === "draft-box" && "임시저장된 문서가 없습니다."}
+                  {activeTab === "approved-box" &&
+                    "결재가 완료된 문서가 없습니다."}
+                  {activeTab === "reference-box" &&
+                    "참조/열람이 필요한 문서가 없습니다."}
+                  {activeTab === "sent-box" && "발송된 문서가 없습니다."}
+                </p>
+              </div>
+            ) : (
+              <div className={styles.documentList}>
+                <div className={styles.tableHeader}>
+                  <div className={styles.headerCell}>긴급</div>
+                  <div className={styles.headerCell}>제목</div>
+                  <div className={styles.headerCell}>상태</div>
+                  <div className={styles.headerCell}>첨부</div>
+                  <div className={styles.headerCell}>신청자</div>
+                  <div className={styles.headerCell}>승인자</div>
+                  <div className={styles.headerCell}>작성일</div>
+                </div>
+
+                {documents.map((document) => (
+                  <div
+                    key={document.id}
+                    className={styles.documentRow}
+                    onClick={() => router.push(`/approval/${document.id}`)}
+                  >
+                    <div className={styles.cell}>
+                      <span
+                        className={`${styles.priorityBadge} ${getPriorityColor(
+                          document.priority
+                        )}`}
+                      >
+                        {document.priority === "very_urgent"
+                          ? "매우긴급"
+                          : document.priority === "urgent"
+                          ? "긴급"
+                          : document.priority === "normal"
+                          ? "보통"
+                          : "낮음"}
+                      </span>
+                    </div>
+                    <div className={styles.cell}>
+                      <div className={styles.documentTitle}>
+                        {getStatusIcon(document.status)}
+                        {document.title}
+                      </div>
+                    </div>
+                    <div className={styles.cell}>
+                      <span
+                        className={`${styles.statusBadge} ${
+                          styles[
+                            `status${
+                              document.status.charAt(0).toUpperCase() +
+                              document.status.slice(1)
+                            }`
+                          ]
+                        }`}
+                      >
+                        {getStatusText(document.status)}
+                      </span>
+                    </div>
+                    <div className={styles.cell}>
+                      {(() => {
+                        const attachments = (document as any).attachments || [];
+                        console.log(
+                          "문서 첨부파일:",
+                          document.title,
+                          attachments
+                        );
+                        return attachments && attachments.length > 0 ? (
+                          <span className={styles.attachmentBadge}>
+                            📎 {attachments.length}개
+                          </span>
+                        ) : (
+                          <span className={styles.noAttachment}>-</span>
+                        );
+                      })()}
+                    </div>
+                    <div className={styles.cell}>{document.applicant_name}</div>
+                    <div className={styles.cell}>
+                      {document.current_approver_name || "-"}
+                    </div>
+                    <div className={styles.cell}>
+                      {formatDate(document.created_at)}
                     </div>
                   </div>
-                  <div className={styles.cell}>
-                    <span
-                      className={`${styles.statusBadge} ${
-                        styles[
-                          `status${
-                            document.status.charAt(0).toUpperCase() +
-                            document.status.slice(1)
-                          }`
-                        ]
-                      }`}
-                    >
-                      {getStatusText(document.status)}
-                    </span>
-                  </div>
-                  <div className={styles.cell}>{document.applicant_name}</div>
-                  <div className={styles.cell}>
-                    {document.current_approver_name || "-"}
-                  </div>
-                  <div className={styles.cell}>
-                    {formatDate(document.created_at)}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </main>
+                ))}
+              </div>
+            )}
+
+            {/* 페이징 컴포넌트 */}
+            {documents.length > 0 && (
+              <Pagination
+                currentPage={currentPage}
+                totalPages={totalPages}
+                totalCount={totalCount}
+                pageSize={pageSize}
+                onPageChange={handlePageChange}
+                onPageSizeChange={handlePageSizeChange}
+                pageSizeOptions={[10, 20, 50, 100]}
+              />
+            )}
+          </div>
+        </main>
+      </div>
 
       <ApprovalFormSelectModal
         isOpen={isModalOpen}

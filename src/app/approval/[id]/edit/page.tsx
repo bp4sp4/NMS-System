@@ -96,7 +96,7 @@ function EditApprovalContent() {
 
       if (result.success) {
         alert("제출되었습니다.");
-        router.push(`/approval/${document.id}`);
+        router.push("/approval");
       } else {
         alert(result.error || "제출에 실패했습니다.");
       }

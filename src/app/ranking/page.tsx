@@ -74,13 +74,14 @@ export default function RankingPage() {
 
     setRankChanges(testChanges);
     setAnimatingItems(testAnimations);
-    setBackgroundPulse("up");
+    setBackgroundPulse("new"); // 신규 등록 효과 테스트
 
+    // 테스트 애니메이션은 5초 후 초기화
     setTimeout(() => {
       setRankChanges({});
       setAnimatingItems({});
       setBackgroundPulse(null);
-    }, 2000);
+    }, 5000);
   };
 
   const [individualFilters, setIndividualFilters] = useState<FilterState>({
@@ -115,6 +116,7 @@ export default function RankingPage() {
     const changes: { [key: string]: "up" | "down" | "same" | "new" } = {};
     const animations: { [key: string]: "up" | "down" | "new" | null } = {};
     let hasUpChange = false;
+    let hasDownChange = false;
     let hasNewEntry = false;
 
     console.log("순위 변동 감지 시작:", {
@@ -142,6 +144,7 @@ export default function RankingPage() {
       } else if (newItem.rank > oldItem.rank) {
         changes[newItem.manager] = "down";
         animations[newItem.manager] = "down";
+        hasDownChange = true;
         console.log(
           `${newItem.manager}: 순위 하락 (${oldItem.rank} → ${newItem.rank})`
         );
@@ -160,14 +163,26 @@ export default function RankingPage() {
       setBackgroundPulse("new");
     } else if (hasUpChange) {
       setBackgroundPulse("up");
+    } else if (hasDownChange) {
+      setBackgroundPulse("down");
     }
 
-    // 3초 후 애니메이션 상태 초기화
-    setTimeout(() => {
-      setRankChanges({});
-      setAnimatingItems({});
-      setBackgroundPulse(null);
-    }, 3000);
+    // 순위 변동이 있으면 30분 동안 유지
+    if (hasUpChange || hasDownChange || hasNewEntry) {
+      // 30분 후 초기화 (30 * 60 * 1000 = 1,800,000ms)
+      setTimeout(() => {
+        setRankChanges({});
+        setAnimatingItems({});
+        setBackgroundPulse(null);
+      }, 30 * 60 * 1000);
+    } else {
+      // 순위 변동이 없을 때만 3초 후 초기화
+      setTimeout(() => {
+        setRankChanges({});
+        setAnimatingItems({});
+        setBackgroundPulse(null);
+      }, 3000);
+    }
   };
 
   // 가격 변동 감지 함수
@@ -200,11 +215,20 @@ export default function RankingPage() {
       setBackgroundPulse("up");
     }
 
-    // 3초 후 애니메이션 상태 초기화
-    setTimeout(() => {
-      setPriceChanges({});
-      setBackgroundPulse(null);
-    }, 3000);
+    // 가격 변동이 있으면 30분 동안 유지
+    if (hasPriceChange) {
+      // 30분 후 초기화 (30 * 60 * 1000 = 1,800,000ms)
+      setTimeout(() => {
+        setPriceChanges({});
+        setBackgroundPulse(null);
+      }, 30 * 60 * 1000);
+    } else {
+      // 가격 변동이 없을 때만 3초 후 초기화
+      setTimeout(() => {
+        setPriceChanges({});
+        setBackgroundPulse(null);
+      }, 3000);
+    }
   };
 
   // CRM 데이터에서 순위 계산
@@ -344,6 +368,22 @@ export default function RankingPage() {
 
       // 순위 변동 감지
       if (previousData.length > 0) {
+        console.log(
+          "이전 데이터:",
+          previousData.map((item) => ({
+            manager: item.manager,
+            rank: item.rank,
+            amount: item.totalPaymentAmount,
+          }))
+        );
+        console.log(
+          "새 데이터:",
+          sortedIndividualData.map((item) => ({
+            manager: item.manager,
+            rank: item.rank,
+            amount: item.totalPaymentAmount,
+          }))
+        );
         detectRankChanges(sortedIndividualData);
         detectPriceChanges(sortedIndividualData);
       }
@@ -458,6 +498,8 @@ export default function RankingPage() {
     switch (backgroundPulse) {
       case "up":
         return "min-h-screen bg-gradient-to-br from-green-50 to-white transition-all duration-1000";
+      case "down":
+        return "min-h-screen bg-gradient-to-br from-red-50 to-white transition-all duration-1000";
       case "new":
         return "min-h-screen bg-gradient-to-br from-blue-50 to-white transition-all duration-1000";
       default:
@@ -477,10 +519,10 @@ export default function RankingPage() {
               <h1 className="text-2xl font-bold text-gray-900 mb-2">
                 순위
                 <span className="text-sm font-normal text-gray-500 ml-3">
-                  {new Date().toLocaleDateString("ko-KR", {
-                    year: "numeric",
-                    month: "2-digit",
-                    day: "2-digit",
+                  2025년 9월 16일{" "}
+                  {new Date().toLocaleTimeString("ko-KR", {
+                    hour: "2-digit",
+                    minute: "2-digit",
                   })}{" "}
                   기준
                 </span>
@@ -675,9 +717,9 @@ export default function RankingPage() {
                   if (priceChange && priceChange !== "same") {
                     switch (priceChange) {
                       case "up":
-                        return "💰";
+                        return "▲";
                       case "down":
-                        return "💸";
+                        return "▼";
                       default:
                         return "";
                     }
@@ -687,11 +729,11 @@ export default function RankingPage() {
                   if (rankChange) {
                     switch (rankChange) {
                       case "up":
-                        return "📈";
+                        return "▲";
                       case "down":
-                        return "📉";
+                        return "▼";
                       case "new":
-                        return "🆕";
+                        return "NEW";
                       default:
                         return "";
                     }
@@ -709,43 +751,51 @@ export default function RankingPage() {
                       <div className="flex items-center justify-center w-8 h-8 rounded-full text-sm font-semibold text-white">
                         {item.rank === 1 ? (
                           <div
-                            className={`w-8 h-8 bg-gradient-to-r from-yellow-400 to-yellow-500 rounded-full flex items-center justify-center transition-all duration-500 ease-in-out ${
+                            className={`w-8 h-8 bg-gradient-to-r from-yellow-500 to-yellow-600 rounded-lg flex items-center justify-center transition-all duration-500 ease-in-out ${
                               rankChange === "up" || priceChange === "up"
                                 ? "scale-105 shadow-lg"
                                 : ""
                             }`}
                           >
-                            🥇
+                            <span className="text-white font-bold text-sm">
+                              1
+                            </span>
                           </div>
                         ) : item.rank === 2 ? (
                           <div
-                            className={`w-8 h-8 bg-gradient-to-r from-gray-400 to-gray-500 rounded-full flex items-center justify-center transition-all duration-500 ease-in-out ${
+                            className={`w-8 h-8 bg-gradient-to-r from-gray-500 to-gray-600 rounded-lg flex items-center justify-center transition-all duration-500 ease-in-out ${
                               rankChange === "up" || priceChange === "up"
                                 ? "scale-105 shadow-lg"
                                 : ""
                             }`}
                           >
-                            🥈
+                            <span className="text-white font-bold text-sm">
+                              2
+                            </span>
                           </div>
                         ) : item.rank === 3 ? (
                           <div
-                            className={`w-8 h-8 bg-gradient-to-r from-orange-400 to-orange-500 rounded-full flex items-center justify-center transition-all duration-500 ease-in-out ${
+                            className={`w-8 h-8 bg-gradient-to-r from-orange-500 to-orange-600 rounded-lg flex items-center justify-center transition-all duration-500 ease-in-out ${
                               rankChange === "up" || priceChange === "up"
                                 ? "scale-105 shadow-lg"
                                 : ""
                             }`}
                           >
-                            🥉
+                            <span className="text-white font-bold text-sm">
+                              3
+                            </span>
                           </div>
                         ) : (
                           <div
-                            className={`w-8 h-8 bg-gradient-to-r from-blue-400 to-blue-500 rounded-full flex items-center justify-center transition-all duration-500 ease-in-out ${
+                            className={`w-8 h-8 bg-gradient-to-r from-slate-500 to-slate-600 rounded-lg flex items-center justify-center transition-all duration-500 ease-in-out ${
                               rankChange === "up" || priceChange === "up"
                                 ? "scale-105 shadow-lg"
                                 : ""
                             }`}
                           >
-                            {item.rank}
+                            <span className="text-white font-bold text-sm">
+                              {item.rank}
+                            </span>
                           </div>
                         )}
                       </div>
@@ -798,13 +848,15 @@ export default function RankingPage() {
                         >
                           {priceChange && priceChange !== "same"
                             ? priceChange === "up"
-                              ? "💰 증가"
-                              : "💸 감소"
+                              ? "▲ 증가"
+                              : "▼ 감소"
                             : rankChange === "up"
-                            ? "↗ 상승"
+                            ? "▲ 상승"
                             : rankChange === "down"
-                            ? "↘ 하락"
-                            : "🆕 신규"}
+                            ? "▼ 하락"
+                            : rankChange === "new"
+                            ? "NEW"
+                            : ""}
                         </div>
                       )}
                     </div>
@@ -901,20 +953,28 @@ export default function RankingPage() {
                   <div className="flex items-center space-x-4">
                     <div className="flex items-center justify-center w-8 h-8 rounded-full text-sm font-semibold text-white">
                       {item.rank === 1 ? (
-                        <div className="w-8 h-8 bg-gradient-to-r from-yellow-400 to-yellow-500 rounded-full flex items-center justify-center">
-                          🥇
+                        <div className="w-8 h-8 bg-gradient-to-r from-yellow-500 to-yellow-600 rounded-lg flex items-center justify-center">
+                          <span className="text-white font-bold text-sm">
+                            1
+                          </span>
                         </div>
                       ) : item.rank === 2 ? (
-                        <div className="w-8 h-8 bg-gradient-to-r from-gray-400 to-gray-500 rounded-full flex items-center justify-center">
-                          🥈
+                        <div className="w-8 h-8 bg-gradient-to-r from-gray-500 to-gray-600 rounded-lg flex items-center justify-center">
+                          <span className="text-white font-bold text-sm">
+                            2
+                          </span>
                         </div>
                       ) : item.rank === 3 ? (
-                        <div className="w-8 h-8 bg-gradient-to-r from-orange-400 to-orange-500 rounded-full flex items-center justify-center">
-                          🥉
+                        <div className="w-8 h-8 bg-gradient-to-r from-orange-500 to-orange-600 rounded-lg flex items-center justify-center">
+                          <span className="text-white font-bold text-sm">
+                            3
+                          </span>
                         </div>
                       ) : (
-                        <div className="w-8 h-8 bg-gradient-to-r from-blue-400 to-blue-500 rounded-full flex items-center justify-center">
-                          {item.rank}
+                        <div className="w-8 h-8 bg-gradient-to-r from-slate-500 to-slate-600 rounded-lg flex items-center justify-center">
+                          <span className="text-white font-bold text-sm">
+                            {item.rank}
+                          </span>
                         </div>
                       )}
                     </div>

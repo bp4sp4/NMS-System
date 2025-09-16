@@ -131,7 +131,7 @@ export async function getPendingContracts(
     }
 
     // 경영지원본부는 모든 계약서 승인 가능
-    // 그 외는 이사(level 5) 이상만 승인 가능
+    // 그 외는 대표이사(level 6)만 승인 가능
     const userBranch = userData.branch;
     if (userBranch !== "경영지원본부") {
       // 직급 확인
@@ -537,7 +537,6 @@ function getApproverInfo(approverType: string): {
     accounting_manager: { name: "경영실장", dept: "경영지원본부" },
     purchase_manager: { name: "경영실장", dept: "경영지원본부" },
     sales_manager: { name: "경영실장", dept: "경영지원본부" },
-    director: { name: "이사", dept: "경영지원본부" },
     ceo: { name: "대표이사", dept: "경영지원본부" },
   };
 

@@ -25,7 +25,6 @@ export interface ApprovalStep {
     | "accounting_manager"
     | "purchase_manager"
     | "sales_manager"
-    | "director"
     | "ceo";
   required: boolean;
   autoApproval?: boolean;
@@ -73,8 +72,16 @@ export interface ApprovalDocument {
     | "approved"
     | "rejected"
     | "cancelled";
-  priority: "low" | "normal" | "high" | "urgent";
-  attachments?: AttachmentInfo[];
+  priority: "low" | "normal" | "high" | "urgent" | "very_urgent";
+  attachments?: Array<{
+    id: string;
+    file_name: string;
+    file_path: string;
+    file_size: number;
+    mime_type: string;
+    uploaded_by: string | null;
+    created_at: string;
+  }>;
   approval_flow: ApprovalFlow;
   created_at: string;
   updated_at: string;
@@ -84,6 +91,17 @@ export interface ApprovalDocument {
   applicant_branch?: string;
   current_approver_name?: string;
   template?: FormTemplate;
+  approval_history?: Array<{
+    id: string;
+    document_id: string;
+    approver_id: string;
+    action: string;
+    comment?: string;
+    step_order: number;
+    created_at: string;
+    approver_name?: string;
+    approver_type?: string;
+  }>;
 }
 
 export interface AttachmentInfo {
@@ -132,7 +150,7 @@ export interface CreateDocumentRequest {
   template_id: string;
   title: string;
   form_data: Record<string, any>;
-  priority?: "low" | "normal" | "high" | "urgent";
+  priority?: "low" | "normal" | "high" | "urgent" | "very_urgent";
   attachments?: File[];
 }
 

@@ -1379,7 +1379,7 @@ export async function getMyCompletedDocuments(
       .order("created_at", { ascending: false });
 
     // 전체 개수 조회 (별도 쿼리)
-    let countQuery = supabase
+    const countQuery = supabase
       .from("approval_documents")
       .select("*", { count: "exact", head: true })
       .eq("applicant_id", userId)

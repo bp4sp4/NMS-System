@@ -2,9 +2,10 @@
 
 import { useAuth } from "@/components/AuthContext";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
 import Header from "@/components/Navigation";
+import { motion, AnimatePresence } from "framer-motion";
 import styles from "./page.module.css";
 
 interface RankingData {
@@ -60,6 +61,7 @@ export default function RankingPage() {
     [key: string]: "up" | "down" | "same";
   }>({});
   const [previousData, setPreviousData] = useState<RankingData[]>([]);
+  const previousDataRef = useRef<RankingData[]>([]);
   const [backgroundPulse, setBackgroundPulse] = useState<
     "up" | "down" | "new" | null
   >(null);
@@ -67,32 +69,15 @@ export default function RankingPage() {
     [key: string]: "up" | "down" | "new" | null;
   }>({});
   const [lastUpdateTime, setLastUpdateTime] = useState<Date>(() => new Date());
-
-  // 테스트용 순위 변동 함수
-  const testRankChange = () => {
-    console.log("테스트 순위 변동 시작");
-    const testChanges: { [key: string]: "up" | "down" | "same" | "new" } = {
-      강해린: "up",
-      윈터: "down",
-      테스트2: "new",
+  const [forceUpdate, setForceUpdate] = useState(0);
+  const animationTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const [serverAnimations, setServerAnimations] = useState<{
+    [key: string]: {
+      type: "rank_change" | "price_change";
+      direction: "up" | "down" | "new" | "same";
+      expiresAt: string;
     };
-    const testAnimations: { [key: string]: "up" | "down" | "new" | null } = {
-      강해린: "up",
-      윈터: "down",
-      테스트2: "new",
-    };
-
-    setRankChanges(testChanges);
-    setAnimatingItems(testAnimations);
-    setBackgroundPulse("new"); // 신규 등록 효과 테스트
-
-    // 테스트 애니메이션은 5초 후 초기화
-    setTimeout(() => {
-      setRankChanges({});
-      setAnimatingItems({});
-      setBackgroundPulse(null);
-    }, 5000);
-  };
+  }>({});
 
   const [individualFilters, setIndividualFilters] = useState<FilterState>({
     year: new Date().getFullYear().toString(),
@@ -121,6 +106,131 @@ export default function RankingPage() {
     }
   }, [user, isLoading, router]);
 
+  // 서버에 애니메이션 상태 저장
+  // 애니메이션 상태 초기화 함수
+  const clearAllAnimations = useCallback(() => {
+    setAnimatingItems({});
+    setRankChanges({});
+    setPriceChanges({});
+    setBackgroundPulse(null);
+  }, []);
+
+  const saveAnimationToServer = useCallback(
+    async (
+      managerName: string,
+      type: "rank_change" | "price_change",
+      direction: "up" | "down" | "new" | "same"
+    ) => {
+      try {
+        const expiresAt = new Date(Date.now() + 300000); // 5분 후
+
+        // 해당 담당자의 기존 애니메이션만 삭제
+        await supabase
+          .from("ranking_animations")
+          .delete()
+          .eq("manager_name", managerName);
+
+        // 새 애니메이션 저장
+        const { error } = await supabase.from("ranking_animations").insert({
+          manager_name: managerName,
+          animation_type: type,
+          change_direction: direction,
+          expires_at: expiresAt.toISOString(),
+        });
+
+        if (error) {
+          console.error("애니메이션 상태 저장 오류:", error);
+        } else {
+          // 저장 성공 시 즉시 클라이언트 상태 업데이트
+          console.log("애니메이션 저장 성공:", {
+            managerName,
+            type,
+            direction,
+          });
+
+          // 기존 상태를 유지하면서 새로운 상태 추가
+          setAnimatingItems((prev) => ({
+            ...prev,
+            [managerName]: direction as "up" | "down" | "new",
+          }));
+          setRankChanges((prev) => ({
+            ...prev,
+            [managerName]: direction as "up" | "down" | "new" | "same",
+          }));
+
+          // 가격 변동도 함께 설정 (순위 변동 시에도 거래대금 색상 표시)
+          if (type === "price_change" || type === "rank_change") {
+            setPriceChanges((prev) => ({
+              ...prev,
+              [managerName]: direction as "up" | "down" | "same",
+            }));
+            console.log("가격 변동 설정:", { managerName, direction, type });
+          }
+
+          // 배경 펄스 효과 설정
+          if (direction === "new") {
+            setBackgroundPulse("new");
+          } else if (direction === "up") {
+            setBackgroundPulse("up");
+          } else if (direction === "down") {
+            setBackgroundPulse("down");
+          }
+        }
+      } catch (error) {
+        console.error("애니메이션 상태 저장 중 오류:", error);
+      }
+    },
+    []
+  );
+
+  // 서버에서 애니메이션 상태 가져오기
+  const fetchServerAnimations = useCallback(async () => {
+    try {
+      // 만료된 애니메이션 먼저 삭제
+      await supabase
+        .from("ranking_animations")
+        .delete()
+        .lt("expires_at", new Date().toISOString());
+
+      // 유효한 애니메이션만 가져오기
+      const { data, error } = await supabase
+        .from("ranking_animations")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        console.error("서버 애니메이션 상태 가져오기 오류:", error);
+        return;
+      }
+
+      const animations: {
+        [key: string]: {
+          type: "rank_change" | "price_change";
+          direction: "up" | "down" | "new" | "same";
+          expiresAt: string;
+        };
+      } = {};
+
+      data?.forEach((item) => {
+        animations[item.manager_name] = {
+          type: item.animation_type,
+          direction: item.change_direction,
+          expiresAt: item.expires_at,
+        };
+      });
+
+      setServerAnimations(animations);
+    } catch (error) {
+      console.error("서버 애니메이션 상태 가져오기 중 오류:", error);
+    }
+  }, []);
+
+  // 애니메이션 타이머 관리 함수 (서버 기반으로 변경)
+  const resetAnimationTimer = useCallback(() => {
+    // 클라이언트 측 타이머는 제거하고 서버 애니메이션만 사용
+    // 서버에서 만료 시간을 관리하므로 클라이언트 타이머 불필요
+  }, []);
+
   // 순위 변동 감지 함수
   const detectRankChanges = (newData: RankingData[]) => {
     const changes: { [key: string]: "up" | "down" | "same" | "new" } = {};
@@ -129,13 +239,8 @@ export default function RankingPage() {
     let hasDownChange = false;
     let hasNewEntry = false;
 
-    console.log("순위 변동 감지 시작:", {
-      newData: newData.length,
-      previousData: previousData.length,
-    });
-
     newData.forEach((newItem) => {
-      const oldItem = previousData.find(
+      const oldItem = previousDataRef.current.find(
         (item) => item.manager === newItem.manager
       );
 
@@ -143,101 +248,90 @@ export default function RankingPage() {
         changes[newItem.manager] = "new";
         animations[newItem.manager] = "new";
         hasNewEntry = true;
-        console.log(`${newItem.manager}: 신규 등록`);
       } else if (newItem.rank < oldItem.rank) {
         changes[newItem.manager] = "up";
         animations[newItem.manager] = "up";
         hasUpChange = true;
-        console.log(
-          `${newItem.manager}: 순위 상승 (${oldItem.rank} → ${newItem.rank})`
-        );
       } else if (newItem.rank > oldItem.rank) {
         changes[newItem.manager] = "down";
         animations[newItem.manager] = "down";
         hasDownChange = true;
-        console.log(
-          `${newItem.manager}: 순위 하락 (${oldItem.rank} → ${newItem.rank})`
-        );
       } else {
         changes[newItem.manager] = "same";
         animations[newItem.manager] = null;
       }
     });
 
-    console.log("순위 변동 결과:", changes);
-    setRankChanges(changes);
-    setAnimatingItems(animations);
+    // 클라이언트 상태는 서버 저장 후 자동으로 업데이트됨
+    // setRankChanges(changes);
+    // setAnimatingItems(animations);
 
-    // 바탕화면 펄스 효과 설정
-    if (hasNewEntry) {
-      setBackgroundPulse("new");
-    } else if (hasUpChange) {
-      setBackgroundPulse("up");
-    } else if (hasDownChange) {
-      setBackgroundPulse("down");
-    }
-
-    // 순위 변동이 있으면 30분 동안 유지
+    // 순위 변동이 있으면 서버에 저장하고 5분 동안 유지
     if (hasUpChange || hasDownChange || hasNewEntry) {
-      // 30분 후 초기화 (30 * 60 * 1000 = 1,800,000ms)
-      setTimeout(() => {
-        setRankChanges({});
-        setAnimatingItems({});
-        setBackgroundPulse(null);
-      }, 30 * 60 * 1000);
-    } else {
-      // 순위 변동이 없을 때만 3초 후 초기화
-      setTimeout(() => {
-        setRankChanges({});
-        setAnimatingItems({});
-        setBackgroundPulse(null);
-      }, 3000);
+      // 실제로 순위가 변동된 담당자만 서버에 저장
+      const changedManagers = Object.entries(changes).filter(
+        ([_, change]) => change !== "same"
+      );
+
+      // 가장 큰 순위 변동이 있는 담당자만 애니메이션 적용
+      if (changedManagers.length > 0) {
+        // 모든 순위 변동된 담당자에게 애니메이션 적용
+        changedManagers.forEach(([managerName, direction]) => {
+          saveAnimationToServer(managerName, "rank_change", direction);
+        });
+      }
+
+      resetAnimationTimer();
     }
   };
 
   // 가격 변동 감지 함수
   const detectPriceChanges = (newData: RankingData[]) => {
     const changes: { [key: string]: "up" | "down" | "same" } = {};
+    const animations: { [key: string]: "up" | "down" | "new" | null } = {};
     let hasPriceChange = false;
 
     newData.forEach((newItem) => {
-      const oldItem = previousData.find(
+      const oldItem = previousDataRef.current.find(
         (item) => item.manager === newItem.manager
       );
 
       if (oldItem) {
         if (newItem.totalPaymentAmount > oldItem.totalPaymentAmount) {
           changes[newItem.manager] = "up";
+          animations[newItem.manager] = "up";
           hasPriceChange = true;
         } else if (newItem.totalPaymentAmount < oldItem.totalPaymentAmount) {
           changes[newItem.manager] = "down";
+          animations[newItem.manager] = "down";
           hasPriceChange = true;
         } else {
           changes[newItem.manager] = "same";
+          animations[newItem.manager] = null;
         }
       }
     });
 
-    setPriceChanges(changes);
+    // 클라이언트 상태는 서버 저장 후 자동으로 업데이트됨
+    // setPriceChanges(changes);
+    // setAnimatingItems(animations);
 
-    // 가격 변동이 있을 때 배경 펄스 효과
+    // 가격 변동이 있으면 서버에 저장하고 5분 동안 유지
     if (hasPriceChange) {
-      setBackgroundPulse("up");
-    }
+      // 실제로 가격이 변동된 담당자만 서버에 저장
+      const changedManagers = Object.entries(changes).filter(
+        ([_, change]) => change !== "same"
+      );
 
-    // 가격 변동이 있으면 30분 동안 유지
-    if (hasPriceChange) {
-      // 30분 후 초기화 (30 * 60 * 1000 = 1,800,000ms)
-      setTimeout(() => {
-        setPriceChanges({});
-        setBackgroundPulse(null);
-      }, 30 * 60 * 1000);
-    } else {
-      // 가격 변동이 없을 때만 3초 후 초기화
-      setTimeout(() => {
-        setPriceChanges({});
-        setBackgroundPulse(null);
-      }, 3000);
+      // 가장 큰 가격 변동이 있는 담당자만 애니메이션 적용
+      if (changedManagers.length > 0) {
+        // 모든 가격 변동된 담당자에게 애니메이션 적용
+        changedManagers.forEach(([managerName, direction]) => {
+          saveAnimationToServer(managerName, "price_change", direction);
+        });
+      }
+
+      resetAnimationTimer();
     }
   };
 
@@ -245,15 +339,34 @@ export default function RankingPage() {
   const fetchRankingData = async () => {
     setIsUpdating(true);
     try {
+      // 년도와 월 필터 적용
+      const year = parseInt(individualFilters.year);
+      const month = parseInt(individualFilters.month);
+
+      // 해당 년월의 시작일과 종료일 계산
+      const startDate = new Date(year, month - 1, 1);
+      const endDate = new Date(year, month, 0, 23, 59, 59);
+
+      console.log("필터링 조건:", {
+        year,
+        month,
+        startDate: startDate.toISOString(),
+        endDate: endDate.toISOString(),
+      });
+
       const { data, error } = await supabase
         .from("customers")
         .select("*")
+        .gte("created_at", startDate.toISOString())
+        .lte("created_at", endDate.toISOString())
         .order("created_at", { ascending: false });
 
       if (error) {
         console.error("순위 데이터 가져오기 오류:", error);
         return;
       }
+
+      console.log("필터링된 데이터 개수:", data?.length || 0);
 
       // 담당자별로 데이터 그룹화
       const managerStats = new Map<
@@ -349,7 +462,7 @@ export default function RankingPage() {
         .sort((a, b) => b.totalPaymentAmount - a.totalPaymentAmount)
         .map((item, index) => {
           const newRank = index + 1;
-          const oldItem = previousData.find(
+          const oldItem = previousDataRef.current.find(
             (prev) => prev.manager === item.manager
           );
 
@@ -365,16 +478,6 @@ export default function RankingPage() {
           };
         });
 
-      // 순위 계산 결과 로그
-      console.log(
-        "순위 계산 결과:",
-        sortedIndividualData.map((item) => ({
-          manager: item.manager,
-          rank: item.rank,
-          totalPaymentAmount: item.totalPaymentAmount,
-        }))
-      );
-
       // 지점별 순위 (총 결제금액 기준)
       const sortedBranchData = Array.from(branchStats.entries())
         .map(([branch, stats]) => ({
@@ -389,26 +492,14 @@ export default function RankingPage() {
         }));
 
       // 순위 변동 감지
-      if (previousData.length > 0) {
-        console.log(
-          "이전 데이터:",
-          previousData.map((item) => ({
-            manager: item.manager,
-            rank: item.rank,
-            amount: item.totalPaymentAmount,
-          }))
-        );
-        console.log(
-          "새 데이터:",
-          sortedIndividualData.map((item) => ({
-            manager: item.manager,
-            rank: item.rank,
-            amount: item.totalPaymentAmount,
-          }))
-        );
+      if (previousDataRef.current.length > 0) {
         detectRankChanges(sortedIndividualData);
         detectPriceChanges(sortedIndividualData);
       }
+
+      // 이전 데이터를 현재 데이터로 업데이트 (다음 비교를 위해)
+      previousDataRef.current = [...sortedIndividualData];
+      setPreviousData(sortedIndividualData);
 
       // 데이터가 실제로 변경되었는지 확인 (순위나 금액 변화)
       const hasDataChanged =
@@ -423,7 +514,6 @@ export default function RankingPage() {
             );
           }));
 
-      setPreviousData(sortedIndividualData);
       setIndividualRankingData(sortedIndividualData);
       setBranchRankingData(sortedBranchData);
 
@@ -440,29 +530,191 @@ export default function RankingPage() {
 
   useEffect(() => {
     if (user) {
+      // 서버 애니메이션 상태를 먼저 로드하고 즉시 적용
+      fetchServerAnimations().then(() => {
+        // 서버 애니메이션 로드 후 약간의 지연을 두고 다시 한 번 로드
+        setTimeout(() => {
+          fetchServerAnimations();
+        }, 500);
+      });
       fetchRankingData();
 
-      // 실시간 연결 비활성화 - 폴링 모드만 사용
-      console.log("폴링 모드로 설정됨");
-      setRealtimeConnected(false);
-      setConnectionStable(false);
-
-      // 폴링 방식 (30분마다 체크)
-      const pollingInterval = setInterval(() => {
-        console.log("폴링으로 데이터 업데이트");
-        fetchRankingData();
-      }, 30 * 60 * 1000); // 30분 = 30 * 60 * 1000ms
+      // Supabase Realtime 연결 설정
+      const channel = supabase
+        .channel("ranking-updates")
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "customers",
+          },
+          (payload) => {
+            // 데이터 변경 시 랭킹 데이터 다시 가져오기
+            fetchRankingData();
+          }
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "ranking_animations",
+          },
+          (payload) => {
+            // 서버 애니메이션 상태 다시 로드
+            fetchServerAnimations();
+          }
+        )
+        .subscribe((status) => {
+          if (status === "SUBSCRIBED") {
+            setRealtimeConnected(true);
+            setConnectionStable(true);
+          } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+            setRealtimeConnected(false);
+            setConnectionStable(false);
+          }
+        });
 
       // 컴포넌트 언마운트 시 정리
       return () => {
-        console.log("폴링 정리");
-        clearInterval(pollingInterval);
+        supabase.removeChannel(channel);
         if (connectionDebounceTimer) {
           clearTimeout(connectionDebounceTimer);
         }
+        if (animationTimerRef.current) {
+          clearTimeout(animationTimerRef.current);
+        }
       };
     }
-  }, [user]);
+  }, [user, fetchServerAnimations, saveAnimationToServer, resetAnimationTimer]);
+
+  // 필터 변경 시 데이터 다시 가져오기
+  useEffect(() => {
+    if (user) {
+      fetchRankingData();
+    }
+  }, [individualFilters.year, individualFilters.month, user]);
+
+  // 서버 애니메이션 상태를 클라이언트 상태와 동기화
+  useEffect(() => {
+    const currentTime = new Date();
+    const validAnimations: { [key: string]: "up" | "down" | "new" | null } = {};
+    const validChanges: { [key: string]: "up" | "down" | "new" | "same" } = {};
+    const validPriceChanges: { [key: string]: "up" | "down" | "same" } = {};
+    let hasValidAnimations = false;
+
+    Object.entries(serverAnimations).forEach(([manager, animation]) => {
+      const expiresAt = new Date(animation.expiresAt);
+
+      if (expiresAt > currentTime) {
+        // 아직 유효한 애니메이션
+        validAnimations[manager] = animation.direction as "up" | "down" | "new";
+        validChanges[manager] = animation.direction as
+          | "up"
+          | "down"
+          | "new"
+          | "same";
+
+        // 가격 변동도 함께 설정 (순위 변동 시에도 거래대금 색상 표시)
+        if (
+          animation.type === "price_change" ||
+          animation.type === "rank_change"
+        ) {
+          validPriceChanges[manager] = animation.direction as
+            | "up"
+            | "down"
+            | "same";
+        }
+
+        hasValidAnimations = true;
+      }
+      // 만료된 애니메이션은 자동으로 제외됨
+    });
+
+    setAnimatingItems(validAnimations);
+    setRankChanges(validChanges);
+    setPriceChanges(validPriceChanges);
+
+    // 유효한 애니메이션이 있으면 배경 펄스 효과
+    if (hasValidAnimations) {
+      const hasNew = Object.values(validAnimations).some(
+        (dir) => dir === "new"
+      );
+      const hasUp = Object.values(validAnimations).some((dir) => dir === "up");
+      const hasDown = Object.values(validAnimations).some(
+        (dir) => dir === "down"
+      );
+
+      if (hasNew) {
+        setBackgroundPulse("new");
+      } else if (hasUp) {
+        setBackgroundPulse("up");
+      } else if (hasDown) {
+        setBackgroundPulse("down");
+      }
+    } else {
+      setBackgroundPulse(null);
+    }
+  }, [serverAnimations]);
+
+  // 페이지 포커스 시 애니메이션 상태 새로고침 (사용자 로그인 시에만)
+  useEffect(() => {
+    if (!user) return;
+
+    const handleFocus = () => {
+      // 페이지 포커스 시 서버 애니메이션 상태 복원
+      setTimeout(() => {
+        fetchServerAnimations();
+      }, 100);
+      setTimeout(() => {
+        fetchServerAnimations();
+      }, 500);
+    };
+
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        // 페이지 가시성 변경 시 서버 애니메이션 상태 복원
+        setTimeout(() => {
+          fetchServerAnimations();
+        }, 100);
+        setTimeout(() => {
+          fetchServerAnimations();
+        }, 500);
+      }
+    };
+
+    // 페이지 로드 완료 후에도 한 번 더 체크
+    const handleLoad = () => {
+      setTimeout(() => {
+        fetchServerAnimations();
+      }, 300);
+      setTimeout(() => {
+        fetchServerAnimations();
+      }, 800);
+    };
+
+    window.addEventListener("focus", handleFocus);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("load", handleLoad);
+
+    return () => {
+      window.removeEventListener("focus", handleFocus);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("load", handleLoad);
+    };
+  }, [user, fetchServerAnimations, clearAllAnimations]);
+
+  // 주기적으로 서버 애니메이션 상태 체크 (60초마다, 사용자 로그인 시에만)
+  useEffect(() => {
+    if (!user) return;
+
+    const interval = setInterval(() => {
+      fetchServerAnimations();
+    }, 60000); // 60초마다
+
+    return () => clearInterval(interval);
+  }, [user, fetchServerAnimations]);
 
   // 필터링된 데이터 계산
   const filteredIndividualData = individualRankingData.filter((item) => {
@@ -547,10 +799,12 @@ export default function RankingPage() {
                   minute: "2-digit",
                 })}
                 <span
-                  className={`${styles.connectionStatus} ${styles.offline}`}
+                  className={`${styles.connectionStatus} ${
+                    realtimeConnected ? styles.online : styles.offline
+                  }`}
                 >
                   {" "}
-                  • 폴링 모드 (30분)
+                  • {realtimeConnected ? "실시간 연결됨" : "연결 중..."}
                 </span>
               </span>
             </p>
@@ -586,9 +840,14 @@ export default function RankingPage() {
                     })
                   }
                 >
-                  <option value="2025년">2025년</option>
-                  <option value="2026년">2026년</option>
-                  <option value="2027년">2027년</option>
+                  {Array.from({ length: 5 }, (_, i) => {
+                    const year = new Date().getFullYear() - i;
+                    return (
+                      <option key={year} value={year.toString()}>
+                        {year}년
+                      </option>
+                    );
+                  })}
                 </select>
                 <select
                   className={styles.tossSelect}
@@ -690,56 +949,157 @@ export default function RankingPage() {
             <div className={styles.rankingHeader}>
               <div>순위</div>
               <div>담당자</div>
-              <div className={styles.metricValue}>거래대금</div>
+              <div className={styles.metricValue}>매출</div>
               <div className={styles.metricValue}>수수료</div>
               <div className={styles.metricValue}>고객수</div>
             </div>
 
-            {filteredIndividualData.map((item, index) => {
-              const rankChange = rankChanges[item.manager];
-              const priceChange = priceChanges[item.manager];
+            <AnimatePresence mode="popLayout">
+              {filteredIndividualData.map((item, index) => {
+                const rankChange = rankChanges[item.manager];
+                const priceChange = priceChanges[item.manager];
+                const animatingItem = animatingItems[item.manager];
 
-              return (
-                <div key={item.manager} className={styles.rankingItem}>
-                  <div
-                    className={`${styles.rankNumber} ${
-                      item.rank <= 3 ? styles.top3 : ""
-                    }`}
+                // 디버깅 로그
+                if (rankChange || priceChange || animatingItem) {
+                  console.log("렌더링 애니메이션 상태:", {
+                    manager: item.manager,
+                    rankChange,
+                    priceChange,
+                    animatingItem,
+                  });
+                }
+
+                return (
+                  <motion.div
+                    key={item.manager}
+                    className={styles.rankingItem}
+                    layout
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{
+                      opacity: 1,
+                      y: 0,
+                      backgroundColor: index % 2 === 0 ? "#f8f8f8" : "#ffffff",
+                      color: "#1f2937",
+                    }}
+                    exit={{ opacity: 0, y: -20 }}
+                    transition={{
+                      layout: { duration: 0.5, ease: "easeInOut" },
+                      opacity: { duration: 0.3 },
+                      y: { duration: 0.3 },
+                      backgroundColor: { duration: 0.5 },
+                    }}
+                    whileHover={{
+                      backgroundColor: "#eeeeee",
+                      scale: 1.01,
+                      transition: { duration: 0.2 },
+                    }}
                   >
-                    {item.rank}
-                  </div>
+                    <motion.div
+                      className={`${styles.rankNumber} ${
+                        item.rank <= 3 ? styles.top3 : ""
+                      }`}
+                      animate={{
+                        scale: animatingItem ? 1.2 : 1,
+                        color:
+                          animatingItem === "up"
+                            ? "#22c55e"
+                            : animatingItem === "down"
+                            ? "#ef4444"
+                            : animatingItem === "new"
+                            ? "#3b82f6"
+                            : "#1f2937",
+                      }}
+                      transition={{ duration: 0.3 }}
+                    >
+                      {item.rank}
+                    </motion.div>
 
-                  <div className={styles.userInfo}>
-                    <div className={styles.userDetails}>
-                      <div className={styles.userName}>{item.manager}</div>
-                      <div className={styles.userBranch}>
-                        {item.branch} • {item.team}
+                    <div className={styles.userInfo}>
+                      <div className={styles.userDetails}>
+                        <div className={styles.userNameContainer}>
+                          <motion.div
+                            className={styles.userName}
+                            animate={{
+                              color:
+                                animatingItem === "up"
+                                  ? "#22c55e"
+                                  : animatingItem === "down"
+                                  ? "#ef4444"
+                                  : animatingItem === "new"
+                                  ? "#3b82f6"
+                                  : "#1f2937",
+                            }}
+                            transition={{ duration: 0.3 }}
+                          >
+                            {item.manager}
+                          </motion.div>
+
+                          {/* 순위 변동 표시 - 이름 옆에 */}
+                          {rankChange && (
+                            <motion.div
+                              className={`${styles.rankChangeIndicator} ${
+                                styles.nameIndicator
+                              } ${
+                                rankChange === "up"
+                                  ? styles.rankUp
+                                  : rankChange === "down"
+                                  ? styles.rankDown
+                                  : rankChange === "new"
+                                  ? styles.rankNew
+                                  : ""
+                              }`}
+                              animate={{
+                                opacity: 1,
+                                scale: 1,
+                              }}
+                              transition={{ duration: 0.3 }}
+                            >
+                              {rankChange === "up" && "▲"}
+                              {rankChange === "down" && "▼"}
+                              {rankChange === "new" && "NEW"}
+                            </motion.div>
+                          )}
+                        </div>
+                        <div className={styles.userBranch}>
+                          {item.branch} • {item.team}
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  <div
-                    className={`${styles.metricValue} ${
-                      priceChange === "up"
-                        ? styles.positive
-                        : priceChange === "down"
-                        ? styles.negative
-                        : ""
-                    }`}
-                  >
-                    {item.totalPaymentAmount.toLocaleString()}원
-                  </div>
+                    <motion.div
+                      className={`${styles.metricValue} ${
+                        priceChange === "up"
+                          ? styles.positive
+                          : priceChange === "down"
+                          ? styles.negative
+                          : ""
+                      }`}
+                      animate={{
+                        color:
+                          priceChange === "up"
+                            ? "#22c55e" // 가격 상승: 초록색 (순위 상승과 동일)
+                            : priceChange === "down"
+                            ? "#ef4444" // 가격 하락: 빨간색 (순위 하락과 동일)
+                            : "#1f2937",
+                        fontWeight: priceChange ? 700 : 400,
+                      }}
+                      transition={{ duration: 0.3 }}
+                    >
+                      {item.totalPaymentAmount.toLocaleString()}원
+                    </motion.div>
 
-                  <div className={styles.metricValue}>
-                    {item.totalCommission.toLocaleString()}원
-                  </div>
+                    <div className={styles.metricValue}>
+                      {item.totalCommission.toLocaleString()}원
+                    </div>
 
-                  <div className={styles.metricValue}>
-                    {item.customerCount}명
-                  </div>
-                </div>
-              );
-            })}
+                    <div className={styles.metricValue}>
+                      {item.customerCount}명
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </AnimatePresence>
           </div>
 
           {/* 페이징 */}

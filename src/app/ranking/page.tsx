@@ -7,6 +7,26 @@ import { supabase } from "@/lib/supabase";
 import Header from "@/components/Navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import styles from "./page.module.css";
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  Title,
+  Tooltip,
+  Legend,
+} from "chart.js";
+import { Bar } from "react-chartjs-2";
+
+// Chart.js 등록
+ChartJS.register(
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  Title,
+  Tooltip,
+  Legend
+);
 
 interface RankingData {
   rank: number;
@@ -94,6 +114,154 @@ export default function RankingPage() {
     team: "전체",
     searchName: "",
   });
+
+  const [branchPeriodFilter, setBranchPeriodFilter] = useState<
+    "월" | "반기" | "년"
+  >("월");
+
+  // 슬라이딩 효과를 위한 ref
+  const tabsRef = useRef<HTMLDivElement>(null);
+
+  // 슬라이딩 효과 함수
+  const updateSliderPosition = (activeIndex: number) => {
+    if (tabsRef.current) {
+      const tabsContainer = tabsRef.current;
+      const tabWidth = 86; // 탭 너비
+      const gap = 0; // 탭 간격 (붙어있는 느낌)
+      const translateX = activeIndex * (tabWidth + gap);
+
+      tabsContainer.style.setProperty("--slider-transform", `${translateX}px`);
+    }
+  };
+
+  // 필터 변경 시 슬라이딩 효과 적용
+  const handlePeriodFilterChange = (period: "월" | "반기" | "년") => {
+    setBranchPeriodFilter(period);
+    const index = period === "월" ? 0 : period === "반기" ? 1 : 2;
+    updateSliderPosition(index);
+  };
+
+  // 그래프 데이터 준비
+  const getChartData = () => {
+    const chartData = filteredBranchData.slice(0, 8);
+
+    return {
+      labels: chartData.map((item) => item.branch),
+      datasets: [
+        {
+          label: "매출액 (원)",
+          data: chartData.map((item) => item.totalPaymentAmount),
+          backgroundColor: [
+            "#007aff",
+            "#34c759",
+            "#ff9500",
+            "#ff3b30",
+            "#af52de",
+            "#5ac8fa",
+            "#ffcc00",
+            "#ff6b6b",
+          ],
+          borderColor: [
+            "#005ecb",
+            "#2fb344",
+            "#e6850e",
+            "#e02d2d",
+            "#9a3fd1",
+            "#4fb3d9",
+            "#e6b800",
+            "#ff5252",
+          ],
+          borderWidth: 1,
+          borderRadius: 10,
+          borderSkipped: false,
+        },
+      ],
+    };
+  };
+
+  const chartOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: {
+        display: false,
+      },
+      title: {
+        display: true,
+        text: `${branchPeriodFilter}별 지점 매출 비교`,
+        font: {
+          size: 16,
+          weight: "bold" as const,
+          family:
+            "Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif",
+        },
+        color: "#191f28",
+        padding: {
+          bottom: 20,
+        },
+      },
+      tooltip: {
+        backgroundColor: "rgba(0, 0, 0, 0.8)",
+        titleColor: "#ffffff",
+        bodyColor: "#ffffff",
+        borderColor: "#e5e8eb",
+        borderWidth: 1,
+        cornerRadius: 12,
+        padding: 12,
+        titleFont: {
+          size: 14,
+          weight: "bold" as const,
+        },
+        bodyFont: {
+          size: 13,
+          weight: "normal" as const,
+        },
+        callbacks: {
+          label: function (context: any) {
+            return `매출: ${context.parsed.y.toLocaleString()}원`;
+          },
+        },
+      },
+    },
+    scales: {
+      y: {
+        beginAtZero: true,
+        grid: {
+          color: "#f0f1f3",
+          drawBorder: false,
+        },
+        ticks: {
+          color: "#666d78",
+          font: {
+            size: 12,
+            weight: "normal" as const,
+          },
+          callback: function (value: any) {
+            return value.toLocaleString() + "원";
+          },
+        },
+      },
+      x: {
+        grid: {
+          display: false,
+        },
+        ticks: {
+          color: "#666d78",
+          font: {
+            size: 12,
+            weight: "normal" as const,
+          },
+          maxRotation: 45,
+          minRotation: 0,
+        },
+      },
+    },
+  };
+
+  useEffect(() => {
+    // 초기 슬라이더 위치 설정
+    updateSliderPosition(0);
+  }, []);
 
   useEffect(() => {
     // isLoading이 false가 될 때까지 기다림
@@ -1120,10 +1288,50 @@ export default function RankingPage() {
 
         {/* 오른쪽 패널 - 지점순위 */}
         <div className={styles.rightPanel}>
+          {/* 지점순위 기간 필터 */}
+          <div className={styles.branchPeriodFilter}>
+            <h2 className={styles.branchRankingTitle}>지점순위</h2>
+            <div className={styles.branchPeriodTabs} ref={tabsRef}>
+              <button
+                className={`${styles.branchPeriodTab} ${
+                  branchPeriodFilter === "월" ? styles.active : ""
+                }`}
+                onClick={() => handlePeriodFilterChange("월")}
+              >
+                월
+              </button>
+              <button
+                className={`${styles.branchPeriodTab} ${
+                  branchPeriodFilter === "반기" ? styles.active : ""
+                }`}
+                onClick={() => handlePeriodFilterChange("반기")}
+              >
+                반기
+              </button>
+              <button
+                className={`${styles.branchPeriodTab} ${
+                  branchPeriodFilter === "년" ? styles.active : ""
+                }`}
+                onClick={() => handlePeriodFilterChange("년")}
+              >
+                년
+              </button>
+            </div>
+          </div>
+
+          {/* 그래프 섹션 */}
+          <div className={styles.chartSection}>
+            <div className={styles.chartContainer}>
+              {filteredBranchData.length > 0 ? (
+                <Bar data={getChartData()} options={chartOptions} />
+              ) : (
+                <div className={styles.chartPlaceholder}>데이터가 없습니다</div>
+              )}
+            </div>
+          </div>
+
           {/* 지점순위 */}
           <div className={styles.branchRanking}>
-            <h2 className={styles.branchRankingTitle}>지점순위</h2>
-
             <div className={styles.branchList}>
               {filteredBranchData.map((item) => (
                 <div key={item.branch} className={styles.branchItem}>

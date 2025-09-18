@@ -503,6 +503,95 @@
 }
 
 
+/* 오른쪽 패널 - 지점순위 기간 필터 */
+.branchPeriodFilter {
+  margin-bottom: 1.5rem;
+}
+
+.branchPeriodTabs {
+  display: flex;
+  gap: 0;
+  margin-top: 0.75rem;
+  background-color: #f8f9fa;
+  padding: 4px;
+  border-radius: 20px;
+  position: relative;
+  justify-content: center;
+  width: fit-content;
+}
+
+.branchPeriodTabs::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 86px;
+  height: 32px;
+  background-color: rgba(2, 32, 71, 0.05);
+  border-radius: 16px;
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transform: translateX(var(--slider-transform, 0px));
+  z-index: 1;
+}
+
+.branchPeriodTab {
+  width: 86px;
+  height: 32px;
+  padding: 0px 8px;
+  background-color: transparent;
+  color: #666d78;
+  border: none;
+  border-radius: 16px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  flex: 1;
+  position: relative;
+  z-index: 2;
+}
+
+.branchPeriodTab.active {
+  background-color: transparent;
+  color: #191f28;
+}
+
+.branchPeriodTab:hover:not(.active) {
+  color: #191f28;
+  background-color: rgba(255, 255, 255, 0.5);
+}
+
+.branchPeriodTab.active:hover {
+  background-color: transparent;
+}
+
+
+/* 그래프 섹션 */
+.chartSection {
+  margin-bottom: 1.5rem;
+}
+
+.chartContainer {
+  background-color: #ffffff;
+  border-radius: 16px;
+  padding: 1.5rem;
+  height: 320px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #6b7280;
+  border: 1px solid #f0f1f3;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  position: relative;
+  overflow: hidden;
+}
+
+.chartPlaceholder {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #9ca3af;
+}
+
 /* 오른쪽 패널 - 지점순위 */
 .branchRanking {
   margin-bottom: 2rem;

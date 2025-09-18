@@ -11,6 +11,7 @@ import {
   formatPhoneNumber,
   unformatPhoneNumber,
 } from "@/lib/utils";
+import { getCommissionRulesByInstitution } from "@/lib/commission";
 import * as XLSX from "xlsx";
 
 interface CRMData {
@@ -57,7 +58,7 @@ export default function CRMPage() {
     customerType: "계약고객", // CRM에서는 계약고객만 등록
     courseType: "학점은행제",
     course: "사회복지사2급",
-    institution: "한평생학점은행",
+    institution: "해밀",
     customerName: "",
     contact: "",
     education: "고등학교 졸업",
@@ -75,6 +76,10 @@ export default function CRMPage() {
   const [crmData, setCrmData] = useState<CRMData[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
+  const [calculatedCommission, setCalculatedCommission] = useState<
+    number | null
+  >(null);
+  const [commissionRules, setCommissionRules] = useState<any[]>([]);
 
   // 데이터베이스에서 CRM 데이터 가져오기
   const fetchCRMData = useCallback(async () => {
@@ -158,7 +163,7 @@ export default function CRMPage() {
   const commissionRates = [
     {
       courseType: "학점은행제",
-      institution: "한평생학점은행",
+      institution: "해밀",
       baseAmount: 600000,
       commission: 140000,
     },
@@ -194,41 +199,63 @@ export default function CRMPage() {
     },
   ];
 
-  // 수당 계산 함수 (결제금액에 따라 계산)
-  const calculateCommission = (
-    courseType: string,
-    institution: string,
-    amount: number
-  ) => {
-    const rate = commissionRates.find(
-      (r) => r.courseType === courseType && r.institution === institution
-    );
+  // 수당 계산 함수 (새로운 시스템)
+  const calculateCommission = async (institution: string, amount: number) => {
+    if (!amount || !institution) {
+      setCalculatedCommission(null);
+      return;
+    }
 
-    if (!rate) return 0;
+    try {
+      const rules = await getCommissionRulesByInstitution(
+        institution,
+        "일반과목"
+      );
 
-    // 기본 수당 비율 계산 (기본금액 대비 수당 비율)
-    const commissionRate = rate.commission / rate.baseAmount;
+      if (rules.length === 0) {
+        setCalculatedCommission(null);
+        return;
+      }
 
-    // 실제 결제금액에 따른 수당 계산
-    return Math.round(amount * commissionRate);
+      // 매출 금액에 맞는 기준 찾기 (정확히 일치하거나 가장 가까운 낮은 금액)
+      const matchingRule =
+        rules.find((rule) => amount >= rule.sales_amount) ||
+        rules[rules.length - 1]; // 가장 낮은 기준
+
+      // 수당 계산
+      const calculatedCommission = Math.floor(
+        (matchingRule.applied_sales * matchingRule.commission_rate) / 100
+      );
+
+      setCalculatedCommission(calculatedCommission);
+    } catch (error) {
+      console.error("수당 계산 오류:", error);
+      setCalculatedCommission(null);
+    }
   };
 
-  // 실시간 수당 계산
-  const calculatedCommission = calculateCommission(
-    formData.courseType,
-    formData.institution,
-    parseInt(formData.paymentAmount.replace(/,/g, "")) || 0
-  );
+  // 기관이나 금액이 변경될 때 수당 재계산
+  useEffect(() => {
+    const amount = parseInt(formData.paymentAmount.replace(/,/g, "")) || 0;
+    if (formData.institution && amount > 0) {
+      calculateCommission(formData.institution, amount);
+    } else {
+      setCalculatedCommission(null);
+    }
+  }, [formData.institution, formData.paymentAmount]);
 
-  // 과정분류별 기관 목록
+  // 과정분류별 기관 목록 (새로운 수당 시스템에 맞게 업데이트)
   const getInstitutionsByCourseType = (courseType: string) => {
     switch (courseType) {
       case "학점은행제":
         return [
-          "한평생학점은행",
-          "올티칭학점은행",
-          "서울사이버평생교육",
-          "드림원격평생교육원",
+          "해밀",
+          "드림원격",
+          "올티칭",
+          "올패스",
+          "서사평",
+          "이젠에듀",
+          "드림한국어",
         ];
       case "민간 자격증":
         return ["한평생직업훈련"];
@@ -304,11 +331,7 @@ export default function CRMPage() {
       // 등록 모드
       const paymentAmount =
         parseInt(formData.paymentAmount.replace(/,/g, "")) || 0;
-      const commission = calculateCommission(
-        formData.courseType,
-        formData.institution,
-        paymentAmount
-      );
+      const commission = calculatedCommission || 0;
 
       try {
         const { data, error } = await supabase
@@ -369,7 +392,7 @@ export default function CRMPage() {
           customerType: "계약고객",
           courseType: "학점은행제",
           course: "사회복지사2급",
-          institution: "한평생학점은행",
+          institution: "해밀",
           customerName: "",
           contact: "",
           education: "고등학교 졸업",
@@ -509,11 +532,7 @@ export default function CRMPage() {
 
     const paymentAmount =
       parseInt(formData.paymentAmount.replace(/,/g, "")) || 0;
-    const commission = calculateCommission(
-      formData.courseType,
-      formData.institution,
-      paymentAmount
-    );
+    const commission = calculatedCommission || 0;
 
     try {
       const { error } = await supabase
@@ -569,7 +588,7 @@ export default function CRMPage() {
         customerType: "계약고객",
         courseType: "학점은행제",
         course: "사회복지사2급",
-        institution: "한평생학점은행",
+        institution: "해밀",
         customerName: "",
         contact: "",
         education: "고등학교 졸업",
@@ -989,8 +1008,17 @@ export default function CRMPage() {
                     {formData.paymentAmount && (
                       <div className="mt-3 p-3 bg-blue-50 rounded-xl border border-blue-100">
                         <div className="text-sm text-blue-600 font-semibold">
-                          예상 수당: {calculatedCommission.toLocaleString()}원
+                          예상 수당:{" "}
+                          {calculatedCommission
+                            ? calculatedCommission.toLocaleString() + "원"
+                            : "수당 기준 없음"}
                         </div>
+                        {calculatedCommission && (
+                          <div className="text-xs text-blue-500 mt-1">
+                            기관: {formData.institution} | 금액:{" "}
+                            {formData.paymentAmount}원
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
@@ -1143,7 +1171,7 @@ export default function CRMPage() {
                           customerType: "계약고객",
                           courseType: "학점은행제",
                           course: "사회복지사2급",
-                          institution: "한평생학점은행",
+                          institution: "해밀",
                           customerName: "",
                           contact: "",
                           education: "고등학교 졸업",

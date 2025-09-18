@@ -9,8 +9,11 @@ import { getRecentPosts } from "@/lib/board";
 import { checkIn, checkOut, getTodayAttendance } from "@/lib/attendance";
 import { getRecentMeetingReservations } from "@/lib/meetingRooms";
 import { getDepartmentColor } from "@/lib/utils";
+import { getApprovedVacationRequests } from "@/lib/approval";
+import { supabase } from "@/lib/supabase";
 import type { Attendance } from "@/types/attendance";
 import type { MeetingReservation } from "@/lib/meetingRooms";
+import type { ApprovalDocument } from "@/types/approval";
 import {
   Clock,
   Mail,
@@ -21,6 +24,8 @@ import {
   TrendingUp,
   Users,
   DollarSign,
+  Calendar,
+  User,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -57,6 +62,10 @@ export default function HomePage() {
   >([]);
   const [meetingReservationsLoading, setMeetingReservationsLoading] =
     useState(true);
+  const [vacationRequests, setVacationRequests] = useState<ApprovalDocument[]>(
+    []
+  );
+  const [vacationLoading, setVacationLoading] = useState(true);
   const [todayAttendance, setTodayAttendance] = useState<Attendance | null>(
     null
   );
@@ -96,6 +105,44 @@ export default function HomePage() {
       setCurrentTime(new Date());
     }, 1000);
     return () => clearInterval(timer);
+  }, []);
+
+  // 휴가 신청 데이터 가져오기
+  useEffect(() => {
+    const fetchVacationRequests = async () => {
+      setVacationLoading(true);
+      try {
+        const data = await getApprovedVacationRequests();
+        setVacationRequests(data);
+      } catch (error) {
+        console.error("휴가 신청 데이터 가져오기 오류:", error);
+      } finally {
+        setVacationLoading(false);
+      }
+    };
+
+    fetchVacationRequests();
+
+    // Supabase Realtime 연결 설정
+    const channel = supabase
+      .channel("vacation-updates")
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "approval_documents",
+        },
+        (payload) => {
+          // 전자결재 문서 변경 시 휴가 데이터 다시 가져오기
+          fetchVacationRequests();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, []);
 
   // 오늘 출근 기록 가져오기
@@ -383,6 +430,45 @@ export default function HomePage() {
   };
 
   const attendanceData = getAttendanceDisplayData();
+
+  // 휴가 데이터를 날짜별로 그룹화
+  const getVacationByDate = (date: Date) => {
+    // 로컬 날짜 문자열 생성 (YYYY-MM-DD 형식)
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    const dateStr = `${year}-${month}-${day}`;
+
+    return vacationRequests.filter((vacation) => {
+      const formData = vacation.form_data;
+      const startDate = formData?.startDate || formData?.start_date;
+      const endDate = formData?.endDate || formData?.end_date;
+
+      if (!startDate || !endDate) return false;
+
+      // 날짜 문자열을 직접 비교
+      return dateStr >= startDate && dateStr <= endDate;
+    });
+  };
+
+  // 현재 달력의 날짜들 생성
+  const getCurrentMonthDates = (): Date[] => {
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = today.getMonth();
+    const firstDay = new Date(year, month, 1);
+    const lastDay = new Date(year, month + 1, 0);
+    const startDate = new Date(firstDay);
+    startDate.setDate(startDate.getDate() - firstDay.getDay());
+
+    const dates: Date[] = [];
+    for (let i = 0; i < 42; i++) {
+      const date = new Date(startDate);
+      date.setDate(startDate.getDate() + i);
+      dates.push(date);
+    }
+    return dates;
+  };
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -732,7 +818,13 @@ export default function HomePage() {
             </div>
             <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-semibold text-gray-900">2025.08</h3>
+                <h3 className="text-lg font-semibold text-gray-900 flex items-center space-x-2">
+                  <Calendar className="w-5 h-5" />
+                  <span>
+                    {currentTime.getFullYear()}.
+                    {(currentTime.getMonth() + 1).toString().padStart(2, "0")}
+                  </span>
+                </h3>
                 <div className="flex space-x-1">
                   <button className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center">
                     ‹
@@ -757,40 +849,103 @@ export default function HomePage() {
 
               {/* 캘린더 그리드 */}
               <div className="grid grid-cols-7 gap-1">
-                {Array.from({ length: 35 }, (_, i) => {
-                  const day = i - 3; // 7월 27일부터 시작
-                  const isCurrentMonth = day > 0 && day <= 31;
-                  const isToday = day === 27; // 8월 27일이 오늘
-                  const hasEvent = [
-                    6, 7, 8, 13, 14, 18, 19, 20, 21, 22, 25, 28, 29,
-                  ].includes(day);
-                  const isHoliday = day === 15;
+                {getCurrentMonthDates().map((date, i) => {
+                  const isCurrentMonth =
+                    date.getMonth() === currentTime.getMonth();
+                  const isToday =
+                    date.toDateString() === currentTime.toDateString();
+                  const vacations = getVacationByDate(date);
+                  const vacationCount = vacations.length;
+                  const isPastDate =
+                    date < new Date(new Date().setHours(0, 0, 0, 0));
 
                   return (
                     <div
                       key={i}
-                      className={`aspect-square rounded-lg flex items-center justify-center text-xs font-medium cursor-pointer transition-colors ${
+                      className={`aspect-square rounded-lg flex flex-col items-center justify-center text-xs font-medium cursor-pointer transition-colors relative ${
                         isToday
                           ? "bg-blue-500 text-white"
-                          : isHoliday
-                          ? "text-red-500"
+                          : isPastDate
+                          ? "text-gray-400"
                           : isCurrentMonth
                           ? "text-gray-900 hover:bg-gray-100"
-                          : "text-gray-300"
+                          : "text-gray-400"
                       }`}
+                      title={
+                        vacationCount > 0
+                          ? vacations
+                              .map(
+                                (v) =>
+                                  `${v.applicant_name}: ${
+                                    v.form_data?.reason || "휴가"
+                                  }`
+                              )
+                              .join("\n")
+                          : ""
+                      }
                     >
-                      {isCurrentMonth && (
-                        <div className="text-center">
-                          <div>{day}</div>
-                          {hasEvent && (
-                            <div className="w-1 h-1 bg-blue-400 rounded-full mx-auto mt-1"></div>
-                          )}
+                      <span>{date.getDate()}</span>
+                      {vacationCount > 0 && (
+                        <div className="absolute bottom-1 right-1 text-xs font-bold text-white bg-gray-500 rounded-full w-4 h-4 flex items-center justify-center">
+                          {vacationCount}
                         </div>
                       )}
                     </div>
                   );
                 })}
               </div>
+
+              {/* 휴가 일정 목록 */}
+              {vacationRequests.length > 0 && (
+                <div className="mt-4 pt-4 border-t border-gray-100">
+                  <h4 className="text-sm font-medium text-gray-700 mb-2 flex items-center space-x-2">
+                    <User className="w-4 h-4" />
+                    <span>휴가 일정</span>
+                  </h4>
+                  <div className="space-y-1 max-h-32 overflow-y-auto">
+                    {vacationRequests.map((vacation, index) => {
+                      const endDate =
+                        vacation.form_data?.endDate ||
+                        vacation.form_data?.end_date;
+                      const isPastVacation =
+                        endDate &&
+                        new Date(endDate) <
+                          new Date(new Date().setHours(0, 0, 0, 0));
+
+                      return (
+                        <div
+                          key={index}
+                          className="flex items-center space-x-2 text-xs"
+                        >
+                          <div
+                            className={`w-2 h-2 rounded-full ${
+                              isPastVacation ? "bg-gray-400" : "bg-green-500"
+                            }`}
+                          ></div>
+                          <span
+                            className={`font-medium ${
+                              isPastVacation ? "text-gray-400" : "text-gray-600"
+                            }`}
+                          >
+                            {vacation.applicant_name}
+                          </span>
+                          <span
+                            className={`${
+                              isPastVacation ? "text-gray-400" : "text-gray-500"
+                            }`}
+                          >
+                            {vacation.form_data?.startDate ||
+                              vacation.form_data?.start_date}{" "}
+                            ~{" "}
+                            {vacation.form_data?.endDate ||
+                              vacation.form_data?.end_date}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 

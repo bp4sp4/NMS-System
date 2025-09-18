@@ -154,9 +154,9 @@ export default function AdminDashboard() {
       color: "bg-green-500 hover:bg-green-600",
     },
     {
-      title: "지점 관리",
-      description: "지점 및 팀 관리",
-      href: "/admin/branches",
+      title: "수당관리",
+      description: "수당 관리",
+      href: "/admin/commissions",
       icon: "🏢",
       color: "bg-purple-500 hover:bg-purple-600",
     },

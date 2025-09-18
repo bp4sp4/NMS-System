@@ -78,11 +78,10 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       adminOnly: true, // 슈퍼 어드민만
     },
     {
-      name: "지점 관리",
-      href: "/admin/branches",
-
-      description: "지점 및 팀 관리",
-      adminOnly: true, // 슈퍼 어드민만
+      name: "수당 관리",
+      href: "/admin/commissions",
+      description: "수당 관리",
+      adminOnly: true,
     },
   ];
 

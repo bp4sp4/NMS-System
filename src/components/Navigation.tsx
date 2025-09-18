@@ -176,7 +176,7 @@ export default function Navigation() {
                   href="/admin"
                   className={`${styles.menuLink} ${styles.menuLinkInactive}`}
                 >
-                  슈퍼 어드민
+                  어드민
                 </Link>
               ) : isAdmin ? (
                 <Link

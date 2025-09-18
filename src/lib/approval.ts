@@ -1472,3 +1472,51 @@ export async function getApprovalStats(
     return { success: false, error: "통계를 불러오는데 실패했습니다." };
   }
 }
+
+// 승인된 휴가 신청 데이터 가져오기 (달력용)
+export async function getApprovedVacationRequests(): Promise<
+  ApprovalDocument[]
+> {
+  try {
+    // 먼저 휴가신청 템플릿 ID들을 가져오기
+    const { data: templates, error: templateError } = await supabase
+      .from("approval_form_templates")
+      .select("id")
+      .eq("name", "휴가신청서")
+      .eq("is_active", true);
+
+    if (templateError) throw templateError;
+
+    if (!templates || templates.length === 0) {
+      return [];
+    }
+
+    const templateIds = templates.map((t) => t.id);
+
+    // 승인된 휴가 신청 문서들 가져오기
+    const { data, error } = await supabase
+      .from("approval_documents")
+      .select(
+        `
+        *,
+        users!approval_documents_applicant_id_fkey(name, branch),
+        template:approval_form_templates(*)
+      `
+      )
+      .eq("status", "approved")
+      .in("template_id", templateIds)
+      .order("created_at", { ascending: false });
+
+    if (error) throw error;
+
+    // 데이터를 평면화하여 반환
+    return (data || []).map((doc: any) => ({
+      ...doc,
+      applicant_name: doc.users?.name || "",
+      applicant_branch: doc.users?.branch || "",
+    }));
+  } catch (error) {
+    console.error("휴가 신청 데이터 조회 오류:", error);
+    return [];
+  }
+}

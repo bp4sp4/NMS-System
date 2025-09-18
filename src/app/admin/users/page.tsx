@@ -326,7 +326,7 @@ export default function SuperAdminUsersPage() {
             <div className="text-2xl font-bold text-purple-600">
               {superAdminUsers}
             </div>
-            <div className="text-sm text-gray-600">슈퍼 어드민</div>
+            <div className="text-sm text-gray-600">어드민</div>
           </div>
           <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
             <div className="text-2xl font-bold text-orange-600">
@@ -494,7 +494,7 @@ export default function SuperAdminUsersPage() {
                           <div className="flex flex-col gap-1">
                             {item.is_super_admin && (
                               <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-purple-100 text-purple-800">
-                                슈퍼 어드민
+                                어드민
                               </span>
                             )}
                             {item.is_admin && !item.is_super_admin && (

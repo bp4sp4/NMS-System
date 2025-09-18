@@ -152,8 +152,12 @@ export async function calculateCommission(
       };
     }
 
-    // 매출 금액에 맞는 기준 찾기 (정확히 일치하거나 가장 가까운 낮은 금액)
+    // 매출 금액에 맞는 기준 찾기 (정확히 일치하는 기준 우선, 없으면 가장 가까운 낮은 금액)
+    const exactMatch = rules.find(
+      (rule) => input.sales_amount === rule.sales_amount
+    );
     const matchingRule =
+      exactMatch ||
       rules.find((rule) => input.sales_amount >= rule.sales_amount) ||
       rules[rules.length - 1]; // 가장 낮은 기준
 

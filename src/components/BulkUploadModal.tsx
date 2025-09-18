@@ -3,6 +3,7 @@
 import React, { useState, useRef } from "react";
 import { supabase } from "@/lib/supabase";
 import { formatPhoneNumber, unformatPhoneNumber } from "@/lib/utils";
+import { calculateCommission } from "@/lib/commission";
 import styles from "./BulkUploadModal.module.css";
 
 interface BulkUploadData {
@@ -34,6 +35,7 @@ interface BulkUploadModalProps {
   onClose: () => void;
   onSuccess: () => void;
   user: {
+    id: string;
     name: string;
     branch: string;
     team: string;
@@ -42,7 +44,21 @@ interface BulkUploadModalProps {
 
 // 유효한 옵션들 정의
 const VALID_OPTIONS = {
-  courseType: ["학점은행제", "민간 자격증", "유학"],
+  courseType: [
+    "학점은행제",
+    "일반과목",
+    "대면과목",
+    "원격",
+    "한국어교원",
+    "경찰",
+    "전기",
+    "소방",
+    "컴퓨터공학",
+    "문헌정보학",
+    "미용", // 드림교육원 미용 과정 추가
+    "민간 자격증",
+    "유학",
+  ],
   course: [
     "사회복지사2급",
     "보육교사2급",
@@ -52,15 +68,23 @@ const VALID_OPTIONS = {
     "아동전문학사",
     "사회복지학사",
     "사회복지전문학사",
+    "미용학사", // 드림교육원 미용 과정 추가
   ],
   institution: [
-    "한평생학점은행",
-    "올티칭학점은행",
-    "서울사이버평생교육원",
-    "드림원격평생교육원",
-    "드림원격평생교육원 한국어교원 과정",
-    "드림원격평생교육원 미용학 과정",
-    "해밀원격평생교육원",
+    "드림교육원",
+    "라인교육원",
+    "뉴엠교육원",
+    "아이티뱅크",
+    "이젠에듀",
+    "서사평",
+    "케이스터디",
+    "영산대",
+    "서울사이버에듀",
+    "올티칭",
+    "올패스",
+    "해밀",
+    "한평생직업훈련",
+    "감자유학",
   ],
   education: ["고등학교 졸업", "대학교 졸업", "대학원 졸업", "기타"],
   region: [
@@ -257,54 +281,194 @@ export default function BulkUploadModal({
         });
       }
 
-      // 과목분류 검증 (학점은행제인 경우)
-      if (row.courseType === "학점은행제") {
-        const theoryCount = row.subjectTheoryCount || 0;
-        const faceToFaceCount = row.subjectFaceToFaceCount || 0;
-        const practiceCount = row.subjectPracticeCount || 0;
+      // 드림교육원 특화 검증 로직
+      if (row.institution === "드림교육원") {
+        // 드림교육원 과정별 과목분류 검증
+        if (row.courseType === "원격") {
+          // 원격 과정: 이론, 대면, 실습 중 하나만 선택 가능
+          const theoryCount = row.subjectTheoryCount || 0;
+          const faceToFaceCount = row.subjectFaceToFaceCount || 0;
+          const practiceCount = row.subjectPracticeCount || 0;
 
-        const totalSelected =
-          (theoryCount > 0 ? 1 : 0) +
-          (faceToFaceCount > 0 ? 1 : 0) +
-          (practiceCount > 0 ? 1 : 0);
+          const totalSelected =
+            (theoryCount > 0 ? 1 : 0) +
+            (faceToFaceCount > 0 ? 1 : 0) +
+            (practiceCount > 0 ? 1 : 0);
 
-        if (totalSelected === 0) {
-          errors.push({
-            row: rowNum,
-            field: "subjectTheoryCount",
-            message: "학점은행제는 이론, 대면, 실습 중 하나를 선택해야 합니다",
-          });
-        } else if (totalSelected > 1) {
-          errors.push({
-            row: rowNum,
-            field: "subjectTheoryCount",
-            message: "이론, 대면, 실습 중 하나만 선택할 수 있습니다",
-          });
+          if (totalSelected === 0) {
+            errors.push({
+              row: rowNum,
+              field: "subjectTheoryCount",
+              message:
+                "드림교육원 원격 과정은 이론, 대면, 실습 중 하나를 선택해야 합니다",
+            });
+          } else if (totalSelected > 1) {
+            errors.push({
+              row: rowNum,
+              field: "subjectTheoryCount",
+              message:
+                "드림교육원 원격 과정은 이론, 대면, 실습 중 하나만 선택할 수 있습니다",
+            });
+          }
+
+          // 각 과목 유형별 최대값 검증
+          if (theoryCount > 8) {
+            errors.push({
+              row: rowNum,
+              field: "subjectTheoryCount",
+              message:
+                "드림교육원 원격 과정 이론과목은 최대 8개까지 선택 가능합니다",
+            });
+          }
+
+          if (faceToFaceCount > 8) {
+            errors.push({
+              row: rowNum,
+              field: "subjectFaceToFaceCount",
+              message:
+                "드림교육원 원격 과정 대면과목은 최대 8개까지 선택 가능합니다",
+            });
+          }
+
+          if (practiceCount > 1) {
+            errors.push({
+              row: rowNum,
+              field: "subjectPracticeCount",
+              message:
+                "드림교육원 원격 과정 실습과목은 최대 1개까지 선택 가능합니다",
+            });
+          }
+        } else if (row.courseType === "미용") {
+          // 미용 과정: 이론과목만 가능
+          const theoryCount = row.subjectTheoryCount || 0;
+          const faceToFaceCount = row.subjectFaceToFaceCount || 0;
+          const practiceCount = row.subjectPracticeCount || 0;
+
+          if (faceToFaceCount > 0 || practiceCount > 0) {
+            errors.push({
+              row: rowNum,
+              field: "subjectTheoryCount",
+              message: "드림교육원 미용 과정은 이론과목만 선택 가능합니다",
+            });
+          }
+
+          if (theoryCount === 0 || theoryCount > 8) {
+            errors.push({
+              row: rowNum,
+              field: "subjectTheoryCount",
+              message:
+                "드림교육원 미용 과정은 이론과목 1-8개를 선택해야 합니다",
+            });
+          }
+        } else if (row.courseType === "한국어교원") {
+          // 한국어교원 과정: 대면과목만 가능
+          const theoryCount = row.subjectTheoryCount || 0;
+          const faceToFaceCount = row.subjectFaceToFaceCount || 0;
+          const practiceCount = row.subjectPracticeCount || 0;
+
+          if (theoryCount > 0 || practiceCount > 0) {
+            errors.push({
+              row: rowNum,
+              field: "subjectTheoryCount",
+              message:
+                "드림교육원 한국어교원 과정은 대면과목만 선택 가능합니다",
+            });
+          }
+
+          if (faceToFaceCount === 0 || faceToFaceCount > 8) {
+            errors.push({
+              row: rowNum,
+              field: "subjectFaceToFaceCount",
+              message:
+                "드림교육원 한국어교원 과정은 대면과목 1-8개를 선택해야 합니다",
+            });
+          }
         }
+      } else {
+        // 다른 기관의 일반적인 과목분류 검증
+        const needsSubjectClassification = [
+          "학점은행제",
+          "일반과목",
+          "대면과목",
+          "원격",
+          "한국어교원",
+          "경찰",
+          "전기",
+          "소방",
+          "컴퓨터공학",
+          "문헌정보학",
+        ];
 
-        // 각 과목 유형별 최대값 검증
-        if (theoryCount > 8) {
-          errors.push({
-            row: rowNum,
-            field: "subjectTheoryCount",
-            message: "이론과목은 최대 8개까지 선택 가능합니다",
-          });
-        }
+        if (needsSubjectClassification.includes(row.courseType)) {
+          const theoryCount = row.subjectTheoryCount || 0;
+          const faceToFaceCount = row.subjectFaceToFaceCount || 0;
+          const practiceCount = row.subjectPracticeCount || 0;
 
-        if (faceToFaceCount > 8) {
-          errors.push({
-            row: rowNum,
-            field: "subjectFaceToFaceCount",
-            message: "대면과목은 최대 8개까지 선택 가능합니다",
-          });
-        }
+          // 서사평 대면과 이젠 대면을 제외하고는 모두 이론과목
+          if (row.courseType === "대면과목") {
+            // 대면과목은 이론, 대면, 실습 중 하나만 선택 가능
+            const totalSelected =
+              (theoryCount > 0 ? 1 : 0) +
+              (faceToFaceCount > 0 ? 1 : 0) +
+              (practiceCount > 0 ? 1 : 0);
 
-        if (practiceCount > 1) {
-          errors.push({
-            row: rowNum,
-            field: "subjectPracticeCount",
-            message: "실습과목은 최대 1개까지 선택 가능합니다",
-          });
+            if (totalSelected === 0) {
+              errors.push({
+                row: rowNum,
+                field: "subjectTheoryCount",
+                message:
+                  "대면과목은 이론, 대면, 실습 중 하나를 선택해야 합니다",
+              });
+            } else if (totalSelected > 1) {
+              errors.push({
+                row: rowNum,
+                field: "subjectTheoryCount",
+                message: "이론, 대면, 실습 중 하나만 선택할 수 있습니다",
+              });
+            }
+
+            // 각 과목 유형별 최대값 검증
+            if (theoryCount > 8) {
+              errors.push({
+                row: rowNum,
+                field: "subjectTheoryCount",
+                message: "이론과목은 최대 8개까지 선택 가능합니다",
+              });
+            }
+
+            if (faceToFaceCount > 8) {
+              errors.push({
+                row: rowNum,
+                field: "subjectFaceToFaceCount",
+                message: "대면과목은 최대 8개까지 선택 가능합니다",
+              });
+            }
+
+            if (practiceCount > 1) {
+              errors.push({
+                row: rowNum,
+                field: "subjectPracticeCount",
+                message: "실습과목은 최대 1개까지 선택 가능합니다",
+              });
+            }
+          } else {
+            // 서사평 대면과 이젠 대면을 제외하고는 모두 이론과목만 가능
+            if (faceToFaceCount > 0 || practiceCount > 0) {
+              errors.push({
+                row: rowNum,
+                field: "subjectTheoryCount",
+                message: `${row.courseType}은(는) 이론과목만 선택 가능합니다`,
+              });
+            }
+
+            if (theoryCount === 0 || theoryCount > 8) {
+              errors.push({
+                row: rowNum,
+                field: "subjectTheoryCount",
+                message: `${row.courseType}은(는) 이론과목 1-8개를 선택해야 합니다`,
+              });
+            }
+          }
         }
       }
     });
@@ -419,54 +583,71 @@ export default function BulkUploadModal({
         const paymentAmount =
           parseInt(data.paymentAmount.replace(/,/g, "")) || 0;
 
-        // 수당 계산 (기존 로직 사용)
-        const commissionRates = [
-          {
-            courseType: "학점은행제",
-            institution: "한평생학점은행",
-            baseAmount: 600000,
-            commission: 140000,
-          },
-          {
-            courseType: "학점은행제",
-            institution: "올티칭학점은행",
-            baseAmount: 600000,
-            commission: 120000,
-          },
-          {
-            courseType: "학점은행제",
-            institution: "서울사이버평생교육",
-            baseAmount: 600000,
-            commission: 140000,
-          },
-          {
-            courseType: "학점은행제",
-            institution: "드림원격평생교육원",
-            baseAmount: 600000,
-            commission: 115000,
-          },
-          {
-            courseType: "민간 자격증",
-            institution: "한평생직업훈련",
-            baseAmount: 500000,
-            commission: 120000,
-          },
-          {
-            courseType: "유학",
-            institution: "감자유학",
-            baseAmount: 800000,
-            commission: 200000,
-          },
-        ];
+        // 과목별 수당 계산 (일괄등록용)
+        let mappedCourseType = data.courseType;
 
-        const rate = commissionRates.find(
-          (r) =>
-            r.courseType === data.courseType &&
-            r.institution === data.institution
-        );
-        const commission = rate
-          ? Math.round(paymentAmount * (rate.commission / rate.baseAmount))
-          : 0;
+        // 드림교육원 특화 매핑 (sales 페이지와 동일한 로직)
+        if (data.institution === "드림교육원") {
+          if (data.courseType === "원격") {
+            mappedCourseType = "일반과목"; // 드림원격은 일반과목 기준 사용 (sales 페이지와 동일)
+          } else if (data.courseType === "미용") {
+            mappedCourseType = "미용";
+          } else if (data.courseType === "한국어교원") {
+            mappedCourseType = "한국어";
+          }
+        }
+
+        // 과목별 수당 계산
+        let totalCommission = 0;
+
+        // 이론과목 수당 계산
+        if (data.subjectTheoryCount > 0) {
+          const perSubjectAmount = paymentAmount / data.subjectTheoryCount;
+          const theoryResult = await calculateCommission(user.id, {
+            institution_name: data.institution,
+            course_type: mappedCourseType as any,
+            sales_amount: perSubjectAmount,
+          });
+
+          if (theoryResult.success && theoryResult.data) {
+            totalCommission +=
+              theoryResult.data.calculated_commission * data.subjectTheoryCount;
+          }
+        }
+
+        // 대면과목 수당 계산
+        if (data.subjectFaceToFaceCount > 0) {
+          const perSubjectAmount = paymentAmount / data.subjectFaceToFaceCount;
+          const faceToFaceResult = await calculateCommission(user.id, {
+            institution_name: data.institution,
+            course_type: mappedCourseType as any,
+            sales_amount: perSubjectAmount,
+          });
+
+          if (faceToFaceResult.success && faceToFaceResult.data) {
+            totalCommission +=
+              faceToFaceResult.data.calculated_commission *
+              data.subjectFaceToFaceCount;
+          }
+        }
+
+        // 실습과목 수당 계산
+        if (data.subjectPracticeCount > 0) {
+          const perSubjectAmount = paymentAmount / data.subjectPracticeCount;
+          const practiceResult = await calculateCommission(user.id, {
+            institution_name: data.institution,
+            course_type: mappedCourseType as any,
+            sales_amount: perSubjectAmount,
+          });
+
+          if (practiceResult.success && practiceResult.data) {
+            totalCommission +=
+              practiceResult.data.calculated_commission *
+              data.subjectPracticeCount;
+          }
+        }
+
+        const commission = totalCommission;
 
         const { error } = await supabase.from("customers").insert({
           branch: user.branch || "",
@@ -484,12 +665,48 @@ export default function BulkUploadModal({
           payment_date: data.paymentDate || null,
           payment_amount: paymentAmount,
           commission: commission,
-          subject_theory_count:
-            data.courseType === "학점은행제" ? data.subjectTheoryCount : 0,
-          subject_face_to_face_count:
-            data.courseType === "학점은행제" ? data.subjectFaceToFaceCount : 0,
-          subject_practice_count:
-            data.courseType === "학점은행제" ? data.subjectPracticeCount : 0,
+          subject_theory_count: [
+            "학점은행제",
+            "일반과목",
+            "대면과목",
+            "원격",
+            "한국어교원",
+            "경찰",
+            "전기",
+            "소방",
+            "컴퓨터공학",
+            "문헌정보학",
+          ].includes(data.courseType)
+            ? data.subjectTheoryCount
+            : 0,
+          subject_face_to_face_count: [
+            "학점은행제",
+            "일반과목",
+            "대면과목",
+            "원격",
+            "한국어교원",
+            "경찰",
+            "전기",
+            "소방",
+            "컴퓨터공학",
+            "문헌정보학",
+          ].includes(data.courseType)
+            ? data.subjectFaceToFaceCount
+            : 0,
+          subject_practice_count: [
+            "학점은행제",
+            "일반과목",
+            "대면과목",
+            "원격",
+            "한국어교원",
+            "경찰",
+            "전기",
+            "소방",
+            "컴퓨터공학",
+            "문헌정보학",
+          ].includes(data.courseType)
+            ? data.subjectPracticeCount
+            : 0,
           inflow_path: data.inflowPath,
         });
 
@@ -592,22 +809,22 @@ export default function BulkUploadModal({
       "네이버",
     ];
 
-    // 샘플 데이터 (실습과목 1개 예시)
+    // 샘플 데이터 (드림교육원 미용 과정 예시)
     const sampleData3 = [
       "계약고객",
-      "학점은행제",
-      "평생교육사2급",
-      "서울사이버평생교육원",
+      "미용",
+      "미용학사",
+      "드림교육원",
       "이지은",
       "010-5555-7777",
-      "대학교 졸업",
+      "고등학교 졸업",
       "경기",
       "수원시",
       "2025-12-20",
-      "600000",
+      "800000",
+      "8",
       "0",
       "0",
-      "1",
       "유튜브",
     ];
 
@@ -710,8 +927,13 @@ export default function BulkUploadModal({
                     과목분류 필수
                   </div>
                   <div className={styles.templateInfoItem}>
-                    <strong>과목분류:</strong> 이론과목, 대면과목, 실습과목 중
-                    하나만 선택 (나머지는 0)
+                    <strong>과목분류:</strong> 서사평 대면, 이젠 대면을
+                    제외하고는 모두 이론과목만 선택 가능. 대면과목 과정만
+                    이론/대면/실습 중 하나 선택
+                  </div>
+                  <div className={styles.templateInfoItem}>
+                    <strong>드림교육원 특화:</strong> 원격(이론/대면/실습 중
+                    하나), 미용(이론만), 한국어교원(대면만) 과정별 과목분류 제한
                   </div>
                 </div>
 
@@ -734,18 +956,20 @@ export default function BulkUploadModal({
                     </li>
                     <li>빈 행은 자동으로 무시됩니다</li>
                     <li>
-                      <strong>과정분류:</strong> 학점은행제, 민간 자격증, 유학
+                      <strong>과정분류:</strong> 학점은행제, 일반과목, 대면과목,
+                      원격, 한국어교원, 경찰, 전기, 소방, 컴퓨터공학,
+                      문헌정보학, 미용, 민간 자격증, 유학
                     </li>
                     <li>
                       <strong>과정:</strong> 사회복지사2급, 보육교사2급,
                       평생교육사2급, 한국어교원2급, 아동학사, 아동전문학사,
-                      사회복지학사, 사회복지전문학사
+                      사회복지학사, 사회복지전문학사, 미용학사
                     </li>
                     <li>
-                      <strong>기관:</strong> 한평생학점은행, 올티칭학점은행,
-                      서울사이버평생교육원, 드림원격평생교육원,
-                      드림원격평생교육원 한국어교원 과정, 드림원격평생교육원
-                      미용학 과정, 해밀원격평생교육원
+                      <strong>기관:</strong> 드림교육원, 라인교육원, 뉴엠교육원,
+                      아이티뱅크, 이젠에듀, 서사평, 케이스터디, 영산대,
+                      서울사이버에듀, 올티칭, 올패스, 해밀, 한평생직업훈련,
+                      감자유학
                     </li>
                     <li>
                       <strong>최종학력:</strong> 고등학교 졸업, 대학교 졸업,
@@ -761,12 +985,23 @@ export default function BulkUploadModal({
                       인스타, 유튜브
                     </li>
                     <li>
-                      <strong>과목분류:</strong> 이론과목(최대 8개),
-                      대면과목(최대 8개), 실습과목(최대 1개) 중 하나만 선택
+                      <strong>과목분류:</strong> 서사평 대면, 이젠 대면을
+                      제외하고는 모두 이론과목만 선택 가능. 대면과목 과정만
+                      이론/대면/실습 중 하나 선택
                     </li>
                     <li>
-                      <strong>과목분류 예시:</strong> 이론과목 8개 선택 시 →
-                      &quot;8,0,0&quot; (대면, 실습은 0)
+                      <strong>일반 과정 예시:</strong> 학점은행제, 일반과목 등 →
+                      &quot;8,0,0&quot; (이론만, 대면/실습은 0)
+                    </li>
+                    <li>
+                      <strong>대면과목 과정 예시:</strong> 서사평 대면, 이젠
+                      대면 → &quot;0,8,0&quot; 또는 &quot;8,0,0&quot; 또는
+                      &quot;0,0,1&quot;
+                    </li>
+                    <li>
+                      <strong>드림교육원 특화 예시:</strong> 미용 과정 →
+                      &quot;8,0,0&quot; (이론만), 한국어교원 과정 →
+                      &quot;0,8,0&quot; (대면만)
                     </li>
                   </ul>
                 </div>

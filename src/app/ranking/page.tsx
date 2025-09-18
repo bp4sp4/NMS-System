@@ -1003,7 +1003,7 @@ export default function RankingPage() {
                         scale: animatingItem ? 1.2 : 1,
                         color:
                           animatingItem === "up"
-                            ? "#22c55e"
+                            ? "#2b7fff"
                             : animatingItem === "down"
                             ? "#ef4444"
                             : animatingItem === "new"
@@ -1023,7 +1023,7 @@ export default function RankingPage() {
                             animate={{
                               color:
                                 animatingItem === "up"
-                                  ? "#22c55e"
+                                  ? "#2b7fff"
                                   : animatingItem === "down"
                                   ? "#ef4444"
                                   : animatingItem === "new"
@@ -1078,7 +1078,7 @@ export default function RankingPage() {
                       animate={{
                         color:
                           priceChange === "up"
-                            ? "#22c55e" // 가격 상승: 초록색 (순위 상승과 동일)
+                            ? "#2b7fff" // 가격 상승: 파란색 (순위 상승과 동일)
                             : priceChange === "down"
                             ? "#ef4444" // 가격 하락: 빨간색 (순위 하락과 동일)
                             : "#1f2937",

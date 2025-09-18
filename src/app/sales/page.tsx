@@ -11,7 +11,11 @@ import {
   formatPhoneNumber,
   unformatPhoneNumber,
 } from "@/lib/utils";
-import { getCommissionRulesByInstitution } from "@/lib/commission";
+import {
+  getCommissionRulesByInstitution,
+  calculateCommission,
+  type CourseType,
+} from "@/lib/commission";
 import * as XLSX from "xlsx";
 
 interface CRMData {
@@ -22,6 +26,7 @@ interface CRMData {
   customerType: string;
   courseType: string;
   course: string;
+  detailCourse: string;
   institution: string;
   customerName: string;
   contact: string;
@@ -56,9 +61,10 @@ export default function CRMPage() {
 
   const [formData, setFormData] = useState({
     customerType: "계약고객", // CRM에서는 계약고객만 등록
-    courseType: "학점은행제",
-    course: "사회복지사2급",
-    institution: "해밀",
+    courseType: "",
+    course: "",
+    institution: "",
+    detailCourse: "",
     customerName: "",
     contact: "",
     education: "고등학교 졸업",
@@ -80,6 +86,11 @@ export default function CRMPage() {
     number | null
   >(null);
   const [commissionRules, setCommissionRules] = useState<any[]>([]);
+  const [subjectCommissions, setSubjectCommissions] = useState({
+    theory: 0,
+    faceToFace: 0,
+    practice: 0,
+  });
 
   // 데이터베이스에서 CRM 데이터 가져오기
   const fetchCRMData = useCallback(async () => {
@@ -115,6 +126,7 @@ export default function CRMPage() {
           customerType: item.customer_type || "가망고객",
           courseType: item.course_type,
           course: item.course || "",
+          detailCourse: item.detail_course || "",
           institution: item.institution,
           customerName: item.customer_name,
           contact: item.contact,
@@ -199,75 +211,300 @@ export default function CRMPage() {
     },
   ];
 
-  // 수당 계산 함수 (새로운 시스템)
-  const calculateCommission = async (institution: string, amount: number) => {
-    if (!amount || !institution) {
+  // 과목별 수당 계산 함수 (커미션 라이브러리 사용)
+  const calculateSubjectCommission = async (
+    institution: string,
+    courseType: string,
+    subjectType: string,
+    paymentAmount: number = 0,
+    formData: any = null
+  ) => {
+    if (!institution || !courseType || !subjectType || !user?.id) {
+      return 0;
+    }
+
+    try {
+      // 과목유형에 따라 적절한 courseType 매핑
+      let mappedCourseType = courseType;
+      if (
+        subjectType === "이론" ||
+        subjectType === "대면" ||
+        subjectType === "실습"
+      ) {
+        mappedCourseType = "일반과목"; // 학점은행제의 과목분류는 일반과목으로 처리
+      }
+
+      // 기관별 과목유형 매핑 추가
+      if (institution === "드림교육원" && courseType === "일반과목") {
+        // 드림교육원의 경우 과정에 따라 매핑
+        if (formData?.course === "원격") {
+          mappedCourseType = "원격";
+        } else if (formData?.course === "미용") {
+          mappedCourseType = "미용";
+        } else if (formData?.course === "한국어") {
+          mappedCourseType = "한국어";
+        } else {
+          mappedCourseType = "미용"; // 기본값
+        }
+      } else if (institution === "라인교육원" && courseType === "원격") {
+        mappedCourseType = "원격";
+      } else if (institution === "뉴엠교육원" && courseType === "한국어교원") {
+        mappedCourseType = "한국어";
+      } else if (institution === "서사평" && courseType === "대면과목") {
+        mappedCourseType = "대면과목"; // 서사평 대면과목은 그대로 대면과목으로 매핑
+      } else if (institution === "이젠에듀" && courseType === "대면과목") {
+        mappedCourseType = "대면과목"; // 이젠에듀 대면과목은 그대로 대면과목으로 매핑
+      } else if (
+        institution === "뉴엠교육원" &&
+        (courseType === "경찰" ||
+          courseType === "전기" ||
+          courseType === "소방")
+      ) {
+        mappedCourseType = courseType; // 뉴엠교육원 경찰/전기/소방은 그대로 매핑
+      } else if (institution === "아이티뱅크" && courseType === "컴퓨터공학") {
+        mappedCourseType = "컴퓨터공학"; // 아이티뱅크 컴퓨터공학은 그대로 매핑
+      } else if (institution === "이젠에듀" && courseType === "문헌정보학") {
+        mappedCourseType = "문헌정보학"; // 이젠에듀 문헌정보학은 그대로 매핑
+      }
+
+      // 과목별 수당 계산: 결제금액을 과목 수로 나누어 계산
+      let subjectCount = 0;
+      if (subjectType === "이론") {
+        subjectCount = formData.subjectTheoryCount;
+      } else if (subjectType === "대면") {
+        subjectCount = formData.subjectFaceToFaceCount;
+      } else if (subjectType === "실습") {
+        subjectCount = formData.subjectPracticeCount;
+      }
+
+      // 과목 수가 0이면 전체 금액 사용 (미용, 한국어 등 과목분류가 없는 과정)
+      const perSubjectAmount =
+        subjectCount > 0
+          ? (paymentAmount || 150000) / subjectCount
+          : paymentAmount || 150000;
+
+      const result = await calculateCommission(user.id, {
+        institution_name: institution,
+        course_type: mappedCourseType as CourseType,
+        sales_amount: perSubjectAmount,
+      });
+
+      if (result.success && result.data) {
+        return result.data.calculated_commission;
+      } else {
+        console.error("과목별 수당 계산 실패:", result.error);
+        return 0;
+      }
+    } catch (error) {
+      console.error("과목별 수당 계산 오류:", error);
+      return 0;
+    }
+  };
+
+  // 수당 계산 함수 (커미션 라이브러리 사용)
+  const calculateCommissionAmount = async (
+    institution: string,
+    courseType: string,
+    amount: number,
+    formData: any
+  ) => {
+    if (!amount || !institution || !courseType || !user?.id) {
       setCalculatedCommission(null);
       return;
     }
 
     try {
-      const rules = await getCommissionRulesByInstitution(
-        institution,
-        "일반과목"
-      );
-
-      if (rules.length === 0) {
-        setCalculatedCommission(null);
-        return;
+      // 과목유형 매핑 (UI에서 사용하는 과목유형을 DB의 과목유형으로 변환)
+      let mappedCourseType = courseType;
+      if (institution === "드림교육원" && courseType === "일반과목") {
+        // 드림교육원의 경우 과정에 따라 매핑
+        if (formData.course === "원격") {
+          mappedCourseType = "일반과목"; // 드림원격은 일반과목 기준 사용
+        } else if (formData.course === "미용") {
+          mappedCourseType = "미용";
+        } else if (formData.course === "한국어") {
+          mappedCourseType = "한국어";
+        } else {
+          mappedCourseType = "미용"; // 기본값
+        }
+      } else if (institution === "라인교육원" && courseType === "원격") {
+        mappedCourseType = "원격";
+      } else if (institution === "뉴엠교육원" && courseType === "한국어교원") {
+        mappedCourseType = "한국어";
       }
 
-      // 매출 금액에 맞는 기준 찾기 (정확히 일치하거나 가장 가까운 낮은 금액)
-      const matchingRule =
-        rules.find((rule) => amount >= rule.sales_amount) ||
-        rules[rules.length - 1]; // 가장 낮은 기준
+      const result = await calculateCommission(user.id, {
+        institution_name: institution,
+        course_type: mappedCourseType as CourseType,
+        sales_amount: amount,
+      });
 
-      // 수당 계산
-      const calculatedCommission = Math.floor(
-        (matchingRule.applied_sales * matchingRule.commission_rate) / 100
-      );
-
-      setCalculatedCommission(calculatedCommission);
+      if (result.success && result.data) {
+        setCalculatedCommission(result.data.calculated_commission);
+      } else {
+        console.error("수당 계산 실패:", result.error);
+        setCalculatedCommission(null);
+      }
     } catch (error) {
       console.error("수당 계산 오류:", error);
       setCalculatedCommission(null);
     }
   };
 
-  // 기관이나 금액이 변경될 때 수당 재계산
+  // 기관, 과목유형, 금액이 변경될 때 수당 재계산
   useEffect(() => {
     const amount = parseInt(formData.paymentAmount.replace(/,/g, "")) || 0;
-    if (formData.institution && amount > 0) {
-      calculateCommission(formData.institution, amount);
+    if (formData.institution && formData.courseType && amount > 0) {
+      calculateCommissionAmount(
+        formData.institution,
+        formData.courseType,
+        amount,
+        formData
+      );
     } else {
       setCalculatedCommission(null);
     }
-  }, [formData.institution, formData.paymentAmount]);
+  }, [
+    formData.institution,
+    formData.courseType,
+    formData.course,
+    formData.paymentAmount,
+  ]);
 
-  // 과정분류별 기관 목록 (새로운 수당 시스템에 맞게 업데이트)
-  const getInstitutionsByCourseType = (courseType: string) => {
-    switch (courseType) {
-      case "학점은행제":
-        return [
-          "해밀",
-          "드림원격",
-          "올티칭",
-          "올패스",
-          "서사평",
-          "이젠에듀",
-          "드림한국어",
-        ];
-      case "민간 자격증":
-        return ["한평생직업훈련"];
-      case "유학":
-        return ["감자유학"];
+  // 과목별 수당 계산
+  useEffect(() => {
+    const calculateSubjectCommissions = async () => {
+      // 과목별 수당 계산이 필요한 과정 유형만 계산
+      // 드림교육원의 "일반" 과정(미용)은 과목별 수당 계산 제외
+      const needsSubjectCommission =
+        formData.courseType === "학점은행제" ||
+        formData.courseType === "일반과목" ||
+        formData.courseType === "일반" ||
+        formData.courseType === "원격" ||
+        formData.courseType === "한국어교원" ||
+        formData.courseType === "대면과목" ||
+        formData.courseType === "경찰" ||
+        formData.courseType === "전기" ||
+        formData.courseType === "소방" ||
+        formData.courseType === "컴퓨터공학" ||
+        formData.courseType === "문헌정보학";
+
+      if (
+        formData.institution &&
+        formData.courseType &&
+        needsSubjectCommission
+      ) {
+        const paymentAmount =
+          parseInt(formData.paymentAmount.replace(/,/g, "")) || 0;
+
+        const theoryCommission = await calculateSubjectCommission(
+          formData.institution,
+          formData.courseType,
+          "이론",
+          paymentAmount,
+          formData
+        );
+        const faceToFaceCommission = await calculateSubjectCommission(
+          formData.institution,
+          formData.courseType,
+          "대면",
+          paymentAmount,
+          formData
+        );
+        const practiceCommission = await calculateSubjectCommission(
+          formData.institution,
+          formData.courseType,
+          "실습",
+          paymentAmount,
+          formData
+        );
+
+        setSubjectCommissions({
+          theory: theoryCommission || 0,
+          faceToFace: faceToFaceCommission || 0,
+          practice: practiceCommission || 0,
+        });
+      } else {
+        // 과목별 수당 계산이 필요하지 않은 경우 초기화
+        setSubjectCommissions({
+          theory: 0,
+          faceToFace: 0,
+          practice: 0,
+        });
+      }
+    };
+
+    calculateSubjectCommissions();
+  }, [
+    formData.institution,
+    formData.courseType,
+    formData.paymentAmount,
+    formData.subjectTheoryCount,
+    formData.subjectFaceToFaceCount,
+    formData.subjectPracticeCount,
+  ]);
+
+  // 모든 기관 목록
+  const getAllInstitutions = () => {
+    return [
+      "드림교육원",
+      "라인교육원",
+      "뉴엠교육원",
+      "아이티뱅크",
+      "이젠에듀",
+      "서사평",
+      "케이스터디",
+      "영산대",
+      "서울사이버에듀",
+      "올티칭",
+      "올패스",
+      "해밀",
+      "한평생직업훈련",
+      "감자유학",
+    ];
+  };
+
+  // 기관별 과목유형 목록 (기관을 먼저 선택하고 과목유형을 보여주는 방식)
+  const getCourseTypesByInstitution = (institution: string) => {
+    switch (institution) {
+      case "드림교육원":
+        return ["일반과목"];
+      case "라인교육원":
+        return ["원격"];
+      case "뉴엠교육원":
+        return ["한국어교원", "경찰", "전기", "소방"];
+      case "아이티뱅크":
+        return ["컴퓨터공학"];
+      case "이젠에듀":
+        return ["일반과목", "대면과목", "문헌정보학"];
+      case "서사평":
+        return ["일반과목", "대면과목"];
+      case "케이스터디":
+        return ["일반과목"];
+      case "영산대":
+        return ["일반과목"];
+      case "서울사이버에듀":
+        return ["일반과목"];
+      case "올티칭":
+        return ["일반과목"];
+      case "올패스":
+        return ["일반과목"];
+      case "해밀":
+        return ["일반과목"];
+      case "한평생직업훈련":
+        return ["민간 자격증"];
+      case "감자유학":
+        return ["유학"];
       default:
         return [];
     }
   };
 
   // 과정분류별 과정 목록
-  const getCoursesByCourseType = (courseType: string): string[] => {
+  const getCoursesByCourseType = (
+    courseType: string,
+    institution?: string
+  ): string[] => {
     switch (courseType) {
       case "학점은행제":
         return [
@@ -296,6 +533,69 @@ export default function CRMPage() {
           "캐나다유학",
           "미국유학",
         ];
+      case "일반":
+        return ["원격", "한국어", "미용"];
+      case "일반과목":
+        // 드림교육원의 경우 특별한 과정 목록 사용
+        if (institution === "드림교육원") {
+          return ["원격", "한국어", "미용"];
+        }
+        return [
+          "사회복지사2급",
+          "보육교사2급",
+          "평생교육사2급",
+          "한국어교원2급",
+          "아동학사",
+          "아동전문학사",
+          "사회복지학사",
+          "사회복지전문학사",
+        ];
+      case "대면과목":
+        return [
+          "사회복지사2급",
+          "보육교사2급",
+          "평생교육사2급",
+          "한국어교원2급",
+        ];
+      case "경찰":
+        return ["경찰공무원", "경찰행정학과"];
+      case "전기":
+        return ["전기기사", "전기산업기사"];
+      case "소방":
+        return ["소방설비기사", "소방설비산업기사"];
+      case "컴퓨터공학":
+        return ["컴퓨터공학과", "정보통신공학과"];
+      case "문헌정보학":
+        return ["문헌정보학과", "도서관학과"];
+      case "미용":
+        return [
+          "미용사자격증",
+          "피부관리사",
+          "네일아티스트",
+          "헤어디자이너",
+          "메이크업아티스트",
+        ];
+      case "원격":
+        return [
+          "사회복지사2급",
+          "아동복지학",
+          "보육교사2급",
+          "평생교육사2급",
+          "한국어교원2급",
+          "아동학사",
+          "아동전문학사",
+          "사회복지학사",
+          "사회복지전문학사",
+        ];
+      case "한국어교원":
+        return ["한국어교원2급", "한국어교원자격증"];
+      case "한국어":
+        return [
+          "한국어교원2급",
+          "한국어교원자격증",
+          "외국인한국어교육",
+          "KIIP프로그램",
+        ];
       default:
         return ["사회복지사2급"];
     }
@@ -307,6 +607,26 @@ export default function CRMPage() {
 
     if (!formData.customerName || !formData.contact) {
       alert("모든 필수 항목을 입력해주세요.");
+      return;
+    }
+
+    // 과목분류 검증 (학점은행제, 일반과목, 원격, 한국어교원, 대면과목, 경찰, 전기, 소방, 컴퓨터공학, 문헌정보학일 때만)
+    if (
+      (formData.courseType === "학점은행제" ||
+        formData.courseType === "일반과목" ||
+        formData.courseType === "원격" ||
+        formData.courseType === "한국어교원" ||
+        formData.courseType === "대면과목" ||
+        formData.courseType === "경찰" ||
+        formData.courseType === "전기" ||
+        formData.courseType === "소방" ||
+        formData.courseType === "컴퓨터공학" ||
+        formData.courseType === "문헌정보학") &&
+      formData.subjectTheoryCount === 0 &&
+      formData.subjectFaceToFaceCount === 0 &&
+      formData.subjectPracticeCount === 0
+    ) {
+      alert("과목분류를 선택해주세요.");
       return;
     }
 
@@ -331,18 +651,60 @@ export default function CRMPage() {
       // 등록 모드
       const paymentAmount =
         parseInt(formData.paymentAmount.replace(/,/g, "")) || 0;
-      const commission = calculatedCommission || 0;
+
+      // 수당 재계산 (등록 시점에서 최신 수당 계산)
+      let commission = 0;
+      if (formData.institution && formData.courseType && paymentAmount > 0) {
+        // 과목유형 매핑
+        let mappedCourseType = formData.courseType;
+        if (
+          formData.institution === "드림교육원" &&
+          formData.courseType === "일반"
+        ) {
+          // 드림교육원의 경우 과정에 따라 매핑
+          if (formData.course === "원격") {
+            mappedCourseType = "원격";
+          } else if (formData.course === "미용") {
+            mappedCourseType = "미용";
+          } else if (formData.course === "한국어") {
+            mappedCourseType = "한국어";
+          } else {
+            mappedCourseType = "미용"; // 기본값
+          }
+        } else if (
+          formData.institution === "라인교육원" &&
+          formData.courseType === "원격"
+        ) {
+          mappedCourseType = "원격";
+        } else if (
+          formData.institution === "뉴엠교육원" &&
+          formData.courseType === "한국어교원"
+        ) {
+          mappedCourseType = "한국어";
+        }
+
+        const commissionResult = await calculateCommission(user.id, {
+          institution_name: formData.institution,
+          course_type: mappedCourseType as CourseType,
+          sales_amount: paymentAmount,
+        });
+        commission =
+          commissionResult.success && commissionResult.data
+            ? commissionResult.data.calculated_commission
+            : 0;
+      }
 
       try {
         const { data, error } = await supabase
           .from("customers")
           .insert({
-            branch: user.branch || "",
-            team: user.team || "",
-            manager: user.name,
+            branch: user.branch || "기본지점",
+            team: user.team || "기본팀",
+            manager: user.name || "관리자",
             customer_type: formData.customerType,
             course_type: formData.courseType,
             course: formData.course,
+            detail_course: formData.detailCourse,
             institution: formData.institution,
             customer_name: formData.customerName,
             contact: formData.contact,
@@ -357,20 +719,50 @@ export default function CRMPage() {
             payment_amount:
               formData.customerType === "계약고객" ? paymentAmount : 0,
             commission: formData.customerType === "계약고객" ? commission : 0,
-            // 학점은행제 계약고객일 때만 과목분류 정보 저장
+            // 학점은행제, 일반과목, 일반, 원격, 한국어교원, 대면과목, 경찰, 전기, 소방, 컴퓨터공학, 문헌정보학 계약고객일 때 과목분류 정보 저장
             subject_theory_count:
               formData.customerType === "계약고객" &&
-              formData.courseType === "학점은행제"
+              (formData.courseType === "학점은행제" ||
+                formData.courseType === "일반과목" ||
+                formData.courseType === "일반" ||
+                formData.courseType === "원격" ||
+                formData.courseType === "한국어교원" ||
+                formData.courseType === "대면과목" ||
+                formData.courseType === "경찰" ||
+                formData.courseType === "전기" ||
+                formData.courseType === "소방" ||
+                formData.courseType === "컴퓨터공학" ||
+                formData.courseType === "문헌정보학")
                 ? formData.subjectTheoryCount
                 : 0,
             subject_face_to_face_count:
               formData.customerType === "계약고객" &&
-              formData.courseType === "학점은행제"
+              (formData.courseType === "학점은행제" ||
+                formData.courseType === "일반과목" ||
+                formData.courseType === "일반" ||
+                formData.courseType === "원격" ||
+                formData.courseType === "한국어교원" ||
+                formData.courseType === "대면과목" ||
+                formData.courseType === "경찰" ||
+                formData.courseType === "전기" ||
+                formData.courseType === "소방" ||
+                formData.courseType === "컴퓨터공학" ||
+                formData.courseType === "문헌정보학")
                 ? formData.subjectFaceToFaceCount
                 : 0,
             subject_practice_count:
               formData.customerType === "계약고객" &&
-              formData.courseType === "학점은행제"
+              (formData.courseType === "학점은행제" ||
+                formData.courseType === "일반과목" ||
+                formData.courseType === "일반" ||
+                formData.courseType === "원격" ||
+                formData.courseType === "한국어교원" ||
+                formData.courseType === "대면과목" ||
+                formData.courseType === "경찰" ||
+                formData.courseType === "전기" ||
+                formData.courseType === "소방" ||
+                formData.courseType === "컴퓨터공학" ||
+                formData.courseType === "문헌정보학")
                 ? formData.subjectPracticeCount
                 : 0,
             inflow_path: formData.inflowPath,
@@ -380,7 +772,8 @@ export default function CRMPage() {
 
         if (error) {
           console.error("CRM 데이터 저장 오류:", error);
-          alert("데이터 저장에 실패했습니다.");
+          console.error("오류 상세:", JSON.stringify(error, null, 2));
+          alert(`데이터 저장에 실패했습니다: ${error.message || error}`);
           return;
         }
 
@@ -390,9 +783,10 @@ export default function CRMPage() {
         // 폼 초기화
         setFormData({
           customerType: "계약고객",
-          courseType: "학점은행제",
-          course: "사회복지사2급",
-          institution: "해밀",
+          courseType: "",
+          course: "",
+          institution: "",
+          detailCourse: "",
           customerName: "",
           contact: "",
           education: "고등학교 졸업",
@@ -429,6 +823,7 @@ export default function CRMPage() {
         담당자: item.manager,
         과정분류: item.courseType,
         과정: item.course,
+        세부과정: item.detailCourse || "-",
         기관: item.institution,
         고객명: item.customerName,
         연락처: item.contact,
@@ -436,7 +831,17 @@ export default function CRMPage() {
         지역: item.region,
         유입경로: item.inflowPath,
         과목분류:
-          item.courseType === "학점은행제"
+          item.courseType === "학점은행제" ||
+          item.courseType === "일반과목" ||
+          item.courseType === "일반" ||
+          item.courseType === "원격" ||
+          item.courseType === "한국어교원" ||
+          item.courseType === "대면과목" ||
+          item.courseType === "경찰" ||
+          item.courseType === "전기" ||
+          item.courseType === "소방" ||
+          item.courseType === "컴퓨터공학" ||
+          item.courseType === "문헌정보학"
             ? `${
                 item.subjectTheoryCount > 0
                   ? `이론:${item.subjectTheoryCount}`
@@ -449,7 +854,7 @@ export default function CRMPage() {
                 item.subjectPracticeCount > 0
                   ? ` 실습:${item.subjectPracticeCount}`
                   : ""
-              }`.trim()
+              }`.trim() || "미입력"
             : "-",
         결제일: item.paymentDate,
         결제금액: item.paymentAmount,
@@ -467,6 +872,7 @@ export default function CRMPage() {
         { wch: 10 }, // 담당자
         { wch: 12 }, // 과정분류
         { wch: 15 }, // 과정
+        { wch: 12 }, // 세부과정
         { wch: 15 }, // 기관
         { wch: 10 }, // 고객명
         { wch: 15 }, // 연락처
@@ -509,13 +915,14 @@ export default function CRMPage() {
         courseType: item.courseType,
         course: item.course || "사회복지사2급",
         institution: item.institution,
+        detailCourse: item.detailCourse || "",
         customerName: item.customerName,
         contact: item.contact,
         education: item.education,
         region: item.region.split(" ")[0] || "서울",
         subRegion: item.region.split(" ")[1] || "도봉구",
         paymentDate: item.paymentDate,
-        paymentAmount: item.paymentAmount.toString(),
+        paymentAmount: item.paymentAmount.toLocaleString(),
         subjectTheoryCount: item.subjectTheoryCount,
         subjectFaceToFaceCount: item.subjectFaceToFaceCount,
         subjectPracticeCount: item.subjectPracticeCount,
@@ -530,9 +937,71 @@ export default function CRMPage() {
     e.preventDefault();
     if (!editingItem || !user?.name) return;
 
+    // 과목분류 검증 (학점은행제, 일반과목, 일반, 원격, 한국어교원, 대면과목, 경찰, 전기, 소방, 컴퓨터공학, 문헌정보학일 때)
+    if (
+      (formData.courseType === "학점은행제" ||
+        formData.courseType === "일반과목" ||
+        formData.courseType === "일반" ||
+        formData.courseType === "원격" ||
+        formData.courseType === "한국어교원" ||
+        formData.courseType === "대면과목" ||
+        formData.courseType === "경찰" ||
+        formData.courseType === "전기" ||
+        formData.courseType === "소방" ||
+        formData.courseType === "컴퓨터공학" ||
+        formData.courseType === "문헌정보학") &&
+      formData.subjectTheoryCount === 0 &&
+      formData.subjectFaceToFaceCount === 0 &&
+      formData.subjectPracticeCount === 0
+    ) {
+      alert("과목분류를 선택해주세요.");
+      return;
+    }
+
     const paymentAmount =
       parseInt(formData.paymentAmount.replace(/,/g, "")) || 0;
-    const commission = calculatedCommission || 0;
+
+    // 수당 재계산 (수정 시점에서 최신 수당 계산)
+    let commission = 0;
+    if (formData.institution && formData.courseType && paymentAmount > 0) {
+      // 과목유형 매핑
+      let mappedCourseType = formData.courseType;
+      if (
+        formData.institution === "드림교육원" &&
+        formData.courseType === "일반"
+      ) {
+        // 드림교육원의 경우 과정에 따라 매핑
+        if (formData.course === "원격") {
+          mappedCourseType = "일반과목"; // 드림원격은 일반과목 기준 사용
+        } else if (formData.course === "미용") {
+          mappedCourseType = "미용";
+        } else if (formData.course === "한국어") {
+          mappedCourseType = "한국어";
+        } else {
+          mappedCourseType = "미용"; // 기본값
+        }
+      } else if (
+        formData.institution === "라인교육원" &&
+        formData.courseType === "원격"
+      ) {
+        mappedCourseType = "원격";
+      } else if (
+        formData.institution === "뉴엠교육원" &&
+        formData.courseType === "한국어교원"
+      ) {
+        mappedCourseType = "한국어";
+      }
+
+      const commissionResult = await calculateCommission(user.id, {
+        institution_name: formData.institution,
+        course_type: mappedCourseType as CourseType,
+        sales_amount: paymentAmount,
+      });
+      commission =
+        commissionResult.success && commissionResult.data
+          ? commissionResult.data.calculated_commission
+          : 0;
+    }
 
     try {
       const { error } = await supabase
@@ -541,6 +1010,7 @@ export default function CRMPage() {
           customer_type: formData.customerType,
           course_type: formData.courseType,
           course: formData.course,
+          detail_course: formData.detailCourse,
           institution: formData.institution,
           customer_name: formData.customerName,
           contact: formData.contact,
@@ -554,20 +1024,50 @@ export default function CRMPage() {
           payment_amount:
             formData.customerType === "계약고객" ? paymentAmount : 0,
           commission: formData.customerType === "계약고객" ? commission : 0,
-          // 학점은행제 계약고객일 때만 과목분류 정보 저장
+          // 학점은행제, 일반과목, 일반, 원격, 한국어교원, 대면과목, 경찰, 전기, 소방, 컴퓨터공학, 문헌정보학 계약고객일 때 과목분류 정보 저장
           subject_theory_count:
             formData.customerType === "계약고객" &&
-            formData.courseType === "학점은행제"
+            (formData.courseType === "학점은행제" ||
+              formData.courseType === "일반과목" ||
+              formData.courseType === "일반" ||
+              formData.courseType === "원격" ||
+              formData.courseType === "한국어교원" ||
+              formData.courseType === "대면과목" ||
+              formData.courseType === "경찰" ||
+              formData.courseType === "전기" ||
+              formData.courseType === "소방" ||
+              formData.courseType === "컴퓨터공학" ||
+              formData.courseType === "문헌정보학")
               ? formData.subjectTheoryCount
               : 0,
           subject_face_to_face_count:
             formData.customerType === "계약고객" &&
-            formData.courseType === "학점은행제"
+            (formData.courseType === "학점은행제" ||
+              formData.courseType === "일반과목" ||
+              formData.courseType === "일반" ||
+              formData.courseType === "원격" ||
+              formData.courseType === "한국어교원" ||
+              formData.courseType === "대면과목" ||
+              formData.courseType === "경찰" ||
+              formData.courseType === "전기" ||
+              formData.courseType === "소방" ||
+              formData.courseType === "컴퓨터공학" ||
+              formData.courseType === "문헌정보학")
               ? formData.subjectFaceToFaceCount
               : 0,
           subject_practice_count:
             formData.customerType === "계약고객" &&
-            formData.courseType === "학점은행제"
+            (formData.courseType === "학점은행제" ||
+              formData.courseType === "일반과목" ||
+              formData.courseType === "일반" ||
+              formData.courseType === "원격" ||
+              formData.courseType === "한국어교원" ||
+              formData.courseType === "대면과목" ||
+              formData.courseType === "경찰" ||
+              formData.courseType === "전기" ||
+              formData.courseType === "소방" ||
+              formData.courseType === "컴퓨터공학" ||
+              formData.courseType === "문헌정보학")
               ? formData.subjectPracticeCount
               : 0,
           inflow_path: formData.inflowPath,
@@ -586,9 +1086,10 @@ export default function CRMPage() {
       // 폼 초기화
       setFormData({
         customerType: "계약고객",
-        courseType: "학점은행제",
-        course: "사회복지사2급",
-        institution: "해밀",
+        courseType: "",
+        course: "",
+        institution: "",
+        detailCourse: "",
         customerName: "",
         contact: "",
         education: "고등학교 졸업",
@@ -773,33 +1274,81 @@ export default function CRMPage() {
             <h3 className="text-lg font-bold text-gray-900 mb-4">고객 등록</h3>
             <form onSubmit={handleSubmit} className="space-y-4">
               {/* 과정 정보 */}
-              <div className="grid grid-cols-3 gap-3">
+              <div
+                className={`grid gap-3 ${
+                  formData.institution === "드림교육원" &&
+                  formData.courseType === "일반"
+                    ? "grid-cols-4"
+                    : "grid-cols-3"
+                }`}
+              >
                 <div>
                   <label className="block text-xs font-medium text-gray-600 mb-1">
-                    과정 분류
+                    기관
+                  </label>
+                  <select
+                    className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                    value={formData.institution}
+                    onChange={(e) => {
+                      const newInstitution = e.target.value;
+                      const availableCourseTypes =
+                        getCourseTypesByInstitution(newInstitution);
+
+                      setFormData({
+                        ...formData,
+                        institution: newInstitution,
+                        courseType: availableCourseTypes[0] || "",
+                        course:
+                          getCoursesByCourseType(
+                            availableCourseTypes[0] || "",
+                            newInstitution
+                          )[0] || "사회복지사2급",
+                        detailCourse: "",
+                      });
+                    }}
+                    required
+                  >
+                    <option value="">기관 선택</option>
+                    {getAllInstitutions().map((institution) => (
+                      <option key={institution} value={institution}>
+                        {institution}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">
+                    과목 유형
                   </label>
                   <select
                     className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
                     value={formData.courseType}
                     onChange={(e) => {
                       const newCourseType = e.target.value;
-                      const availableCourses =
-                        getCoursesByCourseType(newCourseType);
-                      const availableInstitutions =
-                        getInstitutionsByCourseType(newCourseType);
+                      const availableCourses = getCoursesByCourseType(
+                        newCourseType,
+                        formData.institution
+                      );
 
                       setFormData({
                         ...formData,
                         courseType: newCourseType,
                         course: availableCourses[0] || "사회복지사2급",
-                        institution: availableInstitutions[0] || "",
+                        detailCourse: "",
                       });
                     }}
                     required
+                    disabled={!formData.institution}
                   >
-                    <option value="학점은행제">학점은행제</option>
-                    <option value="민간 자격증">민간 자격증</option>
-                    <option value="유학">유학</option>
+                    <option value="">과목유형 선택</option>
+                    {getCourseTypesByInstitution(formData.institution).map(
+                      (courseType) => (
+                        <option key={courseType} value={courseType}>
+                          {courseType}
+                        </option>
+                      )
+                    )}
                   </select>
                 </div>
 
@@ -811,42 +1360,59 @@ export default function CRMPage() {
                     className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
                     value={formData.course}
                     onChange={(e) =>
-                      setFormData({ ...formData, course: e.target.value })
+                      setFormData({
+                        ...formData,
+                        course: e.target.value,
+                        detailCourse: "",
+                      })
                     }
                     required
+                    disabled={!formData.courseType}
                   >
-                    <option value="">선택</option>
-                    {getCoursesByCourseType(formData.courseType).map(
-                      (course) => (
-                        <option key={course} value={course}>
-                          {course}
-                        </option>
-                      )
-                    )}
+                    <option value="">과정 선택</option>
+                    {getCoursesByCourseType(
+                      formData.courseType,
+                      formData.institution
+                    ).map((course) => (
+                      <option key={course} value={course}>
+                        {course}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">
-                    기관
-                  </label>
-                  <select
-                    className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
-                    value={formData.institution}
-                    onChange={(e) =>
-                      setFormData({ ...formData, institution: e.target.value })
-                    }
-                    required
-                  >
-                    {getInstitutionsByCourseType(formData.courseType).map(
-                      (institution) => (
-                        <option key={institution} value={institution}>
-                          {institution}
-                        </option>
-                      )
-                    )}
-                  </select>
-                </div>
+                {/* 드림교육원 일반과목일 때만 세부과정 선택 표시 */}
+                {formData.institution === "드림교육원" &&
+                  formData.courseType === "일반과목" && (
+                    <div>
+                      <label className="block text-xs font-medium text-gray-600 mb-1">
+                        세부 과정
+                      </label>
+                      <select
+                        className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                        value={formData.detailCourse || ""}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            detailCourse: e.target.value,
+                          })
+                        }
+                        required
+                        disabled={!formData.course}
+                      >
+                        <option value="">세부과정 선택</option>
+                        {formData.course &&
+                          getCoursesByCourseType(
+                            formData.course,
+                            formData.institution
+                          ).map((detailCourse) => (
+                            <option key={detailCourse} value={detailCourse}>
+                              {detailCourse}
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+                  )}
               </div>
 
               {/* 고객 정보 */}
@@ -1001,30 +1567,31 @@ export default function CRMPage() {
                       value={formData.paymentAmount}
                       onChange={(e) => {
                         const value = e.target.value.replace(/[^0-9]/g, "");
-                        setFormData({ ...formData, paymentAmount: value });
+                        const formattedValue = value.replace(
+                          /\B(?=(\d{3})+(?!\d))/g,
+                          ","
+                        );
+                        setFormData({
+                          ...formData,
+                          paymentAmount: formattedValue,
+                        });
                       }}
                       placeholder="600,000"
                     />
-                    {formData.paymentAmount && (
-                      <div className="mt-3 p-3 bg-blue-50 rounded-xl border border-blue-100">
-                        <div className="text-sm text-blue-600 font-semibold">
-                          예상 수당:{" "}
-                          {calculatedCommission
-                            ? calculatedCommission.toLocaleString() + "원"
-                            : "수당 기준 없음"}
-                        </div>
-                        {calculatedCommission && (
-                          <div className="text-xs text-blue-500 mt-1">
-                            기관: {formData.institution} | 금액:{" "}
-                            {formData.paymentAmount}원
-                          </div>
-                        )}
-                      </div>
-                    )}
                   </div>
 
-                  {/* 과목분류 (학점은행제 계약고객일 때만 표시) */}
-                  {formData.courseType === "학점은행제" && (
+                  {/* 과목분류 (학점은행제, 일반과목, 일반, 원격, 한국어교원, 대면과목, 경찰, 전기, 소방, 컴퓨터공학, 문헌정보학일 때 표시) */}
+                  {(formData.courseType === "학점은행제" ||
+                    formData.courseType === "일반과목" ||
+                    formData.courseType === "일반" ||
+                    formData.courseType === "원격" ||
+                    formData.courseType === "한국어교원" ||
+                    formData.courseType === "대면과목" ||
+                    formData.courseType === "경찰" ||
+                    formData.courseType === "전기" ||
+                    formData.courseType === "소방" ||
+                    formData.courseType === "컴퓨터공학" ||
+                    formData.courseType === "문헌정보학") && (
                     <div className=" ">
                       <h4 className="text-sm font-semibold  mb-3">
                         과목분류 (학점은행제)
@@ -1032,7 +1599,7 @@ export default function CRMPage() {
                       <div className="grid grid-cols-3 gap-3">
                         <div>
                           <label className="block text-xs font-medium  mb-1">
-                            이론과목
+                            이론과목 (최대 8과목)
                           </label>
                           <input
                             type="number"
@@ -1067,10 +1634,23 @@ export default function CRMPage() {
                               formData.subjectPracticeCount > 0
                             }
                           />
+                          {formData.subjectTheoryCount > 0 &&
+                            subjectCommissions.theory > 0 && (
+                              <div className="mt-1 text-xs text-blue-600 font-medium">
+                                수당:{" "}
+                                {subjectCommissions.theory.toLocaleString()}원 ×{" "}
+                                {formData.subjectTheoryCount} ={" "}
+                                {(
+                                  subjectCommissions.theory *
+                                  formData.subjectTheoryCount
+                                ).toLocaleString()}
+                                원
+                              </div>
+                            )}
                         </div>
                         <div>
                           <label className="block text-xs font-medium  mb-1">
-                            대면과목
+                            대면과목 (최대 8과목)
                           </label>
                           <input
                             type="number"
@@ -1101,10 +1681,23 @@ export default function CRMPage() {
                               formData.subjectPracticeCount > 0
                             }
                           />
+                          {formData.subjectFaceToFaceCount > 0 &&
+                            subjectCommissions.faceToFace > 0 && (
+                              <div className="mt-1 text-xs text-blue-600 font-medium">
+                                수당:{" "}
+                                {subjectCommissions.faceToFace.toLocaleString()}
+                                원 × {formData.subjectFaceToFaceCount} ={" "}
+                                {(
+                                  subjectCommissions.faceToFace *
+                                  formData.subjectFaceToFaceCount
+                                ).toLocaleString()}
+                                원
+                              </div>
+                            )}
                         </div>
                         <div>
                           <label className="block text-xs font-medium  mb-1">
-                            실습과목
+                            실습과목 (최대 1과목)
                           </label>
                           <input
                             type="number"
@@ -1135,18 +1728,51 @@ export default function CRMPage() {
                               formData.subjectFaceToFaceCount > 0
                             }
                           />
+                          {formData.subjectPracticeCount > 0 &&
+                            subjectCommissions.practice > 0 && (
+                              <div className="mt-1 text-xs text-blue-600 font-medium">
+                                수당:{" "}
+                                {subjectCommissions.practice.toLocaleString()}원
+                                × {formData.subjectPracticeCount} ={" "}
+                                {(
+                                  subjectCommissions.practice *
+                                  formData.subjectPracticeCount
+                                ).toLocaleString()}
+                                원
+                              </div>
+                            )}
                         </div>
                       </div>
 
                       <div className="mt-1 text-xs text-orange-600">
                         ⚠️ 이론, 대면, 실습 중 하나만 선택 가능합니다
                       </div>
+
+                      {/* 총 과목 수당 표시 */}
+                      {(formData.subjectTheoryCount > 0 ||
+                        formData.subjectFaceToFaceCount > 0 ||
+                        formData.subjectPracticeCount > 0) && (
+                        <div className="mt-3 p-3 bg-green-50 rounded-xl border border-green-100">
+                          <div className="text-sm text-green-600 font-semibold">
+                            총 과목 수당:{" "}
+                            {(
+                              formData.subjectTheoryCount *
+                                subjectCommissions.theory +
+                              formData.subjectFaceToFaceCount *
+                                subjectCommissions.faceToFace +
+                              formData.subjectPracticeCount *
+                                subjectCommissions.practice
+                            ).toLocaleString()}
+                            원
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
                 </>
               }
 
-              {/* 버튼 */}
+              {/* 버튼 - 항상 표시 */}
               <div className="flex space-x-3 pt-6">
                 <button
                   type="button"
@@ -1169,9 +1795,10 @@ export default function CRMPage() {
                         setEditingItem(null);
                         setFormData({
                           customerType: "계약고객",
-                          courseType: "학점은행제",
-                          course: "사회복지사2급",
-                          institution: "해밀",
+                          courseType: "",
+                          course: "",
+                          institution: "",
+                          detailCourse: "",
                           customerName: "",
                           contact: "",
                           education: "고등학교 졸업",
@@ -1395,6 +2022,9 @@ export default function CRMPage() {
                       과정
                     </th>
                     <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700">
+                      세부과정
+                    </th>
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700">
                       기관
                     </th>
                     <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700">
@@ -1454,6 +2084,9 @@ export default function CRMPage() {
                         {item.course || "미선택"}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
+                        {item.detailCourse || "-"}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
                         {getInstitutionAbbreviation(item.institution)}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
@@ -1474,7 +2107,17 @@ export default function CRMPage() {
                         </span>
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
-                        {item.courseType === "학점은행제" ? (
+                        {item.courseType === "학점은행제" ||
+                        item.courseType === "일반과목" ||
+                        item.courseType === "일반" ||
+                        item.courseType === "원격" ||
+                        item.courseType === "한국어교원" ||
+                        item.courseType === "대면과목" ||
+                        item.courseType === "경찰" ||
+                        item.courseType === "전기" ||
+                        item.courseType === "소방" ||
+                        item.courseType === "컴퓨터공학" ||
+                        item.courseType === "문헌정보학" ? (
                           <div className="text-xs space-y-1">
                             {item.subjectTheoryCount > 0 && (
                               <div className="text-blue-600 font-medium">

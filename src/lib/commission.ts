@@ -24,15 +24,15 @@ export const COURSE_TYPE_DETAILS = {
   },
   [COURSE_TYPES.POLICE]: {
     name: "경찰",
-    subCategories: ["뉴엠"],
+    subCategories: ["뉴엠교육원"],
   },
   [COURSE_TYPES.ELECTRIC]: {
     name: "전기",
-    subCategories: ["뉴엠"],
+    subCategories: ["뉴엠교육원"],
   },
   [COURSE_TYPES.FIRE]: {
     name: "소방",
-    subCategories: ["뉴엠"],
+    subCategories: ["뉴엠교육원"],
   },
   [COURSE_TYPES.COMPUTER_ENGINEERING]: {
     name: "컴퓨터공학",
@@ -133,7 +133,11 @@ export async function getCommissionRulesByInstitution(
 export async function calculateCommission(
   userId: string,
   input: CommissionCalculationInput
-): Promise<{ success: boolean; data?: CommissionCalculation; error?: string }> {
+): Promise<{
+  success: boolean;
+  data?: CommissionCalculation | any;
+  error?: string;
+}> {
   try {
     // 해당 기관의 수당 기준 조회
     const rules = await getCommissionRulesByInstitution(
@@ -158,33 +162,60 @@ export async function calculateCommission(
       (matchingRule.applied_sales * matchingRule.commission_rate) / 100
     );
 
-    // 계산 결과 저장
-    const { data, error } = await supabase
-      .from("commission_calculations")
-      .insert({
-        user_id: userId,
-        institution_name: input.institution_name,
-        course_type: input.course_type,
-        sales_amount: input.sales_amount,
-        applied_sales: matchingRule.applied_sales,
-        commission_rate: matchingRule.commission_rate,
-        calculated_commission: calculatedCommission,
-        calculation_date: new Date().toISOString().split("T")[0],
-      })
-      .select()
-      .single();
+    // 계산 결과 저장 (선택적)
+    try {
+      const { data, error } = await supabase
+        .from("commission_calculations")
+        .insert({
+          user_id: userId,
+          institution_name: input.institution_name,
+          course_type: input.course_type,
+          sales_amount: input.sales_amount,
+          applied_sales: matchingRule.applied_sales,
+          commission_rate: matchingRule.commission_rate,
+          calculated_commission: calculatedCommission,
+          calculation_date: new Date().toISOString().split("T")[0],
+        })
+        .select()
+        .single();
 
-    if (error) throw error;
+      if (error) {
+        console.warn("수당 계산 기록 저장 실패:", error);
+        // 저장 실패해도 계산 결과는 반환
+        return {
+          success: true,
+          data: {
+            calculated_commission: calculatedCommission,
+            applied_sales: matchingRule.applied_sales,
+            commission_rate: matchingRule.commission_rate,
+          },
+        };
+      }
 
-    return {
-      success: true,
-      data: data,
-    };
+      return {
+        success: true,
+        data: data,
+      };
+    } catch (saveError) {
+      console.warn("수당 계산 기록 저장 중 오류:", saveError);
+      // 저장 실패해도 계산 결과는 반환
+      return {
+        success: true,
+        data: {
+          calculated_commission: calculatedCommission,
+          applied_sales: matchingRule.applied_sales,
+          commission_rate: matchingRule.commission_rate,
+        },
+      };
+    }
   } catch (error) {
     console.error("수당 계산 오류:", error);
+    console.error("오류 상세:", JSON.stringify(error, null, 2));
     return {
       success: false,
-      error: "수당 계산 중 오류가 발생했습니다.",
+      error: `수당 계산 중 오류가 발생했습니다: ${
+        (error as any)?.message || error
+      }`,
     };
   }
 }
@@ -467,6 +498,143 @@ export async function getCommissionStatisticsByCourseType(
     return Object.values(statistics);
   } catch (error) {
     console.error("과목유형별 수당 통계 조회 오류:", error);
+    return [];
+  }
+}
+
+// 매출 등록 관련 인터페이스
+export interface SalesRegistrationInput {
+  user_id: string;
+  institution_name: string;
+  course_type: CourseType;
+  sales_amount: number;
+  registration_date: string;
+  student_name?: string;
+  notes?: string;
+}
+
+export interface SalesRegistration {
+  id: string;
+  user_id: string;
+  institution_name: string;
+  course_type: string;
+  sales_amount: number;
+  registration_date: string;
+  student_name?: string;
+  notes?: string;
+  calculated_commission: number;
+  created_at: string;
+}
+
+// 매출 등록
+export async function registerSales(
+  input: SalesRegistrationInput
+): Promise<{ success: boolean; data?: SalesRegistration; error?: string }> {
+  try {
+    // 해당 기관의 수당 기준 조회
+    const rules = await getCommissionRulesByInstitution(
+      input.institution_name,
+      input.course_type
+    );
+
+    if (rules.length === 0) {
+      return {
+        success: false,
+        error: `${input.institution_name} 기관의 ${input.course_type} 수당 기준을 찾을 수 없습니다.`,
+      };
+    }
+
+    // 매출 금액에 맞는 기준 찾기
+    const matchingRule =
+      rules.find((rule) => input.sales_amount >= rule.sales_amount) ||
+      rules[rules.length - 1];
+
+    // 수당 계산
+    const calculatedCommission = Math.floor(
+      (matchingRule.applied_sales * matchingRule.commission_rate) / 100
+    );
+
+    // 매출 등록
+    const { data, error } = await supabase
+      .from("commission_calculations")
+      .insert({
+        user_id: input.user_id,
+        institution_name: input.institution_name,
+        course_type: input.course_type,
+        sales_amount: input.sales_amount,
+        applied_sales: matchingRule.applied_sales,
+        commission_rate: matchingRule.commission_rate,
+        calculated_commission: calculatedCommission,
+        calculation_date: input.registration_date,
+      })
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    return {
+      success: true,
+      data: {
+        id: data.id,
+        user_id: data.user_id,
+        institution_name: data.institution_name,
+        course_type: data.course_type,
+        sales_amount: data.sales_amount,
+        registration_date: data.calculation_date,
+        student_name: input.student_name,
+        notes: input.notes,
+        calculated_commission: data.calculated_commission,
+        created_at: data.created_at,
+      },
+    };
+  } catch (error) {
+    console.error("매출 등록 오류:", error);
+    return {
+      success: false,
+      error: "매출 등록 중 오류가 발생했습니다.",
+    };
+  }
+}
+
+// 매출 등록 목록 조회
+export async function getSalesRegistrations(
+  userId?: string,
+  startDate?: string,
+  endDate?: string
+): Promise<SalesRegistration[]> {
+  try {
+    let query = supabase
+      .from("commission_calculations")
+      .select("*")
+      .order("calculation_date", { ascending: false })
+      .order("created_at", { ascending: false });
+
+    if (userId) {
+      query = query.eq("user_id", userId);
+    }
+    if (startDate) {
+      query = query.gte("calculation_date", startDate);
+    }
+    if (endDate) {
+      query = query.lte("calculation_date", endDate);
+    }
+
+    const { data, error } = await query;
+
+    if (error) throw error;
+
+    return (data || []).map((record) => ({
+      id: record.id,
+      user_id: record.user_id,
+      institution_name: record.institution_name,
+      course_type: record.course_type,
+      sales_amount: record.sales_amount,
+      registration_date: record.calculation_date,
+      calculated_commission: record.calculated_commission,
+      created_at: record.created_at,
+    }));
+  } catch (error) {
+    console.error("매출 등록 목록 조회 오류:", error);
     return [];
   }
 }

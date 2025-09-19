@@ -261,6 +261,9 @@ export default function MeetingRoomsPage() {
   const handleBookingSuccess = () => {
     setIsBookingModalOpen(false);
     setBookingData({});
+    setIsEditMode(false);
+    setSelectedReservation(null);
+    // 예약 데이터 새로고침
     loadReservations();
   };
 

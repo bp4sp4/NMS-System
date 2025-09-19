@@ -29,13 +29,52 @@
 }
 
 /* 헤더 */
+.header {
+  margin-bottom: 2rem;
+}
 
+.headerTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
 
 .title {
   font-size: 1.25rem;
   font-weight: 600;
   color: #1f2937;
-  margin-bottom: 0.5rem;
+  margin: 0;
+}
+
+.refreshButton {
+  background-color: #007aff;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.refreshButton:hover:not(:disabled) {
+  background-color: #005ecb;
+  transform: translateY(-1px);
+}
+
+.refreshButton:disabled {
+  background-color: #9ca3af;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.refreshButton.updating {
+  background-color: #10b981;
 }
 
 .subtitle {
@@ -500,6 +539,68 @@
   font-size: 0.625rem;
   font-weight: 900;
   letter-spacing: 0.05em;
+}
+
+/* 새로운 구조를 위한 스타일 */
+.rankContainer {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.rankChange {
+  font-size: 0.875rem;
+  font-weight: 900;
+  min-width: 20px;
+  min-height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rank-up {
+  color: #2b7fff;
+  /* 파란색 - 순위 상승 */
+}
+
+.rank-down {
+  color: #ef4444;
+  /* 빨간색 - 순위 하락 */
+}
+
+.rank-new {
+  color: #3b82f6;
+  /* 파란색 - 새로 추가 */
+}
+
+.rank-same {
+  color: transparent;
+  /* 보이지 않음 */
+}
+
+.paymentAmount {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #1f2937;
+  transition: all 0.3s ease;
+}
+
+.price-up {
+  color: #2b7fff !important;
+  /* 파란색 - 가격 상승 */
+  font-weight: 700 !important;
+}
+
+.price-down {
+  color: #ef4444 !important;
+  /* 빨간색 - 가격 하락 */
+  font-weight: 700 !important;
+}
+
+.price-same {
+  color: #1f2937;
+  /* 기본 색상 */
+  font-weight: 600;
 }
 
 

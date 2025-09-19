@@ -82,6 +82,27 @@ export default function RankingPage() {
   }>({});
   const [previousData, setPreviousData] = useState<RankingData[]>([]);
   const previousDataRef = useRef<RankingData[]>([]);
+
+  // 로컬 스토리지에서 이전 데이터 복원
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const savedData = localStorage.getItem("ranking_previous_data");
+        if (savedData) {
+          const parsedData = JSON.parse(savedData);
+          previousDataRef.current = parsedData;
+          setPreviousData(parsedData);
+          console.log(
+            "로컬 스토리지에서 이전 데이터 복원:",
+            parsedData.length,
+            "개"
+          );
+        }
+      } catch (error) {
+        console.error("로컬 스토리지 데이터 복원 오류:", error);
+      }
+    }
+  }, []);
   const [backgroundPulse, setBackgroundPulse] = useState<
     "up" | "down" | "new" | null
   >(null);
@@ -290,7 +311,7 @@ export default function RankingPage() {
       direction: "up" | "down" | "new" | "same"
     ) => {
       try {
-        const expiresAt = new Date(Date.now() + 300000); // 5분 후
+        const expiresAt = new Date(Date.now() + 900000); // 15분 후
 
         // 해당 담당자의 기존 애니메이션만 삭제
         await supabase
@@ -407,6 +428,12 @@ export default function RankingPage() {
     let hasDownChange = false;
     let hasNewEntry = false;
 
+    console.log("순위 변동 감지 시작:", {
+      newDataLength: newData.length,
+      previousDataLength: previousDataRef.current.length,
+      timestamp: new Date().toISOString(),
+    });
+
     newData.forEach((newItem) => {
       const oldItem = previousDataRef.current.find(
         (item) => item.manager === newItem.manager
@@ -416,14 +443,27 @@ export default function RankingPage() {
         changes[newItem.manager] = "new";
         animations[newItem.manager] = "new";
         hasNewEntry = true;
+        console.log("새로운 담당자 감지:", newItem.manager);
       } else if (newItem.rank < oldItem.rank) {
         changes[newItem.manager] = "up";
         animations[newItem.manager] = "up";
         hasUpChange = true;
+        console.log("순위 상승 감지:", {
+          manager: newItem.manager,
+          oldRank: oldItem.rank,
+          newRank: newItem.rank,
+          change: oldItem.rank - newItem.rank,
+        });
       } else if (newItem.rank > oldItem.rank) {
         changes[newItem.manager] = "down";
         animations[newItem.manager] = "down";
         hasDownChange = true;
+        console.log("순위 하락 감지:", {
+          manager: newItem.manager,
+          oldRank: oldItem.rank,
+          newRank: newItem.rank,
+          change: newItem.rank - oldItem.rank,
+        });
       } else {
         changes[newItem.manager] = "same";
         animations[newItem.manager] = null;
@@ -434,22 +474,31 @@ export default function RankingPage() {
     // setRankChanges(changes);
     // setAnimatingItems(animations);
 
-    // 순위 변동이 있으면 서버에 저장하고 5분 동안 유지
+    // 순위 변동이 있으면 서버에 저장하고 15분 동안 유지
     if (hasUpChange || hasDownChange || hasNewEntry) {
       // 실제로 순위가 변동된 담당자만 서버에 저장
       const changedManagers = Object.entries(changes).filter(
         ([_, change]) => change !== "same"
       );
 
+      console.log("순위 변동된 담당자들:", changedManagers);
+
       // 가장 큰 순위 변동이 있는 담당자만 애니메이션 적용
       if (changedManagers.length > 0) {
         // 모든 순위 변동된 담당자에게 애니메이션 적용
         changedManagers.forEach(([managerName, direction]) => {
+          console.log("서버에 애니메이션 저장:", {
+            managerName,
+            direction,
+            type: "rank_change",
+          });
           saveAnimationToServer(managerName, "rank_change", direction);
         });
       }
 
       resetAnimationTimer();
+    } else {
+      console.log("순위 변동 없음");
     }
   };
 
@@ -459,24 +508,64 @@ export default function RankingPage() {
     const animations: { [key: string]: "up" | "down" | "new" | null } = {};
     let hasPriceChange = false;
 
+    console.log("가격 변동 감지 시작:", {
+      newDataLength: newData.length,
+      previousDataLength: previousDataRef.current.length,
+      timestamp: new Date().toISOString(),
+    });
+
+    // 디버깅: 이전 데이터와 현재 데이터의 첫 번째 항목 비교
+    if (newData.length > 0 && previousDataRef.current.length > 0) {
+      const firstNew = newData[0];
+      const firstOld = previousDataRef.current[0];
+      console.log("첫 번째 항목 비교:", {
+        manager: firstNew.manager,
+        newAmount: firstNew.totalPaymentAmount,
+        oldAmount: firstOld.totalPaymentAmount,
+        difference: firstNew.totalPaymentAmount - firstOld.totalPaymentAmount,
+      });
+    }
+
     newData.forEach((newItem) => {
       const oldItem = previousDataRef.current.find(
         (item) => item.manager === newItem.manager
       );
 
       if (oldItem) {
+        console.log("담당자별 가격 비교:", {
+          manager: newItem.manager,
+          oldAmount: oldItem.totalPaymentAmount,
+          newAmount: newItem.totalPaymentAmount,
+          difference: newItem.totalPaymentAmount - oldItem.totalPaymentAmount,
+          isEqual: newItem.totalPaymentAmount === oldItem.totalPaymentAmount,
+        });
+
         if (newItem.totalPaymentAmount > oldItem.totalPaymentAmount) {
           changes[newItem.manager] = "up";
           animations[newItem.manager] = "up";
           hasPriceChange = true;
+          console.log("가격 상승 감지:", {
+            manager: newItem.manager,
+            oldAmount: oldItem.totalPaymentAmount,
+            newAmount: newItem.totalPaymentAmount,
+            change: newItem.totalPaymentAmount - oldItem.totalPaymentAmount,
+          });
         } else if (newItem.totalPaymentAmount < oldItem.totalPaymentAmount) {
           changes[newItem.manager] = "down";
           animations[newItem.manager] = "down";
           hasPriceChange = true;
+          console.log("가격 하락 감지:", {
+            manager: newItem.manager,
+            oldAmount: oldItem.totalPaymentAmount,
+            newAmount: newItem.totalPaymentAmount,
+            change: oldItem.totalPaymentAmount - newItem.totalPaymentAmount,
+          });
         } else {
           changes[newItem.manager] = "same";
           animations[newItem.manager] = null;
         }
+      } else {
+        console.log("새로운 담당자 (가격 비교 불가):", newItem.manager);
       }
     });
 
@@ -484,22 +573,31 @@ export default function RankingPage() {
     // setPriceChanges(changes);
     // setAnimatingItems(animations);
 
-    // 가격 변동이 있으면 서버에 저장하고 5분 동안 유지
+    // 가격 변동이 있으면 서버에 저장하고 15분 동안 유지
     if (hasPriceChange) {
       // 실제로 가격이 변동된 담당자만 서버에 저장
       const changedManagers = Object.entries(changes).filter(
         ([_, change]) => change !== "same"
       );
 
+      console.log("가격 변동된 담당자들:", changedManagers);
+
       // 가장 큰 가격 변동이 있는 담당자만 애니메이션 적용
       if (changedManagers.length > 0) {
         // 모든 가격 변동된 담당자에게 애니메이션 적용
         changedManagers.forEach(([managerName, direction]) => {
+          console.log("서버에 애니메이션 저장:", {
+            managerName,
+            direction,
+            type: "price_change",
+          });
           saveAnimationToServer(managerName, "price_change", direction);
         });
       }
 
       resetAnimationTimer();
+    } else {
+      console.log("가격 변동 없음");
     }
   };
 
@@ -669,6 +767,23 @@ export default function RankingPage() {
       previousDataRef.current = [...sortedIndividualData];
       setPreviousData(sortedIndividualData);
 
+      // 로컬 스토리지에도 저장 (페이지 새로고침 시에도 유지)
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem(
+            "ranking_previous_data",
+            JSON.stringify(sortedIndividualData)
+          );
+          console.log(
+            "로컬 스토리지에 이전 데이터 저장:",
+            sortedIndividualData.length,
+            "개"
+          );
+        } catch (error) {
+          console.error("로컬 스토리지 저장 오류:", error);
+        }
+      }
+
       // 데이터가 실제로 변경되었는지 확인 (순위나 금액 변화)
       const hasDataChanged =
         previousData.length > 0 &&
@@ -831,35 +946,49 @@ export default function RankingPage() {
     if (!user) return;
 
     const handleFocus = () => {
-      // 페이지 포커스 시 서버 애니메이션 상태 복원
+      console.log("페이지 포커스 감지 - 데이터 새로고침 시작");
+      // 페이지 포커스 시 데이터와 애니메이션 상태 모두 새로고침
+      fetchRankingData(); // 랭킹 데이터 새로고침
       setTimeout(() => {
         fetchServerAnimations();
       }, 100);
       setTimeout(() => {
         fetchServerAnimations();
       }, 500);
+      setTimeout(() => {
+        fetchServerAnimations();
+      }, 1000);
     };
 
     const handleVisibilityChange = () => {
       if (!document.hidden) {
-        // 페이지 가시성 변경 시 서버 애니메이션 상태 복원
+        console.log("페이지 가시성 변경 감지 - 데이터 새로고침 시작");
+        // 페이지 가시성 변경 시 데이터와 애니메이션 상태 모두 새로고침
+        fetchRankingData(); // 랭킹 데이터 새로고침
         setTimeout(() => {
           fetchServerAnimations();
         }, 100);
         setTimeout(() => {
           fetchServerAnimations();
         }, 500);
+        setTimeout(() => {
+          fetchServerAnimations();
+        }, 1000);
       }
     };
 
     // 페이지 로드 완료 후에도 한 번 더 체크
     const handleLoad = () => {
+      console.log("페이지 로드 완료 - 데이터 새로고침 시작");
       setTimeout(() => {
         fetchServerAnimations();
       }, 300);
       setTimeout(() => {
         fetchServerAnimations();
       }, 800);
+      setTimeout(() => {
+        fetchRankingData(); // 랭킹 데이터도 새로고침
+      }, 1200);
     };
 
     window.addEventListener("focus", handleFocus);
@@ -873,13 +1002,14 @@ export default function RankingPage() {
     };
   }, [user, fetchServerAnimations, clearAllAnimations]);
 
-  // 주기적으로 서버 애니메이션 상태 체크 (60초마다, 사용자 로그인 시에만)
+  // 주기적으로 서버 애니메이션 상태 체크 (30초마다, 사용자 로그인 시에만)
   useEffect(() => {
     if (!user) return;
 
     const interval = setInterval(() => {
+      console.log("주기적 애니메이션 상태 체크");
       fetchServerAnimations();
-    }, 60000); // 60초마다
+    }, 30000); // 30초마다
 
     return () => clearInterval(interval);
   }, [user, fetchServerAnimations]);

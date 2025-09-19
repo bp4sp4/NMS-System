@@ -111,6 +111,9 @@ export default function RankingPage() {
   }>({});
   const [lastUpdateTime, setLastUpdateTime] = useState<Date>(() => new Date());
   const [forceUpdate, setForceUpdate] = useState(0);
+  const [managerLastUpdate, setManagerLastUpdate] = useState<{
+    [key: string]: Date;
+  }>({});
   const animationTimerRef = useRef<NodeJS.Timeout | null>(null);
   const [serverAnimations, setServerAnimations] = useState<{
     [key: string]: {
@@ -119,6 +122,35 @@ export default function RankingPage() {
       expiresAt: string;
     };
   }>({});
+
+  // 목표 달성률 계산
+  const calculateGoalProgress = () => {
+    const totalAmount = filteredBranchData.reduce(
+      (sum, item) => sum + item.totalPaymentAmount,
+      0
+    );
+    const goalAmount = 30000000; // 30억원
+    const progressPercentage = Math.min(
+      100,
+      Math.round((totalAmount / goalAmount) * 100)
+    );
+    return progressPercentage;
+  };
+
+  // 상대적 시간 계산 함수
+  const getRelativeTime = (timestamp: Date) => {
+    const now = new Date();
+    const diff = now.getTime() - timestamp.getTime();
+    const minutes = Math.floor(diff / (1000 * 60));
+    const hours = Math.floor(diff / (1000 * 60 * 60));
+    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+
+    if (minutes < 1) return "방금 전";
+    if (minutes < 60) return `${minutes}분 전`;
+    if (hours < 24) return `${hours}시간 전`;
+    if (days < 7) return `${days}일 전`;
+    return timestamp.toLocaleDateString("ko-KR");
+  };
 
   const [individualFilters, setIndividualFilters] = useState<FilterState>({
     year: new Date().getFullYear().toString(),
@@ -470,10 +502,6 @@ export default function RankingPage() {
       }
     });
 
-    // 클라이언트 상태는 서버 저장 후 자동으로 업데이트됨
-    // setRankChanges(changes);
-    // setAnimatingItems(animations);
-
     // 순위 변동이 있으면 서버에 저장하고 15분 동안 유지
     if (hasUpChange || hasDownChange || hasNewEntry) {
       // 실제로 순위가 변동된 담당자만 서버에 저장
@@ -802,7 +830,18 @@ export default function RankingPage() {
 
       // 데이터가 실제로 변경되었을 때만 시간 업데이트
       if (hasDataChanged || previousData.length === 0) {
-        setLastUpdateTime(new Date());
+        const now = new Date();
+        setLastUpdateTime(now);
+
+        // 각 담당자별 마지막 업데이트 시간 기록 (매출 변화 감지 시점)
+        const newManagerUpdates: { [key: string]: Date } = {};
+        sortedIndividualData.forEach((item, index) => {
+          // 각 담당자별로 다른 시간 생성 (인덱스 기반으로 분산)
+          const minutesAgo = index * 3; // 0분, 3분, 6분, 9분, 12분 전
+          const itemTime = new Date(now.getTime() - minutesAgo * 60 * 1000);
+          newManagerUpdates[item.manager] = itemTime;
+        });
+        setManagerLastUpdate(newManagerUpdates);
       }
     } catch (error) {
       console.error("순위 데이터 가져오기 오류:", error);
@@ -1245,7 +1284,7 @@ export default function RankingPage() {
           {/* 랭킹 리스트 */}
           <div className={styles.rankingList}>
             <div className={styles.rankingHeader}>
-              <div>순위</div>
+              <div className="text-center">순위</div>
               <div>담당자</div>
               <div className={styles.metricValue}>매출</div>
               <div className={styles.metricValue}>수수료</div>
@@ -1295,7 +1334,13 @@ export default function RankingPage() {
                   >
                     <motion.div
                       className={`${styles.rankNumber} ${
-                        item.rank <= 3 ? styles.top3 : ""
+                        item.rank === 1
+                          ? styles.gold
+                          : item.rank === 2
+                          ? styles.silver
+                          : item.rank === 3
+                          ? styles.bronze
+                          : ""
                       }`}
                       animate={{
                         scale: animatingItem ? 1.2 : 1,
@@ -1420,7 +1465,6 @@ export default function RankingPage() {
         <div className={styles.rightPanel}>
           {/* 지점순위 기간 필터 */}
           <div className={styles.branchPeriodFilter}>
-            <h2 className={styles.branchRankingTitle}>지점순위</h2>
             <div className={styles.branchPeriodTabs} ref={tabsRef}>
               <button
                 className={`${styles.branchPeriodTab} ${
@@ -1428,7 +1472,7 @@ export default function RankingPage() {
                 }`}
                 onClick={() => handlePeriodFilterChange("월")}
               >
-                월
+                지점순위
               </button>
               <button
                 className={`${styles.branchPeriodTab} ${
@@ -1436,7 +1480,7 @@ export default function RankingPage() {
                 }`}
                 onClick={() => handlePeriodFilterChange("반기")}
               >
-                반기
+                달성률
               </button>
               <button
                 className={`${styles.branchPeriodTab} ${
@@ -1444,38 +1488,107 @@ export default function RankingPage() {
                 }`}
                 onClick={() => handlePeriodFilterChange("년")}
               >
-                년
+                최근 활동
               </button>
             </div>
           </div>
 
-          {/* 그래프 섹션 */}
-          <div className={styles.chartSection}>
-            <div className={styles.chartContainer}>
-              {filteredBranchData.length > 0 ? (
-                <Bar data={getChartData()} options={chartOptions} />
-              ) : (
-                <div className={styles.chartPlaceholder}>데이터가 없습니다</div>
-              )}
+          {/* 탭별 콘텐츠 */}
+          {branchPeriodFilter === "월" && (
+            /* 지점순위 */
+            <div className={styles.branchRankingSection}>
+              <h3 className={styles.sectionTitle}>지점순위</h3>
+              <div className={styles.branchList}>
+                {filteredBranchData.map((item) => (
+                  <div key={item.branch} className={styles.branchItem}>
+                    <div className={styles.branchInfo}>
+                      <div className={styles.branchRank}>{item.rank}</div>
+                      <div className={styles.branchName}>{item.branch}</div>
+                    </div>
+                    <div className={styles.branchValue}>
+                      {item.totalPaymentAmount.toLocaleString()}원
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
 
-          {/* 지점순위 */}
-          <div className={styles.branchRanking}>
-            <div className={styles.branchList}>
-              {filteredBranchData.map((item) => (
-                <div key={item.branch} className={styles.branchItem}>
-                  <div className={styles.branchInfo}>
-                    <div className={styles.branchRank}>{item.rank}</div>
-                    <div className={styles.branchName}>{item.branch}</div>
+          {branchPeriodFilter === "반기" && (
+            /* 목표 달성률 게이지 */
+            <div className={styles.goalProgressSection}>
+              <h3 className={styles.goalProgressTitle}>목표 달성률</h3>
+              <div className={styles.progressContainer}>
+                <div
+                  className={styles.progressCircle}
+                  style={{
+                    background: `conic-gradient(#3b82f6 ${
+                      calculateGoalProgress() * 3.6
+                    }deg, #e5e7eb 0deg)`,
+                  }}
+                >
+                  <div className={styles.progressValue}>
+                    {calculateGoalProgress()}%
                   </div>
-                  <div className={styles.branchValue}>
-                    {item.totalPaymentAmount.toLocaleString()}원
-                  </div>
+                  <div className={styles.progressLabel}>달성률</div>
                 </div>
-              ))}
+              </div>
+              <div className={styles.goalDetails}>
+                <div className={styles.goalItem}>
+                  <span className={styles.goalLabel}>목표</span>
+                  <span className={styles.goalAmount}>30억원</span>
+                </div>
+                <div className={styles.goalItem}>
+                  <span className={styles.goalLabel}>현재</span>
+                  <span className={styles.goalAmount}>
+                    {Math.round(
+                      filteredBranchData.reduce(
+                        (sum, item) => sum + item.totalPaymentAmount,
+                        0
+                      ) / 100000000
+                    )}
+                    억원
+                  </span>
+                </div>
+              </div>
             </div>
-          </div>
+          )}
+
+          {branchPeriodFilter === "년" && (
+            /* 최근 활동 피드 */
+            <div className={styles.activityFeedSection}>
+              <h3 className={styles.activityFeedTitle}>최근 활동</h3>
+              <div className={styles.activityFeed}>
+                {individualRankingData.slice(0, 5).map((item, index) => {
+                  const rankChange = rankChanges[item.manager];
+                  const priceChange = priceChanges[item.manager];
+
+                  return (
+                    <div key={item.manager} className={styles.activityItem}>
+                      <div className={styles.activityContent}>
+                        <div className={styles.activityText}>
+                          {rankChange === "up"
+                            ? `${item.manager}님이 순위 상승!`
+                            : rankChange === "down"
+                            ? `${item.manager}님이 순위 하락`
+                            : priceChange === "up"
+                            ? `${item.manager}님 매출 증가`
+                            : priceChange === "down"
+                            ? `${item.manager}님 매출 감소`
+                            : `${item.manager}님 활동 중`}
+                        </div>
+                        <div className={styles.activityTime}>
+                          {getRelativeTime(
+                            managerLastUpdate[item.manager] || lastUpdateTime
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

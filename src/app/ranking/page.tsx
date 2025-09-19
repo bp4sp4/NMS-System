@@ -311,7 +311,7 @@ export default function RankingPage() {
       direction: "up" | "down" | "new" | "same"
     ) => {
       try {
-        const expiresAt = new Date(Date.now() + 900000); // 15분 후
+        const expiresAt = new Date(Date.now() + 300000); // 5분 후
 
         // 해당 담당자의 기존 애니메이션만 삭제
         await supabase

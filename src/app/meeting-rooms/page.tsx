@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import MeetingRoomBookingModal from "@/components/MeetingRoomBookingModal";
 import { getDepartmentColor } from "@/lib/utils";
+import { cleanupExpiredReservations } from "@/lib/meetingRooms";
 
 interface MeetingRoom {
   id: string;
@@ -26,6 +27,7 @@ interface MeetingRoom {
   capacity: number;
   description: string;
   is_active: boolean;
+  branch?: string;
 }
 
 interface MeetingReservation {
@@ -90,6 +92,12 @@ export default function MeetingRoomsPage() {
   // 데이터 로드
   useEffect(() => {
     if (user) {
+      // 과거 예약 정리 후 데이터 로드
+      cleanupExpiredReservations().then((result) => {
+        if (result.success && result.deletedCount && result.deletedCount > 0) {
+          console.log(`${result.deletedCount}개의 과거 예약이 정리되었습니다.`);
+        }
+      });
       loadMeetingRooms();
       loadReservations();
     }
@@ -97,10 +105,12 @@ export default function MeetingRoomsPage() {
 
   const loadMeetingRooms = async () => {
     try {
+      // 모든 사업단의 미팅룸을 로드 (다른 사무실 미팅 가능)
       const { data, error } = await supabase
         .from("meeting_rooms")
         .select("*")
         .eq("is_active", true)
+        .order("branch", { ascending: true })
         .order("location", { ascending: true })
         .order("name", { ascending: true });
 
@@ -113,7 +123,8 @@ export default function MeetingRoomsPage() {
 
   const loadReservations = async () => {
     try {
-      // 전체 예약을 가져오도록 수정 (날짜 제한 제거)
+      // 현재 시간 이후의 예약만 가져오도록 수정
+      const now = new Date();
       const { data, error } = await supabase
         .from("meeting_reservations")
         .select(
@@ -121,16 +132,19 @@ export default function MeetingRoomsPage() {
           *,
           meeting_rooms (
             name,
-            location
+            location,
+            branch
           ),
           users (
             id,
             name,
-            email
+            email,
+            branch
           )
         `
         )
         .eq("status", "confirmed")
+        .gte("end_time", now.toISOString())
         .order("start_time", { ascending: true });
 
       if (error) throw error;
@@ -314,7 +328,12 @@ export default function MeetingRoomsPage() {
           <div className="p-6">
             {/* 헤더 */}
             <div className="flex items-center justify-between mb-6">
-              <h2 className="text-xl font-bold text-gray-900">회의 예약</h2>
+              <div>
+                <h2 className="text-xl font-bold text-gray-900">회의 예약</h2>
+                <p className="text-sm text-gray-600 mt-1">
+                  {user?.branch} 사업단
+                </p>
+              </div>
               <button
                 onClick={() => setIsBookingModalOpen(true)}
                 className="bg-blue-600 text-white p-2 rounded-lg hover:bg-blue-700 transition-colors"
@@ -360,38 +379,54 @@ export default function MeetingRoomsPage() {
                     <span className="font-medium">전체 보기</span>
                   </div>
                 </button>
-                {meetingRooms.map((room) => {
-                  const roomReservations = reservations.filter(
-                    (r) => r.room_id === room.id
-                  );
-                  return (
-                    <button
-                      key={room.id}
-                      onClick={() => setSelectedRoom(room.id)}
-                      className={`w-full text-left p-3 rounded-lg border-2 transition-colors ${
-                        selectedRoom === room.id
-                          ? "border-blue-500 bg-blue-50 text-blue-700"
-                          : "border-transparent hover:border-gray-200 hover:bg-gray-50"
-                      }`}
-                      title={room.location}
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center space-x-3">
-                          <div className="w-3 h-3 bg-blue-500 rounded-full"></div>
-                          <div>
-                            <div className="font-medium text-sm">
-                              {room.name}
+
+                {/* 사업단별로 그룹화하여 표시 */}
+                {Object.entries(
+                  meetingRooms.reduce((acc, room) => {
+                    const branch = room.branch || "기타";
+                    if (!acc[branch]) acc[branch] = [];
+                    acc[branch].push(room);
+                    return acc;
+                  }, {} as Record<string, typeof meetingRooms>)
+                ).map(([branch, rooms]) => (
+                  <div key={branch} className="space-y-1">
+                    <div className="text-xs font-medium text-gray-500 px-3 py-1 bg-gray-50 rounded">
+                      {branch}
+                    </div>
+                    {rooms.map((room) => {
+                      const roomReservations = reservations.filter(
+                        (r) => r.room_id === room.id
+                      );
+                      return (
+                        <button
+                          key={room.id}
+                          onClick={() => setSelectedRoom(room.id)}
+                          className={`w-full text-left p-3 rounded-lg border-2 transition-colors ${
+                            selectedRoom === room.id
+                              ? "border-blue-500 bg-blue-50 text-blue-700"
+                              : "border-transparent hover:border-gray-200 hover:bg-gray-50"
+                          }`}
+                          title={room.location}
+                        >
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center space-x-3">
+                              <div className="w-3 h-3 bg-blue-500 rounded-full"></div>
+                              <div>
+                                <div className="font-medium text-sm">
+                                  {room.name}
+                                </div>
+                                <div className="text-xs text-gray-500">
+                                  {roomReservations.length}건
+                                </div>
+                              </div>
                             </div>
-                            <div className="text-xs text-gray-500">
-                              {roomReservations.length}건
-                            </div>
+                            <ChevronRight className="w-4 h-4 text-gray-400" />
                           </div>
-                        </div>
-                        <ChevronRight className="w-4 h-4 text-gray-400" />
-                      </div>
-                    </button>
-                  );
-                })}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ))}
               </div>
             </div>
 

@@ -48,7 +48,7 @@ export async function getRecentMeetingReservations(
       `
       )
       .eq("status", "confirmed")
-      .gte("start_time", today.toISOString())
+      .gte("start_time", now.toISOString()) // 현재 시간 이후만
       .lte("start_time", nextWeek.toISOString())
       .order("start_time", { ascending: true })
       .limit(limit * 2); // 더 많이 가져와서 정렬 후 필터링
@@ -79,6 +79,7 @@ export async function getUserMeetingReservations(
   userId: string
 ): Promise<MeetingReservation[]> {
   try {
+    const now = new Date();
     const { data, error } = await supabase
       .from("meeting_reservations")
       .select(
@@ -92,6 +93,7 @@ export async function getUserMeetingReservations(
       )
       .eq("user_id", userId)
       .eq("status", "confirmed")
+      .gte("end_time", now.toISOString()) // 현재 시간 이후만
       .order("start_time", { ascending: true });
 
     if (error) {
@@ -103,6 +105,35 @@ export async function getUserMeetingReservations(
   } catch (error) {
     console.error("사용자 회의실 예약 조회 오류:", error);
     return [];
+  }
+}
+
+// 과거 예약 자동 정리 함수
+export async function cleanupExpiredReservations(): Promise<{
+  success: boolean;
+  deletedCount?: number;
+  error?: string;
+}> {
+  try {
+    const now = new Date();
+    const { data, error } = await supabase
+      .from("meeting_reservations")
+      .delete()
+      .lt("end_time", now.toISOString())
+      .select("id");
+
+    if (error) {
+      console.error("과거 예약 정리 오류:", error);
+      return { success: false, error: error.message };
+    }
+
+    return { success: true, deletedCount: data?.length || 0 };
+  } catch (error) {
+    console.error("과거 예약 정리 오류:", error);
+    return {
+      success: false,
+      error: "과거 예약 정리 중 오류가 발생했습니다.",
+    };
   }
 }
 

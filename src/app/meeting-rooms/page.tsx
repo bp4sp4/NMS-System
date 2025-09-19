@@ -506,34 +506,6 @@ export default function MeetingRoomsPage() {
                   </button>
                 </div>
               </div>
-
-              <div className="flex items-center space-x-4">
-                <div className="flex bg-gray-100 rounded-lg">
-                  <button
-                    onClick={() => setViewMode("month")}
-                    className={`px-4 py-2 rounded-lg transition-colors ${
-                      viewMode === "month"
-                        ? "bg-white text-gray-900 shadow-sm"
-                        : "text-gray-600"
-                    }`}
-                  >
-                    월간
-                  </button>
-                  <button
-                    onClick={() => setViewMode("week")}
-                    className={`px-4 py-2 rounded-lg transition-colors ${
-                      viewMode === "week"
-                        ? "bg-white text-gray-900 shadow-sm"
-                        : "text-gray-600"
-                    }`}
-                  >
-                    주간
-                  </button>
-                </div>
-                <button className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors">
-                  전체보기
-                </button>
-              </div>
             </div>
           </div>
 

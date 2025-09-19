@@ -369,7 +369,19 @@ export default function MeetingRoomBookingModal({
       }
 
       // 반복 예약 생성
-      const reservations = [];
+      const reservations: Array<{
+        room_id: string;
+        user_id: string;
+        title: string;
+        description: string;
+        organizer_name: string;
+        attendees: string;
+        start_time: string;
+        end_time: string;
+        is_all_day: boolean;
+        repeat_type: string;
+        repeat_count: number;
+      }> = [];
       const baseDate = new Date(startDateTime);
 
       for (let i = 0; i < formData.repeatCount; i++) {
@@ -511,10 +523,13 @@ export default function MeetingRoomBookingModal({
                   }
                   onClick={() => setShowCalendar(!showCalendar)}
                   readOnly
-                  className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 cursor-pointer"
+                  className="w-full p-3 pr-12 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 cursor-pointer"
                   placeholder="날짜를 선택하세요"
                 />
-                <Calendar className="absolute right-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+                <Calendar
+                  className="absolute right-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400 cursor-pointer hover:text-blue-500 transition-colors"
+                  onClick={() => setShowCalendar(!showCalendar)}
+                />
 
                 {/* 커스텀 달력 */}
                 {showCalendar && (

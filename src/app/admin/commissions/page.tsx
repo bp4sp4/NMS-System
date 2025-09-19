@@ -8,9 +8,8 @@ import {
   getCommissionStatistics,
   upsertCommissionRule,
   deleteCommissionRule,
+  getAllInstitutions,
   type CommissionRule,
-  getAllCourseTypes,
-  COURSE_TYPES,
 } from "@/lib/commission";
 import {
   Plus,
@@ -35,10 +34,9 @@ export default function AdminCommissionsPage() {
     type: "success" | "error";
     text: string;
   } | null>(null);
-  const [courseTypes] = useState(getAllCourseTypes());
   const [selectedInstitution, setSelectedInstitution] =
     useState<string>("전체");
-  const [selectedCourseType, setSelectedCourseType] = useState<string>("전체");
+  const [institutions, setInstitutions] = useState<string[]>([]);
 
   // 인증 확인
   useEffect(() => {
@@ -56,14 +54,15 @@ export default function AdminCommissionsPage() {
     const loadData = async () => {
       setLoading(true);
       try {
-        const [rulesData, statsData] = await Promise.all([
+        const [rulesData, statsData, institutionsData] = await Promise.all([
           getCommissionRules(),
           getCommissionStatistics(),
+          getAllInstitutions(),
         ]);
         setRules(rulesData);
         setStatistics(statsData);
+        setInstitutions(institutionsData);
       } catch (error) {
-        console.error("데이터 로드 오류:", error);
         setMessage({
           type: "error",
           text: "데이터를 불러오는 중 오류가 발생했습니다.",
@@ -90,7 +89,6 @@ export default function AdminCommissionsPage() {
     setEditingRule({
       id: "",
       institution_name: "해밀",
-      course_type: COURSE_TYPES.GENERAL,
       sales_amount: 150000,
       applied_sales: 126000,
       commission_rate: 43.0,
@@ -104,7 +102,6 @@ export default function AdminCommissionsPage() {
     setEditingRule({
       id: "",
       institution_name: institution,
-      course_type: COURSE_TYPES.GENERAL,
       sales_amount: 150000,
       applied_sales: 126000,
       commission_rate: 43.0,
@@ -183,27 +180,8 @@ export default function AdminCommissionsPage() {
     const institutionMatch =
       selectedInstitution === "전체" ||
       rule.institution_name === selectedInstitution;
-    const courseTypeMatch =
-      selectedCourseType === "전체" || rule.course_type === selectedCourseType;
-    return institutionMatch && courseTypeMatch;
+    return institutionMatch;
   });
-
-  // 디버깅용 로그
-  console.log("필터 상태:", { selectedInstitution, selectedCourseType });
-  console.log("전체 규칙 수:", rules.length);
-  console.log("필터링된 규칙 수:", filteredRules.length);
-  console.log(
-    "필터링된 규칙들:",
-    filteredRules.map((r) => ({
-      institution: r.institution_name,
-      courseType: r.course_type,
-    }))
-  );
-
-  // 기관 목록 (필터링용)
-  const institutions = [
-    ...new Set(rules.map((rule) => rule.institution_name)),
-  ].sort();
 
   // 기관별로 그룹화 (필터링된 데이터)
   const groupedRules = filteredRules.reduce((acc, rule) => {
@@ -220,10 +198,6 @@ export default function AdminCommissionsPage() {
       delete groupedRules[key];
     }
   });
-
-  // 디버깅용 로그 - 그룹화된 결과
-  console.log("그룹화된 기관들:", Object.keys(groupedRules));
-  console.log("그룹화된 상세:", groupedRules);
 
   if (isLoading) {
     return (
@@ -326,28 +300,10 @@ export default function AdminCommissionsPage() {
                 ))}
               </select>
             </div>
-            <div className="flex-1 min-w-[200px]">
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                과목 유형
-              </label>
-              <select
-                value={selectedCourseType}
-                onChange={(e) => setSelectedCourseType(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              >
-                <option value="전체">전체 과목유형</option>
-                {courseTypes.map((courseType) => (
-                  <option key={courseType} value={courseType}>
-                    {courseType}
-                  </option>
-                ))}
-              </select>
-            </div>
             <div className="flex items-end">
               <button
                 onClick={() => {
                   setSelectedInstitution("전체");
-                  setSelectedCourseType("전체");
                 }}
                 className="px-4 py-2 bg-gray-500 hover:bg-gray-600 text-white rounded-lg font-medium"
               >
@@ -356,7 +312,7 @@ export default function AdminCommissionsPage() {
             </div>
           </div>
           <div className="mt-4 text-sm text-gray-600">
-            {selectedInstitution !== "전체" || selectedCourseType !== "전체" ? (
+            {selectedInstitution !== "전체" ? (
               <span>
                 필터링된 결과:{" "}
                 <span className="font-semibold">
@@ -396,7 +352,6 @@ export default function AdminCommissionsPage() {
               <button
                 onClick={() => {
                   setSelectedInstitution("전체");
-                  setSelectedCourseType("전체");
                 }}
                 className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium"
               >
@@ -430,9 +385,6 @@ export default function AdminCommissionsPage() {
                       <thead className="bg-gray-50">
                         <tr>
                           <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                            과목유형
-                          </th>
-                          <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                             매출(1과목)
                           </th>
                           <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -454,11 +406,6 @@ export default function AdminCommissionsPage() {
                           .sort((a, b) => b.sales_amount - a.sales_amount)
                           .map((rule) => (
                             <tr key={rule.id}>
-                              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                                  {rule.course_type}
-                                </span>
-                              </td>
                               <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 bg-gray-50">
                                 {rule.sales_amount.toLocaleString()}원
                               </td>
@@ -558,28 +505,6 @@ export default function AdminCommissionsPage() {
                     autoFocus={isAddingNew}
                     onFocus={(e) => e.target.select()}
                   />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    과목 유형
-                  </label>
-                  <select
-                    value={editingRule.course_type}
-                    onChange={(e) =>
-                      setEditingRule({
-                        ...editingRule,
-                        course_type: e.target.value,
-                      })
-                    }
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  >
-                    {courseTypes.map((courseType) => (
-                      <option key={courseType} value={courseType}>
-                        {courseType}
-                      </option>
-                    ))}
-                  </select>
                 </div>
 
                 <div>

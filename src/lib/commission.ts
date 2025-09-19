@@ -1,69 +1,8 @@
 import { supabase } from "./supabase";
 
-// 과목유형 상수 정의
-export const COURSE_TYPES = {
-  GENERAL: "일반과목",
-  FACE_TO_FACE: "대면과목",
-  POLICE: "경찰",
-  ELECTRIC: "전기",
-  FIRE: "소방",
-  COMPUTER_ENGINEERING: "컴퓨터공학",
-  LIBRARY_INFO_SCIENCE: "문헌정보학",
-  BEAUTY: "미용",
-  REMOTE: "원격",
-  KOREAN: "한국어",
-} as const;
-
-export type CourseType = (typeof COURSE_TYPES)[keyof typeof COURSE_TYPES];
-
-// 과목유형별 세부 분류
-export const COURSE_TYPE_DETAILS = {
-  [COURSE_TYPES.FACE_TO_FACE]: {
-    name: "대면과목",
-    subCategories: ["서사평 대면", "이젠 대면"],
-  },
-  [COURSE_TYPES.POLICE]: {
-    name: "경찰",
-    subCategories: ["뉴엠교육원"],
-  },
-  [COURSE_TYPES.ELECTRIC]: {
-    name: "전기",
-    subCategories: ["뉴엠교육원"],
-  },
-  [COURSE_TYPES.FIRE]: {
-    name: "소방",
-    subCategories: ["뉴엠교육원"],
-  },
-  [COURSE_TYPES.COMPUTER_ENGINEERING]: {
-    name: "컴퓨터공학",
-    subCategories: ["아이티뱅크"],
-  },
-  [COURSE_TYPES.LIBRARY_INFO_SCIENCE]: {
-    name: "문헌정보학",
-    subCategories: ["이젠에듀"],
-  },
-  [COURSE_TYPES.GENERAL]: {
-    name: "일반과목",
-    subCategories: [],
-  },
-  [COURSE_TYPES.BEAUTY]: {
-    name: "미용",
-    subCategories: ["드림교육원"],
-  },
-  [COURSE_TYPES.REMOTE]: {
-    name: "원격",
-    subCategories: ["드림교육원"],
-  },
-  [COURSE_TYPES.KOREAN]: {
-    name: "한국어",
-    subCategories: ["드림교육원"],
-  },
-} as const;
-
 export interface CommissionRule {
   id: string;
   institution_name: string;
-  course_type: string;
   sales_amount: number;
   applied_sales: number;
   commission_rate: number;
@@ -74,7 +13,6 @@ export interface CommissionCalculation {
   id: string;
   user_id: string;
   institution_name: string;
-  course_type: string;
   sales_amount: number;
   applied_sales: number;
   commission_rate: number;
@@ -85,7 +23,6 @@ export interface CommissionCalculation {
 
 export interface CommissionCalculationInput {
   institution_name: string;
-  course_type: CourseType;
   sales_amount: number;
 }
 
@@ -109,15 +46,13 @@ export async function getCommissionRules(): Promise<CommissionRule[]> {
 
 // 특정 기관의 수당 기준 조회
 export async function getCommissionRulesByInstitution(
-  institutionName: string,
-  courseType: CourseType = COURSE_TYPES.GENERAL
+  institutionName: string
 ): Promise<CommissionRule[]> {
   try {
     const { data, error } = await supabase
       .from("commission_rules")
       .select("*")
       .eq("institution_name", institutionName)
-      .eq("course_type", courseType)
       .eq("is_active", true)
       .order("sales_amount", { ascending: false });
 
@@ -140,10 +75,7 @@ export async function calculateCommission(
 }> {
   try {
     // 해당 기관의 수당 기준 조회
-    const rules = await getCommissionRulesByInstitution(
-      input.institution_name,
-      input.course_type
-    );
+    const rules = await getCommissionRulesByInstitution(input.institution_name);
 
     if (rules.length === 0) {
       return {
@@ -173,7 +105,6 @@ export async function calculateCommission(
         .insert({
           user_id: userId,
           institution_name: input.institution_name,
-          course_type: input.course_type,
           sales_amount: input.sales_amount,
           applied_sales: matchingRule.applied_sales,
           commission_rate: matchingRule.commission_rate,
@@ -315,7 +246,6 @@ export async function upsertCommissionRule(
     // 데이터 검증
     if (
       !rule.institution_name ||
-      !rule.course_type ||
       rule.sales_amount <= 0 ||
       rule.applied_sales <= 0 ||
       rule.commission_rate <= 0
@@ -331,7 +261,6 @@ export async function upsertCommissionRule(
       // 새 규칙 삽입
       console.log("새 규칙 삽입 시도:", {
         institution_name: rule.institution_name,
-        course_type: rule.course_type,
         sales_amount: rule.sales_amount,
         applied_sales: rule.applied_sales,
         commission_rate: rule.commission_rate,
@@ -340,7 +269,6 @@ export async function upsertCommissionRule(
 
       const { error } = await supabase.from("commission_rules").insert({
         institution_name: rule.institution_name,
-        course_type: rule.course_type,
         sales_amount: rule.sales_amount,
         applied_sales: rule.applied_sales,
         commission_rate: rule.commission_rate,
@@ -357,7 +285,6 @@ export async function upsertCommissionRule(
         .from("commission_rules")
         .update({
           institution_name: rule.institution_name,
-          course_type: rule.course_type,
           sales_amount: rule.sales_amount,
           applied_sales: rule.applied_sales,
           commission_rate: rule.commission_rate,
@@ -403,105 +330,20 @@ export async function deleteCommissionRule(
   }
 }
 
-// 과목유형 유틸리티 함수들
-
-// 모든 과목유형 목록 반환
-export function getAllCourseTypes(): CourseType[] {
-  return Object.values(COURSE_TYPES);
-}
-
-// 과목유형별 세부 분류 정보 반환
-export function getCourseTypeDetails(courseType: CourseType) {
-  return COURSE_TYPE_DETAILS[courseType];
-}
-
-// 과목유형이 유효한지 확인
-export function isValidCourseType(
-  courseType: string
-): courseType is CourseType {
-  return Object.values(COURSE_TYPES).includes(courseType as CourseType);
-}
-
-// 과목유형별 기관 목록 반환 (실제 데이터에서 조회)
-export async function getInstitutionsByCourseType(
-  courseType: CourseType
-): Promise<string[]> {
+// 기관 목록 조회
+export async function getAllInstitutions(): Promise<string[]> {
   try {
     const { data, error } = await supabase
       .from("commission_rules")
       .select("institution_name")
-      .eq("course_type", courseType)
       .eq("is_active", true);
 
     if (error) throw error;
 
-    // 중복 제거하고 정렬
-    const institutions = [
-      ...new Set(data?.map((item) => item.institution_name) || []),
-    ];
-    return institutions.sort();
+    const institutions = data?.map((item) => item.institution_name) || [];
+    return [...new Set(institutions)]; // 중복 제거
   } catch (error) {
-    console.error("과목유형별 기관 조회 오류:", error);
-    return [];
-  }
-}
-
-// 과목유형별 통계 조회
-export async function getCommissionStatisticsByCourseType(
-  courseType?: CourseType,
-  startDate?: string,
-  endDate?: string
-): Promise<
-  {
-    course_type: string;
-    institution_name: string;
-    total_sales: number;
-    total_commission: number;
-    calculation_count: number;
-  }[]
-> {
-  try {
-    let query = supabase
-      .from("commission_calculations")
-      .select(
-        "course_type, institution_name, sales_amount, calculated_commission"
-      );
-
-    if (courseType) {
-      query = query.eq("course_type", courseType);
-    }
-    if (startDate) {
-      query = query.gte("calculation_date", startDate);
-    }
-    if (endDate) {
-      query = query.lte("calculation_date", endDate);
-    }
-
-    const { data, error } = await query;
-
-    if (error) throw error;
-
-    // 과목유형별, 기관별로 집계
-    const statistics = (data || []).reduce((acc, record) => {
-      const key = `${record.course_type}-${record.institution_name}`;
-      if (!acc[key]) {
-        acc[key] = {
-          course_type: record.course_type,
-          institution_name: record.institution_name,
-          total_sales: 0,
-          total_commission: 0,
-          calculation_count: 0,
-        };
-      }
-      acc[key].total_sales += record.sales_amount;
-      acc[key].total_commission += record.calculated_commission;
-      acc[key].calculation_count += 1;
-      return acc;
-    }, {} as Record<string, any>);
-
-    return Object.values(statistics);
-  } catch (error) {
-    console.error("과목유형별 수당 통계 조회 오류:", error);
+    console.error("기관 목록 조회 오류:", error);
     return [];
   }
 }
@@ -510,7 +352,6 @@ export async function getCommissionStatisticsByCourseType(
 export interface SalesRegistrationInput {
   user_id: string;
   institution_name: string;
-  course_type: CourseType;
   sales_amount: number;
   registration_date: string;
   student_name?: string;
@@ -521,7 +362,6 @@ export interface SalesRegistration {
   id: string;
   user_id: string;
   institution_name: string;
-  course_type: string;
   sales_amount: number;
   registration_date: string;
   student_name?: string;
@@ -536,15 +376,12 @@ export async function registerSales(
 ): Promise<{ success: boolean; data?: SalesRegistration; error?: string }> {
   try {
     // 해당 기관의 수당 기준 조회
-    const rules = await getCommissionRulesByInstitution(
-      input.institution_name,
-      input.course_type
-    );
+    const rules = await getCommissionRulesByInstitution(input.institution_name);
 
     if (rules.length === 0) {
       return {
         success: false,
-        error: `${input.institution_name} 기관의 ${input.course_type} 수당 기준을 찾을 수 없습니다.`,
+        error: `${input.institution_name} 기관의 수당 기준을 찾을 수 없습니다.`,
       };
     }
 
@@ -564,7 +401,6 @@ export async function registerSales(
       .insert({
         user_id: input.user_id,
         institution_name: input.institution_name,
-        course_type: input.course_type,
         sales_amount: input.sales_amount,
         applied_sales: matchingRule.applied_sales,
         commission_rate: matchingRule.commission_rate,
@@ -582,7 +418,6 @@ export async function registerSales(
         id: data.id,
         user_id: data.user_id,
         institution_name: data.institution_name,
-        course_type: data.course_type,
         sales_amount: data.sales_amount,
         registration_date: data.calculation_date,
         student_name: input.student_name,

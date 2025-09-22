@@ -11,12 +11,9 @@ import {
   formatPhoneNumber,
   unformatPhoneNumber,
 } from "@/lib/utils";
-import {
-  getCommissionRulesByInstitution,
-  calculateCommission,
-  type CourseType,
-} from "@/lib/commission";
+
 import * as XLSX from "xlsx";
+import { calculateCommission } from "@/lib/commission";
 
 interface CRMData {
   id: string;
@@ -318,7 +315,6 @@ export default function CRMPage() {
 
       const result = await calculateCommission(user.id, {
         institution_name: institution,
-        course_type: mappedCourseType as CourseType,
         sales_amount: perSubjectAmount,
       });
 
@@ -368,7 +364,6 @@ export default function CRMPage() {
 
       const result = await calculateCommission(user.id, {
         institution_name: institution,
-        course_type: mappedCourseType as CourseType,
         sales_amount: amount,
       });
 
@@ -691,7 +686,6 @@ export default function CRMPage() {
 
         const commissionResult = await calculateCommission(user.id, {
           institution_name: formData.institution,
-          course_type: mappedCourseType as CourseType,
           sales_amount: paymentAmount,
         });
         commission =
@@ -995,7 +989,6 @@ export default function CRMPage() {
 
       const commissionResult = await calculateCommission(user.id, {
         institution_name: formData.institution,
-        course_type: mappedCourseType as CourseType,
         sales_amount: paymentAmount,
       });
       commission =

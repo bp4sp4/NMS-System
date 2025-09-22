@@ -605,7 +605,6 @@ export default function BulkUploadModal({
           const perSubjectAmount = paymentAmount / data.subjectTheoryCount;
           const theoryResult = await calculateCommission(user.id, {
             institution_name: data.institution,
-            course_type: mappedCourseType as any,
             sales_amount: perSubjectAmount,
           });
 
@@ -620,7 +619,6 @@ export default function BulkUploadModal({
           const perSubjectAmount = paymentAmount / data.subjectFaceToFaceCount;
           const faceToFaceResult = await calculateCommission(user.id, {
             institution_name: data.institution,
-            course_type: mappedCourseType as any,
             sales_amount: perSubjectAmount,
           });
 
@@ -636,7 +634,6 @@ export default function BulkUploadModal({
           const perSubjectAmount = paymentAmount / data.subjectPracticeCount;
           const practiceResult = await calculateCommission(user.id, {
             institution_name: data.institution,
-            course_type: mappedCourseType as any,
             sales_amount: perSubjectAmount,
           });
 

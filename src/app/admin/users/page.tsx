@@ -28,7 +28,7 @@ interface UserData {
 }
 
 export default function SuperAdminUsersPage() {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, removeUser } = useAuth();
   const router = useRouter();
   const [filters, setFilters] = useState({
     branch: "전체",
@@ -40,10 +40,14 @@ export default function SuperAdminUsersPage() {
   const [selectAll, setSelectAll] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [usersData, setUsersData] = useState<UserData[]>([]);
-  const [positions, setPositions] = useState<{ [key: number]: string }>({});
   const [isLoadingData, setIsLoadingData] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 20;
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<string | string[] | null>(
+    null
+  );
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // 슈퍼 어드민 권한 체크
   useEffect(() => {
@@ -56,7 +60,27 @@ export default function SuperAdminUsersPage() {
   const fetchUsersData = useCallback(async () => {
     setIsLoadingData(true);
     try {
-      // 먼저 기본 사용자 정보만 가져오기
+      // 먼저 직급 정보를 가져오기
+      const { data: positionsData, error: positionsError } = await supabase
+        .from("positions")
+        .select("id, name")
+        .eq("is_active", true)
+        .order("level", { ascending: true });
+
+      if (positionsError) {
+        console.error("직급 정보 조회 오류:", positionsError);
+        return;
+      }
+
+      // 직급 맵 생성
+      const positionMap: { [key: number]: string } = {};
+      positionsData?.forEach((position) => {
+        positionMap[position.id] = position.name;
+      });
+
+      console.log("직급 맵 생성:", positionMap);
+
+      // 기본 사용자 정보 가져오기
       const { data: usersData, error: usersError } = await supabase
         .from("users")
         .select("*")
@@ -86,7 +110,7 @@ export default function SuperAdminUsersPage() {
             team: user.team || "",
             position_id: user.position_id || null,
             position_name: user.position_id
-              ? positions[user.position_id]
+              ? positionMap[user.position_id] || "미지정"
               : "미지정",
             is_admin: user.is_admin || false,
             is_super_admin: user.is_super_admin || false,
@@ -112,33 +136,9 @@ export default function SuperAdminUsersPage() {
 
   useEffect(() => {
     if (user && user.is_super_admin) {
-      fetchPositions();
       fetchUsersData();
     }
   }, [user, fetchUsersData]);
-
-  // 직급 정보 가져오기
-  const fetchPositions = async () => {
-    try {
-      const { data, error } = await supabase
-        .from("positions")
-        .select("id, name")
-        .order("level", { ascending: true });
-
-      if (error) {
-        console.error("직급 정보 조회 오류:", error);
-        return;
-      }
-
-      const positionMap: { [key: number]: string } = {};
-      data?.forEach((position) => {
-        positionMap[position.id] = position.name;
-      });
-      setPositions(positionMap);
-    } catch (error) {
-      console.error("직급 정보 조회 오류:", error);
-    }
-  };
 
   // 필터링된 데이터 계산
   const filteredUsersData = usersData.filter((item) => {
@@ -210,6 +210,60 @@ export default function SuperAdminUsersPage() {
     setCurrentPage(page);
     setSelectedItems([]);
     setSelectAll(false);
+  };
+
+  // 개별 사용자 삭제
+  const handleDeleteUser = (userId: string) => {
+    setDeleteTarget(userId);
+    setShowDeleteModal(true);
+  };
+
+  // 선택된 사용자들 일괄 삭제
+  const handleBulkDelete = () => {
+    if (selectedItems.length === 0) {
+      alert("삭제할 사용자를 선택해주세요.");
+      return;
+    }
+    setDeleteTarget(selectedItems);
+    setShowDeleteModal(true);
+  };
+
+  // 실제 삭제 실행
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+
+    setIsDeleting(true);
+    try {
+      if (Array.isArray(deleteTarget)) {
+        // 일괄 삭제
+        for (const userId of deleteTarget) {
+          await removeUser(userId);
+        }
+        setSelectedItems([]);
+        setSelectAll(false);
+        alert(`${deleteTarget.length}명의 사용자가 삭제되었습니다.`);
+      } else {
+        // 개별 삭제
+        await removeUser(deleteTarget);
+        alert("사용자가 삭제되었습니다.");
+      }
+
+      // 데이터 새로고침
+      await fetchUsersData();
+    } catch (error) {
+      console.error("사용자 삭제 오류:", error);
+      alert("사용자 삭제 중 오류가 발생했습니다.");
+    } finally {
+      setIsDeleting(false);
+      setShowDeleteModal(false);
+      setDeleteTarget(null);
+    }
+  };
+
+  // 삭제 모달 닫기
+  const cancelDelete = () => {
+    setShowDeleteModal(false);
+    setDeleteTarget(null);
   };
 
   // 엑셀 다운로드
@@ -375,11 +429,13 @@ export default function SuperAdminUsersPage() {
                 }
               >
                 <option value="전체">전체 직급</option>
-                {Object.values(positions).map((positionName) => (
-                  <option key={positionName} value={positionName}>
-                    {positionName}
-                  </option>
-                ))}
+                <option value="프리랜서">프리랜서</option>
+                <option value="사원">사원</option>
+                <option value="주임">주임</option>
+                <option value="대리">대리</option>
+                <option value="실장">실장</option>
+                <option value="이사">이사</option>
+                <option value="대표이사">대표이사</option>
               </select>
             </div>
             <div className="flex-1 min-w-64">
@@ -396,6 +452,17 @@ export default function SuperAdminUsersPage() {
               className="px-6 py-2 rounded-lg transition-all font-semibold shadow-sm bg-green-500 text-white hover:bg-green-600"
             >
               새 사용자 생성
+            </button>
+            <button
+              onClick={handleBulkDelete}
+              disabled={selectedItems.length === 0}
+              className={`px-6 py-2 rounded-lg transition-all font-semibold shadow-sm ${
+                selectedItems.length === 0
+                  ? "bg-gray-300 text-gray-500 cursor-not-allowed"
+                  : "bg-red-500 text-white hover:bg-red-600"
+              }`}
+            >
+              선택 삭제 ({selectedItems.length})
             </button>
             <button
               onClick={handleExcelDownload}
@@ -464,6 +531,9 @@ export default function SuperAdminUsersPage() {
                       <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                         상태
                       </th>
+                      <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        액션
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-200">
@@ -519,6 +589,50 @@ export default function SuperAdminUsersPage() {
                           <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800">
                             활성
                           </span>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                          <div className="flex space-x-2">
+                            <button
+                              onClick={() =>
+                                router.push(`/admin/users/${item.id}/edit`)
+                              }
+                              className="text-blue-600 hover:text-blue-900 transition-colors"
+                              title="수정"
+                            >
+                              <svg
+                                className="w-4 h-4"
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                              >
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  strokeWidth={2}
+                                  d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
+                                />
+                              </svg>
+                            </button>
+                            <button
+                              onClick={() => handleDeleteUser(item.id)}
+                              className="text-red-600 hover:text-red-900 transition-colors"
+                              title="삭제"
+                            >
+                              <svg
+                                className="w-4 h-4"
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                              >
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  strokeWidth={2}
+                                  d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                                />
+                              </svg>
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -604,6 +718,57 @@ export default function SuperAdminUsersPage() {
             </>
           )}
         </div>
+
+        {/* 삭제 확인 모달 */}
+        {showDeleteModal && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
+              <div className="flex items-center mb-4">
+                <div className="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-red-100">
+                  <svg
+                    className="h-6 w-6 text-red-600"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"
+                    />
+                  </svg>
+                </div>
+              </div>
+              <div className="text-center">
+                <h3 className="text-lg font-medium text-gray-900 mb-2">
+                  사용자 삭제 확인
+                </h3>
+                <p className="text-sm text-gray-500 mb-6">
+                  {Array.isArray(deleteTarget)
+                    ? `선택된 ${deleteTarget.length}명의 사용자를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.`
+                    : "이 사용자를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다."}
+                </p>
+                <div className="flex space-x-3">
+                  <button
+                    onClick={cancelDelete}
+                    disabled={isDeleting}
+                    className="flex-1 px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50"
+                  >
+                    취소
+                  </button>
+                  <button
+                    onClick={confirmDelete}
+                    disabled={isDeleting}
+                    className="flex-1 px-4 py-2 border border-transparent rounded-md text-sm font-medium text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 disabled:opacity-50"
+                  >
+                    {isDeleting ? "삭제 중..." : "삭제"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

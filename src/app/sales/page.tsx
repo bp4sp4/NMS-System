@@ -2,7 +2,7 @@
 
 import { useAuth } from "@/components/AuthContext";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import Header from "@/components/Navigation";
 import BulkUploadModal from "@/components/BulkUploadModal";
 import { supabase } from "@/lib/supabase";
@@ -86,6 +86,23 @@ export default function CRMPage() {
     number | null
   >(null);
 
+  // 자동완성을 위한 상태 변수들
+  const [institutionSearchTerm, setInstitutionSearchTerm] = useState("");
+  const [courseTypeSearchTerm, setCourseTypeSearchTerm] = useState("");
+  const [courseSearchTerm, setCourseSearchTerm] = useState("");
+  const [regionSearchTerm, setRegionSearchTerm] = useState("");
+  const [subRegionSearchTerm, setSubRegionSearchTerm] = useState("");
+  const [showInstitutionDropdown, setShowInstitutionDropdown] = useState(false);
+  const [showCourseTypeDropdown, setShowCourseTypeDropdown] = useState(false);
+  const [showCourseDropdown, setShowCourseDropdown] = useState(false);
+  const [showRegionDropdown, setShowRegionDropdown] = useState(false);
+  const [showSubRegionDropdown, setShowSubRegionDropdown] = useState(false);
+  const [institutionSelectedIndex, setInstitutionSelectedIndex] = useState(-1);
+  const [courseTypeSelectedIndex, setCourseTypeSelectedIndex] = useState(-1);
+  const [courseSelectedIndex, setCourseSelectedIndex] = useState(-1);
+  const [regionSelectedIndex, setRegionSelectedIndex] = useState(-1);
+  const [subRegionSelectedIndex, setSubRegionSelectedIndex] = useState(-1);
+
   // 필터링된 데이터 계산
   const filteredData = crmData.filter((item) => {
     // 검색 필터링
@@ -110,6 +127,25 @@ export default function CRMPage() {
 
     return searchMatch && yearMatch && monthMatch;
   });
+
+  // 총 수당과 매출 계산 (useMemo 사용)
+  const summaryData = useMemo(() => {
+    const totalCommission = filteredData.reduce(
+      (sum, item) => sum + (item.commission || 0),
+      0
+    );
+    const totalSales = filteredData.reduce(
+      (sum, item) => sum + (item.paymentAmount || 0),
+      0
+    );
+    const totalCount = filteredData.length;
+
+    return {
+      totalCommission,
+      totalSales,
+      totalCount,
+    };
+  }, [filteredData]);
 
   // 페이징된 데이터
   const paginatedData = filteredData.slice(
@@ -144,19 +180,6 @@ export default function CRMPage() {
     setSelectedItems([]);
     setSelectAll(false);
   }, [searchTerm, filters.year, filters.month]);
-
-  // 자동완성을 위한 상태
-  const [showInstitutionDropdown, setShowInstitutionDropdown] = useState(false);
-  const [showCourseTypeDropdown, setShowCourseTypeDropdown] = useState(false);
-  const [showCourseDropdown, setShowCourseDropdown] = useState(false);
-  const [institutionSearchTerm, setInstitutionSearchTerm] = useState("");
-  const [courseTypeSearchTerm, setCourseTypeSearchTerm] = useState("");
-  const [courseSearchTerm, setCourseSearchTerm] = useState("");
-
-  // 키보드 네비게이션을 위한 상태
-  const [institutionSelectedIndex, setInstitutionSelectedIndex] = useState(-1);
-  const [courseTypeSelectedIndex, setCourseTypeSelectedIndex] = useState(-1);
-  const [courseSelectedIndex, setCourseSelectedIndex] = useState(-1);
 
   // 자동완성 필터링 함수들
   const getFilteredInstitutions = () => {
@@ -321,6 +344,86 @@ export default function CRMPage() {
     }
   };
 
+  // 지역 자동완성 키보드 이벤트 핸들러
+  const handleRegionKeyDown = (e: React.KeyboardEvent) => {
+    const filteredRegions = getFilteredRegions();
+    switch (e.key) {
+      case "ArrowDown":
+        e.preventDefault();
+        setRegionSelectedIndex((prev) =>
+          prev < filteredRegions.length - 1 ? prev + 1 : 0
+        );
+        break;
+      case "ArrowUp":
+        e.preventDefault();
+        setRegionSelectedIndex((prev) =>
+          prev > 0 ? prev - 1 : filteredRegions.length - 1
+        );
+        break;
+      case "Enter":
+        e.preventDefault();
+        if (
+          regionSelectedIndex >= 0 &&
+          regionSelectedIndex < filteredRegions.length
+        ) {
+          const selectedRegion = filteredRegions[regionSelectedIndex];
+          setFormData({
+            ...formData,
+            region: selectedRegion,
+            subRegion: "", // 지역이 바뀌면 세부지역 초기화
+          });
+          setRegionSearchTerm(selectedRegion);
+          setSubRegionSearchTerm("");
+          setShowRegionDropdown(false);
+          setRegionSelectedIndex(-1);
+        }
+        break;
+      case "Escape":
+        setShowRegionDropdown(false);
+        setRegionSelectedIndex(-1);
+        break;
+    }
+  };
+
+  // 세부지역 자동완성 키보드 이벤트 핸들러
+  const handleSubRegionKeyDown = (e: React.KeyboardEvent) => {
+    const filteredSubRegions = getFilteredSubRegions();
+    switch (e.key) {
+      case "ArrowDown":
+        e.preventDefault();
+        setSubRegionSelectedIndex((prev) =>
+          prev < filteredSubRegions.length - 1 ? prev + 1 : 0
+        );
+        break;
+      case "ArrowUp":
+        e.preventDefault();
+        setSubRegionSelectedIndex((prev) =>
+          prev > 0 ? prev - 1 : filteredSubRegions.length - 1
+        );
+        break;
+      case "Enter":
+        e.preventDefault();
+        if (
+          subRegionSelectedIndex >= 0 &&
+          subRegionSelectedIndex < filteredSubRegions.length
+        ) {
+          const selectedSubRegion = filteredSubRegions[subRegionSelectedIndex];
+          setFormData({
+            ...formData,
+            subRegion: selectedSubRegion,
+          });
+          setSubRegionSearchTerm(selectedSubRegion);
+          setShowSubRegionDropdown(false);
+          setSubRegionSelectedIndex(-1);
+        }
+        break;
+      case "Escape":
+        setShowSubRegionDropdown(false);
+        setSubRegionSelectedIndex(-1);
+        break;
+    }
+  };
+
   // 데이터베이스에서 CRM 데이터 가져오기
   const fetchCRMData = useCallback(async () => {
     if (!user?.name) return;
@@ -354,7 +457,7 @@ export default function CRMPage() {
           manager: item.manager,
           customerType: item.customer_type || "계약고객",
           courseType: item.course_type,
-          course: item.course || "",
+          course: item.detail_course || "",
           institution: item.institution,
           customerName: item.customer_name,
           contact: item.contact,
@@ -404,8 +507,8 @@ export default function CRMPage() {
           team: user.team,
           manager: user.name,
           customer_type: "계약고객",
-          course_type: formData.courseType,
-          course: formData.course,
+          course_type: formData.courseType || "학점은행제",
+          detail_course: formData.course,
           institution: formData.institution,
           customer_name: formData.customerName,
           contact: formData.contact,
@@ -425,7 +528,8 @@ export default function CRMPage() {
 
       if (error) {
         console.error("등록 오류:", error);
-        alert("등록 중 오류가 발생했습니다.");
+        console.error("오류 상세:", JSON.stringify(error, null, 2));
+        alert(`등록 중 오류가 발생했습니다: ${error.message}`);
         return;
       }
 
@@ -451,6 +555,18 @@ export default function CRMPage() {
         inflowPath: "기타",
       });
 
+      // 자동완성 검색어 초기화
+      setInstitutionSearchTerm("");
+      setCourseTypeSearchTerm("");
+      setCourseSearchTerm("");
+      setRegionSearchTerm("서울");
+      setSubRegionSearchTerm("도봉구");
+      setShowInstitutionDropdown(false);
+      setShowCourseTypeDropdown(false);
+      setShowCourseDropdown(false);
+      setShowRegionDropdown(false);
+      setShowSubRegionDropdown(false);
+
       // 데이터 새로고침
       fetchCRMData();
     } catch (error) {
@@ -470,8 +586,8 @@ export default function CRMPage() {
       const { error } = await supabase
         .from("customers")
         .update({
-          course_type: formData.courseType,
-          course: formData.course,
+          course_type: formData.courseType || "학점은행제",
+          detail_course: formData.course,
           institution: formData.institution,
           customer_name: formData.customerName,
           contact: formData.contact,
@@ -516,6 +632,18 @@ export default function CRMPage() {
         subjectPracticeCount: 0,
         inflowPath: "기타",
       });
+
+      // 자동완성 검색어 초기화
+      setInstitutionSearchTerm("");
+      setCourseTypeSearchTerm("");
+      setCourseSearchTerm("");
+      setRegionSearchTerm("서울");
+      setSubRegionSearchTerm("도봉구");
+      setShowInstitutionDropdown(false);
+      setShowCourseTypeDropdown(false);
+      setShowCourseDropdown(false);
+      setShowRegionDropdown(false);
+      setShowSubRegionDropdown(false);
 
       fetchCRMData();
       setEditingItem(null);
@@ -574,6 +702,13 @@ export default function CRMPage() {
       subjectPracticeCount: item.subjectPracticeCount,
       inflowPath: item.inflowPath,
     });
+
+    // 자동완성 검색어 설정
+    setInstitutionSearchTerm(item.institution);
+    setCourseTypeSearchTerm(item.courseType);
+    setCourseSearchTerm(item.course);
+    setRegionSearchTerm(item.region);
+    setSubRegionSearchTerm(item.subRegion);
 
     setEditingItem(itemId);
   };
@@ -664,7 +799,7 @@ export default function CRMPage() {
       "서사평 대면",
       "올티칭",
       "해밀",
-      "이젠에듀",
+      "이젠 에듀",
       "이젠 대면",
       "올패스",
       "라인원격",
@@ -687,6 +822,312 @@ export default function CRMPage() {
   // 모든 과정분류 목록
   const getAllCourseTypes = () => {
     return ["학점은행제", "민간자격증", "인터넷강의", "실습서비스"];
+  };
+
+  // 모든 지역 목록
+  const getAllRegions = () => {
+    return [
+      "서울",
+      "부산",
+      "대구",
+      "인천",
+      "광주",
+      "대전",
+      "울산",
+      "세종",
+      "경기",
+      "강원",
+      "충북",
+      "충남",
+      "전북",
+      "전남",
+      "경북",
+      "경남",
+      "제주",
+    ];
+  };
+
+  // 지역별 세부지역 목록
+  const getSubRegionsByRegion = (region: string) => {
+    switch (region) {
+      case "서울":
+        return [
+          "강남구",
+          "강동구",
+          "강북구",
+          "강서구",
+          "관악구",
+          "광진구",
+          "구로구",
+          "금천구",
+          "노원구",
+          "도봉구",
+          "동대문구",
+          "동작구",
+          "마포구",
+          "서대문구",
+          "서초구",
+          "성동구",
+          "성북구",
+          "송파구",
+          "양천구",
+          "영등포구",
+          "용산구",
+          "은평구",
+          "종로구",
+          "중구",
+          "중랑구",
+        ];
+      case "부산":
+        return [
+          "중구",
+          "서구",
+          "동구",
+          "영도구",
+          "부산진구",
+          "동래구",
+          "남구",
+          "북구",
+          "해운대구",
+          "사하구",
+          "금정구",
+          "강서구",
+          "연제구",
+          "수영구",
+          "사상구",
+          "기장군",
+        ];
+      case "대구":
+        return [
+          "중구",
+          "동구",
+          "서구",
+          "남구",
+          "북구",
+          "수성구",
+          "달서구",
+          "달성군",
+        ];
+      case "인천":
+        return [
+          "중구",
+          "동구",
+          "미추홀구",
+          "연수구",
+          "남동구",
+          "부평구",
+          "계양구",
+          "서구",
+          "강화군",
+          "옹진군",
+        ];
+      case "광주":
+        return ["동구", "서구", "남구", "북구", "광산구"];
+      case "대전":
+        return ["동구", "중구", "서구", "유성구", "대덕구"];
+      case "울산":
+        return ["중구", "남구", "동구", "북구", "울주군"];
+      case "세종":
+        return ["조치원읍", "연서면", "장군면", "전의면", "세종시"];
+      case "경기":
+        return [
+          "수원시",
+          "고양시",
+          "용인시",
+          "성남시",
+          "부천시",
+          "화성시",
+          "안산시",
+          "남양주시",
+          "안양시",
+          "평택시",
+          "시흥시",
+          "파주시",
+          "의정부시",
+          "김포시",
+          "광주시",
+          "광명시",
+          "군포시",
+          "하남시",
+          "오산시",
+          "양주시",
+          "이천시",
+          "구리시",
+          "안성시",
+          "포천시",
+          "의왕시",
+          "양평군",
+          "여주시",
+          "동두천시",
+          "가평군",
+          "과천시",
+          "연천군",
+        ];
+      case "강원":
+        return [
+          "춘천시",
+          "원주시",
+          "강릉시",
+          "동해시",
+          "태백시",
+          "속초시",
+          "삼척시",
+          "홍천군",
+          "횡성군",
+          "영월군",
+          "평창군",
+          "정선군",
+          "철원군",
+          "화천군",
+          "양구군",
+          "인제군",
+          "고성군",
+          "양양군",
+        ];
+      case "충북":
+        return [
+          "청주시",
+          "충주시",
+          "제천시",
+          "보은군",
+          "옥천군",
+          "영동군",
+          "증평군",
+          "진천군",
+          "괴산군",
+          "음성군",
+          "단양군",
+        ];
+      case "충남":
+        return [
+          "천안시",
+          "공주시",
+          "보령시",
+          "아산시",
+          "서산시",
+          "논산시",
+          "계룡시",
+          "당진시",
+          "금산군",
+          "부여군",
+          "서천군",
+          "청양군",
+          "홍성군",
+          "예산군",
+          "태안군",
+        ];
+      case "전북":
+        return [
+          "전주시",
+          "군산시",
+          "익산시",
+          "정읍시",
+          "남원시",
+          "김제시",
+          "완주군",
+          "진안군",
+          "무주군",
+          "장수군",
+          "임실군",
+          "순창군",
+          "고창군",
+          "부안군",
+        ];
+      case "전남":
+        return [
+          "목포시",
+          "여수시",
+          "순천시",
+          "나주시",
+          "광양시",
+          "담양군",
+          "곡성군",
+          "구례군",
+          "고흥군",
+          "보성군",
+          "화순군",
+          "장흥군",
+          "강진군",
+          "해남군",
+          "영암군",
+          "무안군",
+          "함평군",
+          "영광군",
+          "장성군",
+          "완도군",
+          "진도군",
+          "신안군",
+        ];
+      case "경북":
+        return [
+          "포항시",
+          "경주시",
+          "김천시",
+          "안동시",
+          "구미시",
+          "영주시",
+          "영천시",
+          "상주시",
+          "문경시",
+          "경산시",
+          "군위군",
+          "의성군",
+          "청송군",
+          "영양군",
+          "영덕군",
+          "청도군",
+          "고령군",
+          "성주군",
+          "칠곡군",
+          "예천군",
+          "봉화군",
+          "울진군",
+          "울릉군",
+        ];
+      case "경남":
+        return [
+          "창원시",
+          "진주시",
+          "통영시",
+          "사천시",
+          "김해시",
+          "밀양시",
+          "거제시",
+          "양산시",
+          "의령군",
+          "함안군",
+          "창녕군",
+          "고성군",
+          "남해군",
+          "하동군",
+          "산청군",
+          "함양군",
+          "거창군",
+          "합천군",
+        ];
+      case "제주":
+        return ["제주시", "서귀포시"];
+      default:
+        return [];
+    }
+  };
+
+  // 필터링된 지역 목록
+  const getFilteredRegions = () => {
+    const allRegions = getAllRegions();
+    if (regionSearchTerm === "") return allRegions;
+    return allRegions.filter((region) =>
+      region.toLowerCase().includes(regionSearchTerm.toLowerCase())
+    );
+  };
+
+  // 필터링된 세부지역 목록
+  const getFilteredSubRegions = () => {
+    const subRegions = getSubRegionsByRegion(formData.region);
+    if (subRegionSearchTerm === "") return subRegions;
+    return subRegions.filter((subRegion) =>
+      subRegion.toLowerCase().includes(subRegionSearchTerm.toLowerCase())
+    );
   };
 
   // 기관별 과목유형 목록 (기관을 먼저 선택하고 과목유형을 보여주는 방식)
@@ -1083,345 +1524,92 @@ export default function CRMPage() {
 
               {/* 지역 */}
               <div className="grid grid-cols-2 gap-3">
-                <div>
+                <div className="relative">
                   <label className="block text-xs font-medium text-gray-600 mb-1">
                     지역
                   </label>
-                  <select
+                  <input
+                    type="text"
                     className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
-                    value={formData.region}
-                    onChange={(e) =>
-                      setFormData({ ...formData, region: e.target.value })
-                    }
-                  >
-                    <option value="서울">서울</option>
-                    <option value="부산">부산</option>
-                    <option value="대구">대구</option>
-                    <option value="인천">인천</option>
-                    <option value="광주">광주</option>
-                    <option value="대전">대전</option>
-                    <option value="울산">울산</option>
-                    <option value="세종">세종</option>
-                    <option value="경기">경기</option>
-                    <option value="강원">강원</option>
-                    <option value="충북">충북</option>
-                    <option value="충남">충남</option>
-                    <option value="전북">전북</option>
-                    <option value="전남">전남</option>
-                    <option value="경북">경북</option>
-                    <option value="경남">경남</option>
-                    <option value="제주">제주</option>
-                  </select>
+                    placeholder="지역을 입력하세요"
+                    value={regionSearchTerm}
+                    onChange={(e) => {
+                      setRegionSearchTerm(e.target.value);
+                      setShowRegionDropdown(true);
+                      setRegionSelectedIndex(-1);
+                    }}
+                    onFocus={() => setShowRegionDropdown(true)}
+                    onKeyDown={handleRegionKeyDown}
+                  />
+                  {showRegionDropdown && getFilteredRegions().length > 0 && (
+                    <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+                      {getFilteredRegions().map((region, index) => (
+                        <div
+                          key={region}
+                          className={`px-3 py-2 text-sm cursor-pointer hover:bg-blue-50 ${
+                            index === regionSelectedIndex ? "bg-blue-100" : ""
+                          }`}
+                          onClick={() => {
+                            setFormData({
+                              ...formData,
+                              region: region,
+                              subRegion: "", // 지역이 바뀌면 세부지역 초기화
+                            });
+                            setRegionSearchTerm(region);
+                            setSubRegionSearchTerm("");
+                            setShowRegionDropdown(false);
+                            setRegionSelectedIndex(-1);
+                          }}
+                        >
+                          {region}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-                <div>
+                <div className="relative">
                   <label className="block text-xs font-medium text-gray-600 mb-1">
                     세부지역
                   </label>
-                  <select
+                  <input
+                    type="text"
                     className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
-                    value={formData.subRegion}
-                    onChange={(e) =>
-                      setFormData({ ...formData, subRegion: e.target.value })
-                    }
-                  >
-                    {formData.region === "서울" && (
-                      <>
-                        <option value="강남구">강남구</option>
-                        <option value="강동구">강동구</option>
-                        <option value="강북구">강북구</option>
-                        <option value="강서구">강서구</option>
-                        <option value="관악구">관악구</option>
-                        <option value="광진구">광진구</option>
-                        <option value="구로구">구로구</option>
-                        <option value="금천구">금천구</option>
-                        <option value="노원구">노원구</option>
-                        <option value="도봉구">도봉구</option>
-                        <option value="동대문구">동대문구</option>
-                        <option value="동작구">동작구</option>
-                        <option value="마포구">마포구</option>
-                        <option value="서대문구">서대문구</option>
-                        <option value="서초구">서초구</option>
-                        <option value="성동구">성동구</option>
-                        <option value="성북구">성북구</option>
-                        <option value="송파구">송파구</option>
-                        <option value="양천구">양천구</option>
-                        <option value="영등포구">영등포구</option>
-                        <option value="용산구">용산구</option>
-                        <option value="은평구">은평구</option>
-                        <option value="종로구">종로구</option>
-                        <option value="중구">중구</option>
-                        <option value="중랑구">중랑구</option>
-                      </>
+                    placeholder="세부지역을 입력하세요"
+                    value={subRegionSearchTerm}
+                    onChange={(e) => {
+                      setSubRegionSearchTerm(e.target.value);
+                      setShowSubRegionDropdown(true);
+                      setSubRegionSelectedIndex(-1);
+                    }}
+                    onFocus={() => setShowSubRegionDropdown(true)}
+                    onKeyDown={handleSubRegionKeyDown}
+                  />
+                  {showSubRegionDropdown &&
+                    getFilteredSubRegions().length > 0 && (
+                      <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+                        {getFilteredSubRegions().map((subRegion, index) => (
+                          <div
+                            key={subRegion}
+                            className={`px-3 py-2 text-sm cursor-pointer hover:bg-blue-50 ${
+                              index === subRegionSelectedIndex
+                                ? "bg-blue-100"
+                                : ""
+                            }`}
+                            onClick={() => {
+                              setFormData({
+                                ...formData,
+                                subRegion: subRegion,
+                              });
+                              setSubRegionSearchTerm(subRegion);
+                              setShowSubRegionDropdown(false);
+                              setSubRegionSelectedIndex(-1);
+                            }}
+                          >
+                            {subRegion}
+                          </div>
+                        ))}
+                      </div>
                     )}
-                    {formData.region === "부산" && (
-                      <>
-                        <option value="중구">중구</option>
-                        <option value="서구">서구</option>
-                        <option value="동구">동구</option>
-                        <option value="영도구">영도구</option>
-                        <option value="부산진구">부산진구</option>
-                        <option value="동래구">동래구</option>
-                        <option value="남구">남구</option>
-                        <option value="북구">북구</option>
-                        <option value="해운대구">해운대구</option>
-                        <option value="사하구">사하구</option>
-                        <option value="금정구">금정구</option>
-                        <option value="강서구">강서구</option>
-                        <option value="연제구">연제구</option>
-                        <option value="수영구">수영구</option>
-                        <option value="사상구">사상구</option>
-                        <option value="기장군">기장군</option>
-                      </>
-                    )}
-                    {formData.region === "대구" && (
-                      <>
-                        <option value="중구">중구</option>
-                        <option value="동구">동구</option>
-                        <option value="서구">서구</option>
-                        <option value="남구">남구</option>
-                        <option value="북구">북구</option>
-                        <option value="수성구">수성구</option>
-                        <option value="달서구">달서구</option>
-                        <option value="달성군">달성군</option>
-                      </>
-                    )}
-                    {formData.region === "인천" && (
-                      <>
-                        <option value="중구">중구</option>
-                        <option value="동구">동구</option>
-                        <option value="미추홀구">미추홀구</option>
-                        <option value="연수구">연수구</option>
-                        <option value="남동구">남동구</option>
-                        <option value="부평구">부평구</option>
-                        <option value="계양구">계양구</option>
-                        <option value="서구">서구</option>
-                        <option value="강화군">강화군</option>
-                        <option value="옹진군">옹진군</option>
-                      </>
-                    )}
-                    {formData.region === "광주" && (
-                      <>
-                        <option value="동구">동구</option>
-                        <option value="서구">서구</option>
-                        <option value="남구">남구</option>
-                        <option value="북구">북구</option>
-                        <option value="광산구">광산구</option>
-                      </>
-                    )}
-                    {formData.region === "대전" && (
-                      <>
-                        <option value="동구">동구</option>
-                        <option value="중구">중구</option>
-                        <option value="서구">서구</option>
-                        <option value="유성구">유성구</option>
-                        <option value="대덕구">대덕구</option>
-                      </>
-                    )}
-                    {formData.region === "울산" && (
-                      <>
-                        <option value="중구">중구</option>
-                        <option value="남구">남구</option>
-                        <option value="동구">동구</option>
-                        <option value="북구">북구</option>
-                        <option value="울주군">울주군</option>
-                      </>
-                    )}
-                    {formData.region === "세종" && (
-                      <>
-                        <option value="세종특별자치시">세종특별자치시</option>
-                      </>
-                    )}
-                    {formData.region === "경기" && (
-                      <>
-                        <option value="수원시">수원시</option>
-                        <option value="고양시">고양시</option>
-                        <option value="용인시">용인시</option>
-                        <option value="성남시">성남시</option>
-                        <option value="부천시">부천시</option>
-                        <option value="화성시">화성시</option>
-                        <option value="안산시">안산시</option>
-                        <option value="남양주시">남양주시</option>
-                        <option value="안양시">안양시</option>
-                        <option value="평택시">평택시</option>
-                        <option value="시흥시">시흥시</option>
-                        <option value="파주시">파주시</option>
-                        <option value="의정부시">의정부시</option>
-                        <option value="김포시">김포시</option>
-                        <option value="광주시">광주시</option>
-                        <option value="광명시">광명시</option>
-                        <option value="군포시">군포시</option>
-                        <option value="하남시">하남시</option>
-                        <option value="오산시">오산시</option>
-                        <option value="양주시">양주시</option>
-                        <option value="이천시">이천시</option>
-                        <option value="구리시">구리시</option>
-                        <option value="안성시">안성시</option>
-                        <option value="포천시">포천시</option>
-                        <option value="의왕시">의왕시</option>
-                        <option value="양평군">양평군</option>
-                        <option value="여주시">여주시</option>
-                        <option value="동두천시">동두천시</option>
-                        <option value="가평군">가평군</option>
-                        <option value="과천시">과천시</option>
-                        <option value="연천군">연천군</option>
-                      </>
-                    )}
-                    {formData.region === "강원" && (
-                      <>
-                        <option value="춘천시">춘천시</option>
-                        <option value="원주시">원주시</option>
-                        <option value="강릉시">강릉시</option>
-                        <option value="동해시">동해시</option>
-                        <option value="태백시">태백시</option>
-                        <option value="속초시">속초시</option>
-                        <option value="삼척시">삼척시</option>
-                        <option value="홍천군">홍천군</option>
-                        <option value="횡성군">횡성군</option>
-                        <option value="영월군">영월군</option>
-                        <option value="평창군">평창군</option>
-                        <option value="정선군">정선군</option>
-                        <option value="철원군">철원군</option>
-                        <option value="화천군">화천군</option>
-                        <option value="양구군">양구군</option>
-                        <option value="인제군">인제군</option>
-                        <option value="고성군">고성군</option>
-                        <option value="양양군">양양군</option>
-                      </>
-                    )}
-                    {formData.region === "충북" && (
-                      <>
-                        <option value="청주시">청주시</option>
-                        <option value="충주시">충주시</option>
-                        <option value="제천시">제천시</option>
-                        <option value="보은군">보은군</option>
-                        <option value="옥천군">옥천군</option>
-                        <option value="영동군">영동군</option>
-                        <option value="증평군">증평군</option>
-                        <option value="진천군">진천군</option>
-                        <option value="괴산군">괴산군</option>
-                        <option value="음성군">음성군</option>
-                        <option value="단양군">단양군</option>
-                      </>
-                    )}
-                    {formData.region === "충남" && (
-                      <>
-                        <option value="천안시">천안시</option>
-                        <option value="공주시">공주시</option>
-                        <option value="보령시">보령시</option>
-                        <option value="아산시">아산시</option>
-                        <option value="서산시">서산시</option>
-                        <option value="논산시">논산시</option>
-                        <option value="계룡시">계룡시</option>
-                        <option value="당진시">당진시</option>
-                        <option value="금산군">금산군</option>
-                        <option value="부여군">부여군</option>
-                        <option value="서천군">서천군</option>
-                        <option value="청양군">청양군</option>
-                        <option value="홍성군">홍성군</option>
-                        <option value="예산군">예산군</option>
-                        <option value="태안군">태안군</option>
-                      </>
-                    )}
-                    {formData.region === "전북" && (
-                      <>
-                        <option value="전주시">전주시</option>
-                        <option value="군산시">군산시</option>
-                        <option value="익산시">익산시</option>
-                        <option value="정읍시">정읍시</option>
-                        <option value="남원시">남원시</option>
-                        <option value="김제시">김제시</option>
-                        <option value="완주군">완주군</option>
-                        <option value="진안군">진안군</option>
-                        <option value="무주군">무주군</option>
-                        <option value="장수군">장수군</option>
-                        <option value="임실군">임실군</option>
-                        <option value="순창군">순창군</option>
-                        <option value="고창군">고창군</option>
-                        <option value="부안군">부안군</option>
-                      </>
-                    )}
-                    {formData.region === "전남" && (
-                      <>
-                        <option value="목포시">목포시</option>
-                        <option value="여수시">여수시</option>
-                        <option value="순천시">순천시</option>
-                        <option value="나주시">나주시</option>
-                        <option value="광양시">광양시</option>
-                        <option value="담양군">담양군</option>
-                        <option value="곡성군">곡성군</option>
-                        <option value="구례군">구례군</option>
-                        <option value="고흥군">고흥군</option>
-                        <option value="보성군">보성군</option>
-                        <option value="화순군">화순군</option>
-                        <option value="장흥군">장흥군</option>
-                        <option value="강진군">강진군</option>
-                        <option value="해남군">해남군</option>
-                        <option value="영암군">영암군</option>
-                        <option value="무안군">무안군</option>
-                        <option value="함평군">함평군</option>
-                        <option value="영광군">영광군</option>
-                        <option value="장성군">장성군</option>
-                        <option value="완도군">완도군</option>
-                        <option value="진도군">진도군</option>
-                        <option value="신안군">신안군</option>
-                      </>
-                    )}
-                    {formData.region === "경북" && (
-                      <>
-                        <option value="포항시">포항시</option>
-                        <option value="경주시">경주시</option>
-                        <option value="김천시">김천시</option>
-                        <option value="안동시">안동시</option>
-                        <option value="구미시">구미시</option>
-                        <option value="영주시">영주시</option>
-                        <option value="영천시">영천시</option>
-                        <option value="상주시">상주시</option>
-                        <option value="문경시">문경시</option>
-                        <option value="경산시">경산시</option>
-                        <option value="군위군">군위군</option>
-                        <option value="의성군">의성군</option>
-                        <option value="청송군">청송군</option>
-                        <option value="영양군">영양군</option>
-                        <option value="영덕군">영덕군</option>
-                        <option value="청도군">청도군</option>
-                        <option value="고령군">고령군</option>
-                        <option value="성주군">성주군</option>
-                        <option value="칠곡군">칠곡군</option>
-                        <option value="예천군">예천군</option>
-                        <option value="봉화군">봉화군</option>
-                        <option value="울진군">울진군</option>
-                        <option value="울릉군">울릉군</option>
-                      </>
-                    )}
-                    {formData.region === "경남" && (
-                      <>
-                        <option value="창원시">창원시</option>
-                        <option value="진주시">진주시</option>
-                        <option value="통영시">통영시</option>
-                        <option value="사천시">사천시</option>
-                        <option value="김해시">김해시</option>
-                        <option value="밀양시">밀양시</option>
-                        <option value="거제시">거제시</option>
-                        <option value="양산시">양산시</option>
-                        <option value="의령군">의령군</option>
-                        <option value="함안군">함안군</option>
-                        <option value="창녕군">창녕군</option>
-                        <option value="고성군">고성군</option>
-                        <option value="남해군">남해군</option>
-                        <option value="하동군">하동군</option>
-                        <option value="산청군">산청군</option>
-                        <option value="함양군">함양군</option>
-                        <option value="거창군">거창군</option>
-                        <option value="합천군">합천군</option>
-                      </>
-                    )}
-                    {formData.region === "제주" && (
-                      <>
-                        <option value="제주시">제주시</option>
-                        <option value="서귀포시">서귀포시</option>
-                      </>
-                    )}
-                  </select>
                 </div>
               </div>
 
@@ -1599,7 +1787,7 @@ export default function CRMPage() {
               <h2 className="text-2xl font-bold text-gray-900">매출관리</h2>
             </div>
 
-            <div className="flex justify-between items-center mb-6">
+            <div className="flex items-center mb-6">
               <div className="flex items-center space-x-4">
                 <div className="relative">
                   <input
@@ -1668,6 +1856,23 @@ export default function CRMPage() {
                   </select>
                 </div>
               </div>
+
+              {/* 요약 정보 표시 */}
+              <div className="flex  space-x-6  px-4 py-3 rounded-lg">
+                <div className="text-center">
+                  <div className="text-sm text-gray-600">총 매출</div>
+                  <div className="text-lg font-bold text-blue-600">
+                    {summaryData.totalSales.toLocaleString()}원
+                  </div>
+                </div>
+                <div className="text-center">
+                  <div className="text-sm text-gray-600">총 수당</div>
+                  <div className="text-lg font-bold text-red-600">
+                    {summaryData.totalCommission.toLocaleString()}원
+                  </div>
+                </div>
+              </div>
+
               <div className="flex items-center space-x-3">
                 <button
                   onClick={() => {
@@ -1790,13 +1995,7 @@ export default function CRMPage() {
                       담당자
                     </th>
                     <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
-                      기관
-                    </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
-                      과정분류
-                    </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
-                      세부과정
+                      기관명
                     </th>
                     <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
                       개강반
@@ -1808,19 +2007,10 @@ export default function CRMPage() {
                       연락처
                     </th>
                     <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
-                      최종학력
+                      결재일자
                     </th>
                     <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
-                      지역
-                    </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
-                      세부지역
-                    </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
-                      결제일자
-                    </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
-                      결제금액
+                      결재금액
                     </th>
                     <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
                       과목수
@@ -1859,12 +2049,6 @@ export default function CRMPage() {
                         {getInstitutionAbbreviation(item.institution)}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
-                        {item.courseType}
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
-                        {item.course || "미선택"}
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
                         {item.classStartDate || "-"}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
@@ -1872,15 +2056,6 @@ export default function CRMPage() {
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
                         {item.contact}
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
-                        {item.education}
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
-                        {item.region}
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
-                        {item.subRegion || "-"}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
                         {item.paymentDate || "-"}
@@ -1918,7 +2093,7 @@ export default function CRMPage() {
                   disabled={currentPage === 1}
                   className="px-3 py-2 text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  |◀
+                  ◀
                 </button>
                 <button
                   onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
@@ -1972,7 +2147,7 @@ export default function CRMPage() {
                   }
                   className="px-3 py-2 text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  ▶|
+                  ▶
                 </button>
               </div>
             </div>

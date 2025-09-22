@@ -169,24 +169,28 @@ export async function getApprovalDocuments(
     // 사용자 정보 확인
     const { data: userData, error: userError } = await supabase
       .from("users")
-      .select(
-        `
-        *,
-        positions (
-          id,
-          name,
-          level
-        )
-      `
-      )
+      .select("*")
       .eq("id", userId)
       .single();
 
     if (userError || !userData) {
+      console.error("사용자 정보 조회 오류:", userError);
       return { success: false, error: "사용자 정보를 찾을 수 없습니다." };
     }
 
-    const userLevel = (userData.positions as any)?.level || 0;
+    // 직급 정보 별도 조회
+    let userLevel = 0;
+    if (userData.position_id) {
+      const { data: positionData, error: positionError } = await supabase
+        .from("positions")
+        .select("level")
+        .eq("id", userData.position_id)
+        .single();
+
+      if (!positionError && positionData) {
+        userLevel = positionData.level || 0;
+      }
+    }
     const userBranch = userData.branch;
 
     let query = supabase
@@ -322,25 +326,28 @@ export async function getPendingApprovalDocuments(
     // 사용자 직급 확인
     const { data: userData, error: userError } = await supabase
       .from("users")
-      .select(
-        `
-        *,
-        positions (
-          id,
-          name,
-          level
-        )
-      `
-      )
+      .select("*")
       .eq("id", userId)
       .single();
 
     if (userError || !userData) {
+      console.error("사용자 정보 조회 오류:", userError);
       return { success: false, error: "사용자 정보를 찾을 수 없습니다." };
     }
 
-    // 결재 권한이 있는 직급인지 확인
-    const userLevel = (userData.positions as any)?.level || 0;
+    // 직급 정보 별도 조회
+    let userLevel = 0;
+    if (userData.position_id) {
+      const { data: positionData, error: positionError } = await supabase
+        .from("positions")
+        .select("level")
+        .eq("id", userData.position_id)
+        .single();
+
+      if (!positionError && positionData) {
+        userLevel = positionData.level || 0;
+      }
+    }
     const userBranch = userData.branch;
 
     // 경영지원본부는 직급과 관계없이 결재 권한 있음
@@ -492,25 +499,28 @@ export async function getApprovedDocuments(
     // 사용자 직급 확인
     const { data: userData, error: userError } = await supabase
       .from("users")
-      .select(
-        `
-        *,
-        positions (
-          id,
-          name,
-          level
-        )
-      `
-      )
+      .select("*")
       .eq("id", userId)
       .single();
 
     if (userError || !userData) {
+      console.error("사용자 정보 조회 오류:", userError);
       return { success: false, error: "사용자 정보를 찾을 수 없습니다." };
     }
 
-    // 결재 권한이 있는 직급인지 확인
-    const userLevel = (userData.positions as any)?.level || 0;
+    // 직급 정보 별도 조회
+    let userLevel = 0;
+    if (userData.position_id) {
+      const { data: positionData, error: positionError } = await supabase
+        .from("positions")
+        .select("level")
+        .eq("id", userData.position_id)
+        .single();
+
+      if (!positionError && positionData) {
+        userLevel = positionData.level || 0;
+      }
+    }
     const userBranch = userData.branch;
 
     // 경영지원본부는 직급과 관계없이 결재 권한 있음
@@ -705,24 +715,28 @@ export async function getApprovalDocument(
       // 사용자 정보 확인
       const { data: userData, error: userError } = await supabase
         .from("users")
-        .select(
-          `
-          *,
-          positions (
-            id,
-            name,
-            level
-          )
-        `
-        )
+        .select("*")
         .eq("id", userId)
         .single();
 
       if (userError || !userData) {
+        console.error("사용자 정보 조회 오류:", userError);
         return { success: false, error: "사용자 정보를 찾을 수 없습니다." };
       }
 
-      const userLevel = (userData.positions as any)?.level || 0;
+      // 직급 정보 별도 조회
+      let userLevel = 0;
+      if (userData.position_id) {
+        const { data: positionData, error: positionError } = await supabase
+          .from("positions")
+          .select("level")
+          .eq("id", userData.position_id)
+          .single();
+
+        if (!positionError && positionData) {
+          userLevel = positionData.level || 0;
+        }
+      }
       const userBranch = userData.branch;
 
       // 특별 권한자 체크: 직급과 부서 기반
@@ -1013,25 +1027,30 @@ export async function processApproval(
       return { success: false, error: "사용자 ID가 필요합니다." };
     }
 
-    // 사용자 정보 조회하여 권한 확인 (positions 정보 포함)
+    // 사용자 정보 조회하여 권한 확인
     const { data: userData, error: userError } = await supabase
       .from("users")
-      .select(
-        `
-        name, 
-        branch,
-        positions (
-          id,
-          name,
-          level
-        )
-      `
-      )
+      .select("name, branch, position_id")
       .eq("id", userId)
       .single();
 
     if (userError || !userData) {
+      console.error("사용자 정보 조회 오류:", userError);
       return { success: false, error: "사용자 정보를 찾을 수 없습니다." };
+    }
+
+    // 직급 정보 별도 조회
+    let userLevel = 0;
+    if (userData.position_id) {
+      const { data: positionData, error: positionError } = await supabase
+        .from("positions")
+        .select("level")
+        .eq("id", userData.position_id)
+        .single();
+
+      if (!positionError && positionData) {
+        userLevel = positionData.level || 0;
+      }
     }
 
     // 문서 정보 조회하여 현재 결재자 확인
@@ -1046,7 +1065,6 @@ export async function processApproval(
     }
 
     // 권한 체크: 직급과 부서 기반으로 안전하게 확인
-    const userLevel = (userData.positions as any)?.level || 0;
     const userBranch = userData.branch;
 
     // 특별 권한자: 경영지원본부 실장(level 8+) 또는 대표이사(level 6)

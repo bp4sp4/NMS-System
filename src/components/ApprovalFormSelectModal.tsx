@@ -14,9 +14,13 @@ interface FormField {
 }
 
 interface ApprovalStep {
-  order: number;
+  step: number;
   approverType: string;
   required: boolean;
+}
+
+interface ApprovalFlow {
+  steps: ApprovalStep[];
 }
 
 interface FormTemplate {
@@ -25,7 +29,7 @@ interface FormTemplate {
   category: string;
   description: string;
   fields: FormField[];
-  approval_flow: ApprovalStep[];
+  approval_flow: ApprovalFlow;
   required_attachments: string[];
   is_active: boolean;
   sort_order: number;
@@ -86,47 +90,129 @@ export default function ApprovalFormSelectModal({
   const loadTemplates = async () => {
     setLoading(true);
     try {
+      console.log("양식 로드 시작...");
+      console.log("Supabase 인스턴스:", supabase);
+
+      // 먼저 모든 데이터를 조회해보기 (조건 없이)
+      const { data: allData, error: allError } = await supabase
+        .from("approval_form_templates")
+        .select("*");
+
+      console.log("모든 양식 데이터:", allData);
+      console.log("모든 양식 에러:", allError);
+
+      // 그 다음 활성화된 것만 조회
       const { data, error } = await supabase
         .from("approval_form_templates")
         .select("*")
         .eq("is_active", true)
         .order("sort_order", { ascending: true });
 
-      if (error) throw error;
+      console.log("활성화된 양식 데이터:", data);
+      console.log("활성화된 양식 에러:", error);
 
-      // 부서별 필터링 로직
+      if (error) {
+        console.error("Supabase 에러:", error);
+        // 에러 발생 시 임시 하드코딩된 데이터 사용
+        console.log("에러 발생으로 임시 데이터 사용");
+        const tempData: FormTemplate[] = [
+          {
+            id: "temp-1",
+            name: "휴가 신청서",
+            category: "휴가",
+            description: "직원 휴가 신청서",
+            fields: [
+              {
+                name: "leaveType",
+                type: "select" as const,
+                label: "휴가 종류",
+                required: true,
+                options: ["연차", "반차", "병가", "경조사", "기타"],
+              },
+              {
+                name: "startDate",
+                type: "date" as const,
+                label: "시작일",
+                required: true,
+              },
+              {
+                name: "endDate",
+                type: "date" as const,
+                label: "종료일",
+                required: true,
+              },
+              {
+                name: "reason",
+                type: "textarea" as const,
+                label: "휴가 사유",
+                required: true,
+              },
+            ],
+            approval_flow: {
+              steps: [
+                { step: 1, approverType: "general_manager", required: true },
+                { step: 2, approverType: "ceo", required: true },
+              ],
+            },
+            required_attachments: [],
+            is_active: true,
+            sort_order: 0,
+          },
+          {
+            id: "temp-2",
+            name: "출장 신청서",
+            category: "출장",
+            description: "직원 출장 신청서",
+            fields: [
+              {
+                name: "destination",
+                type: "text" as const,
+                label: "출장지",
+                required: true,
+              },
+              {
+                name: "startDate",
+                type: "date" as const,
+                label: "출장 시작일",
+                required: true,
+              },
+              {
+                name: "endDate",
+                type: "date" as const,
+                label: "출장 종료일",
+                required: true,
+              },
+              {
+                name: "purpose",
+                type: "textarea" as const,
+                label: "출장 목적",
+                required: true,
+              },
+            ],
+            approval_flow: {
+              steps: [
+                { step: 1, approverType: "general_manager", required: true },
+                { step: 2, approverType: "ceo", required: true },
+              ],
+            },
+            required_attachments: [],
+            is_active: true,
+            sort_order: 1,
+          },
+        ];
+        setTemplates(tempData);
+        setFilteredTemplates(tempData);
+        const categories = new Set(tempData.map((t) => t.category));
+        setExpandedCategories(categories);
+        return;
+      }
+
+      // 모든 양식 표시 (필터링 제거)
       let filteredData = data || [];
 
-      // 브랜드마케팅본부는 고객 관련 양식 우선 표시
-      if (userBranch === "브랜드마케팅본부") {
-        filteredData = filteredData.filter(
-          (template) =>
-            template.category === "고객" ||
-            template.category === "마케팅" ||
-            template.name.includes("할인") ||
-            template.name.includes("마케팅")
-        );
-      }
-      // 인사팀은 인사 관련 양식 우선 표시
-      else if (userBranch === "인사팀") {
-        filteredData = filteredData.filter(
-          (template) =>
-            template.category === "인사" ||
-            template.name.includes("휴가") ||
-            template.name.includes("출장") ||
-            template.name.includes("인사")
-        );
-      }
-      // 경영지원본부는 비용 관련 양식 우선 표시
-      else if (userBranch === "경영지원본부") {
-        filteredData = filteredData.filter(
-          (template) =>
-            template.category === "비용" ||
-            template.name.includes("구매") ||
-            template.name.includes("경비") ||
-            template.name.includes("정산")
-        );
-      }
+      console.log("로드된 양식 템플릿:", data);
+      console.log("필터링된 양식:", filteredData);
+      console.log("사용자 부서:", userBranch);
 
       setTemplates(filteredData);
       setFilteredTemplates(filteredData);
@@ -136,6 +222,10 @@ export default function ApprovalFormSelectModal({
       setExpandedCategories(categories);
     } catch (error) {
       console.error("양식 템플릿 로드 오류:", error);
+      console.error("에러 상세:", error);
+      // 에러 발생 시 빈 배열로 설정
+      setTemplates([]);
+      setFilteredTemplates([]);
     } finally {
       setLoading(false);
     }

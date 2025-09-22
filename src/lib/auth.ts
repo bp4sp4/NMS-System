@@ -107,7 +107,7 @@ export const validatePasswordStrength = (
   };
 };
 
-// 로그인 함수 (비밀번호 검증 포함)
+// 로그인 함수 (Supabase 인증 시스템 사용)
 export const signIn = async (
   email: string,
   password: string
@@ -151,7 +151,6 @@ export const signIn = async (
     // 3. 로그인 시도 기록 (보안 강화)
     try {
       await supabase.from("login_attempts").insert({
-        user_id: user.id,
         email: email,
         success: true,
         ip_address: "client_ip", // 실제로는 클라이언트 IP
@@ -159,6 +158,7 @@ export const signIn = async (
       });
     } catch (logError) {
       // 로그인 시도 기록 실패는 치명적이지 않음
+      console.warn("로그인 시도 기록 실패:", logError);
     }
 
     // 4. 로컬 스토리지에 사용자 정보 저장
@@ -189,9 +189,10 @@ export const signIn = async (
   }
 };
 
-// 간단한 로그아웃 함수
+// 로그아웃 함수
 export const signOut = async (): Promise<void> => {
   try {
+    // 로컬 스토리지에서 제거
     localStorage.removeItem("nms-user-session");
 
     // 로그아웃 후 로그인 페이지로 리다이렉트

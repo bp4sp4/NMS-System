@@ -26,11 +26,13 @@ interface CRMDBData {
   contact: string;
   education: string;
   region: string;
+  subRegion: string;
   status: string;
   registrationDate: string;
   lastContactDate: string;
   notes: string;
   paymentDate: string;
+  classStartDate: string;
   paymentAmount: number;
   commission: number;
   // 학점은행제 계약고객용 필드들
@@ -98,17 +100,19 @@ export default function CRMDBPage() {
           manager: item.manager || "",
           customerType: item.customer_type || "",
           courseType: item.course_type || "",
-          course: item.course || "",
+          course: item.detail_course || "",
           institution: item.institution || "",
           customerName: item.customer_name || "",
           contact: item.contact || "",
           education: item.education || "",
           region: item.region || "",
+          subRegion: item.sub_region || "",
           status: item.status || "",
           registrationDate: item.created_at?.split("T")[0] || "",
           lastContactDate: item.updated_at?.split("T")[0] || "",
           notes: item.notes || "",
           paymentDate: item.payment_date || "",
+          classStartDate: item.class_start_date || "",
           paymentAmount: item.payment_amount || 0,
           commission: item.commission || 0,
           subjectTheoryCount: item.subject_theory_count || 0,
@@ -564,21 +568,24 @@ export default function CRMDBPage() {
                           className={styles.checkbox}
                         />
                       </th>
+                      <th className={styles.tableHeaderCell}>등록일</th>
                       <th className={styles.tableHeaderCell}>지점</th>
                       <th className={styles.tableHeaderCell}>팀</th>
                       <th className={styles.tableHeaderCell}>담당자</th>
+                      <th className={styles.tableHeaderCell}>분류</th>
                       <th className={styles.tableHeaderCell}>과정분류</th>
-                      <th className={styles.tableHeaderCell}>과정</th>
-                      <th className={styles.tableHeaderCell}>기관</th>
+                      <th className={styles.tableHeaderCell}>세부과정</th>
+                      <th className={styles.tableHeaderCell}>기관명</th>
+                      <th className={styles.tableHeaderCell}>개강반</th>
                       <th className={styles.tableHeaderCell}>고객명</th>
                       <th className={styles.tableHeaderCell}>연락처</th>
-                      <th className={styles.tableHeaderCell}>학력</th>
+                      <th className={styles.tableHeaderCell}>최종학력</th>
                       <th className={styles.tableHeaderCell}>지역</th>
-                      <th className={styles.tableHeaderCell}>등록일</th>
-                      <th className={styles.tableHeaderCell}>결제일</th>
-                      <th className={styles.tableHeaderCell}>결제금액</th>
-                      <th className={styles.tableHeaderCell}>수수료</th>
-                      <th className={styles.tableHeaderCell}>과목분류</th>
+                      <th className={styles.tableHeaderCell}>세부지역</th>
+                      <th className={styles.tableHeaderCell}>결재일자</th>
+                      <th className={styles.tableHeaderCell}>결재금액</th>
+                      <th className={styles.tableHeaderCell}>과목수</th>
+                      <th className={styles.tableHeaderCell}>수당</th>
                     </tr>
                   </thead>
                   <tbody className={styles.tableBody}>
@@ -599,13 +606,24 @@ export default function CRMDBPage() {
                             className={styles.checkbox}
                           />
                         </td>
+                        <td className={styles.tableCell}>
+                          {item.registrationDate}
+                        </td>
                         <td className={styles.tableCell}>{item.branch}</td>
                         <td className={styles.tableCell}>{item.team}</td>
                         <td className={styles.tableCell}>{item.manager}</td>
+                        <td className={styles.tableCell}>
+                          {item.customerType}
+                        </td>
                         <td className={styles.tableCell}>{item.courseType}</td>
-                        <td className={styles.tableCell}>{item.course}</td>
+                        <td className={styles.tableCell}>
+                          {item.course || "-"}
+                        </td>
                         <td className={styles.tableCell}>
                           {getInstitutionAbbreviation(item.institution)}
+                        </td>
+                        <td className={styles.tableCell}>
+                          {item.classStartDate || "-"}
                         </td>
                         <td className={styles.tableCell}>
                           {item.customerName}
@@ -616,46 +634,25 @@ export default function CRMDBPage() {
                         <td className={styles.tableCell}>{item.education}</td>
                         <td className={styles.tableCell}>{item.region}</td>
                         <td className={styles.tableCell}>
-                          {item.registrationDate}
+                          {item.subRegion || "-"}
                         </td>
-                        <td className={styles.tableCell}>{item.paymentDate}</td>
+                        <td className={styles.tableCell}>
+                          {item.paymentDate || "-"}
+                        </td>
                         <td className={styles.tableCell}>
                           {item.paymentAmount > 0
                             ? `${item.paymentAmount.toLocaleString()}원`
                             : "-"}
                         </td>
                         <td className={styles.tableCell}>
+                          {item.subjectTheoryCount +
+                            item.subjectFaceToFaceCount +
+                            item.subjectPracticeCount || "-"}
+                        </td>
+                        <td className={styles.tableCell}>
                           {item.commission > 0
                             ? `${item.commission.toLocaleString()}원`
                             : "-"}
-                        </td>
-                        <td className={styles.tableCell}>
-                          {item.courseType === "학점은행제" ? (
-                            <div className="text-xs space-y-1">
-                              {item.subjectTheoryCount > 0 && (
-                                <div className="text-blue-600 font-medium">
-                                  이론: {item.subjectTheoryCount}
-                                </div>
-                              )}
-                              {item.subjectFaceToFaceCount > 0 && (
-                                <div className="text-green-600 font-medium">
-                                  대면: {item.subjectFaceToFaceCount}
-                                </div>
-                              )}
-                              {item.subjectPracticeCount > 0 && (
-                                <div className="text-purple-600 font-medium">
-                                  실습: {item.subjectPracticeCount}
-                                </div>
-                              )}
-                              {item.subjectTheoryCount === 0 &&
-                                item.subjectFaceToFaceCount === 0 &&
-                                item.subjectPracticeCount === 0 && (
-                                  <div className="text-gray-400">미입력</div>
-                                )}
-                            </div>
-                          ) : (
-                            "-"
-                          )}
                         </td>
                       </tr>
                     ))}

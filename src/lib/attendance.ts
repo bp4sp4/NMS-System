@@ -20,9 +20,9 @@ export async function checkIn(
       .select("*")
       .eq("user_id", userId)
       .eq("date", today)
-      .single();
+      .maybeSingle();
 
-    if (checkError && checkError.code !== "PGRST116") {
+    if (checkError) {
       return {
         success: false,
         error: "출근 기록 확인 중 오류가 발생했습니다.",
@@ -88,9 +88,13 @@ export async function checkOut(
       .select("*")
       .eq("user_id", userId)
       .eq("date", today)
-      .single();
+      .maybeSingle();
 
     if (checkError) {
+      return { success: false, error: "오늘 출근 기록을 찾을 수 없습니다." };
+    }
+
+    if (!existingRecord) {
       return { success: false, error: "오늘 출근 기록을 찾을 수 없습니다." };
     }
 
@@ -156,9 +160,9 @@ export async function getTodayAttendance(
       .select("*")
       .eq("user_id", userId)
       .eq("date", today)
-      .single();
+      .maybeSingle();
 
-    if (error && error.code !== "PGRST116") {
+    if (error) {
       console.error("오늘 출근 기록 조회 오류:", error);
       return null;
     }

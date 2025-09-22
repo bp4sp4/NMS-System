@@ -71,7 +71,7 @@ export const getUserBasicInfo = async (userId: string) => {
     const { data: userData, error: userError } = await supabase
       .from("users")
       .select(
-        "id, email, name, branch, team, position_id, is_admin, is_super_admin"
+        "id, email, name, branch, team, position_id, is_admin, is_super_admin, created_at, updated_at"
       )
       .eq("id", userId)
       .single();
@@ -84,26 +84,34 @@ export const getUserBasicInfo = async (userId: string) => {
     // 2단계: 직급 정보 조회 (사용자 테이블의 position_id 사용)
     let positionName = null;
     if (userData.position_id) {
+      console.log("조회할 position_id:", userData.position_id);
       const { data: positionData, error: positionError } = await supabase
         .from("positions")
         .select("name")
         .eq("id", userData.position_id)
         .single();
 
-      if (!positionError && positionData) {
+      console.log("직급 조회 결과:", { positionData, positionError });
+
+      if (positionError) {
+        console.error("직급 정보 조회 오류:", positionError);
+      } else if (positionData) {
         positionName = positionData.name;
         console.log("직급 정보:", positionName);
-      } else {
-        console.error("직급 정보 조회 오류:", positionError);
       }
+    } else {
+      console.log("position_id가 없습니다:", userData);
     }
 
     // 3단계: 데이터 합치기
-    return {
+    const result = {
       ...userData,
       position: positionName,
       avatar: null, // User 타입에 필요한 avatar 속성 추가
     };
+
+    console.log("getUserBasicInfo 결과:", result);
+    return result;
   } catch (error) {
     console.error("사용자 정보 조회 중 오류:", error);
     return null;

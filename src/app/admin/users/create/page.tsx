@@ -17,6 +17,11 @@ export default function CreateUserPage() {
   const { user, isLoading, createUser } = useAuth();
   const router = useRouter();
   const [positions, setPositions] = useState<Position[]>([]);
+
+  // positions 상태 변화 감지
+  useEffect(() => {
+    console.log("positions 상태 변경:", positions);
+  }, [positions]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
@@ -43,26 +48,53 @@ export default function CreateUserPage() {
 
   // 직급 목록 가져오기
   useEffect(() => {
+    console.log("useEffect 실행:", {
+      user,
+      is_super_admin: user?.is_super_admin,
+    });
     if (user && user.is_super_admin) {
+      console.log("fetchPositions 호출");
       fetchPositions();
+    } else {
+      console.log("사용자 권한 없음 또는 로딩 중");
     }
   }, [user]);
 
   const fetchPositions = async () => {
     try {
-      const { data, error } = await supabase
+      console.log("직급 목록 조회 시작");
+      console.log("Supabase 클라이언트:", supabase);
+
+      const response = await supabase
         .from("positions")
         .select("*")
+        .eq("is_active", true)
         .order("level", { ascending: true });
 
-      if (error) {
-        console.error("직급 목록 조회 오류:", error);
+      console.log("직급 조회 전체 응답:", response);
+      console.log("직급 조회 data:", response.data);
+      console.log("직급 조회 error:", response.error);
+      console.log("직급 조회 status:", response.status);
+      console.log("직급 조회 statusText:", response.statusText);
+
+      if (response.error) {
+        console.error("직급 목록 조회 오류:", response.error);
+        setError("직급 목록을 불러올 수 없습니다: " + response.error.message);
         return;
       }
 
-      setPositions(data || []);
+      if (!response.data) {
+        console.error("직급 데이터가 null입니다");
+        setError("직급 데이터를 불러올 수 없습니다");
+        return;
+      }
+
+      console.log("직급 목록 조회 성공:", response.data);
+      console.log("직급 배열 길이:", response.data?.length);
+      setPositions(response.data);
     } catch (error) {
-      console.error("직급 목록 조회 오류:", error);
+      console.error("직급 목록 조회 예외:", error);
+      setError("직급 목록 조회 중 오류가 발생했습니다: " + error);
     }
   };
 
@@ -283,7 +315,7 @@ export default function CreateUserPage() {
                   htmlFor="position_id"
                   className="block text-sm font-medium text-gray-700 mb-2"
                 >
-                  직급 *
+                  직급 * {positions.length === 0 && "(로딩 중...)"}
                 </label>
                 <select
                   id="position_id"
@@ -292,13 +324,23 @@ export default function CreateUserPage() {
                   onChange={handleInputChange}
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
                   required
+                  disabled={positions.length === 0}
                 >
-                  {positions.map((position) => (
-                    <option key={position.id} value={position.id}>
-                      {position.name}
-                    </option>
-                  ))}
+                  {positions.length === 0 ? (
+                    <option value="">직급 목록을 불러오는 중...</option>
+                  ) : (
+                    positions.map((position) => (
+                      <option key={position.id} value={position.id}>
+                        {position.name}
+                      </option>
+                    ))
+                  )}
                 </select>
+                {positions.length === 0 && (
+                  <p className="mt-1 text-xs text-gray-500">
+                    직급 목록을 불러오는 중입니다...
+                  </p>
+                )}
               </div>
 
               {/* 지점 */}

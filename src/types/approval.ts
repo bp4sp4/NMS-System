@@ -16,7 +16,7 @@ export interface FormField {
 }
 
 export interface ApprovalStep {
-  order: number;
+  step: number;
   approverType:
     | "direct_manager"
     | "department_head"
@@ -25,6 +25,8 @@ export interface ApprovalStep {
     | "accounting_manager"
     | "purchase_manager"
     | "sales_manager"
+    | "finance_manager"
+    | "facility_manager"
     | "ceo";
   required: boolean;
   autoApproval?: boolean;

@@ -422,3 +422,98 @@
         padding: 1rem;
     }
 }
+
+/* 양식 미리보기 스타일 */
+.formPreview {
+    max-height: 200px;
+    overflow-y: auto;
+    border: 1px solid #e5e7eb;
+    border-radius: 0.5rem;
+    padding: 0.75rem;
+    background-color: #f9fafb;
+}
+
+.fieldPreview {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.fieldPreview:last-child {
+    border-bottom: none;
+}
+
+.fieldLabel {
+    font-weight: 500;
+    color: #374151;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.fieldType {
+    font-size: 0.875rem;
+    color: #6b7280;
+    background-color: #e5e7eb;
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.25rem;
+}
+
+.noFields {
+    text-align: center;
+    color: #6b7280;
+    font-style: italic;
+    padding: 1rem;
+}
+
+/* 결재선 미리보기 스타일 */
+.approvalPreview {
+    max-height: 150px;
+    overflow-y: auto;
+    border: 1px solid #e5e7eb;
+    border-radius: 0.5rem;
+    padding: 0.75rem;
+    background-color: #f9fafb;
+}
+
+.approvalStep {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.approvalStep:last-child {
+    border-bottom: none;
+}
+
+.stepNumber {
+    background-color: #3b82f6;
+    color: white;
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    min-width: 3rem;
+    text-align: center;
+}
+
+.approverType {
+    font-weight: 500;
+    color: #374151;
+}
+
+.noApproval {
+    text-align: center;
+    color: #6b7280;
+    font-style: italic;
+    padding: 1rem;
+}
+
+.required {
+    color: #ef4444;
+    font-weight: bold;
+}

@@ -4,36 +4,12 @@ import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { X, Search, Folder, FileText, Star, Plus } from "lucide-react";
 import styles from "./ApprovalFormSelectModal.module.css";
-
-interface FormField {
-  name: string;
-  type: "text" | "date" | "number" | "select" | "textarea" | "file";
-  label: string;
-  required: boolean;
-  options?: string[];
-}
-
-interface ApprovalStep {
-  step: number;
-  approverType: string;
-  required: boolean;
-}
-
-interface ApprovalFlow {
-  steps: ApprovalStep[];
-}
-
-interface FormTemplate {
-  id: string;
-  name: string;
-  category: string;
-  description: string;
-  fields: FormField[];
-  approval_flow: ApprovalFlow;
-  required_attachments: string[];
-  is_active: boolean;
-  sort_order: number;
-}
+import type {
+  FormTemplate,
+  FormField,
+  ApprovalFlow,
+  ApprovalStep,
+} from "@/types/approval";
 
 interface ApprovalFormSelectModalProps {
   isOpen: boolean;
@@ -129,13 +105,19 @@ export default function ApprovalFormSelectModal({
           ],
           approval_flow: {
             steps: [
-              { step: 1, approverType: "general_manager", required: true },
-              { step: 2, approverType: "ceo", required: true },
+              {
+                step: 1,
+                approverType: "general_manager" as const,
+                required: true,
+              },
+              { step: 2, approverType: "ceo" as const, required: true },
             ],
           },
           required_attachments: [],
           is_active: true,
           sort_order: 0,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
         },
         {
           id: "temp-2",
@@ -170,13 +152,19 @@ export default function ApprovalFormSelectModal({
           ],
           approval_flow: {
             steps: [
-              { step: 1, approverType: "general_manager", required: true },
-              { step: 2, approverType: "ceo", required: true },
+              {
+                step: 1,
+                approverType: "general_manager" as const,
+                required: true,
+              },
+              { step: 2, approverType: "ceo" as const, required: true },
             ],
           },
           required_attachments: [],
           is_active: true,
           sort_order: 1,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
         },
         {
           id: "temp-3",
@@ -212,13 +200,23 @@ export default function ApprovalFormSelectModal({
           ],
           approval_flow: {
             steps: [
-              { step: 1, approverType: "general_manager", required: true },
-              { step: 2, approverType: "finance_manager", required: true },
+              {
+                step: 1,
+                approverType: "general_manager" as const,
+                required: true,
+              },
+              {
+                step: 2,
+                approverType: "finance_manager" as const,
+                required: true,
+              },
             ],
           },
           required_attachments: ["receipt"],
           is_active: true,
           sort_order: 2,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
         },
         {
           id: "temp-4",
@@ -259,13 +257,19 @@ export default function ApprovalFormSelectModal({
           ],
           approval_flow: {
             steps: [
-              { step: 1, approverType: "general_manager", required: true },
-              { step: 2, approverType: "ceo", required: true },
+              {
+                step: 1,
+                approverType: "general_manager" as const,
+                required: true,
+              },
+              { step: 2, approverType: "ceo" as const, required: true },
             ],
           },
           required_attachments: ["course_info"],
           is_active: true,
           sort_order: 3,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
         },
         {
           id: "temp-5",
@@ -306,14 +310,24 @@ export default function ApprovalFormSelectModal({
           ],
           approval_flow: {
             steps: [
-              { step: 1, approverType: "general_manager", required: true },
-              { step: 2, approverType: "finance_manager", required: true },
-              { step: 3, approverType: "ceo", required: true },
+              {
+                step: 1,
+                approverType: "general_manager" as const,
+                required: true,
+              },
+              {
+                step: 2,
+                approverType: "finance_manager" as const,
+                required: true,
+              },
+              { step: 3, approverType: "ceo" as const, required: true },
             ],
           },
           required_attachments: ["quotation"],
           is_active: true,
           sort_order: 4,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
         },
         {
           id: "temp-6",
@@ -355,12 +369,18 @@ export default function ApprovalFormSelectModal({
           ],
           approval_flow: {
             steps: [
-              { step: 1, approverType: "facility_manager", required: true },
+              {
+                step: 1,
+                approverType: "facility_manager" as const,
+                required: true,
+              },
             ],
           },
           required_attachments: [],
           is_active: true,
           sort_order: 5,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
         },
         {
           id: "temp-7",
@@ -408,13 +428,19 @@ export default function ApprovalFormSelectModal({
           ],
           approval_flow: {
             steps: [
-              { step: 1, approverType: "general_manager", required: true },
-              { step: 2, approverType: "hr_manager", required: true },
+              {
+                step: 1,
+                approverType: "general_manager" as const,
+                required: true,
+              },
+              { step: 2, approverType: "hr_manager" as const, required: true },
             ],
           },
           required_attachments: [],
           is_active: true,
           sort_order: 6,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
         },
         {
           id: "temp-8",
@@ -461,13 +487,19 @@ export default function ApprovalFormSelectModal({
           ],
           approval_flow: {
             steps: [
-              { step: 1, approverType: "general_manager", required: true },
-              { step: 2, approverType: "ceo", required: true },
+              {
+                step: 1,
+                approverType: "general_manager" as const,
+                required: true,
+              },
+              { step: 2, approverType: "ceo" as const, required: true },
             ],
           },
           required_attachments: ["project_proposal"],
           is_active: true,
           sort_order: 7,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
         },
       ];
 
@@ -542,13 +574,19 @@ export default function ApprovalFormSelectModal({
           ],
           approval_flow: {
             steps: [
-              { step: 1, approverType: "general_manager", required: true },
-              { step: 2, approverType: "ceo", required: true },
+              {
+                step: 1,
+                approverType: "general_manager" as const,
+                required: true,
+              },
+              { step: 2, approverType: "ceo" as const, required: true },
             ],
           },
           required_attachments: [],
           is_active: true,
           sort_order: 0,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
         },
         {
           id: "temp-2",
@@ -583,13 +621,19 @@ export default function ApprovalFormSelectModal({
           ],
           approval_flow: {
             steps: [
-              { step: 1, approverType: "general_manager", required: true },
-              { step: 2, approverType: "ceo", required: true },
+              {
+                step: 1,
+                approverType: "general_manager" as const,
+                required: true,
+              },
+              { step: 2, approverType: "ceo" as const, required: true },
             ],
           },
           required_attachments: [],
           is_active: true,
           sort_order: 1,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
         },
       ];
 

@@ -111,13 +111,15 @@ function getTempFormTemplates(): any[] {
       ],
       approval_flow: {
         steps: [
-          { step: 1, approverType: "general_manager", required: true },
-          { step: 2, approverType: "ceo", required: true },
+          { step: 1, approverType: "general_manager" as const, required: true },
+          { step: 2, approverType: "ceo" as const, required: true },
         ],
       },
       required_attachments: [],
       is_active: true,
       sort_order: 0,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
     },
     {
       id: "temp-2",
@@ -152,13 +154,15 @@ function getTempFormTemplates(): any[] {
       ],
       approval_flow: {
         steps: [
-          { step: 1, approverType: "general_manager", required: true },
-          { step: 2, approverType: "ceo", required: true },
+          { step: 1, approverType: "general_manager" as const, required: true },
+          { step: 2, approverType: "ceo" as const, required: true },
         ],
       },
       required_attachments: [],
       is_active: true,
       sort_order: 1,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
     },
     {
       id: "temp-3",
@@ -194,13 +198,15 @@ function getTempFormTemplates(): any[] {
       ],
       approval_flow: {
         steps: [
-          { step: 1, approverType: "general_manager", required: true },
-          { step: 2, approverType: "finance_manager", required: true },
+          { step: 1, approverType: "general_manager" as const, required: true },
+          { step: 2, approverType: "finance_manager" as const, required: true },
         ],
       },
       required_attachments: ["receipt"],
       is_active: true,
       sort_order: 2,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
     },
     {
       id: "temp-4",
@@ -241,13 +247,15 @@ function getTempFormTemplates(): any[] {
       ],
       approval_flow: {
         steps: [
-          { step: 1, approverType: "general_manager", required: true },
-          { step: 2, approverType: "ceo", required: true },
+          { step: 1, approverType: "general_manager" as const, required: true },
+          { step: 2, approverType: "ceo" as const, required: true },
         ],
       },
       required_attachments: ["course_info"],
       is_active: true,
       sort_order: 3,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
     },
     {
       id: "temp-5",
@@ -288,14 +296,16 @@ function getTempFormTemplates(): any[] {
       ],
       approval_flow: {
         steps: [
-          { step: 1, approverType: "general_manager", required: true },
-          { step: 2, approverType: "finance_manager", required: true },
-          { step: 3, approverType: "ceo", required: true },
+          { step: 1, approverType: "general_manager" as const, required: true },
+          { step: 2, approverType: "finance_manager" as const, required: true },
+          { step: 3, approverType: "ceo" as const, required: true },
         ],
       },
       required_attachments: ["quotation"],
       is_active: true,
       sort_order: 4,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
     },
     {
       id: "temp-6",
@@ -336,11 +346,19 @@ function getTempFormTemplates(): any[] {
         },
       ],
       approval_flow: {
-        steps: [{ step: 1, approverType: "facility_manager", required: true }],
+        steps: [
+          {
+            step: 1,
+            approverType: "facility_manager" as const,
+            required: true,
+          },
+        ],
       },
       required_attachments: [],
       is_active: true,
       sort_order: 5,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
     },
     {
       id: "temp-7",
@@ -382,13 +400,15 @@ function getTempFormTemplates(): any[] {
       ],
       approval_flow: {
         steps: [
-          { step: 1, approverType: "general_manager", required: true },
-          { step: 2, approverType: "hr_manager", required: true },
+          { step: 1, approverType: "general_manager" as const, required: true },
+          { step: 2, approverType: "hr_manager" as const, required: true },
         ],
       },
       required_attachments: [],
       is_active: true,
       sort_order: 6,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
     },
     {
       id: "temp-8",
@@ -435,13 +455,15 @@ function getTempFormTemplates(): any[] {
       ],
       approval_flow: {
         steps: [
-          { step: 1, approverType: "general_manager", required: true },
-          { step: 2, approverType: "ceo", required: true },
+          { step: 1, approverType: "general_manager" as const, required: true },
+          { step: 2, approverType: "ceo" as const, required: true },
         ],
       },
       required_attachments: ["project_proposal"],
       is_active: true,
       sort_order: 7,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
     },
   ];
 }

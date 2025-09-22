@@ -1270,9 +1270,9 @@ export default function BulkUploadModal({
                       인스타그램, 유튜브, 지인소개, 전단지, 문자광고
                     </li>
                     <li>
-                      <strong>과목수 예시:</strong> 학점은행제 → "8,0,0" (이론
-                      8개), "0,5,0" (대면 5개), "4,2,2" (이론 4개, 대면 2개,
-                      실습 2개)
+                      <strong>과목수 예시:</strong> 학점은행제 →
+                      &quot;8,0,0&quot; (이론 8개), &quot;0,5,0&quot; (대면
+                      5개), &quot;4,2,2&quot; (이론 4개, 대면 2개, 실습 2개)
                     </li>
                     <li>
                       <strong>날짜 형식:</strong> YYYY-MM-DD (예: 2025-01-15)

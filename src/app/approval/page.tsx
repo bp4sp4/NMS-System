@@ -22,18 +22,8 @@ import {
   getApprovedDocuments,
   getMyCompletedDocuments,
 } from "@/lib/approval";
-import type { ApprovalDocument } from "@/types/approval";
+import type { ApprovalDocument, FormTemplate } from "@/types/approval";
 import styles from "./page.module.css";
-
-interface FormTemplate {
-  id: string;
-  name: string;
-  category: string;
-  description: string;
-  fields: any[];
-  approval_flow: any[];
-  required_attachments: string[];
-}
 
 export default function ApprovalPage() {
   const { user, isLoading, updateUser } = useAuth();

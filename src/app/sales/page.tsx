@@ -45,6 +45,8 @@ interface CRMData {
   subjectFaceToFaceCount: number;
   subjectPracticeCount: number;
   inflowPath: string;
+  // 환불 상태
+  refund_status?: string;
 }
 
 export default function CRMPage() {
@@ -527,6 +529,8 @@ export default function CRMPage() {
           subjectFaceToFaceCount: item.subject_face_to_face_count || 0,
           subjectPracticeCount: item.subject_practice_count || 0,
           inflowPath: item.inflow_path || "기타",
+          // 환불 상태
+          refund_status: item.refund_status || "none",
         })) || [];
 
       setCrmData(convertedData);
@@ -2123,7 +2127,11 @@ export default function CRMPage() {
                   {paginatedData.map((item, index) => (
                     <tr
                       key={item.id}
-                      className="hover:bg-gray-50 transition-colors"
+                      className={`transition-colors ${
+                        item.refund_status === "completed"
+                          ? "bg-red-50 hover:bg-red-100"
+                          : "hover:bg-gray-50"
+                      }`}
                     >
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
                         <input
@@ -2145,10 +2153,18 @@ export default function CRMPage() {
                         {item.manager}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
-                        {highlightSearchTerm(
-                          getInstitutionAbbreviation(item.institution),
-                          searchTerm
-                        )}
+                        <div
+                          className={`${
+                            item.refund_status === "completed"
+                              ? "text-red-600 font-semibold"
+                              : ""
+                          }`}
+                        >
+                          {highlightSearchTerm(
+                            getInstitutionAbbreviation(item.institution),
+                            searchTerm
+                          )}
+                        </div>
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
                         {item.classStartDate || "-"}
@@ -2157,7 +2173,15 @@ export default function CRMPage() {
                         {item.studentId || "-"}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
-                        {highlightSearchTerm(item.customerName, searchTerm)}
+                        <div
+                          className={`${
+                            item.refund_status === "completed"
+                              ? "text-red-600 font-semibold"
+                              : ""
+                          }`}
+                        >
+                          {highlightSearchTerm(item.customerName, searchTerm)}
+                        </div>
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
                         {highlightSearchTerm(item.contact, searchTerm)}

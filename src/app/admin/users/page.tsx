@@ -49,6 +49,48 @@ export default function SuperAdminUsersPage() {
   );
   const [isDeleting, setIsDeleting] = useState(false);
 
+  // 환불처리 함수
+  const handleRefund = async (userId: string, userName: string) => {
+    if (confirm(`${userName}님의 환불처리를 진행하시겠습니까?`)) {
+      try {
+        // 해당 사용자의 고객 데이터를 환불 완료 상태로 업데이트
+        const { error } = await supabase
+          .from("customers")
+          .update({ refund_status: "completed" })
+          .eq("customer_name", userName);
+
+        if (error) {
+          console.error("환불처리 오류:", error);
+          alert("환불처리 중 오류가 발생했습니다.");
+          return;
+        }
+
+        alert(`${userName}님의 환불처리가 완료되었습니다.`);
+      } catch (error) {
+        console.error("환불처리 오류:", error);
+        alert("환불처리 중 오류가 발생했습니다.");
+      }
+    }
+  };
+
+  // 검색 텍스트 하이라이트 함수
+  const highlightSearchTerm = (text: string, searchTerm: string) => {
+    if (!searchTerm.trim()) return text;
+
+    const regex = new RegExp(`(${searchTerm})`, "gi");
+    const parts = text.split(regex);
+
+    return parts.map((part, index) =>
+      regex.test(part) ? (
+        <span key={index} className="bg-yellow-200 text-yellow-900 font-medium">
+          {part}
+        </span>
+      ) : (
+        part
+      )
+    );
+  };
+
   // 슈퍼 어드민 권한 체크
   useEffect(() => {
     if (!isLoading && (!user || !user.is_super_admin)) {
@@ -548,17 +590,29 @@ export default function SuperAdminUsersPage() {
                           />
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          <div className="font-medium">{item.name}</div>
-                          <div className="text-gray-500">{item.email}</div>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          <div className="font-medium">{item.branch}</div>
+                          <div className="font-medium">
+                            {highlightSearchTerm(item.name, searchTerm)}
+                          </div>
                           <div className="text-gray-500">
-                            {item.team || "팀 없음"}
+                            {highlightSearchTerm(item.email, searchTerm)}
                           </div>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          {item.position_name || "미지정"}
+                          <div className="font-medium">
+                            {highlightSearchTerm(item.branch, searchTerm)}
+                          </div>
+                          <div className="text-gray-500">
+                            {highlightSearchTerm(
+                              item.team || "팀 없음",
+                              searchTerm
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                          {highlightSearchTerm(
+                            item.position_name || "미지정",
+                            searchTerm
+                          )}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="flex flex-col gap-1">
@@ -610,6 +664,25 @@ export default function SuperAdminUsersPage() {
                                   strokeLinejoin="round"
                                   strokeWidth={2}
                                   d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
+                                />
+                              </svg>
+                            </button>
+                            <button
+                              onClick={() => handleRefund(item.id, item.name)}
+                              className="text-pink-500 hover:text-pink-700 transition-colors"
+                              title="환불처리"
+                            >
+                              <svg
+                                className="w-4 h-4"
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                              >
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  strokeWidth={2}
+                                  d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
                                 />
                               </svg>
                             </button>

@@ -30,6 +30,8 @@ interface CustomerData {
   subjectFaceToFaceCount: number;
   subjectPracticeCount: number;
   inflowPath: string;
+  // 환불 상태
+  refund_status?: string;
 }
 
 export default function SuperAdminCustomersPage() {
@@ -52,6 +54,95 @@ export default function SuperAdminCustomersPage() {
   const [isLoadingData, setIsLoadingData] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
+
+  // 환불처리 함수
+  const handleRefund = async (customerId: string, customerName: string) => {
+    if (confirm(`${customerName}님의 환불처리를 진행하시겠습니까?`)) {
+      try {
+        // 해당 고객의 환불 상태를 완료로 업데이트
+        const { error } = await supabase
+          .from("customers")
+          .update({ refund_status: "completed" })
+          .eq("id", customerId);
+
+        if (error) {
+          console.error("환불처리 오류:", error);
+          alert("환불처리 중 오류가 발생했습니다.");
+          return;
+        }
+
+        alert(`${customerName}님의 환불처리가 완료되었습니다.`);
+        // 데이터 새로고침
+        fetchCustomersData();
+      } catch (error) {
+        console.error("환불처리 오류:", error);
+        alert("환불처리 중 오류가 발생했습니다.");
+      }
+    }
+  };
+
+  // 일괄 환불처리 함수
+  const handleBulkRefund = async () => {
+    if (selectedItems.length === 0) {
+      alert("환불처리할 고객을 선택해주세요.");
+      return;
+    }
+
+    const selectedCustomers = customersData.filter((item) =>
+      selectedItems.includes(item.id)
+    );
+    const customerNames = selectedCustomers
+      .map((item) => item.customerName)
+      .join(", ");
+
+    if (
+      confirm(
+        `선택된 ${selectedItems.length}명의 고객(${customerNames})에 대한 환불처리를 진행하시겠습니까?`
+      )
+    ) {
+      try {
+        // 선택된 모든 고객의 환불 상태를 완료로 업데이트
+        const { error } = await supabase
+          .from("customers")
+          .update({ refund_status: "completed" })
+          .in("id", selectedItems);
+
+        if (error) {
+          console.error("일괄 환불처리 오류:", error);
+          alert("환불처리 중 오류가 발생했습니다.");
+          return;
+        }
+
+        alert(`${selectedItems.length}명의 고객 환불처리가 완료되었습니다.`);
+        // 데이터 새로고침
+        fetchCustomersData();
+        // 선택 초기화
+        setSelectedItems([]);
+        setSelectAll(false);
+      } catch (error) {
+        console.error("일괄 환불처리 오류:", error);
+        alert("환불처리 중 오류가 발생했습니다.");
+      }
+    }
+  };
+
+  // 검색 텍스트 하이라이트 함수
+  const highlightSearchTerm = (text: string, searchTerm: string) => {
+    if (!searchTerm.trim()) return text;
+
+    const regex = new RegExp(`(${searchTerm})`, "gi");
+    const parts = text.split(regex);
+
+    return parts.map((part, index) =>
+      regex.test(part) ? (
+        <span key={index} className="bg-yellow-200 text-yellow-900 font-medium">
+          {part}
+        </span>
+      ) : (
+        part
+      )
+    );
+  };
 
   // 필터 옵션들을 위한 상태
   const [filterOptions, setFilterOptions] = useState({
@@ -105,6 +196,8 @@ export default function SuperAdminCustomersPage() {
           subjectFaceToFaceCount: item.subject_face_to_face_count || 0,
           subjectPracticeCount: item.subject_practice_count || 0,
           inflowPath: item.inflow_path || "",
+          // 환불 상태
+          refund_status: item.refund_status || "none",
         })) || [];
 
       setCustomersData(mappedData);
@@ -541,6 +634,17 @@ export default function SuperAdminCustomersPage() {
               >
                 엑셀 다운로드
               </button>
+              <button
+                onClick={handleBulkRefund}
+                disabled={selectedItems.length === 0}
+                className={`px-6 py-2 rounded-lg transition-all font-semibold shadow-sm ${
+                  selectedItems.length === 0
+                    ? "bg-gray-300 text-gray-500 cursor-not-allowed"
+                    : "bg-red-600 text-white hover:bg-red-700"
+                }`}
+              >
+                환불처리 ({selectedItems.length})
+              </button>
             </div>
             <div className="mt-4 text-sm text-gray-600">
               총 {filteredCustomersData.length}건의 데이터가 있습니다.
@@ -609,11 +713,21 @@ export default function SuperAdminCustomersPage() {
                         <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                           상태
                         </th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          액션
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="bg-white divide-y divide-gray-200">
                       {paginatedData.map((item) => (
-                        <tr key={item.id} className="hover:bg-gray-50">
+                        <tr
+                          key={item.id}
+                          className={`transition-colors ${
+                            item.refund_status === "completed"
+                              ? "bg-red-50 hover:bg-red-100"
+                              : "hover:bg-gray-50"
+                          }`}
+                        >
                           <td className="px-6 py-4 whitespace-nowrap">
                             <input
                               type="checkbox"
@@ -627,7 +741,7 @@ export default function SuperAdminCustomersPage() {
                             <div className="text-gray-500">{item.team}</div>
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                            {item.manager}
+                            {highlightSearchTerm(item.manager, searchTerm)}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap">
                             <span
@@ -647,18 +761,41 @@ export default function SuperAdminCustomersPage() {
                             {item.course}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                            {item.institution}
+                            <div
+                              className={`${
+                                item.refund_status === "completed"
+                                  ? "text-red-600 font-semibold"
+                                  : ""
+                              }`}
+                            >
+                              {highlightSearchTerm(
+                                item.institution,
+                                searchTerm
+                              )}
+                            </div>
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                            <div className="font-medium">
-                              {item.customerName}
+                            <div
+                              className={`font-medium ${
+                                item.refund_status === "completed"
+                                  ? "text-red-600"
+                                  : ""
+                              }`}
+                            >
+                              {highlightSearchTerm(
+                                item.customerName,
+                                searchTerm
+                              )}
                             </div>
                             <div className="text-gray-500">
                               {item.education}
                             </div>
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                            {formatPhoneNumber(item.contact)}
+                            {highlightSearchTerm(
+                              formatPhoneNumber(item.contact),
+                              searchTerm
+                            )}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                             {item.paymentAmount > 0 ? (
@@ -689,6 +826,9 @@ export default function SuperAdminCustomersPage() {
                             >
                               {item.status}
                             </span>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            {/* 액션 버튼은 헤더에서 일괄 처리 */}
                           </td>
                         </tr>
                       ))}

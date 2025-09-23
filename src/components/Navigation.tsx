@@ -168,7 +168,7 @@ export default function Navigation() {
                   href="/attendance"
                   className={`${styles.menuLink} ${styles.menuLinkInactive}`}
                 >
-                  출근관리
+                  업무협조요청
                 </Link>
               )}
               {isSuperAdmin ? (
@@ -341,7 +341,7 @@ export default function Navigation() {
           </Link>
           {!isFreelancer && (
             <Link href="/attendance" className={styles.mobileMenuItem}>
-              출근관리
+              업무협조요청
             </Link>
           )}
           {isSuperAdmin ? (

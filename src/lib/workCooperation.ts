@@ -1,0 +1,545 @@
+import { supabase } from "./supabase";
+
+export interface WorkCooperationRequest {
+  id: string;
+  requester_id: string;
+  recipient_id: string;
+  title: string;
+  description: string;
+  deadline_start: string;
+  deadline_end: string;
+  status:
+    | "pending"
+    | "approved"
+    | "rejected"
+    | "on_hold"
+    | "completed"
+    | "extended";
+  response_status: "completed" | "on_hold" | "extended" | null;
+  response_message: string | null;
+  created_at: string;
+  updated_at: string;
+  responded_at: string | null;
+  completed_at: string | null;
+  requester_name?: string;
+  recipient_name?: string;
+}
+
+export interface CreateWorkCooperationRequest {
+  requester_id: string;
+  recipient_id: string;
+  title: string;
+  description: string;
+  deadline_start: string;
+  deadline_end: string;
+  status: "pending";
+}
+
+export interface UpdateWorkCooperationRequest {
+  status?:
+    | "pending"
+    | "approved"
+    | "rejected"
+    | "on_hold"
+    | "completed"
+    | "extended";
+  response_status?: "completed" | "on_hold" | "extended";
+  response_message?: string;
+}
+
+// 업무협조요청 생성
+export async function createWorkCooperationRequest(
+  request: CreateWorkCooperationRequest
+): Promise<{
+  success: boolean;
+  error?: string;
+  data?: WorkCooperationRequest;
+}> {
+  try {
+    const { data, error } = await supabase
+      .from("work_cooperation_requests")
+      .insert(request)
+      .select("*")
+      .single();
+
+    if (error) {
+      console.error("업무협조요청 생성 오류:", error);
+      return {
+        success: false,
+        error: `업무협조요청 생성 중 오류가 발생했습니다: ${error.message}`,
+      };
+    }
+
+    // 사용자 정보를 별도로 조회
+    const { data: users, error: usersError } = await supabase
+      .from("users")
+      .select("id, name")
+      .in("id", [data.requester_id, data.recipient_id]);
+
+    if (usersError) {
+      console.error("사용자 정보 조회 오류:", usersError);
+    }
+
+    const userMap = new Map(users?.map((user) => [user.id, user.name]) || []);
+
+    return {
+      success: true,
+      data: {
+        ...data,
+        requester_name: userMap.get(data.requester_id) || "알 수 없음",
+        recipient_name: userMap.get(data.recipient_id) || "알 수 없음",
+      },
+    };
+  } catch (error) {
+    console.error("업무협조요청 생성 오류:", error);
+    return {
+      success: false,
+      error: "업무협조요청 생성 중 오류가 발생했습니다.",
+    };
+  }
+}
+
+// 사용자의 업무협조요청 목록 조회 (보낸 요청 + 받은 요청)
+export async function getWorkCooperationRequests(userId: string): Promise<{
+  success: boolean;
+  error?: string;
+  data?: WorkCooperationRequest[];
+}> {
+  try {
+    const { data, error } = await supabase
+      .from("work_cooperation_requests")
+      .select("*")
+      .or(`requester_id.eq.${userId},recipient_id.eq.${userId}`)
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      console.error("업무협조요청 조회 오류:", error);
+      return {
+        success: false,
+        error: `업무협조요청 조회 중 오류가 발생했습니다: ${error.message}`,
+      };
+    }
+
+    // 사용자 정보를 별도로 조회
+    const userIds = [
+      ...new Set(
+        data.map((item) => [item.requester_id, item.recipient_id]).flat()
+      ),
+    ];
+    const { data: users, error: usersError } = await supabase
+      .from("users")
+      .select("id, name")
+      .in("id", userIds);
+
+    if (usersError) {
+      console.error("사용자 정보 조회 오류:", usersError);
+    }
+
+    const userMap = new Map(users?.map((user) => [user.id, user.name]) || []);
+
+    const requests = data.map((item) => ({
+      ...item,
+      requester_name: userMap.get(item.requester_id) || "알 수 없음",
+      recipient_name: userMap.get(item.recipient_id) || "알 수 없음",
+    }));
+
+    return {
+      success: true,
+      data: requests,
+    };
+  } catch (error) {
+    console.error("업무협조요청 조회 오류:", error);
+    return {
+      success: false,
+      error: "업무협조요청 조회 중 오류가 발생했습니다.",
+    };
+  }
+}
+
+// 특정 업무협조요청 조회
+export async function getWorkCooperationRequest(requestId: string): Promise<{
+  success: boolean;
+  error?: string;
+  data?: WorkCooperationRequest;
+}> {
+  try {
+    const { data, error } = await supabase
+      .from("work_cooperation_requests")
+      .select("*")
+      .eq("id", requestId)
+      .single();
+
+    if (error) {
+      console.error("업무협조요청 조회 오류:", error);
+      return {
+        success: false,
+        error: `업무협조요청 조회 중 오류가 발생했습니다: ${error.message}`,
+      };
+    }
+
+    // 사용자 정보를 별도로 조회
+    const { data: users, error: usersError } = await supabase
+      .from("users")
+      .select("id, name")
+      .in("id", [data.requester_id, data.recipient_id]);
+
+    if (usersError) {
+      console.error("사용자 정보 조회 오류:", usersError);
+    }
+
+    const userMap = new Map(users?.map((user) => [user.id, user.name]) || []);
+
+    return {
+      success: true,
+      data: {
+        ...data,
+        requester_name: userMap.get(data.requester_id) || "알 수 없음",
+        recipient_name: userMap.get(data.recipient_id) || "알 수 없음",
+      },
+    };
+  } catch (error) {
+    console.error("업무협조요청 조회 오류:", error);
+    return {
+      success: false,
+      error: "업무협조요청 조회 중 오류가 발생했습니다.",
+    };
+  }
+}
+
+// 업무협조요청 응답 (승인/거절/보류)
+export async function respondToWorkCooperationRequest(
+  requestId: string,
+  response: UpdateWorkCooperationRequest
+): Promise<{
+  success: boolean;
+  error?: string;
+  data?: WorkCooperationRequest;
+}> {
+  try {
+    const updateData: any = {
+      ...response,
+      responded_at: new Date().toISOString(),
+    };
+
+    const { data, error } = await supabase
+      .from("work_cooperation_requests")
+      .update(updateData)
+      .eq("id", requestId)
+      .select("*")
+      .single();
+
+    if (error) {
+      console.error("업무협조요청 응답 오류:", error);
+      return {
+        success: false,
+        error: `업무협조요청 응답 중 오류가 발생했습니다: ${error.message}`,
+      };
+    }
+
+    return {
+      success: true,
+      data: {
+        ...data,
+        requester_name: data.requester?.name,
+        recipient_name: data.recipient?.name,
+      },
+    };
+  } catch (error) {
+    console.error("업무협조요청 응답 오류:", error);
+    return {
+      success: false,
+      error: "업무협조요청 응답 중 오류가 발생했습니다.",
+    };
+  }
+}
+
+// 업무협조요청 상태 업데이트 (완료/보류/연장)
+export async function updateWorkCooperationRequestStatus(
+  requestId: string,
+  statusUpdate: UpdateWorkCooperationRequest
+): Promise<{
+  success: boolean;
+  error?: string;
+  data?: WorkCooperationRequest;
+}> {
+  try {
+    console.log("updateWorkCooperationRequestStatus 호출됨:", {
+      requestId,
+      statusUpdate,
+    });
+
+    const updateData: any = {
+      status: statusUpdate.status,
+    };
+
+    // 완료 상태일 때 완료 시간 추가
+    if (statusUpdate.status === "completed") {
+      updateData.completed_at = new Date().toISOString();
+    }
+
+    console.log("업데이트할 데이터:", updateData);
+
+    const { data, error } = await supabase
+      .from("work_cooperation_requests")
+      .update(updateData)
+      .eq("id", requestId)
+      .select("*")
+      .single();
+
+    if (error) {
+      console.error("업무협조요청 상태 업데이트 오류:", error);
+      return {
+        success: false,
+        error: `업무협조요청 상태 업데이트 중 오류가 발생했습니다: ${error.message}`,
+      };
+    }
+
+    console.log("상태 업데이트 성공:", data);
+
+    return {
+      success: true,
+      data: {
+        ...data,
+        requester_name: data.requester?.name,
+        recipient_name: data.recipient?.name,
+      },
+    };
+  } catch (error) {
+    console.error("업무협조요청 상태 업데이트 오류:", error);
+    return {
+      success: false,
+      error: "업무협조요청 상태 업데이트 중 오류가 발생했습니다.",
+    };
+  }
+}
+
+// 사용자 목록 조회 (요청 수신자 선택용)
+export async function getUsers(): Promise<{
+  success: boolean;
+  error?: string;
+  data?: Array<{ id: string; name: string; email: string }>;
+}> {
+  try {
+    const { data, error } = await supabase
+      .from("users")
+      .select("id, name, email")
+      .order("name");
+
+    if (error) {
+      console.error("사용자 목록 조회 오류:", error);
+      return {
+        success: false,
+        error: `사용자 목록 조회 중 오류가 발생했습니다: ${error.message}`,
+      };
+    }
+
+    return {
+      success: true,
+      data: data || [],
+    };
+  } catch (error) {
+    console.error("사용자 목록 조회 오류:", error);
+    return {
+      success: false,
+      error: "사용자 목록 조회 중 오류가 발생했습니다.",
+    };
+  }
+}
+
+// 데드라인 임박 알림 조회
+export async function getDeadlineAlerts(
+  userId: string,
+  days: number = 3
+): Promise<{
+  success: boolean;
+  error?: string;
+  data?: WorkCooperationRequest[];
+}> {
+  try {
+    console.log("getDeadlineAlerts 호출됨 - userId:", userId, "days:", days);
+    const futureDate = new Date();
+    futureDate.setDate(futureDate.getDate() + days);
+    console.log("조회 기간:", futureDate.toISOString());
+
+    const { data, error } = await supabase
+      .from("work_cooperation_requests")
+      .select("*")
+      .or(`requester_id.eq.${userId},recipient_id.eq.${userId}`)
+      .in("status", ["pending", "approved"]) // pending과 approved 상태 모두 포함
+      .lte("deadline_end", futureDate.toISOString())
+      .order("deadline_end", { ascending: true });
+
+    if (error) {
+      console.error("데드라인 알림 조회 오류:", error);
+      return {
+        success: false,
+        error: `데드라인 알림 조회 중 오류가 발생했습니다: ${error.message}`,
+      };
+    }
+
+    console.log("조회된 요청 수:", data?.length || 0);
+    console.log("조회된 요청들:", data);
+
+    // 사용자 이름을 별도로 조회
+    const requests = await Promise.all(
+      data.map(async (item) => {
+        // 요청자 이름 조회
+        const { data: requesterData } = await supabase
+          .from("users")
+          .select("name")
+          .eq("id", item.requester_id)
+          .single();
+
+        // 수신자 이름 조회
+        const { data: recipientData } = await supabase
+          .from("users")
+          .select("name")
+          .eq("id", item.recipient_id)
+          .single();
+
+        return {
+          ...item,
+          requester_name: requesterData?.name || "알 수 없는 사용자",
+          recipient_name: recipientData?.name || "알 수 없는 사용자",
+        };
+      })
+    );
+
+    return {
+      success: true,
+      data: requests,
+    };
+  } catch (error) {
+    console.error("데드라인 알림 조회 오류:", error);
+    return {
+      success: false,
+      error: "데드라인 알림 조회 중 오류가 발생했습니다.",
+    };
+  }
+}
+
+// 모든 요청 조회 (새 요청 감지용)
+export async function getAllUserRequests(userId: string): Promise<{
+  success: boolean;
+  error?: string;
+  data?: WorkCooperationRequest[];
+}> {
+  try {
+    console.log("getAllUserRequests 호출됨 - userId:", userId);
+
+    const { data, error } = await supabase
+      .from("work_cooperation_requests")
+      .select("*")
+      .or(`requester_id.eq.${userId},recipient_id.eq.${userId}`)
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      console.error("모든 요청 조회 오류:", error);
+      return {
+        success: false,
+        error: `모든 요청 조회 중 오류가 발생했습니다: ${error.message}`,
+      };
+    }
+
+    console.log("조회된 전체 요청 수:", data?.length || 0);
+
+    // 사용자 이름을 별도로 조회
+    const requests = await Promise.all(
+      data.map(async (item) => {
+        // 요청자 이름 조회
+        const { data: requesterData } = await supabase
+          .from("users")
+          .select("name")
+          .eq("id", item.requester_id)
+          .single();
+
+        // 수신자 이름 조회
+        const { data: recipientData } = await supabase
+          .from("users")
+          .select("name")
+          .eq("id", item.recipient_id)
+          .single();
+
+        return {
+          ...item,
+          requester_name: requesterData?.name || "알 수 없는 사용자",
+          recipient_name: recipientData?.name || "알 수 없는 사용자",
+        };
+      })
+    );
+
+    return {
+      success: true,
+      data: requests,
+    };
+  } catch (error) {
+    console.error("모든 요청 조회 오류:", error);
+    return {
+      success: false,
+      error: "모든 요청 조회 중 오류가 발생했습니다.",
+    };
+  }
+}
+
+// 수신자 요청만 조회 (새 요청 감지용)
+export async function getRecipientRequests(userId: string): Promise<{
+  success: boolean;
+  error?: string;
+  data?: WorkCooperationRequest[];
+}> {
+  try {
+    console.log("getRecipientRequests 호출됨 - userId:", userId);
+
+    const { data, error } = await supabase
+      .from("work_cooperation_requests")
+      .select("*")
+      .eq("recipient_id", userId)
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      console.error("수신자 요청 조회 오류:", error);
+      return {
+        success: false,
+        error: `수신자 요청 조회 중 오류가 발생했습니다: ${error.message}`,
+      };
+    }
+
+    console.log("조회된 수신자 요청 수:", data?.length || 0);
+
+    // 사용자 이름을 별도로 조회
+    const requests = await Promise.all(
+      data.map(async (item) => {
+        // 요청자 이름 조회
+        const { data: requesterData } = await supabase
+          .from("users")
+          .select("name")
+          .eq("id", item.requester_id)
+          .single();
+
+        // 수신자 이름 조회
+        const { data: recipientData } = await supabase
+          .from("users")
+          .select("name")
+          .eq("id", item.recipient_id)
+          .single();
+
+        return {
+          ...item,
+          requester_name: requesterData?.name || "알 수 없는 사용자",
+          recipient_name: recipientData?.name || "알 수 없는 사용자",
+        };
+      })
+    );
+
+    return {
+      success: true,
+      data: requests,
+    };
+  } catch (error) {
+    console.error("수신자 요청 조회 오류:", error);
+    return {
+      success: false,
+      error: "수신자 요청 조회 중 오류가 발생했습니다.",
+    };
+  }
+}

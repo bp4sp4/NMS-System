@@ -74,11 +74,14 @@ export default function ProfilePage() {
 
           console.log("User data:", userData, "User error:", userError);
 
-          let { data: profileData, error: profileError } = await supabase
-            .from("user_profiles")
-            .select("*")
-            .eq("user_id", user.id)
-            .single();
+          const { data: initialProfileData, error: profileError } =
+            await supabase
+              .from("user_profiles")
+              .select("*")
+              .eq("user_id", user.id)
+              .single();
+
+          let profileData = initialProfileData;
 
           console.log(
             "Profile data:",

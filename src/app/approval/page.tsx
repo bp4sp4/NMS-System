@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useAuth } from "@/components/AuthContext";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Header from "@/components/Navigation";
 import ApprovalFormSelectModal from "@/components/ApprovalFormSelectModal";
 import Pagination from "@/components/Pagination";
@@ -28,6 +28,7 @@ import styles from "./page.module.css";
 export default function ApprovalPage() {
   const { user, isLoading, updateUser } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [documents, setDocuments] = useState<ApprovalDocument[]>([]);
   const [loading, setLoading] = useState(true);
@@ -54,16 +55,30 @@ export default function ApprovalPage() {
       return;
     }
 
+    // URL 파라미터에서 탭 확인
+    const tabParam = searchParams.get("tab");
+
     // 승인 권한 확인: 경영지원본부 실장(level 5+)만 접근 가능
     const userLevel = user?.positions?.level ?? 0;
     const hasApprovalPermission =
       user.branch === "경영지원본부" && userLevel >= 5;
 
+    // 권한이 없는 사용자가 결재 관련 탭에 접근하려고 하면 my-documents로 리다이렉트
     if (!hasApprovalPermission) {
-      router.push("/approval?tab=my-documents");
+      if (
+        tabParam === "pending-approvals" ||
+        tabParam === "approved-documents" ||
+        tabParam === "reference-box"
+      ) {
+        router.replace("/approval?tab=my-documents");
+        setActiveTab("my-documents");
+        return;
+      }
+      // 권한이 없으면 기본적으로 my-documents 탭으로 설정
+      setActiveTab("my-documents");
       return;
     }
-  }, [user, isLoading, router]);
+  }, [user, isLoading, router, searchParams]);
 
   // 사용자 직급 확인 및 문서 목록 로드
   useEffect(() => {
@@ -76,17 +91,31 @@ export default function ApprovalPage() {
 
       checkApprovalPermission();
 
+      // URL 파라미터에서 탭 확인
+      const tabParam = searchParams.get("tab");
+
       // 권한에 따른 초기 탭 설정
       if (canViewPendingApprovals()) {
-        setActiveTab("pending-approvals");
+        // 권한이 있는 경우 URL 파라미터가 있으면 해당 탭으로, 없으면 기본값
+        if (
+          tabParam &&
+          [
+            "pending-approvals",
+            "approved-documents",
+            "reference-box",
+            "my-documents",
+            "draft-box",
+            "approved-box",
+            "sent-box",
+          ].includes(tabParam)
+        ) {
+          setActiveTab(tabParam as any);
+        } else {
+          setActiveTab("pending-approvals");
+        }
       } else {
+        // 권한이 없는 경우 my-documents로만 설정
         setActiveTab("my-documents");
-      }
-
-      // 권한 체크 후 탭 조정 (초기 로드 시에만)
-      if (activeTab === "pending-approvals" && !canViewPendingApprovals()) {
-        setActiveTab("my-documents");
-        return;
       }
 
       loadDocuments();
@@ -96,6 +125,20 @@ export default function ApprovalPage() {
   // 탭 변경 시 문서 로드
   useEffect(() => {
     if (user?.id) {
+      // 권한이 없는 탭으로 변경하려고 하면 my-documents로 강제 변경
+      if (activeTab === "pending-approvals" && !canViewPendingApprovals()) {
+        setActiveTab("my-documents");
+        return;
+      }
+      if (activeTab === "approved-documents" && !canViewPendingApprovals()) {
+        setActiveTab("my-documents");
+        return;
+      }
+      if (activeTab === "reference-box" && !canViewReferenceDocuments()) {
+        setActiveTab("my-documents");
+        return;
+      }
+
       setCurrentPage(1); // 탭 변경 시 첫 페이지로 이동
       loadDocuments();
     }
@@ -366,6 +409,8 @@ export default function ApprovalPage() {
                       onClick={() => {
                         if (canViewPendingApprovals()) {
                           setActiveTab("pending-approvals");
+                        } else {
+                          setActiveTab("my-documents");
                         }
                       }}
                     >
@@ -383,6 +428,8 @@ export default function ApprovalPage() {
                       onClick={() => {
                         if (canViewPendingApprovals()) {
                           setActiveTab("approved-documents");
+                        } else {
+                          setActiveTab("my-documents");
                         }
                       }}
                     >
@@ -400,6 +447,8 @@ export default function ApprovalPage() {
                       onClick={() => {
                         if (canViewReferenceDocuments()) {
                           setActiveTab("reference-box");
+                        } else {
+                          setActiveTab("my-documents");
                         }
                       }}
                     >

@@ -713,9 +713,6 @@ export default function SuperAdminCustomersPage() {
                         <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                           상태
                         </th>
-                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                          액션
-                        </th>
                       </tr>
                     </thead>
                     <tbody className="bg-white divide-y divide-gray-200">
@@ -826,9 +823,6 @@ export default function SuperAdminCustomersPage() {
                             >
                               {item.status}
                             </span>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            {/* 액션 버튼은 헤더에서 일괄 처리 */}
                           </td>
                         </tr>
                       ))}

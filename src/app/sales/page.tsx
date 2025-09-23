@@ -2153,13 +2153,7 @@ export default function CRMPage() {
                         {item.manager}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
-                        <div
-                          className={`${
-                            item.refund_status === "completed"
-                              ? "text-red-600 font-semibold"
-                              : ""
-                          }`}
-                        >
+                        <div>
                           {highlightSearchTerm(
                             getInstitutionAbbreviation(item.institution),
                             searchTerm
@@ -2173,13 +2167,7 @@ export default function CRMPage() {
                         {item.studentId || "-"}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
-                        <div
-                          className={`${
-                            item.refund_status === "completed"
-                              ? "text-red-600 font-semibold"
-                              : ""
-                          }`}
-                        >
+                        <div>
                           {highlightSearchTerm(item.customerName, searchTerm)}
                         </div>
                       </td>

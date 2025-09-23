@@ -33,6 +33,7 @@ interface CRMDBData {
   notes: string;
   paymentDate: string;
   classStartDate: string;
+  studentId: string;
   paymentAmount: number;
   commission: number;
   // 학점은행제 계약고객용 필드들
@@ -40,14 +41,16 @@ interface CRMDBData {
   subjectFaceToFaceCount: number;
   subjectPracticeCount: number;
   inflowPath: string;
+  // 환불 상태
+  refund_status?: string;
 }
 
 export default function CRMDBPage() {
   const { user, isLoading } = useAuth();
   const router = useRouter();
   const [filters, setFilters] = useState({
-    year: "2025",
-    month: "전체",
+    year: new Date().getFullYear().toString(),
+    month: (new Date().getMonth() + 1).toString() + "월",
     customerType: "전체",
     courseType: "전체",
   });
@@ -64,6 +67,24 @@ export default function CRMDBPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [crmData, setCrmData] = useState<CRMDBData[]>([]);
   const [isLoadingData, setIsLoadingData] = useState(false);
+
+  // 검색 텍스트 하이라이트 함수
+  const highlightSearchTerm = (text: string, searchTerm: string) => {
+    if (!searchTerm.trim()) return text;
+
+    const regex = new RegExp(`(${searchTerm})`, "gi");
+    const parts = text.split(regex);
+
+    return parts.map((part, index) =>
+      regex.test(part) ? (
+        <span key={index} className="bg-yellow-200 text-yellow-900 font-medium">
+          {part}
+        </span>
+      ) : (
+        part
+      )
+    );
+  };
 
   // 페이지네이션 상태
   const [currentPage, setCurrentPage] = useState(1);
@@ -113,12 +134,15 @@ export default function CRMDBPage() {
           notes: item.notes || "",
           paymentDate: item.payment_date || "",
           classStartDate: item.class_start_date || "",
+          studentId: item.student_id || "",
           paymentAmount: item.payment_amount || 0,
           commission: item.commission || 0,
           subjectTheoryCount: item.subject_theory_count || 0,
           subjectFaceToFaceCount: item.subject_face_to_face_count || 0,
           subjectPracticeCount: item.subject_practice_count || 0,
           inflowPath: item.inflow_path || "",
+          // 환불 상태
+          refund_status: item.refund_status || "none",
         })) || [];
 
       setCrmData(mappedData);
@@ -139,11 +163,17 @@ export default function CRMDBPage() {
 
   // 필터링된 데이터
   const filteredCRMData = crmData.filter((item) => {
+    // 검색 필터링 (정규화된 연락처 포함)
+    const normalizeContact = (contact: string) => contact.replace(/[-\s]/g, "");
+    const normalizeSearchTerm = searchTerm.replace(/[-\s]/g, "");
+
     const matchesSearch =
       searchTerm === "" ||
       item.customerName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      item.contact.includes(searchTerm) ||
-      item.course.toLowerCase().includes(searchTerm.toLowerCase());
+      normalizeContact(item.contact).includes(normalizeSearchTerm) ||
+      item.institution.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      item.manager.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      item.branch.toLowerCase().includes(searchTerm.toLowerCase());
 
     const matchesCustomerType =
       filters.customerType === "전체" ||
@@ -152,31 +182,31 @@ export default function CRMDBPage() {
     const matchesCourseType =
       filters.courseType === "전체" || item.courseType === filters.courseType;
 
-    // 날짜 필터링 수정
-    const itemDate = new Date(item.registrationDate);
-    const itemYear = itemDate.getFullYear().toString();
-    const itemMonth = (itemDate.getMonth() + 1).toString();
+    // 날짜 필터링 (결제일자 기준)
+    const paymentDate = new Date(item.paymentDate);
+    const itemYear = paymentDate.getFullYear().toString();
+    const itemMonth = paymentDate.getMonth() + 1;
 
-    const matchesYear = filters.year === "전체" || itemYear === filters.year;
+    const matchesYear = filters.year === "" || itemYear === filters.year;
 
     let matchesMonth = true;
     if (filters.month !== "전체") {
-      const monthMap: { [key: string]: string } = {
-        "1월": "1",
-        "2월": "2",
-        "3월": "3",
-        "4월": "4",
-        "5월": "5",
-        "6월": "6",
-        "7월": "7",
-        "8월": "8",
-        "9월": "9",
-        "10월": "10",
-        "11월": "11",
-        "12월": "12",
+      const monthMap: { [key: string]: number } = {
+        "1월": 1,
+        "2월": 2,
+        "3월": 3,
+        "4월": 4,
+        "5월": 5,
+        "6월": 6,
+        "7월": 7,
+        "8월": 8,
+        "9월": 9,
+        "10월": 10,
+        "11월": 11,
+        "12월": 12,
       };
       const targetMonth = monthMap[filters.month];
-      matchesMonth = itemMonth === targetMonth;
+      matchesMonth = targetMonth ? itemMonth === targetMonth : true;
     }
 
     return (
@@ -568,22 +598,21 @@ export default function CRMDBPage() {
                           className={styles.checkbox}
                         />
                       </th>
-                      <th className={styles.tableHeaderCell}>등록일</th>
                       <th className={styles.tableHeaderCell}>지점</th>
                       <th className={styles.tableHeaderCell}>팀</th>
                       <th className={styles.tableHeaderCell}>담당자</th>
-                      <th className={styles.tableHeaderCell}>분류</th>
                       <th className={styles.tableHeaderCell}>과정분류</th>
                       <th className={styles.tableHeaderCell}>세부과정</th>
                       <th className={styles.tableHeaderCell}>기관명</th>
                       <th className={styles.tableHeaderCell}>개강반</th>
+                      <th className={styles.tableHeaderCell}>학생아이디</th>
                       <th className={styles.tableHeaderCell}>고객명</th>
                       <th className={styles.tableHeaderCell}>연락처</th>
                       <th className={styles.tableHeaderCell}>최종학력</th>
                       <th className={styles.tableHeaderCell}>지역</th>
                       <th className={styles.tableHeaderCell}>세부지역</th>
-                      <th className={styles.tableHeaderCell}>결재일자</th>
-                      <th className={styles.tableHeaderCell}>결재금액</th>
+                      <th className={styles.tableHeaderCell}>결제일자</th>
+                      <th className={styles.tableHeaderCell}>결제금액</th>
                       <th className={styles.tableHeaderCell}>과목수</th>
                       <th className={styles.tableHeaderCell}>수당</th>
                     </tr>
@@ -592,11 +621,13 @@ export default function CRMDBPage() {
                     {currentCRMData.map((item) => (
                       <tr
                         key={item.id}
-                        className={
-                          item.customerType === "계약고객"
+                        className={`${
+                          item.refund_status === "completed"
+                            ? "bg-red-50 hover:bg-red-100"
+                            : item.customerType === "계약고객"
                             ? styles.contractCustomerRow
                             : styles.prospectiveCustomerRow
-                        }
+                        }`}
                       >
                         <td className={styles.tableCell}>
                           <input
@@ -606,30 +637,33 @@ export default function CRMDBPage() {
                             className={styles.checkbox}
                           />
                         </td>
-                        <td className={styles.tableCell}>
-                          {item.registrationDate}
-                        </td>
                         <td className={styles.tableCell}>{item.branch}</td>
                         <td className={styles.tableCell}>{item.team}</td>
                         <td className={styles.tableCell}>{item.manager}</td>
-                        <td className={styles.tableCell}>
-                          {item.customerType}
-                        </td>
                         <td className={styles.tableCell}>{item.courseType}</td>
                         <td className={styles.tableCell}>
                           {item.course || "-"}
                         </td>
                         <td className={styles.tableCell}>
-                          {getInstitutionAbbreviation(item.institution)}
+                          {highlightSearchTerm(
+                            getInstitutionAbbreviation(item.institution),
+                            searchTerm
+                          )}
                         </td>
                         <td className={styles.tableCell}>
                           {item.classStartDate || "-"}
                         </td>
                         <td className={styles.tableCell}>
-                          {item.customerName}
+                          {item.studentId || "-"}
                         </td>
                         <td className={styles.tableCell}>
-                          {formatPhoneNumber(item.contact)}
+                          {highlightSearchTerm(item.customerName, searchTerm)}
+                        </td>
+                        <td className={styles.tableCell}>
+                          {highlightSearchTerm(
+                            formatPhoneNumber(item.contact),
+                            searchTerm
+                          )}
                         </td>
                         <td className={styles.tableCell}>{item.education}</td>
                         <td className={styles.tableCell}>{item.region}</td>

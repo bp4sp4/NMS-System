@@ -127,7 +127,7 @@ export default function Navigation() {
                         href="/prospect-register"
                         className={styles.dropdownItem}
                       >
-                        가망고객
+                        가망등록
                       </Link>
                     </div>
                   )}

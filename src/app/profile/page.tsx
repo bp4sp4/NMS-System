@@ -74,40 +74,68 @@ export default function ProfilePage() {
 
           console.log("User data:", userData, "User error:", userError);
 
-          let { data: profileData } = await supabase
+          let { data: profileData, error: profileError } = await supabase
             .from("user_profiles")
             .select("*")
             .eq("user_id", user.id)
             .single();
 
-          console.log("Profile data:", profileData);
+          console.log(
+            "Profile data:",
+            profileData,
+            "Profile error:",
+            profileError
+          );
 
-          // user_profiles에 레코드가 없는 경우 생성
-          if (!profileData && !userError) {
-            // profileData가 없고 userError도 없을 때만 생성 시도
+          // user_profiles에 레코드가 없는 경우 생성 (profileError가 있으면 프로필이 없는 것)
+          if (
+            !profileData &&
+            profileError &&
+            profileError.code === "PGRST116"
+          ) {
+            console.log("Creating new user profile...");
             const { data: newProfile, error: insertError } = await supabase
               .from("user_profiles")
               .insert({
                 user_id: user.id,
-                avatar: null,
-                hire_date: null,
-                bank: null,
-                bank_account: null,
-                address: null,
-                resident_number: null,
-                emergency_contact: null,
-                created_at: new Date().toISOString(),
-                updated_at: new Date().toISOString(),
               })
               .select()
               .single();
 
             if (!insertError) {
               profileData = newProfile;
+              console.log("User profile created successfully:", newProfile);
             } else {
-              console.error("Error creating user profile:", insertError);
-              // profileData는 null로 유지
+              // 중복 키 오류인 경우 다시 조회 시도
+              if (insertError.code === "23505") {
+                console.log(
+                  "Profile already exists, fetching existing profile..."
+                );
+                const { data: existingProfile, error: fetchError } =
+                  await supabase
+                    .from("user_profiles")
+                    .select("*")
+                    .eq("user_id", user.id)
+                    .single();
+
+                if (!fetchError && existingProfile) {
+                  profileData = existingProfile;
+                  console.log("Retrieved existing profile:", existingProfile);
+                } else {
+                  console.error("Error fetching existing profile:", fetchError);
+                }
+              } else {
+                console.error("Error creating user profile:", insertError);
+                console.error("Insert error details:", {
+                  message: insertError.message,
+                  details: insertError.details,
+                  hint: insertError.hint,
+                  code: insertError.code,
+                });
+              }
             }
+          } else if (profileData) {
+            console.log("User profile already exists:", profileData);
           } else if (profileData && userError) {
             // profileData는 있는데 userError가 있는 경우
             console.error("Error fetching user data:", userError);
@@ -243,7 +271,6 @@ export default function ProfilePage() {
           {
             user_id: user.id,
             avatar: publicUrl,
-            updated_at: new Date().toISOString(),
           },
           {
             onConflict: "user_id",
@@ -252,6 +279,12 @@ export default function ProfilePage() {
 
       if (updateError) {
         console.error("데이터베이스 업데이트 오류:", updateError);
+        console.error("Update error details:", {
+          message: updateError.message,
+          details: updateError.details,
+          hint: updateError.hint,
+          code: updateError.code,
+        });
         throw new Error(`프로필 업데이트 실패: ${updateError.message}`);
       }
 
@@ -282,6 +315,15 @@ export default function ProfilePage() {
 
     setIsSaving(true);
     try {
+      // 현재 인증 상태 확인
+      const {
+        data: { session },
+        error: sessionError,
+      } = await supabase.auth.getSession();
+      console.log("Current session:", session);
+      console.log("Session error:", sessionError);
+      console.log("User ID:", user.id);
+
       const { error: userError } = await supabase
         .from("users")
         .update({
@@ -292,8 +334,21 @@ export default function ProfilePage() {
         .eq("id", user.id);
 
       if (userError) {
+        console.error("User update error:", userError);
         throw userError;
       }
+
+      console.log("Updating profile with data:", {
+        user_id: user.id,
+        hire_date: formData.hireDate || null,
+        bank: formData.bank,
+        bank_account: formData.bankAccount,
+        address: formData.address,
+        resident_number: formData.residentNumber,
+        emergency_contact: formData.emergencyContact,
+        updated_at: new Date().toISOString(),
+        avatar: avatarUrl,
+      });
 
       const { error: profileError } = await supabase
         .from("user_profiles")
@@ -315,6 +370,13 @@ export default function ProfilePage() {
         );
 
       if (profileError) {
+        console.error("Profile update error:", profileError);
+        console.error("Profile error details:", {
+          message: profileError.message,
+          details: profileError.details,
+          hint: profileError.hint,
+          code: profileError.code,
+        });
         throw profileError;
       }
 

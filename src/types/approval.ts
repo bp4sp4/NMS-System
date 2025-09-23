@@ -2,7 +2,14 @@
 
 export interface FormField {
   name: string;
-  type: "text" | "date" | "number" | "select" | "textarea" | "file";
+  type:
+    | "text"
+    | "date"
+    | "number"
+    | "select"
+    | "textarea"
+    | "file"
+    | "dateRange";
   label: string;
   required: boolean;
   options?: string[];
@@ -26,6 +33,7 @@ export interface ApprovalStep {
     | "purchase_manager"
     | "sales_manager"
     | "finance_manager"
+    | "finance_staff"
     | "facility_manager"
     | "ceo";
   required: boolean;

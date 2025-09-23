@@ -60,17 +60,6 @@ export default function ApprovalFormRenderer({
   const [isDragOver, setIsDragOver] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
 
-  // 휴가 기간 계산 - 시작일/종료일로 사용일수 자동 계산
-  useEffect(() => {
-    if (formData.startDate && formData.endDate) {
-      const start = new Date(formData.startDate);
-      const end = new Date(formData.endDate);
-      const diffTime = Math.abs(end.getTime() - start.getTime());
-      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
-      setFormData((prev) => ({ ...prev, days: diffDays }));
-    }
-  }, [formData.startDate, formData.endDate]);
-
   // 기존 첨부파일 로드
   useEffect(() => {
     if (documentInfo?.attachments && documentInfo.attachments.length > 0) {
@@ -124,6 +113,25 @@ export default function ApprovalFormRenderer({
         const date = new Date(formData[field.name]);
         if (isNaN(date.getTime())) {
           newErrors[field.name] = "올바른 날짜를 입력해주세요.";
+        }
+      }
+
+      // 날짜 범위 유효성 검사
+      if (field.type === "dateRange") {
+        const startDate = formData[`${field.name}_start`];
+        const endDate = formData[`${field.name}_end`];
+
+        if (field.required && (!startDate || !endDate)) {
+          newErrors[field.name] = `${field.label}을(를) 모두 입력해주세요.`;
+        } else if (startDate && endDate) {
+          const start = new Date(startDate);
+          const end = new Date(endDate);
+
+          if (isNaN(start.getTime()) || isNaN(end.getTime())) {
+            newErrors[field.name] = "올바른 날짜를 입력해주세요.";
+          } else if (start > end) {
+            newErrors[field.name] = "시작일은 종료일보다 이전이어야 합니다.";
+          }
         }
       }
 
@@ -344,6 +352,91 @@ export default function ApprovalFormRenderer({
               className={`${styles.input} ${error ? styles.inputError : ""}`}
             />
             <Calendar size={16} className={styles.dateIcon} />
+          </div>
+        );
+
+      case "dateRange":
+        const startDate = formData[`${field.name}_start`] || "";
+        const endDate = formData[`${field.name}_end`] || "";
+        const days = formData[`${field.name}_days`] || "";
+
+        return (
+          <div className={styles.dateRangeInput}>
+            <div className={styles.dateRangeRow}>
+              <div className={styles.dateInput}>
+                <input
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => {
+                    const newStartDate = e.target.value;
+                    handleFieldChange(`${field.name}_start`, newStartDate);
+                    handleFieldChange(
+                      field.name,
+                      `${newStartDate} ~ ${endDate}`
+                    );
+
+                    // 사용일수 계산
+                    if (newStartDate && endDate) {
+                      const start = new Date(newStartDate);
+                      const end = new Date(endDate);
+                      const diffTime = Math.abs(
+                        end.getTime() - start.getTime()
+                      );
+                      const diffDays =
+                        Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+                      handleFieldChange(
+                        `${field.name}_days`,
+                        diffDays.toString()
+                      );
+                    }
+                  }}
+                  disabled={readonly}
+                  className={`${styles.input} ${
+                    error ? styles.inputError : ""
+                  }`}
+                />
+                <Calendar size={16} className={styles.dateIcon} />
+              </div>
+              <span className={styles.dateRangeSeparator}>~</span>
+              <div className={styles.dateInput}>
+                <input
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => {
+                    const newEndDate = e.target.value;
+                    handleFieldChange(`${field.name}_end`, newEndDate);
+                    handleFieldChange(
+                      field.name,
+                      `${startDate} ~ ${newEndDate}`
+                    );
+
+                    // 사용일수 계산
+                    if (startDate && newEndDate) {
+                      const start = new Date(startDate);
+                      const end = new Date(newEndDate);
+                      const diffTime = Math.abs(
+                        end.getTime() - start.getTime()
+                      );
+                      const diffDays =
+                        Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+                      handleFieldChange(
+                        `${field.name}_days`,
+                        diffDays.toString()
+                      );
+                    }
+                  }}
+                  disabled={readonly}
+                  className={`${styles.input} ${
+                    error ? styles.inputError : ""
+                  }`}
+                />
+                <Calendar size={16} className={styles.dateIcon} />
+              </div>
+            </div>
+            <div className={styles.daysDisplay}>
+              <span className={styles.daysLabel}>사용일수:</span>
+              <span className={styles.daysValue}>{days}일</span>
+            </div>
           </div>
         );
 
@@ -612,73 +705,6 @@ export default function ApprovalFormRenderer({
                           )}
                         </td>
                       </tr>
-
-                      {/* 휴가 기간 특별 처리 - 휴가 종류 다음에 표시 */}
-                      {template.name === "휴가신청서" &&
-                        field.name === "leaveType" && (
-                          <tr className={styles.tableRow}>
-                            <td className={styles.tableLabel}>
-                              <span className={styles.required}>*</span>
-                              휴가 기간
-                            </td>
-                            <td className={styles.tableValue}>
-                              <div className={styles.dateRangeInput}>
-                                <div className={styles.dateInput}>
-                                  <input
-                                    type="date"
-                                    value={formData.startDate || ""}
-                                    onChange={(e) =>
-                                      handleFieldChange(
-                                        "startDate",
-                                        e.target.value
-                                      )
-                                    }
-                                    disabled={readonly}
-                                    className={`${styles.input} ${
-                                      errors.startDate ? styles.inputError : ""
-                                    }`}
-                                  />
-                                  <Calendar
-                                    size={16}
-                                    className={styles.dateIcon}
-                                  />
-                                </div>
-                                <span className={styles.dateSeparator}>~</span>
-                                <div className={styles.dateInput}>
-                                  <input
-                                    type="date"
-                                    value={formData.endDate || ""}
-                                    onChange={(e) =>
-                                      handleFieldChange(
-                                        "endDate",
-                                        e.target.value
-                                      )
-                                    }
-                                    disabled={readonly}
-                                    className={`${styles.input} ${
-                                      errors.endDate ? styles.inputError : ""
-                                    }`}
-                                  />
-                                  <Calendar
-                                    size={16}
-                                    className={styles.dateIcon}
-                                  />
-                                </div>
-                                <span className={styles.daysLabel}>
-                                  사용일수:
-                                </span>
-                                <input
-                                  type="number"
-                                  value={formData.days || 0}
-                                  disabled={true}
-                                  className={styles.daysInput}
-                                  readOnly
-                                />
-                                <span className={styles.daysUnit}>일</span>
-                              </div>
-                            </td>
-                          </tr>
-                        )}
                     </React.Fragment>
                   ))}
               </tbody>

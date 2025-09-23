@@ -7,6 +7,8 @@ export const canWritePost = async (
   category: string
 ): Promise<boolean> => {
   try {
+    console.log("권한 확인 시작:", { userId, category });
+
     // 1. 사용자의 직급과 팀 정보 조회
     const { data: userData, error: userError } = await supabase
       .from("users")
@@ -14,28 +16,45 @@ export const canWritePost = async (
       .eq("id", userId)
       .single();
 
+    console.log("사용자 데이터:", userData, "에러:", userError);
+
     if (userError) return false;
 
     // 2. 해당 카테고리의 직급별 권한 확인
-    const { data: positionPermission } = await supabase
+    console.log("직급별 권한 쿼리:", {
+      category,
+      position_id: userData.position_id,
+    });
+
+    const { data: positionPermission, error: positionError } = await supabase
       .from("post_category_permissions")
       .select("*")
-      .eq("category_name", category)
+      .eq("category", category)
       .eq("position_id", userData.position_id)
       .eq("can_write", true)
       .single();
 
+    console.log("직급별 권한:", positionPermission, "에러:", positionError);
+
     // 3. 해당 카테고리의 팀별 권한 확인 (특별 권한)
-    const { data: teamPermission } = await supabase
-      .from("post_category_permissions")
-      .select("*")
-      .eq("category_name", category)
-      .eq("team_name", userData.team)
-      .eq("can_write", true)
-      .single();
+    let teamPermission = null;
+    if (userData.team && userData.team.trim() !== "") {
+      const { data } = await supabase
+        .from("post_category_permissions")
+        .select("*")
+        .eq("category", category)
+        .eq("team_name", userData.team)
+        .eq("can_write", true)
+        .single();
+      teamPermission = data;
+    }
+
+    console.log("팀별 권한:", teamPermission);
 
     // 4. 둘 중 하나라도 만족하면 작성 가능
-    return !!(positionPermission || teamPermission);
+    const result = !!(positionPermission || teamPermission);
+    console.log("최종 권한 결과:", result);
+    return result;
   } catch (error) {
     console.error("권한 확인 오류:", error);
     return false;
@@ -49,12 +68,12 @@ export const getReadableCategories = async (
   try {
     const { data, error } = await supabase
       .from("post_category_permissions")
-      .select("category_name")
+      .select("category")
       .eq("can_read", true);
 
     if (error) return [];
 
-    return [...new Set(data.map((item) => item.category_name))];
+    return [...new Set(data.map((item) => item.category))];
   } catch (error) {
     console.error("읽기 가능 카테고리 조회 오류:", error);
     return [];

@@ -71,57 +71,10 @@ export default function ApprovalFormSelectModal({
 
       // 임시 데이터를 먼저 설정 (항상 표시되도록)
       const tempData: FormTemplate[] = [
+        // 출장 카테고리
         {
           id: "temp-1",
-          name: "휴가 신청서",
-          category: "휴가",
-          description: "직원 휴가 신청서",
-          fields: [
-            {
-              name: "leaveType",
-              type: "select" as const,
-              label: "휴가 종류",
-              required: true,
-              options: ["연차", "반차", "병가", "경조사", "기타"],
-            },
-            {
-              name: "startDate",
-              type: "date" as const,
-              label: "시작일",
-              required: true,
-            },
-            {
-              name: "endDate",
-              type: "date" as const,
-              label: "종료일",
-              required: true,
-            },
-            {
-              name: "reason",
-              type: "textarea" as const,
-              label: "휴가 사유",
-              required: true,
-            },
-          ],
-          approval_flow: {
-            steps: [
-              {
-                step: 1,
-                approverType: "general_manager" as const,
-                required: true,
-              },
-              { step: 2, approverType: "ceo" as const, required: true },
-            ],
-          },
-          required_attachments: [],
-          is_active: true,
-          sort_order: 0,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        },
-        {
-          id: "temp-2",
-          name: "출장 신청서",
+          name: "출장신청",
           category: "출장",
           description: "직원 출장 신청서",
           fields: [
@@ -162,23 +115,464 @@ export default function ApprovalFormSelectModal({
           },
           required_attachments: [],
           is_active: true,
-          sort_order: 1,
+          sort_order: 0,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         },
         {
-          id: "temp-3",
-          name: "경비 지출 신청서",
-          category: "경비",
-          description: "업무 관련 경비 지출 신청서",
+          id: "temp-2",
+          name: "출장업무 보고서",
+          category: "출장",
+          description: "출장 완료 후 업무 보고서",
           fields: [
             {
-              name: "expenseType",
-              type: "select" as const,
-              label: "지출 유형",
+              name: "destination",
+              type: "text" as const,
+              label: "출장지",
               required: true,
-              options: ["교통비", "식비", "숙박비", "회의비", "교육비", "기타"],
             },
+            {
+              name: "startDate",
+              type: "date" as const,
+              label: "출장 시작일",
+              required: true,
+            },
+            {
+              name: "endDate",
+              type: "date" as const,
+              label: "출장 종료일",
+              required: true,
+            },
+            {
+              name: "workContent",
+              type: "textarea" as const,
+              label: "출장 업무 내용",
+              required: true,
+            },
+            {
+              name: "results",
+              type: "textarea" as const,
+              label: "출장 성과 및 결과",
+              required: true,
+            },
+          ],
+          approval_flow: {
+            steps: [
+              {
+                step: 1,
+                approverType: "general_manager" as const,
+                required: true,
+              },
+              { step: 2, approverType: "ceo" as const, required: true },
+            ],
+          },
+          required_attachments: [],
+          is_active: true,
+          sort_order: 1,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        },
+        // 인사 카테고리
+        {
+          id: "temp-3",
+          name: "휴가신청서",
+          category: "인사",
+          description: "직원 휴가 신청서",
+          fields: [
+            {
+              name: "leaveType",
+              type: "select" as const,
+              label: "휴가 종류",
+              required: true,
+              options: ["연차", "반차", "병가", "경조사", "기타"],
+            },
+            {
+              name: "leavePeriod",
+              type: "dateRange" as const,
+              label: "휴가 기간",
+              required: true,
+            },
+            {
+              name: "reason",
+              type: "textarea" as const,
+              label: "휴가 사유",
+              required: true,
+            },
+          ],
+          approval_flow: {
+            steps: [
+              {
+                step: 1,
+                approverType: "general_manager" as const,
+                required: true,
+              },
+            ],
+          },
+          required_attachments: [],
+          is_active: true,
+          sort_order: 2,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        },
+        {
+          id: "temp-4",
+          name: "근태사유서",
+          category: "인사",
+          description: "지각, 조퇴, 결근 등 근태 이상 사유서",
+          fields: [
+            {
+              name: "attendanceType",
+              type: "select" as const,
+              label: "근태 유형",
+              required: true,
+              options: ["지각", "조퇴", "결근", "외출", "기타"],
+            },
+            {
+              name: "date",
+              type: "date" as const,
+              label: "해당 일자",
+              required: true,
+            },
+            {
+              name: "reason",
+              type: "textarea" as const,
+              label: "사유",
+              required: true,
+            },
+            {
+              name: "prevention",
+              type: "textarea" as const,
+              label: "재발 방지 대책",
+              required: true,
+            },
+          ],
+          approval_flow: {
+            steps: [
+              {
+                step: 1,
+                approverType: "general_manager" as const,
+                required: true,
+              },
+              { step: 2, approverType: "ceo" as const, required: true },
+            ],
+          },
+          required_attachments: [],
+          is_active: true,
+          sort_order: 3,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        },
+        {
+          id: "temp-5",
+          name: "인수인계요청서",
+          category: "인사",
+          description: "업무 인수인계 요청서",
+          fields: [
+            {
+              name: "handoverType",
+              type: "select" as const,
+              label: "인수인계 유형",
+              required: true,
+              options: ["부서이동", "직책변경", "휴직", "퇴사", "기타"],
+            },
+            {
+              name: "effectiveDate",
+              type: "date" as const,
+              label: "인수인계 일자",
+              required: true,
+            },
+            {
+              name: "handoverContent",
+              type: "textarea" as const,
+              label: "인수인계 업무 내용",
+              required: true,
+            },
+            {
+              name: "handoverPerson",
+              type: "text" as const,
+              label: "인수인계자",
+              required: true,
+            },
+          ],
+          approval_flow: {
+            steps: [
+              {
+                step: 1,
+                approverType: "general_manager" as const,
+                required: true,
+              },
+              { step: 2, approverType: "ceo" as const, required: true },
+            ],
+          },
+          required_attachments: [],
+          is_active: true,
+          sort_order: 4,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        },
+        {
+          id: "temp-6",
+          name: "퇴사확정일 요청서",
+          category: "인사",
+          description: "퇴사 확정일 요청서",
+          fields: [
+            {
+              name: "resignationDate",
+              type: "date" as const,
+              label: "퇴사 예정일",
+              required: true,
+            },
+            {
+              name: "reason",
+              type: "textarea" as const,
+              label: "퇴사 사유",
+              required: true,
+            },
+            {
+              name: "handoverPlan",
+              type: "textarea" as const,
+              label: "업무 인수인계 계획",
+              required: true,
+            },
+          ],
+          approval_flow: {
+            steps: [
+              {
+                step: 1,
+                approverType: "general_manager" as const,
+                required: true,
+              },
+              { step: 2, approverType: "ceo" as const, required: true },
+            ],
+          },
+          required_attachments: [],
+          is_active: true,
+          sort_order: 5,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        },
+        {
+          id: "temp-7",
+          name: "명함신청서",
+          category: "인사",
+          description: "명함 제작 신청서",
+          fields: [
+            {
+              name: "quantity",
+              type: "number" as const,
+              label: "수량",
+              required: true,
+            },
+            {
+              name: "position",
+              type: "text" as const,
+              label: "직책",
+              required: true,
+            },
+            {
+              name: "department",
+              type: "text" as const,
+              label: "부서",
+              required: true,
+            },
+            {
+              name: "phone",
+              type: "text" as const,
+              label: "연락처",
+              required: true,
+            },
+            {
+              name: "email",
+              type: "text" as const,
+              label: "이메일",
+              required: true,
+            },
+          ],
+          approval_flow: {
+            steps: [
+              {
+                step: 1,
+                approverType: "general_manager" as const,
+                required: true,
+              },
+            ],
+          },
+          required_attachments: [],
+          is_active: true,
+          sort_order: 6,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        },
+        {
+          id: "temp-8",
+          name: "사원증신청서",
+          category: "인사",
+          description: "사원증 제작 신청서",
+          fields: [
+            {
+              name: "employeeId",
+              type: "text" as const,
+              label: "사번",
+              required: true,
+            },
+            {
+              name: "name",
+              type: "text" as const,
+              label: "성명",
+              required: true,
+            },
+            {
+              name: "department",
+              type: "text" as const,
+              label: "부서",
+              required: true,
+            },
+            {
+              name: "position",
+              type: "text" as const,
+              label: "직책",
+              required: true,
+            },
+            {
+              name: "photoRequired",
+              type: "select" as const,
+              label: "사진 필요 여부",
+              required: true,
+              options: ["필요", "불필요"],
+            },
+          ],
+          approval_flow: {
+            steps: [
+              {
+                step: 1,
+                approverType: "general_manager" as const,
+                required: true,
+              },
+            ],
+          },
+          required_attachments: [],
+          is_active: true,
+          sort_order: 7,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        },
+        // 회계 카테고리
+        {
+          id: "temp-9",
+          name: "[운영비]입금요청서",
+          category: "회계",
+          description: "운영비 입금 요청서",
+          fields: [
+            {
+              name: "amount",
+              type: "number" as const,
+              label: "입금 금액",
+              required: true,
+            },
+            {
+              name: "depositDate",
+              type: "date" as const,
+              label: "입금 예정일",
+              required: true,
+            },
+            {
+              name: "purpose",
+              type: "textarea" as const,
+              label: "입금 목적",
+              required: true,
+            },
+            {
+              name: "accountInfo",
+              type: "text" as const,
+              label: "입금 계좌 정보",
+              required: true,
+            },
+          ],
+          approval_flow: {
+            steps: [
+              {
+                step: 1,
+                approverType: "finance_manager" as const,
+                required: true,
+              },
+              {
+                step: 2,
+                approverType: "general_manager" as const,
+                required: true,
+              },
+              { step: 3, approverType: "ceo" as const, required: true },
+            ],
+          },
+          required_attachments: ["bank_statement"],
+          is_active: true,
+          sort_order: 8,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        },
+        {
+          id: "temp-10",
+          name: "[제휴]입금요청서",
+          category: "회계",
+          description: "제휴 관련 입금 요청서",
+          fields: [
+            {
+              name: "amount",
+              type: "number" as const,
+              label: "입금 금액",
+              required: true,
+            },
+            {
+              name: "depositDate",
+              type: "date" as const,
+              label: "입금 예정일",
+              required: true,
+            },
+            {
+              name: "partnerName",
+              type: "text" as const,
+              label: "제휴사명",
+              required: true,
+            },
+            {
+              name: "purpose",
+              type: "textarea" as const,
+              label: "입금 목적",
+              required: true,
+            },
+            {
+              name: "accountInfo",
+              type: "text" as const,
+              label: "입금 계좌 정보",
+              required: true,
+            },
+          ],
+          approval_flow: {
+            steps: [
+              {
+                step: 1,
+                approverType: "finance_manager" as const,
+                required: true,
+              },
+              {
+                step: 2,
+                approverType: "general_manager" as const,
+                required: true,
+              },
+              { step: 3, approverType: "ceo" as const, required: true },
+            ],
+          },
+          required_attachments: ["partnership_agreement", "bank_statement"],
+          is_active: true,
+          sort_order: 9,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        },
+        {
+          id: "temp-11",
+          name: "[적립금] 지출결의서",
+          category: "회계",
+          description: "적립금 지출 결의서",
+          fields: [
             {
               name: "amount",
               type: "number" as const,
@@ -192,296 +586,80 @@ export default function ApprovalFormSelectModal({
               required: true,
             },
             {
+              name: "expenseType",
+              type: "select" as const,
+              label: "지출 유형",
+              required: true,
+              options: ["마케팅비", "교육비", "장비구입", "기타"],
+            },
+            {
               name: "description",
               type: "textarea" as const,
               label: "지출 내역",
               required: true,
             },
+            {
+              name: "receiptNumber",
+              type: "text" as const,
+              label: "영수증 번호",
+              required: true,
+            },
           ],
           approval_flow: {
             steps: [
               {
                 step: 1,
-                approverType: "general_manager" as const,
+                approverType: "finance_manager" as const,
                 required: true,
               },
               {
                 step: 2,
-                approverType: "finance_manager" as const,
-                required: true,
-              },
-            ],
-          },
-          required_attachments: ["receipt"],
-          is_active: true,
-          sort_order: 2,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        },
-        {
-          id: "temp-4",
-          name: "교육 신청서",
-          category: "교육",
-          description: "직원 교육/연수 신청서",
-          fields: [
-            {
-              name: "courseName",
-              type: "text" as const,
-              label: "교육 과정명",
-              required: true,
-            },
-            {
-              name: "institution",
-              type: "text" as const,
-              label: "교육 기관",
-              required: true,
-            },
-            {
-              name: "startDate",
-              type: "date" as const,
-              label: "교육 시작일",
-              required: true,
-            },
-            {
-              name: "endDate",
-              type: "date" as const,
-              label: "교육 종료일",
-              required: true,
-            },
-            {
-              name: "cost",
-              type: "number" as const,
-              label: "교육비",
-              required: true,
-            },
-          ],
-          approval_flow: {
-            steps: [
-              {
-                step: 1,
                 approverType: "general_manager" as const,
-                required: true,
-              },
-              { step: 2, approverType: "ceo" as const, required: true },
-            ],
-          },
-          required_attachments: ["course_info"],
-          is_active: true,
-          sort_order: 3,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        },
-        {
-          id: "temp-5",
-          name: "장비 구매 신청서",
-          category: "구매",
-          description: "업무용 장비 구매 신청서",
-          fields: [
-            {
-              name: "equipmentName",
-              type: "text" as const,
-              label: "장비명",
-              required: true,
-            },
-            {
-              name: "specifications",
-              type: "textarea" as const,
-              label: "규격 및 사양",
-              required: true,
-            },
-            {
-              name: "quantity",
-              type: "number" as const,
-              label: "수량",
-              required: true,
-            },
-            {
-              name: "unitPrice",
-              type: "number" as const,
-              label: "단가",
-              required: true,
-            },
-            {
-              name: "totalAmount",
-              type: "number" as const,
-              label: "총 금액",
-              required: true,
-            },
-          ],
-          approval_flow: {
-            steps: [
-              {
-                step: 1,
-                approverType: "general_manager" as const,
-                required: true,
-              },
-              {
-                step: 2,
-                approverType: "finance_manager" as const,
                 required: true,
               },
               { step: 3, approverType: "ceo" as const, required: true },
             ],
           },
-          required_attachments: ["quotation"],
+          required_attachments: ["receipt", "invoice"],
           is_active: true,
-          sort_order: 4,
+          sort_order: 10,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         },
         {
-          id: "temp-6",
-          name: "회의실 예약 신청서",
-          category: "시설",
-          description: "회의실 사용 예약 신청서",
+          id: "temp-12",
+          name: "[제휴] 환불요청서",
+          category: "회계",
+          description: "제휴 관련 환불 요청서",
           fields: [
             {
-              name: "roomName",
-              type: "select" as const,
-              label: "회의실",
-              required: true,
-              options: ["대회의실", "중회의실", "소회의실", "프레젠테이션룸"],
-            },
-            {
-              name: "date",
-              type: "date" as const,
-              label: "사용 날짜",
-              required: true,
-            },
-            {
-              name: "startTime",
-              type: "text" as const,
-              label: "시작 시간",
-              required: true,
-            },
-            {
-              name: "endTime",
-              type: "text" as const,
-              label: "종료 시간",
-              required: true,
-            },
-            {
-              name: "purpose",
-              type: "textarea" as const,
-              label: "사용 목적",
-              required: true,
-            },
-          ],
-          approval_flow: {
-            steps: [
-              {
-                step: 1,
-                approverType: "facility_manager" as const,
-                required: true,
-              },
-            ],
-          },
-          required_attachments: [],
-          is_active: true,
-          sort_order: 5,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        },
-        {
-          id: "temp-7",
-          name: "근무시간 변경 신청서",
-          category: "근무",
-          description: "근무시간 조정 신청서",
-          fields: [
-            {
-              name: "changeType",
-              type: "select" as const,
-              label: "변경 유형",
-              required: true,
-              options: [
-                "시차출퇴근",
-                "재택근무",
-                "유연근무",
-                "단축근무",
-                "기타",
-              ],
-            },
-            {
-              name: "startDate",
-              type: "date" as const,
-              label: "적용 시작일",
-              required: true,
-            },
-            {
-              name: "endDate",
-              type: "date" as const,
-              label: "적용 종료일",
-              required: true,
-            },
-            {
-              name: "newSchedule",
-              type: "textarea" as const,
-              label: "변경된 근무 스케줄",
-              required: true,
-            },
-            {
-              name: "reason",
-              type: "textarea" as const,
-              label: "변경 사유",
-              required: true,
-            },
-          ],
-          approval_flow: {
-            steps: [
-              {
-                step: 1,
-                approverType: "general_manager" as const,
-                required: true,
-              },
-              { step: 2, approverType: "hr_manager" as const, required: true },
-            ],
-          },
-          required_attachments: [],
-          is_active: true,
-          sort_order: 6,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        },
-        {
-          id: "temp-8",
-          name: "프로젝트 승인 신청서",
-          category: "프로젝트",
-          description: "새 프로젝트 시작 승인 신청서",
-          fields: [
-            {
-              name: "projectName",
-              type: "text" as const,
-              label: "프로젝트명",
-              required: true,
-            },
-            {
-              name: "client",
-              type: "text" as const,
-              label: "클라이언트",
-              required: true,
-            },
-            {
-              name: "startDate",
-              type: "date" as const,
-              label: "프로젝트 시작일",
-              required: true,
-            },
-            {
-              name: "endDate",
-              type: "date" as const,
-              label: "프로젝트 종료일",
-              required: true,
-            },
-            {
-              name: "budget",
+              name: "refundAmount",
               type: "number" as const,
-              label: "프로젝트 예산",
+              label: "환불 금액",
               required: true,
             },
             {
-              name: "teamMembers",
+              name: "partnerName",
+              type: "text" as const,
+              label: "제휴사명",
+              required: true,
+            },
+            {
+              name: "refundReason",
               type: "textarea" as const,
-              label: "팀 구성원",
+              label: "환불 사유",
+              required: true,
+            },
+            {
+              name: "originalTransactionDate",
+              type: "date" as const,
+              label: "원래 거래 일자",
+              required: true,
+            },
+            {
+              name: "accountInfo",
+              type: "text" as const,
+              label: "환불 계좌 정보",
               required: true,
             },
           ],
@@ -495,9 +673,67 @@ export default function ApprovalFormSelectModal({
               { step: 2, approverType: "ceo" as const, required: true },
             ],
           },
-          required_attachments: ["project_proposal"],
+          required_attachments: ["original_receipt", "partnership_agreement"],
           is_active: true,
-          sort_order: 7,
+          sort_order: 11,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        },
+        {
+          id: "temp-13",
+          name: "법인카드 사용내역 제출서",
+          category: "회계",
+          description: "법인카드 사용내역 제출서",
+          fields: [
+            {
+              name: "cardNumber",
+              type: "text" as const,
+              label: "카드 번호 (뒷자리 4자리)",
+              required: true,
+            },
+            {
+              name: "usagePeriod",
+              type: "text" as const,
+              label: "사용 기간",
+              required: true,
+            },
+            {
+              name: "totalAmount",
+              type: "number" as const,
+              label: "총 사용 금액",
+              required: true,
+            },
+            {
+              name: "usageDetails",
+              type: "textarea" as const,
+              label: "사용 내역",
+              required: true,
+            },
+            {
+              name: "businessPurpose",
+              type: "textarea" as const,
+              label: "업무 목적",
+              required: true,
+            },
+          ],
+          approval_flow: {
+            steps: [
+              {
+                step: 1,
+                approverType: "finance_manager" as const,
+                required: true,
+              },
+              {
+                step: 2,
+                approverType: "general_manager" as const,
+                required: true,
+              },
+              { step: 3, approverType: "ceo" as const, required: true },
+            ],
+          },
+          required_attachments: ["card_statement", "receipts"],
+          is_active: true,
+          sort_order: 12,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         },
@@ -542,55 +778,7 @@ export default function ApprovalFormSelectModal({
       const tempData: FormTemplate[] = [
         {
           id: "temp-1",
-          name: "휴가 신청서",
-          category: "휴가",
-          description: "직원 휴가 신청서",
-          fields: [
-            {
-              name: "leaveType",
-              type: "select" as const,
-              label: "휴가 종류",
-              required: true,
-              options: ["연차", "반차", "병가", "경조사", "기타"],
-            },
-            {
-              name: "startDate",
-              type: "date" as const,
-              label: "시작일",
-              required: true,
-            },
-            {
-              name: "endDate",
-              type: "date" as const,
-              label: "종료일",
-              required: true,
-            },
-            {
-              name: "reason",
-              type: "textarea" as const,
-              label: "휴가 사유",
-              required: true,
-            },
-          ],
-          approval_flow: {
-            steps: [
-              {
-                step: 1,
-                approverType: "general_manager" as const,
-                required: true,
-              },
-              { step: 2, approverType: "ceo" as const, required: true },
-            ],
-          },
-          required_attachments: [],
-          is_active: true,
-          sort_order: 0,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        },
-        {
-          id: "temp-2",
-          name: "출장 신청서",
+          name: "출장신청",
           category: "출장",
           description: "직원 출장 신청서",
           fields: [
@@ -627,6 +815,47 @@ export default function ApprovalFormSelectModal({
                 required: true,
               },
               { step: 2, approverType: "ceo" as const, required: true },
+            ],
+          },
+          required_attachments: [],
+          is_active: true,
+          sort_order: 0,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        },
+        {
+          id: "temp-2",
+          name: "휴가신청서",
+          category: "인사",
+          description: "직원 휴가 신청서",
+          fields: [
+            {
+              name: "leaveType",
+              type: "select" as const,
+              label: "휴가 종류",
+              required: true,
+              options: ["연차", "반차", "병가", "경조사", "기타"],
+            },
+            {
+              name: "leavePeriod",
+              type: "dateRange" as const,
+              label: "휴가 기간",
+              required: true,
+            },
+            {
+              name: "reason",
+              type: "textarea" as const,
+              label: "휴가 사유",
+              required: true,
+            },
+          ],
+          approval_flow: {
+            steps: [
+              {
+                step: 1,
+                approverType: "general_manager" as const,
+                required: true,
+              },
             ],
           },
           required_attachments: [],
@@ -720,8 +949,12 @@ export default function ApprovalFormSelectModal({
 
   const getCategoryIcon = (category: string) => {
     switch (category) {
+      case "출장":
+        return "✈️";
       case "인사":
         return "👥";
+      case "회계":
+        return "💰";
       case "업무":
         return "💼";
       case "비용":

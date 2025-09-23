@@ -51,6 +51,17 @@ export default function ApprovalPage() {
     if (isLoading) return;
     if (!user) {
       router.push("/auth/login");
+      return;
+    }
+
+    // 승인 권한 확인: 경영지원본부 실장(level 5+)만 접근 가능
+    const userLevel = user?.positions?.level ?? 0;
+    const hasApprovalPermission =
+      user.branch === "경영지원본부" && userLevel >= 5;
+
+    if (!hasApprovalPermission) {
+      router.push("/approval?tab=my-documents");
+      return;
     }
   }, [user, isLoading, router]);
 
@@ -126,17 +137,8 @@ export default function ApprovalPage() {
   const checkApprovalPermission = () => {
     const userLevel = user?.positions?.level ?? 0;
 
-    // 양병웅 대표이사와 유현모 실장은 무조건 결재 권한 있음
-    if (user?.name === "양병웅 대표이사" || user?.name === "유현모") {
-      setCanApprove(true);
-      return;
-    }
-
-    // 경영지원본부 실장(level 8+) 또는 대표이사(level 6)만 결재 권한 있음
-    if (
-      (user?.branch === "경영지원본부" && userLevel >= 8) ||
-      userLevel === 6
-    ) {
+    // 경영지원본부 실장(level 5+)만 결재 권한 있음
+    if (user?.branch === "경영지원본부" && userLevel >= 5) {
       setCanApprove(true);
       return;
     }
@@ -146,40 +148,10 @@ export default function ApprovalPage() {
 
   // 권한 체크 함수들
   const canViewPendingApprovals = () => {
-    // 경영지원본부 실장 또는 대표이사만 결재 대기 문서 볼 수 있음
+    // 경영지원본부 실장(level 5+)만 결재 대기 문서 볼 수 있음
     const userLevel = user?.positions?.level ?? 0;
 
-    // 양병웅 대표이사는 무조건 권한 있음 (최우선 체크)
-    if (user?.name === "양병웅 대표이사") {
-      console.log("양병웅 대표이사 결재 권한 확인:", {
-        user: user?.name,
-        branch: user?.branch,
-        level: userLevel,
-        positions: user?.positions,
-        email: user?.email,
-      });
-      return true;
-    }
-
-    // 유현모 실장은 무조건 권한 있음
-    if (user?.name === "유현모") {
-      console.log("유현모 실장 결재 권한 확인:", {
-        user: user?.name,
-        branch: user?.branch,
-        level: userLevel,
-        positions: user?.positions,
-      });
-      return true;
-    }
-
-    // positions 정보가 없으면 임시로 사용자 이름으로 체크
-    if (!user?.positions) {
-      console.log("positions 정보 없음, 사용자 이름으로 체크:", user?.name);
-      return user?.name === "유현모";
-    }
-
-    const canView =
-      (user?.branch === "경영지원본부" && userLevel >= 8) || userLevel === 6;
+    const canView = user?.branch === "경영지원본부" && userLevel >= 5;
 
     // 임시 디버깅
     console.log("결재하기 권한 체크:", {

@@ -27,12 +27,21 @@ function ApprovalDetailContent() {
   const [comment, setComment] = useState("");
   const [approvalHistory, setApprovalHistory] = useState<any[]>([]);
 
-  // 문서 로드
+  // 문서 로드 및 접근 권한 확인
   useEffect(() => {
-    if (documentId) {
+    if (documentId && user) {
+      // 승인 권한 확인: 경영지원본부 실장(level 5+)만 접근 가능
+      const userLevel = user?.positions?.level ?? 0;
+      const hasApprovalPermission =
+        user.branch === "경영지원본부" && userLevel >= 5;
+
+      if (!hasApprovalPermission) {
+        router.push("/approval?tab=my-documents");
+        return;
+      }
       loadDocument();
     }
-  }, [documentId]);
+  }, [documentId, user, router]);
 
   const loadDocument = async () => {
     setLoading(true);
@@ -79,6 +88,8 @@ function ApprovalDetailContent() {
 
       if (result.success) {
         alert(action === "approve" ? "승인되었습니다." : "반려되었습니다.");
+        // 댓글 입력란 초기화
+        setComment("");
         // 문서 상태 업데이트 후 다시 로드
         await loadDocument();
       } else {
@@ -141,35 +152,19 @@ function ApprovalDetailContent() {
   const canApprove = () => {
     if (!user || !document) return false;
 
-    // 양병웅 대표이사는 무조건 승인 가능 (최우선 체크)
-    if (user.name === "양병웅 대표이사") {
-      console.log("양병웅 대표이사 승인 권한 확인:", {
-        user: user.name,
-        documentStatus: document.status,
-        applicantId: document.applicant_id,
-        currentApproverId: document.current_approver_id,
-        userId: user.id,
-        canApprove:
-          document.status === "submitted" || document.status === "pending",
-      });
-      return document.status === "submitted" || document.status === "pending";
+    // 승인이 이미 완료된 경우 (approved, rejected, cancelled) 승인 처리 섹션 숨김
+    if (
+      document.status === "approved" ||
+      document.status === "rejected" ||
+      document.status === "cancelled"
+    ) {
+      return false;
     }
 
-    // 유현모 실장은 무조건 승인 가능
-    if (user.name === "유현모") {
-      console.log("유현모 실장 승인 권한 확인:", {
-        user: user.name,
-        documentStatus: document.status,
-        canApprove:
-          document.status === "submitted" || document.status === "pending",
-      });
-      return document.status === "submitted" || document.status === "pending";
-    }
-
-    // 경영지원본부 실장 또는 대표이사만 승인 가능
     const userLevel = user?.positions?.level ?? 0;
-    const isApprover =
-      (user.branch === "경영지원본부" && userLevel >= 8) || userLevel === 6;
+
+    // 경영지원본부 실장(level 5+)만 승인 가능
+    const isApprover = user.branch === "경영지원본부" && userLevel >= 5;
 
     return (
       isApprover &&

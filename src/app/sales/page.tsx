@@ -2049,7 +2049,7 @@ export default function CRMPage() {
               <div className="flex space-x-6 text-sm">
                 <div className="text-gray-600">
                   총매출:{" "}
-                  <span className="font-semibold text-blue-600">
+                  <span className="font-semibold text-gray-600">
                     {summaryData.totalSales.toLocaleString()}
                   </span>
                 </div>

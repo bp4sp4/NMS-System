@@ -88,6 +88,35 @@ export default function CRMPage() {
     number | null
   >(null);
 
+  // 폼 초기화 함수
+  const resetForm = () => {
+    setFormData({
+      customerType: "계약고객",
+      courseType: "",
+      course: "",
+      institution: "",
+      customerName: "",
+      contact: "",
+      education: "고등학교 졸업",
+      region: "서울",
+      subRegion: "도봉구",
+      paymentDate: "",
+      classStartDate: "",
+      studentId: "",
+      paymentAmount: "",
+      subjectTheoryCount: 0,
+      subjectFaceToFaceCount: 0,
+      subjectPracticeCount: 0,
+      inflowPath: "기타",
+    });
+    setCalculatedCommission(null);
+    setInstitutionSearchTerm("");
+    setCourseTypeSearchTerm("");
+    setCourseSearchTerm("");
+    setRegionSearchTerm("");
+    setSubRegionSearchTerm("");
+  };
+
   // 자동완성을 위한 상태 변수들
   const [institutionSearchTerm, setInstitutionSearchTerm] = useState("");
   const [courseTypeSearchTerm, setCourseTypeSearchTerm] = useState("");
@@ -1248,7 +1277,16 @@ export default function CRMPage() {
         <div className="w-1/4 bg-gray-50 p-6 overflow-y-auto">
           {/* 고객 정보 입력 폼 */}
           <div className="mb-6">
-            <h3 className="text-lg font-bold text-gray-900 mb-4">고객 등록</h3>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-bold text-gray-900">매출 등록</h3>
+              <button
+                type="button"
+                onClick={resetForm}
+                className="px-3 py-1.5 text-sm font-medium text-[#64748b]  border border-[0.1] rounded-lg hover:bg-gray-300 hover:text-gray-700 transition-colors focus:outline-none focus:ring-2 focus:ring-gray-300 cursor-pointer"
+              >
+                초기화
+              </button>
+            </div>
             <form onSubmit={handleSubmit} className="space-y-4">
               {/* 기관 */}
               <div>
@@ -2052,10 +2090,10 @@ export default function CRMPage() {
                       연락처
                     </th>
                     <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
-                      결재일자
+                      결제일자
                     </th>
                     <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
-                      결재금액
+                      결제금액
                     </th>
                     <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
                       과목수

@@ -104,7 +104,7 @@ export default function Navigation() {
                     }
                     onMouseEnter={() => setIsCustomerDropdownOpen(true)}
                   >
-                    고객관리
+                    CRM
                     <ChevronDown
                       className={`${styles.dropdownIcon} ${
                         isCustomerDropdownOpen ? styles.dropdownIconRotated : ""
@@ -121,7 +121,7 @@ export default function Navigation() {
                         매출등록
                       </Link>
                       <Link href="/crm" className={styles.dropdownItem}>
-                        CRM
+                        학생관리
                       </Link>
                       <Link
                         href="/prospect-register"
@@ -295,7 +295,7 @@ export default function Navigation() {
                   setIsCustomerDropdownOpen(!isCustomerDropdownOpen)
                 }
               >
-                고객관리
+                CRM
                 <ChevronDown
                   className={`${styles.mobileDropdownIcon} ${
                     isCustomerDropdownOpen ? styles.dropdownIconRotated : ""
@@ -308,7 +308,7 @@ export default function Navigation() {
                     매출등록
                   </Link>
                   <Link href="/sales" className={styles.mobileDropdownItem}>
-                    CRM
+                    학생관리
                   </Link>
                   <Link
                     href="/prospect-register"

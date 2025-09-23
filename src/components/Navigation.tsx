@@ -127,7 +127,7 @@ export default function Navigation() {
                         href="/prospect-register"
                         className={styles.dropdownItem}
                       >
-                        가망고객 등록
+                        가망고객
                       </Link>
                     </div>
                   )}
@@ -314,7 +314,7 @@ export default function Navigation() {
                     href="/prospect-register"
                     className={styles.mobileDropdownItem}
                   >
-                    가망고객 등록
+                    가망고객
                   </Link>
 
                   <Link href="/sms" className={styles.mobileDropdownItem}>

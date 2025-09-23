@@ -37,6 +37,7 @@ interface CRMData {
   notes: string;
   paymentDate: string;
   classStartDate: string;
+  studentId: string;
   paymentAmount: number;
   commission: number;
   // 학점은행제 계약고객용 필드들
@@ -71,6 +72,7 @@ export default function CRMPage() {
     subRegion: "도봉구",
     paymentDate: "",
     classStartDate: "", // 개강반 날짜
+    studentId: "", // 학생아이디
     paymentAmount: "",
     // 학점은행제 계약고객용 필드들
     subjectTheoryCount: 0,
@@ -470,6 +472,7 @@ export default function CRMPage() {
           notes: "",
           paymentDate: item.payment_date || "",
           classStartDate: item.class_start_date || "",
+          studentId: item.student_id || "",
           paymentAmount: item.payment_amount || 0,
           commission: item.commission || 0,
           // 학점은행제 계약고객용 필드들
@@ -517,6 +520,7 @@ export default function CRMPage() {
           sub_region: formData.subRegion,
           payment_date: formData.paymentDate,
           class_start_date: formData.classStartDate,
+          student_id: formData.studentId,
           payment_amount: paymentAmountNum,
           commission: calculatedCommission || 0,
           subject_theory_count: formData.subjectTheoryCount,
@@ -548,6 +552,7 @@ export default function CRMPage() {
         subRegion: "도봉구",
         paymentDate: "",
         classStartDate: "",
+        studentId: "",
         paymentAmount: "",
         subjectTheoryCount: 0,
         subjectFaceToFaceCount: 0,
@@ -596,6 +601,7 @@ export default function CRMPage() {
           sub_region: formData.subRegion,
           payment_date: formData.paymentDate,
           class_start_date: formData.classStartDate,
+          student_id: formData.studentId,
           payment_amount: paymentAmountNum,
           commission: calculatedCommission || 0,
           subject_theory_count: formData.subjectTheoryCount,
@@ -626,6 +632,7 @@ export default function CRMPage() {
         subRegion: "도봉구",
         paymentDate: "",
         classStartDate: "",
+        studentId: "",
         paymentAmount: "",
         subjectTheoryCount: 0,
         subjectFaceToFaceCount: 0,
@@ -696,6 +703,7 @@ export default function CRMPage() {
       subRegion: item.subRegion,
       paymentDate: item.paymentDate,
       classStartDate: item.classStartDate || "",
+      studentId: item.studentId || "",
       paymentAmount: item.paymentAmount.toString(),
       subjectTheoryCount: item.subjectTheoryCount,
       subjectFaceToFaceCount: item.subjectFaceToFaceCount,
@@ -750,8 +758,8 @@ export default function CRMPage() {
           } else {
             setCalculatedCommission(0);
           }
-        } else if (paymentAmountNum > 0 && totalSubjects === 0) {
-          // 과목 수가 0일 때는 수당 계산하지 않음
+        } else if (paymentAmountNum > 0 && totalSubjects < 1) {
+          // 과목 수가 1 미만일 때는 수당 계산하지 않음
           setCalculatedCommission(null);
         } else {
           // 결제금액이 없으면 null로 설정하여 "금액을 입력하세요" 메시지 표시
@@ -1464,6 +1472,25 @@ export default function CRMPage() {
                 />
               </div>
 
+              {/* 학생아이디 */}
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">
+                  학생아이디
+                </label>
+                <input
+                  type="text"
+                  className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                  value={formData.studentId}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      studentId: e.target.value,
+                    })
+                  }
+                  placeholder="학생아이디를 입력하세요"
+                />
+              </div>
+
               {/* 고객명 */}
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">
@@ -1660,7 +1687,7 @@ export default function CRMPage() {
                       calculatedCommission !== null ? (
                         <>
                           <div className="text-xs text-blue-600 font-medium">
-                            예상 수당:{" "}
+                            예상 수수료:{" "}
                             <span className="text-blue-800 font-bold">
                               {calculatedCommission.toLocaleString()}원
                             </span>
@@ -1702,13 +1729,13 @@ export default function CRMPage() {
                         </>
                       ) : (
                         <div className="text-xs text-orange-600 font-medium">
-                          ⚠️ 과목 수를 입력해야 수당이 계산됩니다
+                          ⚠️ 과목 수를 입력해야 수수료가 계산됩니다
                         </div>
                       )
                     ) : (
                       <div className="text-xs text-blue-600 font-medium">
                         💡 {formData.institution} 선택됨 - 결제금액을 입력하면
-                        수당이 계산됩니다
+                        수수료가 계산됩니다
                       </div>
                     )}
                   </div>
@@ -1741,20 +1768,34 @@ export default function CRMPage() {
                     className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
                     value={
                       formData.subjectTheoryCount +
-                      formData.subjectFaceToFaceCount +
-                      formData.subjectPracticeCount
+                        formData.subjectFaceToFaceCount +
+                        formData.subjectPracticeCount || ""
                     }
                     onChange={(e) => {
-                      const totalCount = parseInt(e.target.value) || 0;
-                      // 이론과목을 우선으로 설정 (실제로는 사용자가 선택할 수 있도록 수정 필요)
-                      setFormData({
-                        ...formData,
-                        subjectTheoryCount: Math.min(totalCount, 8),
-                        subjectFaceToFaceCount: 0,
-                        subjectPracticeCount: 0,
-                      });
+                      const value = e.target.value;
+                      if (value === "") {
+                        // 빈 값일 때는 0으로 설정
+                        setFormData({
+                          ...formData,
+                          subjectTheoryCount: 0,
+                          subjectFaceToFaceCount: 0,
+                          subjectPracticeCount: 0,
+                        });
+                      } else {
+                        const totalCount = parseInt(value) || 0;
+                        // 이론과목을 우선으로 설정 (실제로는 사용자가 선택할 수 있도록 수정 필요)
+                        setFormData({
+                          ...formData,
+                          subjectTheoryCount: Math.min(
+                            Math.max(totalCount, 0),
+                            8
+                          ),
+                          subjectFaceToFaceCount: 0,
+                          subjectPracticeCount: 0,
+                        });
+                      }
                     }}
-                    placeholder="0"
+                    placeholder="과목수 입력"
                   />
                 </div>
               )}
@@ -1866,7 +1907,7 @@ export default function CRMPage() {
                   </div>
                 </div>
                 <div className="text-center">
-                  <div className="text-sm text-gray-600">총 수당</div>
+                  <div className="text-sm text-gray-600">총 수수료</div>
                   <div className="text-lg font-bold text-red-600">
                     {summaryData.totalCommission.toLocaleString()}원
                   </div>
@@ -1884,6 +1925,7 @@ export default function CRMPage() {
                         과정분류: item.courseType,
                         세부과정: item.course,
                         개강반: item.classStartDate || "-",
+                        학생아이디: item.studentId || "-",
                         고객명: item.customerName,
                         연락처: item.contact,
                         최종학력: item.education,
@@ -1891,7 +1933,7 @@ export default function CRMPage() {
                         세부지역: item.subRegion,
                         결제일: item.paymentDate || "-",
                         결제금액: item.paymentAmount,
-                        수당: item.commission,
+                        수수료: item.commission,
                         이론과목: item.subjectTheoryCount,
                         대면과목: item.subjectFaceToFaceCount,
                         실습과목: item.subjectPracticeCount,
@@ -2001,6 +2043,9 @@ export default function CRMPage() {
                       개강반
                     </th>
                     <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
+                      학생아이디
+                    </th>
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
                       고객명
                     </th>
                     <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
@@ -2016,7 +2061,7 @@ export default function CRMPage() {
                       과목수
                     </th>
                     <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
-                      수당
+                      수수료
                     </th>
                   </tr>
                 </thead>
@@ -2052,6 +2097,9 @@ export default function CRMPage() {
                         {item.classStartDate || "-"}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
+                        {item.studentId || "-"}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
                         {item.customerName}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
@@ -2066,9 +2114,13 @@ export default function CRMPage() {
                           : "-"}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
-                        {item.subjectTheoryCount +
-                          item.subjectFaceToFaceCount +
-                          item.subjectPracticeCount || "-"}
+                        {(() => {
+                          const totalSubjects =
+                            item.subjectTheoryCount +
+                            item.subjectFaceToFaceCount +
+                            item.subjectPracticeCount;
+                          return totalSubjects > 0 ? totalSubjects : "-";
+                        })()}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
                         <div className="text-blue-600 font-medium">

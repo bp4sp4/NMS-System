@@ -361,6 +361,7 @@ export default function RankingPage() {
 
         if (error) {
           console.error("애니메이션 상태 저장 오류:", error);
+          console.error("오류 상세:", JSON.stringify(error, null, 2));
         } else {
           // 저장 성공 시 즉시 클라이언트 상태 업데이트
           console.log("애니메이션 저장 성공:", {

@@ -51,8 +51,8 @@ export default function CRMPage() {
   const { user, isLoading } = useAuth();
   const router = useRouter();
   const [filters, setFilters] = useState({
-    year: "2025",
-    month: "전체",
+    year: new Date().getFullYear().toString(),
+    month: (new Date().getMonth() + 1).toString() + "월",
   });
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
   const [selectAll, setSelectAll] = useState(false);
@@ -87,6 +87,24 @@ export default function CRMPage() {
   const [calculatedCommission, setCalculatedCommission] = useState<
     number | null
   >(null);
+
+  // 검색 텍스트 하이라이트 함수
+  const highlightSearchTerm = (text: string, searchTerm: string) => {
+    if (!searchTerm.trim()) return text;
+
+    const regex = new RegExp(`(${searchTerm})`, "gi");
+    const parts = text.split(regex);
+
+    return parts.map((part, index) =>
+      regex.test(part) ? (
+        <span key={index} className="bg-yellow-200 text-yellow-900 font-medium">
+          {part}
+        </span>
+      ) : (
+        part
+      )
+    );
+  };
 
   // 폼 초기화 함수
   const resetForm = () => {
@@ -1936,23 +1954,7 @@ export default function CRMPage() {
                 </div>
               </div>
 
-              {/* 요약 정보 표시 */}
-              <div className="flex  space-x-6  px-4 py-3 rounded-lg">
-                <div className="text-center">
-                  <div className="text-sm text-gray-600">총 매출</div>
-                  <div className="text-lg font-bold text-blue-600">
-                    {summaryData.totalSales.toLocaleString()}원
-                  </div>
-                </div>
-                <div className="text-center">
-                  <div className="text-sm text-gray-600">총 수수료</div>
-                  <div className="text-lg font-bold text-red-600">
-                    {summaryData.totalCommission.toLocaleString()}원
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center space-x-3">
+              <div className="flex items-center space-x-6 px-6">
                 <button
                   onClick={() => {
                     // 엑셀 다운로드 로직
@@ -2035,7 +2037,7 @@ export default function CRMPage() {
               </div>
             </div>
 
-            <div className="flex justify-between items-center mb-4">
+            <div className="flex justify-between items-center mb-4 mr-2">
               <div className="text-sm text-gray-600">
                 총 {filteredData.length}건의 데이터
                 {selectedItems.length > 0 && (
@@ -2043,6 +2045,20 @@ export default function CRMPage() {
                     ({selectedItems.length}개 선택됨)
                   </span>
                 )}
+              </div>
+              <div className="flex space-x-6 text-sm">
+                <div className="text-gray-600">
+                  총매출:{" "}
+                  <span className="font-semibold text-blue-600">
+                    {summaryData.totalSales.toLocaleString()}
+                  </span>
+                </div>
+                <div className="text-gray-600">
+                  총수수료:{" "}
+                  <span className="font-semibold text-blue-600">
+                    {summaryData.totalCommission.toLocaleString()}
+                  </span>
+                </div>
               </div>
             </div>
           </div>
@@ -2129,7 +2145,10 @@ export default function CRMPage() {
                         {item.manager}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
-                        {getInstitutionAbbreviation(item.institution)}
+                        {highlightSearchTerm(
+                          getInstitutionAbbreviation(item.institution),
+                          searchTerm
+                        )}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
                         {item.classStartDate || "-"}
@@ -2138,10 +2157,10 @@ export default function CRMPage() {
                         {item.studentId || "-"}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
-                        {item.customerName}
+                        {highlightSearchTerm(item.customerName, searchTerm)}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
-                        {item.contact}
+                        {highlightSearchTerm(item.contact, searchTerm)}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
                         {item.paymentDate || "-"}

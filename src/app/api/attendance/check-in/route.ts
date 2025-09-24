@@ -4,7 +4,7 @@ import { checkIn } from "@/lib/attendance";
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { userId, notes } = body;
+    const { userId } = body;
 
     if (!userId) {
       return NextResponse.json(
@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const result = await checkIn(userId, notes);
+    const result = await checkIn(userId);
 
     if (result.success) {
       return NextResponse.json(result);
@@ -31,4 +31,3 @@ export async function POST(request: NextRequest) {
     );
   }
 }
-

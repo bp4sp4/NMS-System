@@ -745,3 +745,145 @@ export async function getEducationSchedules(userId: string): Promise<{
     return { session1: [], session2: [] };
   }
 }
+
+// 월별 출근 기록 가져오기 (API용)
+export async function getMonthlyAttendance(
+  userId: string,
+  year: number,
+  month: number
+): Promise<any[]> {
+  try {
+    // 현재 인증 상태 확인 (세션이 없어도 계속 진행)
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    // 인증 오류가 있어도 로그만 출력하고 계속 진행
+    if (authError) {
+      console.warn("인증 세션 확인 실패:", authError.message);
+    }
+
+    if (!user) {
+      console.warn("인증된 사용자가 없습니다. 익명 모드로 진행합니다.");
+    }
+
+    const startDate = `${year}-${month.toString().padStart(2, "0")}-01`;
+    const endDate = new Date(year, month, 0).toISOString().split("T")[0]; // 해당 월의 마지막 날
+
+    const { data, error } = await supabase
+      .from("attendance")
+      .select("*")
+      .eq("user_id", userId)
+      .gte("date", startDate)
+      .lte("date", endDate)
+      .order("date", { ascending: true });
+
+    if (error) {
+      console.error("월별 출근 기록 조회 오류:", error);
+      return [];
+    }
+
+    return data || [];
+  } catch (error) {
+    console.error("월별 출근 기록 조회 오류:", error);
+    return [];
+  }
+}
+
+// 월별 출근 통계 가져오기 (API용)
+export async function getAttendanceStats(
+  userId: string,
+  year: number,
+  month: number
+): Promise<{
+  totalWorkDays: number;
+  totalWorkHours: number;
+  averageWorkHours: number;
+  attendanceRate: number;
+}> {
+  try {
+    // 현재 인증 상태 확인 (세션이 없어도 계속 진행)
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    // 인증 오류가 있어도 로그만 출력하고 계속 진행
+    if (authError) {
+      console.warn("인증 세션 확인 실패:", authError.message);
+    }
+
+    if (!user) {
+      console.warn("인증된 사용자가 없습니다. 익명 모드로 진행합니다.");
+    }
+
+    const startDate = `${year}-${month.toString().padStart(2, "0")}-01`;
+    const endDate = new Date(year, month, 0).toISOString().split("T")[0];
+
+    // 해당 월의 출근 기록 조회
+    const { data: attendanceRecords, error } = await supabase
+      .from("attendance")
+      .select("work_hours")
+      .eq("user_id", userId)
+      .gte("date", startDate)
+      .lte("date", endDate)
+      .not("work_hours", "is", null);
+
+    if (error) {
+      console.error("월별 출근 통계 조회 오류:", error);
+      return {
+        totalWorkDays: 0,
+        totalWorkHours: 0,
+        averageWorkHours: 0,
+        attendanceRate: 0,
+      };
+    }
+
+    const records = attendanceRecords || [];
+    const totalWorkDays = records.length;
+    const totalWorkHours = records.reduce(
+      (sum, record) => sum + (record.work_hours || 0),
+      0
+    );
+    const averageWorkHours =
+      totalWorkDays > 0 ? totalWorkHours / totalWorkDays : 0;
+
+    // 해당 월의 평일 수 계산 (월-금)
+    const workingDaysInMonth = getWorkingDaysInMonth(year, month);
+    const attendanceRate =
+      workingDaysInMonth > 0 ? (totalWorkDays / workingDaysInMonth) * 100 : 0;
+
+    return {
+      totalWorkDays,
+      totalWorkHours: Math.round(totalWorkHours * 100) / 100,
+      averageWorkHours: Math.round(averageWorkHours * 100) / 100,
+      attendanceRate: Math.round(attendanceRate * 100) / 100,
+    };
+  } catch (error) {
+    console.error("월별 출근 통계 조회 오류:", error);
+    return {
+      totalWorkDays: 0,
+      totalWorkHours: 0,
+      averageWorkHours: 0,
+      attendanceRate: 0,
+    };
+  }
+}
+
+// 월의 평일 수 계산 함수
+function getWorkingDaysInMonth(year: number, month: number): number {
+  const firstDay = new Date(year, month - 1, 1);
+  const lastDay = new Date(year, month, 0);
+  let workingDays = 0;
+
+  for (let day = firstDay; day <= lastDay; day.setDate(day.getDate() + 1)) {
+    const dayOfWeek = day.getDay();
+    // 월요일(1)부터 금요일(5)까지가 평일
+    if (dayOfWeek >= 1 && dayOfWeek <= 5) {
+      workingDays++;
+    }
+  }
+
+  return workingDays;
+}

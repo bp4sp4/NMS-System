@@ -2,27 +2,25 @@
 
 import React, { useState, useRef } from "react";
 import { supabase } from "@/lib/supabase";
-import { formatPhoneNumber, unformatPhoneNumber } from "@/lib/utils";
+import { unformatPhoneNumber } from "@/lib/utils";
 import { calculateCommission } from "@/lib/commission";
 import styles from "./BulkUploadModal.module.css";
 
 interface BulkUploadData {
   customerType: string;
+  institution: string;
   courseType: string;
   course: string;
-  institution: string;
+  classStartDate: string; // 개강반 날짜
+  studentId: string; // 학생아이디 추가
   customerName: string;
   contact: string;
   education: string;
   region: string;
   subRegion: string;
   paymentDate: string;
-  classStartDate: string; // 개강반 날짜 추가
   paymentAmount: string;
-  subjectTheoryCount: number;
-  subjectFaceToFaceCount: number;
-  subjectPracticeCount: number;
-  inflowPath: string;
+  subjectCount: number; // 과목수 (sales 페이지와 동일)
 }
 
 interface ValidationError {
@@ -369,17 +367,6 @@ const VALID_OPTIONS = {
     "제주시",
     "서귀포시",
   ],
-  inflowPath: [
-    "기타",
-    "네이버",
-    "구글",
-    "페이스북",
-    "인스타그램",
-    "유튜브",
-    "지인소개",
-    "전단지",
-    "문자광고",
-  ],
 };
 
 // 옵션 검증 함수
@@ -414,6 +401,9 @@ export default function BulkUploadModal({
   const [validationErrors, setValidationErrors] = useState<ValidationError[]>(
     []
   );
+  const [commissionResults, setCommissionResults] = useState<{
+    [key: number]: number;
+  }>({});
   const [processingResults, setProcessingResults] = useState<{
     success: number;
     failed: number;
@@ -452,7 +442,6 @@ export default function BulkUploadModal({
       return result;
     };
 
-    const headers = parseCSVLine(lines[0]);
     const data: BulkUploadData[] = [];
 
     for (let i = 1; i < lines.length; i++) {
@@ -465,21 +454,19 @@ export default function BulkUploadModal({
         // CRM에서는 계약고객만 등록
         data.push({
           customerType: "계약고객",
-          courseType: values[1] || "학점은행제",
-          course: values[2] || "사회복지사2급",
-          institution: values[3] || "서사평",
-          customerName: values[4] || "",
-          contact: values[5] || "",
-          education: values[6] || "고등학교 졸업",
-          region: values[7] || "서울",
-          subRegion: values[8] || "도봉구",
-          paymentDate: values[9] || "",
-          classStartDate: values[10] || "",
-          paymentAmount: values[11] || "",
-          subjectTheoryCount: parseInt(values[12]) || 0,
-          subjectFaceToFaceCount: parseInt(values[13]) || 0,
-          subjectPracticeCount: parseInt(values[14]) || 0,
-          inflowPath: values[15] || "기타",
+          institution: values[1] || "서사평",
+          courseType: values[2] || "학점은행제",
+          course: values[3] || "사회복지사2급",
+          classStartDate: values[4] || "",
+          studentId: values[5] || "",
+          customerName: values[6] || "",
+          contact: values[7] || "",
+          education: values[8] || "고등학교 졸업",
+          region: values[9] || "서울",
+          subRegion: values[10] || "도봉구",
+          paymentDate: values[11] || "",
+          paymentAmount: values[12] || "",
+          subjectCount: parseInt(values[13]) || 0,
         });
       } catch (error) {
         console.warn(`행 ${i + 1} 파싱 오류:`, error);
@@ -491,10 +478,18 @@ export default function BulkUploadModal({
   };
 
   // 데이터 검증
-  const validateData = (data: BulkUploadData[]): ValidationError[] => {
+  const validateData = async (
+    data: BulkUploadData[],
+    userId: string
+  ): Promise<{
+    errors: ValidationError[];
+    commissionResults: { [key: number]: number };
+  }> => {
     const errors: ValidationError[] = [];
+    const commissionResults: { [key: number]: number } = {};
 
-    data.forEach((row, index) => {
+    for (let index = 0; index < data.length; index++) {
+      const row = data[index];
       const rowNum = index + 2; // 헤더 포함하여 +2
 
       if (!row.customerName.trim()) {
@@ -530,7 +525,120 @@ export default function BulkUploadModal({
       errors.push(...validateOption(row.institution, "institution", rowNum));
       errors.push(...validateOption(row.education, "education", rowNum));
       errors.push(...validateOption(row.region, "region", rowNum));
-      errors.push(...validateOption(row.inflowPath, "inflowPath", rowNum));
+
+      // 수당 계산 검증 추가
+      const paymentAmount = parseInt(row.paymentAmount.replace(/,/g, "")) || 0;
+      const totalSubjects = Math.min(row.subjectCount || 0, 8);
+
+      // 기관별 모든 수당 규칙 금액의 1~8배만 허용
+      const institutionBaseAmounts: { [key: string]: number[] } = {
+        "뉴엠 경찰": [126000, 147000, 168000, 210000],
+        "뉴엠 소방": [126000, 147000, 168000, 210000],
+        "뉴엠 전기": [126000, 147000, 168000, 210000],
+        "뉴엠 한국어": [75000, 90000, 105000, 120000, 150000],
+        "드림 미용": [75000, 90000, 105000, 120000, 150000],
+        "드림 원격": [75000, 90000, 105000, 120000, 150000],
+        "드림 한국어": [75000, 90000, 105000, 120000, 150000],
+        드림원격: [75000, 90000, 105000, 120000, 150000],
+        "라인 원격": [75000, 90000, 105000, 120000, 150000],
+        서사에: [75000, 90000, 105000, 120000, 150000],
+        서사평: [75000, 90000, 105000, 120000, 150000],
+        "서사평 대면": [120000, 150000, 180000],
+        아이티뱅크: [120000, 150000],
+        영산대: [75000, 90000, 105000, 120000, 150000],
+        올티칭: [75000, 90000, 105000, 150000],
+        올패스: [75000, 90000, 105000, 120000, 150000],
+        "이젠 대면": [120000, 150000],
+        "이젠 문헌정보": [160000],
+        "이젠 에듀": [75000, 90000, 105000, 120000, 150000],
+        케이스터디: [75000, 90000, 105000, 120000, 150000],
+        해밀: [75000, 90000, 105000, 120000, 150000],
+      };
+
+      const baseAmounts = institutionBaseAmounts[row.institution];
+      if (baseAmounts) {
+        // 모든 기준 금액의 1~8배만 허용
+        const allowedAmounts: number[] = [];
+        baseAmounts.forEach((baseAmount) => {
+          for (let i = 1; i <= 8; i++) {
+            allowedAmounts.push(baseAmount * i);
+          }
+        });
+
+        if (!allowedAmounts.includes(paymentAmount)) {
+          const baseAmountStr = baseAmounts
+            .map((a) => a.toLocaleString())
+            .join(", ");
+          errors.push({
+            row: rowNum,
+            field: "paymentAmount",
+            message: `${row.institution} 기관은 ${baseAmountStr}원의 1~8배 금액만 허용됩니다`,
+          });
+        } else {
+          // 금액과 과목수가 일치하는지 검증
+          let isValidSubjectCount = false;
+          let expectedSubjectCount = 0;
+
+          baseAmounts.forEach((baseAmount) => {
+            for (let i = 1; i <= 8; i++) {
+              if (paymentAmount === baseAmount * i) {
+                if (totalSubjects === i) {
+                  isValidSubjectCount = true;
+                }
+                expectedSubjectCount = i;
+              }
+            }
+          });
+
+          if (!isValidSubjectCount && expectedSubjectCount > 0) {
+            errors.push({
+              row: rowNum,
+              field: "subjectCount",
+              message: `${paymentAmount.toLocaleString()}원은 과목수 ${expectedSubjectCount}개와 일치해야 합니다 (현재: ${totalSubjects}개)`,
+            });
+          }
+        }
+      }
+
+      if (paymentAmount > 0 && totalSubjects > 0) {
+        const amountPerSubject = paymentAmount / totalSubjects;
+        const commissionResult = await calculateCommission(userId, {
+          institution_name: row.institution,
+          sales_amount: amountPerSubject,
+        });
+
+        if (
+          !commissionResult.success ||
+          !commissionResult.data ||
+          commissionResult.data.calculated_commission <= 0
+        ) {
+          errors.push({
+            row: rowNum,
+            field: "institution",
+            message: `수당 계산 불가: ${
+              row.institution
+            } 기관의 ${amountPerSubject.toLocaleString()}원 과목당 수당 규칙이 없습니다`,
+          });
+        } else {
+          // 수당 계산 성공 시 결과 저장
+          const commissionPerSubject =
+            commissionResult.data.calculated_commission;
+          const totalCommission = commissionPerSubject * totalSubjects;
+          commissionResults[index] = totalCommission;
+        }
+      } else if (paymentAmount <= 0) {
+        errors.push({
+          row: rowNum,
+          field: "paymentAmount",
+          message: "결제금액은 0원보다 커야 합니다",
+        });
+      } else if (totalSubjects <= 0) {
+        errors.push({
+          row: rowNum,
+          field: "subjectCount",
+          message: "과목수는 1개 이상이어야 합니다",
+        });
+      }
 
       // CRM에서는 계약고객만 등록하므로 결제일자 검증
       if (!row.paymentDate) {
@@ -554,204 +662,15 @@ export default function BulkUploadModal({
           message: "계약고객은 결제금액이 필요합니다",
         });
       }
+    }
 
-      // 드림교육원 특화 검증 로직
-      if (row.institution === "드림교육원") {
-        // 드림교육원 과정별 과목분류 검증
-        if (row.courseType === "원격") {
-          // 원격 과정: 이론, 대면, 실습 중 하나만 선택 가능
-          const theoryCount = row.subjectTheoryCount || 0;
-          const faceToFaceCount = row.subjectFaceToFaceCount || 0;
-          const practiceCount = row.subjectPracticeCount || 0;
-
-          const totalSelected =
-            (theoryCount > 0 ? 1 : 0) +
-            (faceToFaceCount > 0 ? 1 : 0) +
-            (practiceCount > 0 ? 1 : 0);
-
-          if (totalSelected === 0) {
-            errors.push({
-              row: rowNum,
-              field: "subjectTheoryCount",
-              message:
-                "드림교육원 원격 과정은 이론, 대면, 실습 중 하나를 선택해야 합니다",
-            });
-          } else if (totalSelected > 1) {
-            errors.push({
-              row: rowNum,
-              field: "subjectTheoryCount",
-              message:
-                "드림교육원 원격 과정은 이론, 대면, 실습 중 하나만 선택할 수 있습니다",
-            });
-          }
-
-          // 각 과목 유형별 최대값 검증
-          if (theoryCount > 8) {
-            errors.push({
-              row: rowNum,
-              field: "subjectTheoryCount",
-              message:
-                "드림교육원 원격 과정 이론과목은 최대 8개까지 선택 가능합니다",
-            });
-          }
-
-          if (faceToFaceCount > 8) {
-            errors.push({
-              row: rowNum,
-              field: "subjectFaceToFaceCount",
-              message:
-                "드림교육원 원격 과정 대면과목은 최대 8개까지 선택 가능합니다",
-            });
-          }
-
-          if (practiceCount > 1) {
-            errors.push({
-              row: rowNum,
-              field: "subjectPracticeCount",
-              message:
-                "드림교육원 원격 과정 실습과목은 최대 1개까지 선택 가능합니다",
-            });
-          }
-        } else if (row.courseType === "미용") {
-          // 미용 과정: 이론과목만 가능
-          const theoryCount = row.subjectTheoryCount || 0;
-          const faceToFaceCount = row.subjectFaceToFaceCount || 0;
-          const practiceCount = row.subjectPracticeCount || 0;
-
-          if (faceToFaceCount > 0 || practiceCount > 0) {
-            errors.push({
-              row: rowNum,
-              field: "subjectTheoryCount",
-              message: "드림교육원 미용 과정은 이론과목만 선택 가능합니다",
-            });
-          }
-
-          if (theoryCount === 0 || theoryCount > 8) {
-            errors.push({
-              row: rowNum,
-              field: "subjectTheoryCount",
-              message:
-                "드림교육원 미용 과정은 이론과목 1-8개를 선택해야 합니다",
-            });
-          }
-        } else if (row.courseType === "한국어교원") {
-          // 한국어교원 과정: 대면과목만 가능
-          const theoryCount = row.subjectTheoryCount || 0;
-          const faceToFaceCount = row.subjectFaceToFaceCount || 0;
-          const practiceCount = row.subjectPracticeCount || 0;
-
-          if (theoryCount > 0 || practiceCount > 0) {
-            errors.push({
-              row: rowNum,
-              field: "subjectTheoryCount",
-              message:
-                "드림교육원 한국어교원 과정은 대면과목만 선택 가능합니다",
-            });
-          }
-
-          if (faceToFaceCount === 0 || faceToFaceCount > 8) {
-            errors.push({
-              row: rowNum,
-              field: "subjectFaceToFaceCount",
-              message:
-                "드림교육원 한국어교원 과정은 대면과목 1-8개를 선택해야 합니다",
-            });
-          }
-        }
-      } else {
-        // 다른 기관의 일반적인 과목분류 검증
-        const needsSubjectClassification = [
-          "학점은행제",
-          "일반과목",
-          "대면과목",
-          "원격",
-          "한국어교원",
-          "경찰",
-          "전기",
-          "소방",
-          "컴퓨터공학",
-          "문헌정보학",
-        ];
-
-        if (needsSubjectClassification.includes(row.courseType)) {
-          const theoryCount = row.subjectTheoryCount || 0;
-          const faceToFaceCount = row.subjectFaceToFaceCount || 0;
-          const practiceCount = row.subjectPracticeCount || 0;
-
-          // 서사평 대면과 이젠 대면을 제외하고는 모두 이론과목
-          if (row.courseType === "대면과목") {
-            // 대면과목은 이론, 대면, 실습 중 하나만 선택 가능
-            const totalSelected =
-              (theoryCount > 0 ? 1 : 0) +
-              (faceToFaceCount > 0 ? 1 : 0) +
-              (practiceCount > 0 ? 1 : 0);
-
-            if (totalSelected === 0) {
-              errors.push({
-                row: rowNum,
-                field: "subjectTheoryCount",
-                message:
-                  "대면과목은 이론, 대면, 실습 중 하나를 선택해야 합니다",
-              });
-            } else if (totalSelected > 1) {
-              errors.push({
-                row: rowNum,
-                field: "subjectTheoryCount",
-                message: "이론, 대면, 실습 중 하나만 선택할 수 있습니다",
-              });
-            }
-
-            // 각 과목 유형별 최대값 검증
-            if (theoryCount > 8) {
-              errors.push({
-                row: rowNum,
-                field: "subjectTheoryCount",
-                message: "이론과목은 최대 8개까지 선택 가능합니다",
-              });
-            }
-
-            if (faceToFaceCount > 8) {
-              errors.push({
-                row: rowNum,
-                field: "subjectFaceToFaceCount",
-                message: "대면과목은 최대 8개까지 선택 가능합니다",
-              });
-            }
-
-            if (practiceCount > 1) {
-              errors.push({
-                row: rowNum,
-                field: "subjectPracticeCount",
-                message: "실습과목은 최대 1개까지 선택 가능합니다",
-              });
-            }
-          } else {
-            // 서사평 대면과 이젠 대면을 제외하고는 모두 이론과목만 가능
-            if (faceToFaceCount > 0 || practiceCount > 0) {
-              errors.push({
-                row: rowNum,
-                field: "subjectTheoryCount",
-                message: `${row.courseType}은(는) 이론과목만 선택 가능합니다`,
-              });
-            }
-
-            if (theoryCount === 0 || theoryCount > 8) {
-              errors.push({
-                row: rowNum,
-                field: "subjectTheoryCount",
-                message: `${row.courseType}은(는) 이론과목 1-8개를 선택해야 합니다`,
-              });
-            }
-          }
-        }
-      }
-    });
-
-    return errors;
+    return { errors, commissionResults };
   };
 
   // 파일 업로드 처리
-  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
@@ -763,7 +682,7 @@ export default function BulkUploadModal({
 
     const reader = new FileReader();
 
-    reader.onload = (e) => {
+    reader.onload = async (e) => {
       try {
         let csvText = e.target?.result as string;
 
@@ -775,14 +694,26 @@ export default function BulkUploadModal({
         csvText = preprocessCSV(csvText);
 
         const parsedData = parseCSV(csvText);
-        const errors = validateData(parsedData);
 
         if (parsedData.length === 0) {
           throw new Error("유효한 데이터가 없습니다. CSV 형식을 확인해주세요.");
         }
 
+        // 수당 계산 검증을 위해 user 정보 필요
+        if (!user?.id) {
+          throw new Error(
+            "사용자 정보를 찾을 수 없습니다. 다시 로그인해주세요."
+          );
+        }
+
+        const { errors, commissionResults } = await validateData(
+          parsedData,
+          user.id
+        );
+
         setUploadedData(parsedData);
         setValidationErrors(errors);
+        setCommissionResults(commissionResults);
         setStep("preview");
       } catch (error) {
         console.error("CSV 파싱 오류:", error);
@@ -857,68 +788,110 @@ export default function BulkUploadModal({
         const paymentAmount =
           parseInt(data.paymentAmount.replace(/,/g, "")) || 0;
 
-        // 과목별 수당 계산 (일괄등록용)
-        let mappedCourseType = data.courseType;
+        // 수당 계산 (sales 페이지와 동일한 로직)
+        let commission = 0;
+        let commissionError: string | null = null;
+        const totalSubjects = Math.min(data.subjectCount || 0, 8);
 
-        // 드림교육원 특화 매핑 (sales 페이지와 동일한 로직)
-        if (data.institution === "드림교육원") {
-          if (data.courseType === "원격") {
-            mappedCourseType = "일반과목"; // 드림원격은 일반과목 기준 사용 (sales 페이지와 동일)
-          } else if (data.courseType === "미용") {
-            mappedCourseType = "미용";
-          } else if (data.courseType === "한국어교원") {
-            mappedCourseType = "한국어";
-          }
-        }
+        // 기관별 모든 수당 규칙 금액의 1~8배만 허용
+        const institutionBaseAmounts: { [key: string]: number[] } = {
+          "뉴엠 경찰": [126000, 147000, 168000, 210000],
+          "뉴엠 소방": [126000, 147000, 168000, 210000],
+          "뉴엠 전기": [126000, 147000, 168000, 210000],
+          "뉴엠 한국어": [75000, 90000, 105000, 120000, 150000],
+          "드림 미용": [75000, 90000, 105000, 120000, 150000],
+          "드림 원격": [75000, 90000, 105000, 120000, 150000],
+          "드림 한국어": [75000, 90000, 105000, 120000, 150000],
+          드림원격: [75000, 90000, 105000, 120000, 150000],
+          "라인 원격": [75000, 90000, 105000, 120000, 150000],
+          서사에: [75000, 90000, 105000, 120000, 150000],
+          서사평: [75000, 90000, 105000, 120000, 150000],
+          "서사평 대면": [120000, 150000, 180000],
+          아이티뱅크: [120000, 150000],
+          영산대: [75000, 90000, 105000, 120000, 150000],
+          올티칭: [75000, 90000, 105000, 150000],
+          올패스: [75000, 90000, 105000, 120000, 150000],
+          "이젠 대면": [120000, 150000],
+          "이젠 문헌정보": [160000],
+          "이젠 에듀": [75000, 90000, 105000, 120000, 150000],
+          케이스터디: [75000, 90000, 105000, 120000, 150000],
+          해밀: [75000, 90000, 105000, 120000, 150000],
+        };
 
-        // 과목별 수당 계산
-        let totalCommission = 0;
-
-        // 이론과목 수당 계산
-        if (data.subjectTheoryCount > 0) {
-          const perSubjectAmount = paymentAmount / data.subjectTheoryCount;
-          const theoryResult = await calculateCommission(user.id, {
-            institution_name: data.institution,
-            sales_amount: perSubjectAmount,
+        const baseAmounts = institutionBaseAmounts[data.institution];
+        if (baseAmounts) {
+          // 모든 기준 금액의 1~8배만 허용
+          const allowedAmounts: number[] = [];
+          baseAmounts.forEach((baseAmount) => {
+            for (let i = 1; i <= 8; i++) {
+              allowedAmounts.push(baseAmount * i);
+            }
           });
 
-          if (theoryResult.success && theoryResult.data) {
-            totalCommission +=
-              theoryResult.data.calculated_commission * data.subjectTheoryCount;
+          if (!allowedAmounts.includes(paymentAmount)) {
+            const baseAmountStr = baseAmounts
+              .map((a) => a.toLocaleString())
+              .join(", ");
+            commissionError = `${data.institution} 기관은 ${baseAmountStr}원의 1~8배 금액만 허용됩니다`;
+          } else {
+            // 금액과 과목수가 일치하는지 검증
+            let isValidSubjectCount = false;
+            let expectedSubjectCount = 0;
+
+            baseAmounts.forEach((baseAmount) => {
+              for (let i = 1; i <= 8; i++) {
+                if (paymentAmount === baseAmount * i) {
+                  if (totalSubjects === i) {
+                    isValidSubjectCount = true;
+                  }
+                  expectedSubjectCount = i;
+                }
+              }
+            });
+
+            if (!isValidSubjectCount && expectedSubjectCount > 0) {
+              commissionError = `${paymentAmount.toLocaleString()}원은 과목수 ${expectedSubjectCount}개와 일치해야 합니다 (현재: ${totalSubjects}개)`;
+            }
           }
         }
 
-        // 대면과목 수당 계산
-        if (data.subjectFaceToFaceCount > 0) {
-          const perSubjectAmount = paymentAmount / data.subjectFaceToFaceCount;
-          const faceToFaceResult = await calculateCommission(user.id, {
+        if (!commissionError && paymentAmount > 0 && totalSubjects > 0) {
+          // 과목 수가 있을 때만 수당 계산
+          const amountPerSubject = paymentAmount / totalSubjects;
+          const commissionResult = await calculateCommission(user.id, {
             institution_name: data.institution,
-            sales_amount: perSubjectAmount,
+            sales_amount: amountPerSubject,
           });
 
-          if (faceToFaceResult.success && faceToFaceResult.data) {
-            totalCommission +=
-              faceToFaceResult.data.calculated_commission *
-              data.subjectFaceToFaceCount;
+          if (commissionResult.success && commissionResult.data) {
+            // 과목당 수당 × 과목 수 = 총 수당
+            const commissionPerSubject =
+              commissionResult.data.calculated_commission;
+            commission = commissionPerSubject * totalSubjects;
+
+            // 수당이 0원이면 계산 실패로 간주
+            if (commission <= 0) {
+              commissionError = `수당 계산 실패: ${
+                data.institution
+              } 기관의 ${amountPerSubject.toLocaleString()}원 과목당 수당을 계산할 수 없습니다.`;
+            }
+          } else {
+            commissionError = `수당 계산 실패: ${
+              data.institution
+            } 기관의 ${amountPerSubject.toLocaleString()}원 과목당 수당 규칙을 찾을 수 없습니다.`;
           }
+        } else if (paymentAmount <= 0) {
+          commissionError = `결제금액이 0원입니다: ${data.paymentAmount}원`;
+        } else if (totalSubjects <= 0) {
+          commissionError = `과목수가 0개입니다: ${data.subjectCount}개`;
         }
 
-        // 실습과목 수당 계산
-        if (data.subjectPracticeCount > 0) {
-          const perSubjectAmount = paymentAmount / data.subjectPracticeCount;
-          const practiceResult = await calculateCommission(user.id, {
-            institution_name: data.institution,
-            sales_amount: perSubjectAmount,
-          });
-
-          if (practiceResult.success && practiceResult.data) {
-            totalCommission +=
-              practiceResult.data.calculated_commission *
-              data.subjectPracticeCount;
-          }
+        // 수당 계산 실패 시 등록 차단
+        if (commissionError) {
+          failedCount++;
+          errors.push(`${data.customerName}: ${commissionError}`);
+          continue;
         }
-
-        const commission = totalCommission;
 
         const { error } = await supabase.from("customers").insert({
           branch: user.branch || "",
@@ -926,60 +899,22 @@ export default function BulkUploadModal({
           manager: user.name,
           customer_type: "계약고객", // CRM에서는 계약고객만 등록
           course_type: data.courseType,
-          course: data.course,
+          detail_course: data.course,
           institution: data.institution,
           customer_name: data.customerName,
           contact: data.contact,
           education: data.education,
-          region: `${data.region} ${data.subRegion}`,
+          region: data.region,
+          sub_region: data.subRegion,
           status: "등록완료",
           payment_date: data.paymentDate || null,
           class_start_date: data.classStartDate || null,
           payment_amount: paymentAmount,
           commission: commission,
-          subject_theory_count: [
-            "학점은행제",
-            "일반과목",
-            "대면과목",
-            "원격",
-            "한국어교원",
-            "경찰",
-            "전기",
-            "소방",
-            "컴퓨터공학",
-            "문헌정보학",
-          ].includes(data.courseType)
-            ? data.subjectTheoryCount
-            : 0,
-          subject_face_to_face_count: [
-            "학점은행제",
-            "일반과목",
-            "대면과목",
-            "원격",
-            "한국어교원",
-            "경찰",
-            "전기",
-            "소방",
-            "컴퓨터공학",
-            "문헌정보학",
-          ].includes(data.courseType)
-            ? data.subjectFaceToFaceCount
-            : 0,
-          subject_practice_count: [
-            "학점은행제",
-            "일반과목",
-            "대면과목",
-            "원격",
-            "한국어교원",
-            "경찰",
-            "전기",
-            "소방",
-            "컴퓨터공학",
-            "문헌정보학",
-          ].includes(data.courseType)
-            ? data.subjectPracticeCount
-            : 0,
-          inflow_path: data.inflowPath,
+          subject_theory_count: totalSubjects,
+          subject_face_to_face_count: 0,
+          subject_practice_count: 0,
+          student_id: data.studentId,
         });
 
         if (error) {
@@ -988,7 +923,7 @@ export default function BulkUploadModal({
         } else {
           successCount++;
         }
-      } catch (error) {
+      } catch {
         failedCount++;
         errors.push(`${data.customerName}: 처리 중 오류 발생`);
       }
@@ -1027,81 +962,73 @@ export default function BulkUploadModal({
   const downloadTemplate = () => {
     const headers = [
       "고객유형",
+      "기관",
       "과정분류",
       "세부과정",
-      "기관",
+      "개강반",
+      "학생아이디",
       "고객명",
       "연락처",
       "최종학력",
       "지역",
       "세부지역",
       "결제일자",
-      "개강반",
       "결제금액",
-      "이론과목",
-      "대면과목",
-      "실습과목",
-      "유입경로",
+      "과목수",
     ];
 
-    // 샘플 데이터 (이론과목 8개 예시 - 학점은행제)
+    // 샘플 데이터 (학점은행제 예시)
     const sampleData1 = [
       "계약고객",
+      "서사평",
       "학점은행제",
       "사회복지사2급",
-      "서사평",
+      "2025-03-01",
+      "student001",
       "김영희",
       "010-9876-5432",
       "고등학교 졸업",
       "서울",
       "강남구",
       "2025-01-15",
-      "2025-03-01",
       "1680000",
       "8",
-      "0",
-      "0",
-      "네이버",
     ];
 
-    // 샘플 데이터 (대면과목 5개 예시 - 서사평 대면)
+    // 샘플 데이터 (서사평 대면 예시)
     const sampleData2 = [
       "계약고객",
+      "서사평 대면",
       "학점은행제",
       "보육교사2급",
-      "서사평 대면",
+      "2025-03-15",
+      "student002",
       "박민수",
       "010-1234-5678",
       "대학교 졸업",
       "부산",
       "해운대구",
       "2025-01-20",
-      "2025-03-15",
       "1680000",
-      "0",
       "5",
-      "0",
-      "구글",
     ];
 
     // 샘플 데이터 (민간자격증 예시 - 뉴엠 경찰)
     const sampleData3 = [
       "계약고객",
+      "뉴엠 경찰",
       "민간자격증",
       "경찰공무원",
-      "뉴엠 경찰",
+      "2025-04-01",
+      "student003",
       "이지은",
       "010-5555-7777",
       "고등학교 졸업",
       "경기",
       "수원시",
       "2025-01-25",
-      "2025-04-01",
       "2000000",
       "8",
-      "0",
-      "0",
-      "유튜브",
     ];
 
     // 안전한 CSV 생성 (모든 필드를 따옴표로 감싸서 안정성 확보)
@@ -1200,7 +1127,7 @@ export default function BulkUploadModal({
                 <div className={styles.templateInfo}>
                   <div className={styles.templateInfoItem}>
                     <strong>필수 필드:</strong> 고객명, 연락처, 기관, 과정분류,
-                    세부과정, 결제일자, 개강반, 결제금액
+                    세부과정, 결제일자, 개강반, 학생아이디, 결제금액, 과목수
                   </div>
                   <div className={styles.templateInfoItem}>
                     <strong>과정분류:</strong> 학점은행제, 민간자격증,
@@ -1266,19 +1193,13 @@ export default function BulkUploadModal({
                       경남, 제주
                     </li>
                     <li>
-                      <strong>유입경로:</strong> 기타, 네이버, 구글, 페이스북,
-                      인스타그램, 유튜브, 지인소개, 전단지, 문자광고
-                    </li>
-                    <li>
-                      <strong>과목수 예시:</strong> 학점은행제 →
-                      &quot;8,0,0&quot; (이론 8개), &quot;0,5,0&quot; (대면
-                      5개), &quot;4,2,2&quot; (이론 4개, 대면 2개, 실습 2개)
-                    </li>
-                    <li>
                       <strong>날짜 형식:</strong> YYYY-MM-DD (예: 2025-01-15)
                     </li>
                     <li>
                       <strong>결제금액:</strong> 숫자만 입력 (예: 1680000)
+                    </li>
+                    <li>
+                      <strong>과목수:</strong> 1-8개 (예: 8)
                     </li>
                     <li>
                       <strong>연락처:</strong> 010-1234-5678 형식으로 입력
@@ -1335,8 +1256,9 @@ export default function BulkUploadModal({
                       <th>세부지역</th>
                       <th>결제일</th>
                       <th>금액</th>
-                      <th>과목</th>
-                      <th>경로</th>
+                      <th>과목수</th>
+                      <th>수당</th>
+                      <th>학생ID</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1361,30 +1283,31 @@ export default function BulkUploadModal({
                         <td>
                           {row.paymentAmount ? (
                             <span className={styles.paymentInfo}>
-                              {parseInt(row.paymentAmount).toLocaleString()}원 /{" "}
-                              {Math.round(
-                                parseInt(row.paymentAmount) * 0.1
-                              ).toLocaleString()}
-                              원
+                              {parseInt(row.paymentAmount).toLocaleString()}원
                             </span>
                           ) : (
                             "-"
                           )}
                         </td>
                         <td>
-                          <span className={styles.subjectClassification}>
-                            {row.subjectTheoryCount || 0}/
-                            {row.subjectFaceToFaceCount || 0}/
-                            {row.subjectPracticeCount || 0} (총{" "}
-                            {(row.subjectTheoryCount || 0) +
-                              (row.subjectFaceToFaceCount || 0) +
-                              (row.subjectPracticeCount || 0)}
-                            )
+                          <span className={styles.subjectCount}>
+                            {row.subjectCount || 0}개
                           </span>
                         </td>
                         <td>
-                          <span className={styles.inflowPath}>
-                            {row.inflowPath}
+                          {commissionResults[index] ? (
+                            <span className={styles.commissionAmount}>
+                              {commissionResults[index].toLocaleString()}원
+                            </span>
+                          ) : (
+                            <span className={styles.commissionError}>
+                              계산 불가
+                            </span>
+                          )}
+                        </td>
+                        <td>
+                          <span className={styles.studentId}>
+                            {row.studentId || "-"}
                           </span>
                         </td>
                       </tr>

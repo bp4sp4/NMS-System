@@ -312,8 +312,17 @@
     line-height: 1.2;
 }
 
-/* 과목분류 스타일 */
-.subjectClassification {
+/* 과목수 스타일 */
+.subjectCount {
+    white-space: nowrap !important;
+    font-size: 12px;
+    color: #495057;
+    display: inline-block;
+    min-width: max-content;
+}
+
+/* 학생아이디 스타일 */
+.studentId {
     white-space: nowrap !important;
     font-size: 12px;
     color: #495057;
@@ -617,4 +626,23 @@
     }
 
     /* 모바일에서도 컬럼 너비는 내용에 따라 자동 조정 */
+}
+
+/* 수당 관련 스타일 */
+.commissionAmount {
+    white-space: nowrap !important;
+    font-size: 12px;
+    color: #059669;
+    font-weight: 600;
+    display: inline-block;
+    min-width: max-content;
+}
+
+.commissionError {
+    white-space: nowrap !important;
+    font-size: 12px;
+    color: #dc2626;
+    font-weight: 500;
+    display: inline-block;
+    min-width: max-content;
 }

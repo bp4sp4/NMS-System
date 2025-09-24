@@ -1257,7 +1257,7 @@ export default function BulkUploadModal({
                       <th>결제일</th>
                       <th>금액</th>
                       <th>과목수</th>
-                      <th>수당</th>
+                      <th>수수료</th>
                       <th>학생ID</th>
                     </tr>
                   </thead>

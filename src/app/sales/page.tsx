@@ -89,6 +89,7 @@ export default function CRMPage() {
   const [calculatedCommission, setCalculatedCommission] = useState<
     number | null
   >(null);
+  const [commissionMessage, setCommissionMessage] = useState<string>("");
 
   // 검색 텍스트 하이라이트 함수
   const highlightSearchTerm = (text: string, searchTerm: string) => {
@@ -926,6 +927,9 @@ export default function CRMPage() {
             if (!isValidSubjectCount && expectedSubjectCount > 0) {
               // 과목수가 맞지 않으면 수당 계산하지 않음
               setCalculatedCommission(null);
+              setCommissionMessage(
+                `⚠️ 금액과 과목수를 확인해주세요. ${paymentAmountNum.toLocaleString()}원은 과목수 ${expectedSubjectCount}개와 일치해야 합니다.`
+              );
             } else if (paymentAmountNum > 0 && totalSubjects > 0) {
               // 과목 수가 있을 때만 수당 계산
               const amountPerSubject = paymentAmountNum / totalSubjects;
@@ -939,15 +943,19 @@ export default function CRMPage() {
                 const commissionPerSubject = result.data.calculated_commission;
                 const totalCommission = commissionPerSubject * totalSubjects;
                 setCalculatedCommission(totalCommission);
+                setCommissionMessage("");
               } else {
                 setCalculatedCommission(0);
+                setCommissionMessage("수수료 계산에 실패했습니다.");
               }
             } else if (paymentAmountNum > 0 && totalSubjects < 1) {
               // 과목 수가 1 미만일 때는 수당 계산하지 않음
               setCalculatedCommission(null);
+              setCommissionMessage("과목수를 입력해주세요.");
             } else {
               // 결제금액이 없으면 null로 설정하여 "금액을 입력하세요" 메시지 표시
               setCalculatedCommission(null);
+              setCommissionMessage("결제금액을 입력해주세요.");
             }
           }
         } else if (paymentAmountNum > 0 && totalSubjects > 0) {
@@ -963,15 +971,19 @@ export default function CRMPage() {
             const commissionPerSubject = result.data.calculated_commission;
             const totalCommission = commissionPerSubject * totalSubjects;
             setCalculatedCommission(totalCommission);
+            setCommissionMessage("");
           } else {
             setCalculatedCommission(0);
+            setCommissionMessage("수수료 계산에 실패했습니다.");
           }
         } else if (paymentAmountNum > 0 && totalSubjects < 1) {
           // 과목 수가 1 미만일 때는 수당 계산하지 않음
           setCalculatedCommission(null);
+          setCommissionMessage("과목수를 입력해주세요.");
         } else {
           // 결제금액이 없으면 null로 설정하여 "금액을 입력하세요" 메시지 표시
           setCalculatedCommission(null);
+          setCommissionMessage("결제금액을 입력해주세요.");
         }
       } catch (error) {
         console.error("수당 계산 오류:", error);
@@ -1897,11 +1909,18 @@ export default function CRMPage() {
                   }}
                   placeholder="600,000"
                 />
-                {/* 예상 수당 표시 */}
+                {/* 예상 수수료 표시 */}
                 {formData.institution && (
-                  <div className="mt-2 p-2 bg-blue-50 border border-blue-200 rounded-lg">
+                  <div
+                    className={`mt-2 p-2 border rounded-lg ${
+                      calculatedCommission !== null && calculatedCommission > 0
+                        ? "bg-blue-50 border-blue-200"
+                        : "bg-red-50 border-red-200"
+                    }`}
+                  >
                     {formData.paymentAmount ? (
-                      calculatedCommission !== null ? (
+                      calculatedCommission !== null &&
+                      calculatedCommission > 0 ? (
                         <>
                           <div className="text-xs text-blue-600 font-medium">
                             예상 수수료:{" "}
@@ -1945,8 +1964,9 @@ export default function CRMPage() {
                           })()}
                         </>
                       ) : (
-                        <div className="text-xs text-orange-600 font-medium">
-                          ⚠️ 과목 수를 입력해야 수수료가 계산됩니다
+                        <div className="text-xs text-red-600 font-medium">
+                          {commissionMessage ||
+                            "⚠️ 과목 수를 입력해야 수수료가 계산됩니다"}
                         </div>
                       )
                     ) : (

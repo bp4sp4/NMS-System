@@ -628,7 +628,7 @@
     /* 모바일에서도 컬럼 너비는 내용에 따라 자동 조정 */
 }
 
-/* 수당 관련 스타일 */
+/* 수수료 관련 스타일 */
 .commissionAmount {
     white-space: nowrap !important;
     font-size: 12px;

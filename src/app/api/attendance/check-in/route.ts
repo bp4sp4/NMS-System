@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(result);
     } else {
       return NextResponse.json(
-        { success: false, error: result.error },
+        { success: false, error: result.message },
         { status: 400 }
       );
     }

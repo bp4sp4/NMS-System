@@ -2,7 +2,8 @@
 
 import { useAuth } from "@/components/AuthContext";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
+import { createPortal } from "react-dom";
 import Header from "@/components/Navigation";
 import { supabase } from "@/lib/supabase";
 import {
@@ -51,9 +52,67 @@ export default function CRMDBPage() {
   const [filters, setFilters] = useState({
     year: new Date().getFullYear().toString(),
     month: (new Date().getMonth() + 1).toString() + "월",
-    customerType: "전체",
     courseType: "전체",
+    institution: "전체",
+    paymentDateFrom: "",
+    paymentDateTo: "",
+    classDateFrom: "",
+    classDateTo: "",
   });
+
+  // 컬럼별 필터 상태
+  const [columnFilters, setColumnFilters] = useState({
+    courseType: "",
+    course: "",
+    institution: "",
+    education: "",
+    region: "",
+    subRegion: "",
+  });
+
+  // 드롭다운 열림 상태
+  const [openDropdown, setOpenDropdown] = useState<string | null>(null);
+  const [dropdownPosition, setDropdownPosition] = useState<{
+    x: number;
+    y: number;
+  } | null>(null);
+  const buttonRefs = useRef<{ [key: string]: HTMLButtonElement | null }>({});
+
+  // 필터 드롭다운 위치 계산 함수
+  const handleFilterClick = (filterType: string) => {
+    const button = buttonRefs.current[filterType];
+    if (button) {
+      const rect = button.getBoundingClientRect();
+      setDropdownPosition({
+        x: rect.left,
+        y: rect.bottom + window.scrollY + 5,
+      });
+    }
+    setOpenDropdown(openDropdown === filterType ? null : filterType);
+  };
+
+  // 초기화 함수
+  const handleResetFilters = () => {
+    setFilters({
+      year: new Date().getFullYear().toString(),
+      month: (new Date().getMonth() + 1).toString() + "월",
+      courseType: "전체",
+      institution: "전체",
+      paymentDateFrom: "",
+      paymentDateTo: "",
+      classDateFrom: "",
+      classDateTo: "",
+    });
+    setColumnFilters({
+      courseType: "",
+      course: "",
+      institution: "",
+      education: "",
+      region: "",
+      subRegion: "",
+    });
+    setSearchTerm("");
+  };
 
   // 업셀링 상태
   const [isUpsellingOpen, setIsUpsellingOpen] = useState(false);
@@ -175,12 +234,68 @@ export default function CRMDBPage() {
       item.manager.toLowerCase().includes(searchTerm.toLowerCase()) ||
       item.branch.toLowerCase().includes(searchTerm.toLowerCase());
 
-    const matchesCustomerType =
-      filters.customerType === "전체" ||
-      item.customerType === filters.customerType;
-
     const matchesCourseType =
       filters.courseType === "전체" || item.courseType === filters.courseType;
+
+    const matchesInstitution =
+      filters.institution === "전체" ||
+      item.institution === filters.institution;
+
+    // 컬럼별 필터링
+    const matchesCourseTypeFilter =
+      !columnFilters.courseType || item.courseType === columnFilters.courseType;
+
+    const matchesCourse =
+      !columnFilters.course ||
+      item.course.toLowerCase().includes(columnFilters.course.toLowerCase());
+
+    const matchesInstitutionFilter =
+      !columnFilters.institution ||
+      item.institution === columnFilters.institution;
+
+    const matchesEducationFilter =
+      !columnFilters.education || item.education === columnFilters.education;
+
+    const matchesRegionFilter =
+      !columnFilters.region || item.region === columnFilters.region;
+
+    const matchesSubRegionFilter =
+      !columnFilters.subRegion || item.subRegion === columnFilters.subRegion;
+
+    // 결제일자 범위 필터링
+    let matchesPaymentDateRange = true;
+    if (filters.paymentDateFrom || filters.paymentDateTo) {
+      const paymentDate = new Date(item.paymentDate);
+      if (filters.paymentDateFrom) {
+        const fromDate = new Date(filters.paymentDateFrom);
+        matchesPaymentDateRange =
+          matchesPaymentDateRange && paymentDate >= fromDate;
+      }
+      if (filters.paymentDateTo) {
+        const toDate = new Date(filters.paymentDateTo);
+        matchesPaymentDateRange =
+          matchesPaymentDateRange && paymentDate <= toDate;
+      }
+    }
+
+    // 개강반 날짜 범위 필터링
+    let matchesClassDateRange = true;
+    if (filters.classDateFrom || filters.classDateTo) {
+      if (item.classStartDate) {
+        const classDate = new Date(item.classStartDate);
+        if (filters.classDateFrom) {
+          const fromDate = new Date(filters.classDateFrom);
+          matchesClassDateRange =
+            matchesClassDateRange && classDate >= fromDate;
+        }
+        if (filters.classDateTo) {
+          const toDate = new Date(filters.classDateTo);
+          matchesClassDateRange = matchesClassDateRange && classDate <= toDate;
+        }
+      } else {
+        matchesClassDateRange = false;
+      }
+    }
 
     // 날짜 필터링 (결제일자 기준)
     const paymentDate = new Date(item.paymentDate);
@@ -211,8 +326,16 @@ export default function CRMDBPage() {
 
     return (
       matchesSearch &&
-      matchesCustomerType &&
       matchesCourseType &&
+      matchesInstitution &&
+      matchesCourseTypeFilter &&
+      matchesCourse &&
+      matchesInstitutionFilter &&
+      matchesEducationFilter &&
+      matchesRegionFilter &&
+      matchesSubRegionFilter &&
+      matchesPaymentDateRange &&
+      matchesClassDateRange &&
       matchesYear &&
       matchesMonth
     );
@@ -290,14 +413,6 @@ export default function CRMDBPage() {
       console.error("삭제 오류:", error);
       alert("삭제 중 오류가 발생했습니다.");
     }
-  };
-
-  // 카톡 발송 처리
-  const handleKakaoSend = () => {
-    if (selectedItems.length === 0) return;
-    // 카톡 발송 로직 구현
-    console.log("카톡 발송:", selectedItems);
-    router.push("/kakao-send");
   };
 
   // 엑셀 다운로드 처리
@@ -459,6 +574,25 @@ export default function CRMDBPage() {
                 <option value="어학연수">어학연수</option>
                 <option value="기타">기타</option>
               </select>
+
+              {/* 기관 필터 */}
+              <select
+                className={styles.filterSelect}
+                value={filters.institution}
+                onChange={(e) =>
+                  setFilters({ ...filters, institution: e.target.value })
+                }
+              >
+                <option value="전체">전체</option>
+                {Array.from(
+                  new Set(crmData.map((item) => item.institution))
+                ).map((institution) => (
+                  <option key={institution} value={institution}>
+                    {institution}
+                  </option>
+                ))}
+              </select>
+
               <input
                 type="text"
                 className={styles.searchInput}
@@ -466,6 +600,14 @@ export default function CRMDBPage() {
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
+
+              {/* 초기화 버튼 */}
+              <button
+                className={styles.resetButton}
+                onClick={handleResetFilters}
+              >
+                🔄 초기화
+              </button>
             </div>
 
             <div className={styles.actionButtons}>
@@ -545,13 +687,7 @@ export default function CRMDBPage() {
               >
                 엑셀 다운로드
               </button>
-              <button
-                className={styles.kakaoSendButton}
-                onClick={handleKakaoSend}
-                disabled={selectedItems.length === 0}
-              >
-                카톡 발송
-              </button>
+
               <button
                 className={styles.deleteButton}
                 onClick={handleDelete}
@@ -560,6 +696,51 @@ export default function CRMDBPage() {
                 삭제
               </button>
             </div>
+          </div>
+
+          {/* 두 번째 줄 필터 */}
+          <div className={styles.filterControls}>
+            <span className={styles.filterLabel}>결제일자 :</span>
+            <input
+              type="date"
+              className={styles.filterSelect}
+              value={filters.paymentDateFrom}
+              onChange={(e) =>
+                setFilters({ ...filters, paymentDateFrom: e.target.value })
+              }
+              placeholder="결제일자 시작"
+            />
+            <span className={styles.filterLabel}>~</span>
+            <input
+              type="date"
+              className={styles.filterSelect}
+              value={filters.paymentDateTo}
+              onChange={(e) =>
+                setFilters({ ...filters, paymentDateTo: e.target.value })
+              }
+              placeholder="결제일자 종료"
+            />
+
+            <span className={styles.filterLabel}>개강반 날짜 :</span>
+            <input
+              type="date"
+              className={styles.filterSelect}
+              value={filters.classDateFrom}
+              onChange={(e) =>
+                setFilters({ ...filters, classDateFrom: e.target.value })
+              }
+              placeholder="개강반 시작일"
+            />
+            <span className={styles.filterLabel}>~</span>
+            <input
+              type="date"
+              className={styles.filterSelect}
+              value={filters.classDateTo}
+              onChange={(e) =>
+                setFilters({ ...filters, classDateTo: e.target.value })
+              }
+              placeholder="개강반 종료일"
+            />
           </div>
 
           {/* 빠른 통계 */}
@@ -601,16 +782,106 @@ export default function CRMDBPage() {
                       <th className={styles.tableHeaderCell}>지점</th>
                       <th className={styles.tableHeaderCell}>팀</th>
                       <th className={styles.tableHeaderCell}>담당자</th>
-                      <th className={styles.tableHeaderCell}>과정분류</th>
-                      <th className={styles.tableHeaderCell}>세부과정</th>
-                      <th className={styles.tableHeaderCell}>기관명</th>
+                      <th className={styles.tableHeaderCell}>
+                        <div className={styles.headerWithFilter}>
+                          <span>과정분류</span>
+                          <div className={styles.filterDropdown}>
+                            <button
+                              ref={(el) => {
+                                buttonRefs.current.courseType = el;
+                              }}
+                              className={styles.filterButton}
+                              onClick={() => handleFilterClick("courseType")}
+                            >
+                              🔽
+                            </button>
+                          </div>
+                        </div>
+                      </th>
+                      <th className={styles.tableHeaderCell}>
+                        <div className={styles.headerWithFilter}>
+                          <span>세부과정</span>
+                          <div className={styles.filterDropdown}>
+                            <button
+                              ref={(el) => {
+                                buttonRefs.current.course = el;
+                              }}
+                              className={styles.filterButton}
+                              onClick={() => handleFilterClick("course")}
+                            >
+                              🔽
+                            </button>
+                          </div>
+                        </div>
+                      </th>
+                      <th className={styles.tableHeaderCell}>
+                        <div className={styles.headerWithFilter}>
+                          <span>기관명</span>
+                          <div className={styles.filterDropdown}>
+                            <button
+                              ref={(el) => {
+                                buttonRefs.current.institution = el;
+                              }}
+                              className={styles.filterButton}
+                              onClick={() => handleFilterClick("institution")}
+                            >
+                              🔽
+                            </button>
+                          </div>
+                        </div>
+                      </th>
                       <th className={styles.tableHeaderCell}>개강반</th>
                       <th className={styles.tableHeaderCell}>학생아이디</th>
                       <th className={styles.tableHeaderCell}>고객명</th>
                       <th className={styles.tableHeaderCell}>연락처</th>
-                      <th className={styles.tableHeaderCell}>최종학력</th>
-                      <th className={styles.tableHeaderCell}>지역</th>
-                      <th className={styles.tableHeaderCell}>세부지역</th>
+                      <th className={styles.tableHeaderCell}>
+                        <div className={styles.headerWithFilter}>
+                          <span>최종학력</span>
+                          <div className={styles.filterDropdown}>
+                            <button
+                              ref={(el) => {
+                                buttonRefs.current.education = el;
+                              }}
+                              className={styles.filterButton}
+                              onClick={() => handleFilterClick("education")}
+                            >
+                              🔽
+                            </button>
+                          </div>
+                        </div>
+                      </th>
+                      <th className={styles.tableHeaderCell}>
+                        <div className={styles.headerWithFilter}>
+                          <span>지역</span>
+                          <div className={styles.filterDropdown}>
+                            <button
+                              ref={(el) => {
+                                buttonRefs.current.region = el;
+                              }}
+                              className={styles.filterButton}
+                              onClick={() => handleFilterClick("region")}
+                            >
+                              🔽
+                            </button>
+                          </div>
+                        </div>
+                      </th>
+                      <th className={styles.tableHeaderCell}>
+                        <div className={styles.headerWithFilter}>
+                          <span>세부지역</span>
+                          <div className={styles.filterDropdown}>
+                            <button
+                              ref={(el) => {
+                                buttonRefs.current.subRegion = el;
+                              }}
+                              className={styles.filterButton}
+                              onClick={() => handleFilterClick("subRegion")}
+                            >
+                              🔽
+                            </button>
+                          </div>
+                        </div>
+                      </th>
                       <th className={styles.tableHeaderCell}>결제일자</th>
                       <th className={styles.tableHeaderCell}>결제금액</th>
                       <th className={styles.tableHeaderCell}>과목수</th>
@@ -748,6 +1019,168 @@ export default function CRMDBPage() {
           )}
         </div>
       </div>
+
+      {/* 포털로 렌더링되는 필터 드롭다운 */}
+      {openDropdown &&
+        dropdownPosition &&
+        typeof window !== "undefined" &&
+        createPortal(
+          <div
+            className={styles.filterList}
+            style={{
+              position: "fixed",
+              left: dropdownPosition.x,
+              top: dropdownPosition.y,
+              zIndex: 1000,
+            }}
+          >
+            {openDropdown === "courseType" &&
+              Array.from(new Set(crmData.map((item) => item.courseType)))
+                .filter(Boolean)
+                .map((courseType) => (
+                  <div
+                    key={courseType}
+                    className={`${styles.filterItem} ${
+                      columnFilters.courseType === courseType
+                        ? styles.filterItemSelected
+                        : ""
+                    }`}
+                    onClick={() => {
+                      setColumnFilters({
+                        ...columnFilters,
+                        courseType:
+                          columnFilters.courseType === courseType
+                            ? ""
+                            : courseType,
+                      });
+                      setOpenDropdown(null);
+                    }}
+                  >
+                    {courseType}
+                  </div>
+                ))}
+            {openDropdown === "course" &&
+              Array.from(new Set(crmData.map((item) => item.course)))
+                .filter(Boolean)
+                .map((course) => (
+                  <div
+                    key={course}
+                    className={`${styles.filterItem} ${
+                      columnFilters.course === course
+                        ? styles.filterItemSelected
+                        : ""
+                    }`}
+                    onClick={() => {
+                      setColumnFilters({
+                        ...columnFilters,
+                        course: columnFilters.course === course ? "" : course,
+                      });
+                      setOpenDropdown(null);
+                    }}
+                  >
+                    {course}
+                  </div>
+                ))}
+            {openDropdown === "institution" &&
+              Array.from(new Set(crmData.map((item) => item.institution)))
+                .filter(Boolean)
+                .map((institution) => (
+                  <div
+                    key={institution}
+                    className={`${styles.filterItem} ${
+                      columnFilters.institution === institution
+                        ? styles.filterItemSelected
+                        : ""
+                    }`}
+                    onClick={() => {
+                      setColumnFilters({
+                        ...columnFilters,
+                        institution:
+                          columnFilters.institution === institution
+                            ? ""
+                            : institution,
+                      });
+                      setOpenDropdown(null);
+                    }}
+                  >
+                    {institution}
+                  </div>
+                ))}
+            {openDropdown === "education" &&
+              Array.from(new Set(crmData.map((item) => item.education)))
+                .filter(Boolean)
+                .map((education) => (
+                  <div
+                    key={education}
+                    className={`${styles.filterItem} ${
+                      columnFilters.education === education
+                        ? styles.filterItemSelected
+                        : ""
+                    }`}
+                    onClick={() => {
+                      setColumnFilters({
+                        ...columnFilters,
+                        education:
+                          columnFilters.education === education
+                            ? ""
+                            : education,
+                      });
+                      setOpenDropdown(null);
+                    }}
+                  >
+                    {education}
+                  </div>
+                ))}
+            {openDropdown === "region" &&
+              Array.from(new Set(crmData.map((item) => item.region)))
+                .filter(Boolean)
+                .map((region) => (
+                  <div
+                    key={region}
+                    className={`${styles.filterItem} ${
+                      columnFilters.region === region
+                        ? styles.filterItemSelected
+                        : ""
+                    }`}
+                    onClick={() => {
+                      setColumnFilters({
+                        ...columnFilters,
+                        region: columnFilters.region === region ? "" : region,
+                      });
+                      setOpenDropdown(null);
+                    }}
+                  >
+                    {region}
+                  </div>
+                ))}
+            {openDropdown === "subRegion" &&
+              Array.from(new Set(crmData.map((item) => item.subRegion)))
+                .filter(Boolean)
+                .map((subRegion) => (
+                  <div
+                    key={subRegion}
+                    className={`${styles.filterItem} ${
+                      columnFilters.subRegion === subRegion
+                        ? styles.filterItemSelected
+                        : ""
+                    }`}
+                    onClick={() => {
+                      setColumnFilters({
+                        ...columnFilters,
+                        subRegion:
+                          columnFilters.subRegion === subRegion
+                            ? ""
+                            : subRegion,
+                      });
+                      setOpenDropdown(null);
+                    }}
+                  >
+                    {subRegion}
+                  </div>
+                ))}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

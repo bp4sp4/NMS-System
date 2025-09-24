@@ -12,7 +12,8 @@ import {
   unformatPhoneNumber,
 } from "@/lib/utils";
 import {
-  getCommissionRulesByInstitution,
+  getInstitutionBaseAmounts,
+  validatePaymentAmount,
   calculateCommission,
 } from "@/lib/commission";
 import * as XLSX from "xlsx";
@@ -564,72 +565,16 @@ export default function CRMPage() {
         8
       );
 
-      // 기관별 모든 수당 규칙 금액의 1~8배만 허용
-      const institutionBaseAmounts: { [key: string]: number[] } = {
-        "뉴엠 경찰": [126000, 147000, 168000, 210000],
-        "뉴엠 소방": [126000, 147000, 168000, 210000],
-        "뉴엠 전기": [126000, 147000, 168000, 210000],
-        "뉴엠 한국어": [75000, 90000, 105000, 120000, 150000],
-        "드림 미용": [75000, 90000, 105000, 120000, 150000],
-        "드림 원격": [75000, 90000, 105000, 120000, 150000],
-        "드림 한국어": [75000, 90000, 105000, 120000, 150000],
-        드림원격: [75000, 90000, 105000, 120000, 150000],
-        "라인 원격": [75000, 90000, 105000, 120000, 150000],
-        서사에: [75000, 90000, 105000, 120000, 150000],
-        서사평: [75000, 90000, 105000, 120000, 150000],
-        "서사평 대면": [120000, 150000, 180000],
-        아이티뱅크: [120000, 150000],
-        영산대: [75000, 90000, 105000, 120000, 150000],
-        올티칭: [75000, 90000, 105000, 150000],
-        올패스: [75000, 90000, 105000, 120000, 150000],
-        "이젠 대면": [120000, 150000],
-        "이젠 문헌정보": [160000],
-        "이젠 에듀": [75000, 90000, 105000, 120000, 150000],
-        케이스터디: [75000, 90000, 105000, 120000, 150000],
-        해밀: [75000, 90000, 105000, 120000, 150000],
-      };
+      // 데이터베이스에서 기관별 금액 규칙 검증
+      const validation = await validatePaymentAmount(
+        formData.institution,
+        paymentAmountNum,
+        totalSubjects
+      );
 
-      const baseAmounts = institutionBaseAmounts[formData.institution];
-      if (baseAmounts) {
-        // 모든 기준 금액의 1~8배만 허용
-        const allowedAmounts: number[] = [];
-        baseAmounts.forEach((baseAmount) => {
-          for (let i = 1; i <= 8; i++) {
-            allowedAmounts.push(baseAmount * i);
-          }
-        });
-
-        if (!allowedAmounts.includes(paymentAmountNum)) {
-          const baseAmountStr = baseAmounts
-            .map((a) => a.toLocaleString())
-            .join(", ");
-          alert(
-            `${formData.institution} 기관은 ${baseAmountStr}원의 1~8배 금액만 허용됩니다`
-          );
-          return;
-        } else {
-          // 금액과 과목수가 일치하는지 검증
-          let isValidSubjectCount = false;
-          let expectedSubjectCount = 0;
-
-          baseAmounts.forEach((baseAmount) => {
-            for (let i = 1; i <= 8; i++) {
-              if (paymentAmountNum === baseAmount * i) {
-                if (totalSubjects === i) {
-                  isValidSubjectCount = true;
-                }
-                expectedSubjectCount = i;
-              }
-            }
-          });
-
-          if (!isValidSubjectCount && expectedSubjectCount > 0) {
-            alert(
-              `${paymentAmountNum.toLocaleString()}원은 과목수 ${expectedSubjectCount}개와 일치해야 합니다 (현재: ${totalSubjects}개)`
-            );
-            return;
-          }
-        }
+      if (!validation.isValid) {
+        alert(validation.message);
+        return;
       }
 
       const { data, error } = await supabase.from("customers").insert([
@@ -870,120 +815,21 @@ export default function CRMPage() {
           8
         );
 
-        // 기관별 모든 수당 규칙 금액의 1~8배만 허용
-        const institutionBaseAmounts: { [key: string]: number[] } = {
-          "뉴엠 경찰": [126000, 147000, 168000, 210000],
-          "뉴엠 소방": [126000, 147000, 168000, 210000],
-          "뉴엠 전기": [126000, 147000, 168000, 210000],
-          "뉴엠 한국어": [75000, 90000, 105000, 120000, 150000],
-          "드림 미용": [75000, 90000, 105000, 120000, 150000],
-          "드림 원격": [75000, 90000, 105000, 120000, 150000],
-          "드림 한국어": [75000, 90000, 105000, 120000, 150000],
-          드림원격: [75000, 90000, 105000, 120000, 150000],
-          "라인 원격": [75000, 90000, 105000, 120000, 150000],
-          서사에: [75000, 90000, 105000, 120000, 150000],
-          서사평: [75000, 90000, 105000, 120000, 150000],
-          "서사평 대면": [120000, 150000, 180000],
-          아이티뱅크: [120000, 150000],
-          영산대: [75000, 90000, 105000, 120000, 150000],
-          올티칭: [75000, 90000, 105000, 150000],
-          올패스: [75000, 90000, 105000, 120000, 150000],
-          "이젠 대면": [120000, 150000],
-          "이젠 문헌정보": [160000],
-          "이젠 에듀": [75000, 90000, 105000, 120000, 150000],
-          케이스터디: [75000, 90000, 105000, 120000, 150000],
-          해밀: [75000, 90000, 105000, 120000, 150000],
-        };
+        // 데이터베이스에서 수수료 계산 및 검증
+        const commissionResult = await calculateCommission(
+          formData.institution,
+          paymentAmountNum,
+          totalSubjects
+        );
 
-        const baseAmounts = institutionBaseAmounts[formData.institution];
-        if (baseAmounts) {
-          // 모든 기준 금액의 1~8배만 허용
-          const allowedAmounts: number[] = [];
-          baseAmounts.forEach((baseAmount) => {
-            for (let i = 1; i <= 8; i++) {
-              allowedAmounts.push(baseAmount * i);
-            }
-          });
-
-          if (!allowedAmounts.includes(paymentAmountNum)) {
-            // 허용되지 않는 금액 시 수당 계산하지 않음
-            setCalculatedCommission(null);
-          } else {
-            // 금액과 과목수가 일치하는지 검증
-            let isValidSubjectCount = false;
-            let expectedSubjectCount = 0;
-
-            baseAmounts.forEach((baseAmount) => {
-              for (let i = 1; i <= 8; i++) {
-                if (paymentAmountNum === baseAmount * i) {
-                  if (totalSubjects === i) {
-                    isValidSubjectCount = true;
-                  }
-                  expectedSubjectCount = i;
-                }
-              }
-            });
-
-            if (!isValidSubjectCount && expectedSubjectCount > 0) {
-              // 과목수가 맞지 않으면 수당 계산하지 않음
-              setCalculatedCommission(null);
-              setCommissionMessage(
-                `⚠️ 금액과 과목수를 확인해주세요. ${paymentAmountNum.toLocaleString()}원은 과목수 ${expectedSubjectCount}개와 일치해야 합니다.`
-              );
-            } else if (paymentAmountNum > 0 && totalSubjects > 0) {
-              // 과목 수가 있을 때만 수당 계산
-              const amountPerSubject = paymentAmountNum / totalSubjects;
-              const result = await calculateCommission(user.id, {
-                institution_name: formData.institution,
-                sales_amount: amountPerSubject,
-              });
-
-              if (result.success && result.data) {
-                // 과목당 수당 × 과목 수 = 총 수당
-                const commissionPerSubject = result.data.calculated_commission;
-                const totalCommission = commissionPerSubject * totalSubjects;
-                setCalculatedCommission(totalCommission);
-                setCommissionMessage("");
-              } else {
-                setCalculatedCommission(0);
-                setCommissionMessage("수수료 계산에 실패했습니다.");
-              }
-            } else if (paymentAmountNum > 0 && totalSubjects < 1) {
-              // 과목 수가 1 미만일 때는 수당 계산하지 않음
-              setCalculatedCommission(null);
-              setCommissionMessage("과목수를 입력해주세요.");
-            } else {
-              // 결제금액이 없으면 null로 설정하여 "금액을 입력하세요" 메시지 표시
-              setCalculatedCommission(null);
-              setCommissionMessage("결제금액을 입력해주세요.");
-            }
-          }
-        } else if (paymentAmountNum > 0 && totalSubjects > 0) {
-          // 과목 수가 있을 때만 수당 계산
-          const amountPerSubject = paymentAmountNum / totalSubjects;
-          const result = await calculateCommission(user.id, {
-            institution_name: formData.institution,
-            sales_amount: amountPerSubject,
-          });
-
-          if (result.success && result.data) {
-            // 과목당 수당 × 과목 수 = 총 수당
-            const commissionPerSubject = result.data.calculated_commission;
-            const totalCommission = commissionPerSubject * totalSubjects;
-            setCalculatedCommission(totalCommission);
-            setCommissionMessage("");
-          } else {
-            setCalculatedCommission(0);
-            setCommissionMessage("수수료 계산에 실패했습니다.");
-          }
-        } else if (paymentAmountNum > 0 && totalSubjects < 1) {
-          // 과목 수가 1 미만일 때는 수당 계산하지 않음
-          setCalculatedCommission(null);
-          setCommissionMessage("과목수를 입력해주세요.");
+        if (commissionResult.commission !== null) {
+          setCalculatedCommission(commissionResult.commission);
+          setCommissionMessage("");
         } else {
-          // 결제금액이 없으면 null로 설정하여 "금액을 입력하세요" 메시지 표시
           setCalculatedCommission(null);
-          setCommissionMessage("결제금액을 입력해주세요.");
+          setCommissionMessage(
+            commissionResult.message || "수수료 계산에 실패했습니다."
+          );
         }
       } catch (error) {
         console.error("수당 계산 오류:", error);

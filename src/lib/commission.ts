@@ -9,471 +9,405 @@ export interface CommissionRule {
   is_active: boolean;
 }
 
-export interface CommissionCalculation {
-  id: string;
-  user_id: string;
-  institution_name: string;
-  sales_amount: number;
-  applied_sales: number;
-  commission_rate: number;
-  calculated_commission: number;
-  calculation_date: string;
-  created_at: string;
+export interface InstitutionBaseAmounts {
+  [institutionName: string]: number[];
 }
 
-export interface CommissionCalculationInput {
-  institution_name: string;
-  sales_amount: number;
-}
-
-// 수당 기준 조회
+/**
+ * 데이터베이스에서 모든 활성화된 수수료 규칙을 가져옵니다
+ */
 export async function getCommissionRules(): Promise<CommissionRule[]> {
-  try {
-    const { data, error } = await supabase
-      .from("commission_rules")
-      .select("*")
-      .eq("is_active", true)
-      .order("institution_name", { ascending: true })
-      .order("sales_amount", { ascending: false });
+  const { data, error } = await supabase
+    .from("commission_rules")
+    .select(
+      "id, institution_name, sales_amount, applied_sales, commission_rate, is_active"
+    )
+    .eq("is_active", true)
+    .order("institution_name")
+    .order("sales_amount");
 
-    if (error) throw error;
-    return data || [];
-  } catch (error) {
-    console.error("수당 기준 조회 오류:", error);
-    return [];
+  if (error) {
+    console.error("수수료 규칙 조회 오류:", error);
+    throw error;
   }
+
+  return data || [];
 }
 
-// 특정 기관의 수당 기준 조회
-export async function getCommissionRulesByInstitution(
+/**
+ * 기관별 기본 금액 배열을 생성합니다 (1~8배 검증용)
+ */
+export async function getInstitutionBaseAmounts(): Promise<InstitutionBaseAmounts> {
+  const rules = await getCommissionRules();
+  const institutionAmounts: InstitutionBaseAmounts = {};
+
+  rules.forEach((rule) => {
+    if (!institutionAmounts[rule.institution_name]) {
+      institutionAmounts[rule.institution_name] = [];
+    }
+
+    // 중복 제거를 위해 includes 체크
+    if (
+      !institutionAmounts[rule.institution_name].includes(rule.sales_amount)
+    ) {
+      institutionAmounts[rule.institution_name].push(rule.sales_amount);
+    }
+  });
+
+  // 각 기관의 금액을 정렬
+  Object.keys(institutionAmounts).forEach((institution) => {
+    institutionAmounts[institution].sort((a, b) => a - b);
+  });
+
+  return institutionAmounts;
+}
+
+/**
+ * 특정 기관의 허용된 결제 금액들을 반환합니다 (1~8배)
+ */
+export async function getAllowedPaymentAmounts(
   institutionName: string
-): Promise<CommissionRule[]> {
-  try {
-    const { data, error } = await supabase
-      .from("commission_rules")
-      .select("*")
-      .eq("institution_name", institutionName)
-      .eq("is_active", true)
-      .order("sales_amount", { ascending: false });
+): Promise<number[]> {
+  const institutionAmounts = await getInstitutionBaseAmounts();
+  const baseAmounts = institutionAmounts[institutionName];
 
-    if (error) throw error;
-    return data || [];
-  } catch (error) {
-    console.error("기관별 수당 기준 조회 오류:", error);
+  if (!baseAmounts) {
     return [];
   }
+
+  const allowedAmounts: number[] = [];
+  baseAmounts.forEach((baseAmount) => {
+    for (let i = 1; i <= 8; i++) {
+      allowedAmounts.push(baseAmount * i);
+    }
+  });
+
+  return allowedAmounts;
 }
 
-// 수당 계산
+/**
+ * 결제 금액과 과목 수가 유효한지 검증합니다
+ */
+export async function validatePaymentAmount(
+  institutionName: string,
+  paymentAmount: number,
+  subjectCount: number
+): Promise<{
+  isValid: boolean;
+  message?: string;
+  expectedSubjectCount?: number;
+}> {
+  const institutionAmounts = await getInstitutionBaseAmounts();
+  const baseAmounts = institutionAmounts[institutionName];
+
+  if (!baseAmounts) {
+    return {
+      isValid: false,
+      message: `${institutionName} 기관에 대한 수수료 규칙을 찾을 수 없습니다`,
+    };
+  }
+
+  const allowedAmounts: number[] = [];
+  baseAmounts.forEach((baseAmount) => {
+    for (let i = 1; i <= 8; i++) {
+      allowedAmounts.push(baseAmount * i);
+    }
+  });
+
+  if (!allowedAmounts.includes(paymentAmount)) {
+    const baseAmountStr = baseAmounts
+      .map((amount) => amount.toLocaleString())
+      .join(", ");
+    return {
+      isValid: false,
+      message: `${institutionName} 기관은 ${baseAmountStr}원의 1~8배 금액만 허용됩니다`,
+    };
+  }
+
+  // 과목 수와 금액이 일치하는지 확인
+  let isValidSubjectCount = false;
+  let expectedSubjectCount = 0;
+
+  baseAmounts.forEach((baseAmount) => {
+    for (let i = 1; i <= 8; i++) {
+      if (paymentAmount === baseAmount * i) {
+        if (subjectCount === i) {
+          isValidSubjectCount = true;
+        }
+        expectedSubjectCount = i;
+      }
+    }
+  });
+
+  if (!isValidSubjectCount && expectedSubjectCount > 0) {
+    return {
+      isValid: false,
+      message: `${paymentAmount.toLocaleString()}원은 과목수 ${expectedSubjectCount}개와 일치해야 합니다 (현재: ${subjectCount}개)`,
+      expectedSubjectCount,
+    };
+  }
+
+  return { isValid: true };
+}
+
+/**
+ * 결제 금액에 대한 수수료를 계산합니다
+ */
 export async function calculateCommission(
+  institutionName: string,
+  paymentAmount: number,
+  subjectCount: number
+): Promise<{
+  commission: number | null;
+  message?: string;
+}> {
+  const rules = await getCommissionRules();
+  const institutionRules = rules.filter(
+    (rule) => rule.institution_name === institutionName
+  );
+
+  if (institutionRules.length === 0) {
+    return {
+      commission: null,
+      message: `${institutionName} 기관에 대한 수수료 규칙을 찾을 수 없습니다`,
+    };
+  }
+
+  // 검증 먼저 수행
+  const validation = await validatePaymentAmount(
+    institutionName,
+    paymentAmount,
+    subjectCount
+  );
+  if (!validation.isValid) {
+    return {
+      commission: null,
+      message: validation.message,
+    };
+  }
+
+  // 과목당 금액 계산
+  const amountPerSubject = paymentAmount / subjectCount;
+
+  // 해당 금액에 맞는 수수료율 찾기
+  const matchingRule = institutionRules.find(
+    (rule) => rule.sales_amount === amountPerSubject
+  );
+
+  if (!matchingRule) {
+    return {
+      commission: null,
+      message: `${amountPerSubject.toLocaleString()}원에 해당하는 수수료 규칙을 찾을 수 없습니다`,
+    };
+  }
+
+  const commission = Math.round(
+    paymentAmount * (matchingRule.commission_rate / 100)
+  );
+
+  return {
+    commission,
+    message: undefined,
+  };
+}
+
+/**
+ * 기존 calculateCommission 함수 (호환성을 위해 유지)
+ */
+export async function calculateCommissionLegacy(
   userId: string,
-  input: CommissionCalculationInput
+  params: {
+    institution_name: string;
+    sales_amount: number;
+  }
 ): Promise<{
   success: boolean;
-  data?: CommissionCalculation | any;
+  data?: {
+    calculated_commission: number;
+  };
   error?: string;
 }> {
   try {
-    // 해당 기관의 수당 기준 조회
-    const rules = await getCommissionRulesByInstitution(input.institution_name);
+    const rules = await getCommissionRules();
+    const matchingRule = rules.find(
+      (rule) =>
+        rule.institution_name === params.institution_name &&
+        rule.sales_amount === params.sales_amount
+    );
 
-    if (rules.length === 0) {
+    if (!matchingRule) {
       return {
         success: false,
-        error: `${input.institution_name} 기관의 수당 기준을 찾을 수 없습니다.`,
+        error: `${params.institution_name} 기관의 ${params.sales_amount}원 규칙을 찾을 수 없습니다`,
       };
     }
 
-    // 매출 금액에 맞는 기준 찾기 (정확히 일치하는 기준 우선, 없으면 가장 가까운 낮은 금액)
-    const exactMatch = rules.find(
-      (rule) => input.sales_amount === rule.sales_amount
-    );
-    const matchingRule =
-      exactMatch ||
-      rules.find((rule) => input.sales_amount >= rule.sales_amount) ||
-      rules[rules.length - 1]; // 가장 낮은 기준
-
-    // 수당 계산
-    const calculatedCommission = Math.floor(
-      (matchingRule.applied_sales * matchingRule.commission_rate) / 100
+    const commission = Math.round(
+      params.sales_amount * (matchingRule.commission_rate / 100)
     );
 
-    // 계산 결과 저장 (선택적)
-    try {
-      const { data, error } = await supabase
-        .from("commission_calculations")
-        .insert({
-          user_id: userId,
-          institution_name: input.institution_name,
-          sales_amount: input.sales_amount,
-          applied_sales: matchingRule.applied_sales,
-          commission_rate: matchingRule.commission_rate,
-          calculated_commission: calculatedCommission,
-          calculation_date: new Date().toISOString().split("T")[0],
-        })
-        .select()
-        .single();
-
-      if (error) {
-        console.warn("수당 계산 기록 저장 실패:", error);
-        // 저장 실패해도 계산 결과는 반환
-        return {
-          success: true,
-          data: {
-            calculated_commission: calculatedCommission,
-            applied_sales: matchingRule.applied_sales,
-            commission_rate: matchingRule.commission_rate,
-          },
-        };
-      }
-
-      return {
-        success: true,
-        data: data,
-      };
-    } catch (saveError) {
-      console.warn("수당 계산 기록 저장 중 오류:", saveError);
-      // 저장 실패해도 계산 결과는 반환
-      return {
-        success: true,
-        data: {
-          calculated_commission: calculatedCommission,
-          applied_sales: matchingRule.applied_sales,
-          commission_rate: matchingRule.commission_rate,
-        },
-      };
-    }
+    return {
+      success: true,
+      data: {
+        calculated_commission: commission,
+      },
+    };
   } catch (error) {
-    console.error("수당 계산 오류:", error);
-    console.error("오류 상세:", JSON.stringify(error, null, 2));
     return {
       success: false,
-      error: `수당 계산 중 오류가 발생했습니다: ${
-        (error as any)?.message || error
-      }`,
+      error:
+        error instanceof Error
+          ? error.message
+          : "알 수 없는 오류가 발생했습니다",
     };
   }
 }
 
-// 사용자별 수당 계산 기록 조회
-export async function getUserCommissionCalculations(
-  userId: string,
-  startDate?: string,
-  endDate?: string
-): Promise<CommissionCalculation[]> {
+/**
+ * 수수료 규칙을 생성하거나 업데이트합니다
+ */
+export async function upsertCommissionRule(rule: {
+  id?: string;
+  institution_name: string;
+  sales_amount: number;
+  commission_rate: number;
+  is_active?: boolean;
+}): Promise<{
+  success: boolean;
+  data?: CommissionRule;
+  error?: string;
+}> {
   try {
-    let query = supabase
-      .from("commission_calculations")
-      .select("*")
-      .eq("user_id", userId)
-      .order("calculation_date", { ascending: false })
-      .order("created_at", { ascending: false });
-
-    if (startDate) {
-      query = query.gte("calculation_date", startDate);
-    }
-    if (endDate) {
-      query = query.lte("calculation_date", endDate);
-    }
-
-    const { data, error } = await query;
-
-    if (error) throw error;
-    return data || [];
-  } catch (error) {
-    console.error("사용자 수당 기록 조회 오류:", error);
-    return [];
-  }
-}
-
-// 기관별 수당 통계 조회
-export async function getCommissionStatistics(
-  startDate?: string,
-  endDate?: string
-): Promise<
-  {
-    institution_name: string;
-    total_sales: number;
-    total_commission: number;
-    calculation_count: number;
-  }[]
-> {
-  try {
-    let query = supabase
-      .from("commission_calculations")
-      .select("institution_name, sales_amount, calculated_commission");
-
-    if (startDate) {
-      query = query.gte("calculation_date", startDate);
-    }
-    if (endDate) {
-      query = query.lte("calculation_date", endDate);
-    }
-
-    const { data, error } = await query;
-
-    if (error) throw error;
-
-    // 기관별로 집계
-    const statistics = (data || []).reduce((acc, record) => {
-      const institution = record.institution_name;
-      if (!acc[institution]) {
-        acc[institution] = {
-          institution_name: institution,
-          total_sales: 0,
-          total_commission: 0,
-          calculation_count: 0,
-        };
-      }
-      acc[institution].total_sales += record.sales_amount;
-      acc[institution].total_commission += record.calculated_commission;
-      acc[institution].calculation_count += 1;
-      return acc;
-    }, {} as Record<string, any>);
-
-    return Object.values(statistics);
-  } catch (error) {
-    console.error("수당 통계 조회 오류:", error);
-    return [];
-  }
-}
-
-// 수당 기준 추가/수정
-export async function upsertCommissionRule(
-  rule: CommissionRule
-): Promise<{ success: boolean; error?: string }> {
-  try {
-    // 데이터 검증
-    if (
-      !rule.institution_name ||
-      rule.sales_amount <= 0 ||
-      rule.applied_sales <= 0 ||
-      rule.commission_rate <= 0
-    ) {
-      return {
-        success: false,
-        error: "모든 필드를 올바르게 입력해주세요.",
-      };
-    }
-
-    // 새 규칙인지 확인 (id가 빈 문자열이면 새 규칙)
-    if (!rule.id || rule.id === "") {
-      // 새 규칙 삽입
-      console.log("새 규칙 삽입 시도:", {
-        institution_name: rule.institution_name,
-        sales_amount: rule.sales_amount,
-        applied_sales: rule.applied_sales,
-        commission_rate: rule.commission_rate,
-        is_active: rule.is_active,
-      });
-
-      const { error } = await supabase.from("commission_rules").insert({
-        institution_name: rule.institution_name,
-        sales_amount: rule.sales_amount,
-        applied_sales: rule.applied_sales,
-        commission_rate: rule.commission_rate,
-        is_active: rule.is_active,
-      });
-
-      if (error) {
-        console.error("새 규칙 삽입 오류:", error);
-        throw error;
-      }
-    } else {
-      // 기존 규칙 업데이트
-      const { error } = await supabase
-        .from("commission_rules")
-        .update({
+    const { data, error } = await supabase
+      .from("commission_rules")
+      .upsert(
+        {
+          id: rule.id,
           institution_name: rule.institution_name,
           sales_amount: rule.sales_amount,
-          applied_sales: rule.applied_sales,
           commission_rate: rule.commission_rate,
-          is_active: rule.is_active,
+          is_active: rule.is_active ?? true,
           updated_at: new Date().toISOString(),
-        })
-        .eq("id", rule.id);
+        },
+        {
+          onConflict: "id",
+        }
+      )
+      .select()
+      .single();
 
-      if (error) throw error;
+    if (error) {
+      return {
+        success: false,
+        error: error.message,
+      };
     }
 
-    return { success: true };
+    return {
+      success: true,
+      data: data as CommissionRule,
+    };
   } catch (error) {
-    console.error("수당 기준 저장 오류:", error);
     return {
       success: false,
-      error: `저장 중 오류가 발생했습니다: ${
-        error instanceof Error ? error.message : "알 수 없는 오류"
-      }`,
+      error:
+        error instanceof Error
+          ? error.message
+          : "알 수 없는 오류가 발생했습니다",
     };
   }
 }
 
-// 수당 기준 삭제
-export async function deleteCommissionRule(
-  ruleId: string
-): Promise<{ success: boolean; error?: string }> {
+/**
+ * 수수료 규칙을 삭제합니다
+ */
+export async function deleteCommissionRule(ruleId: string): Promise<{
+  success: boolean;
+  error?: string;
+}> {
   try {
     const { error } = await supabase
       .from("commission_rules")
-      .update({ is_active: false })
+      .delete()
       .eq("id", ruleId);
 
-    if (error) throw error;
+    if (error) {
+      return {
+        success: false,
+        error: error.message,
+      };
+    }
 
-    return { success: true };
+    return {
+      success: true,
+    };
   } catch (error) {
-    console.error("수당 기준 삭제 오류:", error);
     return {
       success: false,
-      error: "수당 기준 삭제 중 오류가 발생했습니다.",
+      error:
+        error instanceof Error
+          ? error.message
+          : "알 수 없는 오류가 발생했습니다",
     };
   }
 }
 
-// 기관 목록 조회
+/**
+ * 모든 기관명 목록을 가져옵니다
+ */
 export async function getAllInstitutions(): Promise<string[]> {
   try {
     const { data, error } = await supabase
       .from("commission_rules")
       .select("institution_name")
-      .eq("is_active", true);
+      .eq("is_active", true)
+      .order("institution_name");
 
-    if (error) throw error;
+    if (error) {
+      console.error("기관 목록 조회 오류:", error);
+      return [];
+    }
 
-    const institutions = data?.map((item) => item.institution_name) || [];
-    return [...new Set(institutions)]; // 중복 제거
+    // 중복 제거
+    const uniqueInstitutions = Array.from(
+      new Set(data.map((item) => item.institution_name))
+    );
+    return uniqueInstitutions;
   } catch (error) {
     console.error("기관 목록 조회 오류:", error);
     return [];
   }
 }
 
-// 매출 등록 관련 인터페이스
-export interface SalesRegistrationInput {
-  user_id: string;
-  institution_name: string;
-  sales_amount: number;
-  registration_date: string;
-  student_name?: string;
-  notes?: string;
-}
-
-export interface SalesRegistration {
-  id: string;
-  user_id: string;
-  institution_name: string;
-  sales_amount: number;
-  registration_date: string;
-  student_name?: string;
-  notes?: string;
-  calculated_commission: number;
-  created_at: string;
-}
-
-// 매출 등록
-export async function registerSales(
-  input: SalesRegistrationInput
-): Promise<{ success: boolean; data?: SalesRegistration; error?: string }> {
+/**
+ * 수수료 통계를 가져옵니다
+ */
+export async function getCommissionStatistics(): Promise<{
+  totalRules: number;
+  totalInstitutions: number;
+  averageCommissionRate: number;
+}> {
   try {
-    // 해당 기관의 수당 기준 조회
-    const rules = await getCommissionRulesByInstitution(input.institution_name);
+    const rules = await getCommissionRules();
+    const institutions = await getAllInstitutions();
 
-    if (rules.length === 0) {
-      return {
-        success: false,
-        error: `${input.institution_name} 기관의 수당 기준을 찾을 수 없습니다.`,
-      };
-    }
-
-    // 매출 금액에 맞는 기준 찾기
-    const matchingRule =
-      rules.find((rule) => input.sales_amount >= rule.sales_amount) ||
-      rules[rules.length - 1];
-
-    // 수당 계산
-    const calculatedCommission = Math.floor(
-      (matchingRule.applied_sales * matchingRule.commission_rate) / 100
-    );
-
-    // 매출 등록
-    const { data, error } = await supabase
-      .from("commission_calculations")
-      .insert({
-        user_id: input.user_id,
-        institution_name: input.institution_name,
-        sales_amount: input.sales_amount,
-        applied_sales: matchingRule.applied_sales,
-        commission_rate: matchingRule.commission_rate,
-        calculated_commission: calculatedCommission,
-        calculation_date: input.registration_date,
-      })
-      .select()
-      .single();
-
-    if (error) throw error;
+    const averageCommissionRate =
+      rules.length > 0
+        ? rules.reduce((sum, rule) => sum + Number(rule.commission_rate), 0) /
+          rules.length
+        : 0;
 
     return {
-      success: true,
-      data: {
-        id: data.id,
-        user_id: data.user_id,
-        institution_name: data.institution_name,
-        sales_amount: data.sales_amount,
-        registration_date: data.calculation_date,
-        student_name: input.student_name,
-        notes: input.notes,
-        calculated_commission: data.calculated_commission,
-        created_at: data.created_at,
-      },
+      totalRules: rules.length,
+      totalInstitutions: institutions.length,
+      averageCommissionRate: Math.round(averageCommissionRate * 100) / 100,
     };
   } catch (error) {
-    console.error("매출 등록 오류:", error);
+    console.error("수수료 통계 조회 오류:", error);
     return {
-      success: false,
-      error: "매출 등록 중 오류가 발생했습니다.",
+      totalRules: 0,
+      totalInstitutions: 0,
+      averageCommissionRate: 0,
     };
-  }
-}
-
-// 매출 등록 목록 조회
-export async function getSalesRegistrations(
-  userId?: string,
-  startDate?: string,
-  endDate?: string
-): Promise<SalesRegistration[]> {
-  try {
-    let query = supabase
-      .from("commission_calculations")
-      .select("*")
-      .order("calculation_date", { ascending: false })
-      .order("created_at", { ascending: false });
-
-    if (userId) {
-      query = query.eq("user_id", userId);
-    }
-    if (startDate) {
-      query = query.gte("calculation_date", startDate);
-    }
-    if (endDate) {
-      query = query.lte("calculation_date", endDate);
-    }
-
-    const { data, error } = await query;
-
-    if (error) throw error;
-
-    return (data || []).map((record) => ({
-      id: record.id,
-      user_id: record.user_id,
-      institution_name: record.institution_name,
-      course_type: record.course_type,
-      sales_amount: record.sales_amount,
-      registration_date: record.calculation_date,
-      calculated_commission: record.calculated_commission,
-      created_at: record.created_at,
-    }));
-  } catch (error) {
-    console.error("매출 등록 목록 조회 오류:", error);
-    return [];
   }
 }

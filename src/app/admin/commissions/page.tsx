@@ -26,7 +26,15 @@ export default function AdminCommissionsPage() {
   const { user, isLoading } = useAuth();
   const router = useRouter();
   const [rules, setRules] = useState<CommissionRule[]>([]);
-  const [statistics, setStatistics] = useState<any[]>([]);
+  const [statistics, setStatistics] = useState<{
+    totalRules: number;
+    totalInstitutions: number;
+    averageCommissionRate: number;
+  }>({
+    totalRules: 0,
+    totalInstitutions: 0,
+    averageCommissionRate: 0,
+  });
   const [loading, setLoading] = useState(true);
   const [editingRule, setEditingRule] = useState<CommissionRule | null>(null);
   const [isAddingNew, setIsAddingNew] = useState(false);
@@ -269,10 +277,7 @@ export default function AdminCommissionsPage() {
               <div>
                 <p className="text-sm text-gray-600">이번 달 계산</p>
                 <p className="text-2xl font-bold text-gray-900">
-                  {statistics.reduce(
-                    (sum, stat) => sum + stat.calculation_count,
-                    0
-                  )}
+                  {rules.length}
                 </p>
               </div>
             </div>

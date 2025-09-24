@@ -69,13 +69,16 @@ export default function ProspectRegisterPage() {
     }
   };
 
-  // 가망고객 데이터 가져오기
+  // 가망고객 데이터 가져오기 (현재 사용자별로 필터링)
   const fetchProspectData = async () => {
+    if (!user?.id) return;
+
     setIsLoadingData(true);
     try {
       const { data, error } = await supabase
         .from("prospects")
         .select("*")
+        .eq("user_id", user.id) // 현재 로그인한 사용자만
         .order("created_at", { ascending: false });
 
       if (error) {
@@ -110,11 +113,11 @@ export default function ProspectRegisterPage() {
   useEffect(() => {
     if (!isLoading && !user) {
       router.push("/auth/login");
-    } else if (user) {
+    } else if (user?.id) {
       fetchCustomerContacts();
       fetchProspectData();
     }
-  }, [user, isLoading, router]);
+  }, [user?.id, isLoading, router]);
 
   // 필터링된 데이터 계산
   const filteredProspectData = prospectData.filter((item) => {
@@ -167,6 +170,7 @@ export default function ProspectRegisterPage() {
       const { data, error } = await supabase
         .from("prospects")
         .insert({
+          user_id: user.id, // 현재 로그인한 사용자 ID 추가
           course_type: formData.courseType,
           course: formData.course,
           institution: formData.institution,
@@ -349,7 +353,7 @@ export default function ProspectRegisterPage() {
                   required
                   className={`w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm ${
                     customerContacts.has(unformatPhoneNumber(formData.contact))
-                      ? "ring-2 ring-purple-500 bg-purple-50"
+                      ? "ring-2 ring-blue-500 bg-blue-50"
                       : ""
                   }`}
                   value={formData.contact}
@@ -359,7 +363,7 @@ export default function ProspectRegisterPage() {
                 {customerContacts.has(
                   unformatPhoneNumber(formData.contact)
                 ) && (
-                  <p className="text-xs text-purple-600 mt-1">
+                  <p className="text-xs text-blue-600 mt-1">
                     ⚠️ 이미 등록된 고객 번호입니다
                   </p>
                 )}

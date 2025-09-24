@@ -7,18 +7,15 @@ import Header from "@/components/Navigation";
 import ProfileAvatar from "@/components/ProfileAvatar";
 import DeadlineAlert from "@/components/DeadlineAlert";
 import { getRecentPosts } from "@/lib/board";
-import { checkIn, checkOut, getTodayAttendance } from "@/lib/attendance";
 import { getRecentMeetingReservations } from "@/lib/meetingRooms";
 import { getDepartmentColor } from "@/lib/utils";
 import { getApprovedVacationRequests } from "@/lib/approval";
 import { getWorkCooperationRequests } from "@/lib/workCooperation";
 import { supabase } from "@/lib/supabase";
-import type { Attendance } from "@/types/attendance";
 import type { MeetingReservation } from "@/lib/meetingRooms";
 import type { ApprovalDocument } from "@/types/approval";
 import type { WorkCooperationRequest } from "@/lib/workCooperation";
 import {
-  Clock,
   Mail,
   FileText,
   Search,
@@ -35,10 +32,6 @@ import Link from "next/link";
 interface DashboardData {
   todayEmails: number;
   pendingDocuments: number;
-  workHours: string;
-  clockInTime: string;
-  clockOutTime: string;
-  isClockedIn: boolean;
 }
 
 interface Post {
@@ -69,10 +62,6 @@ export default function HomePage() {
     []
   );
   const [vacationLoading, setVacationLoading] = useState(true);
-  const [todayAttendance, setTodayAttendance] = useState<Attendance | null>(
-    null
-  );
-  const [attendanceLoading, setAttendanceLoading] = useState(false);
   const [workCooperationRequests, setWorkCooperationRequests] = useState<
     WorkCooperationRequest[]
   >([]);
@@ -88,10 +77,6 @@ export default function HomePage() {
   const [dashboardData] = useState<DashboardData>({
     todayEmails: 0,
     pendingDocuments: 0,
-    workHours: "6h 30m",
-    clockInTime: "미등록",
-    clockOutTime: "미등록",
-    isClockedIn: false,
   });
 
   useEffect(() => {
@@ -151,26 +136,6 @@ export default function HomePage() {
       supabase.removeChannel(channel);
     };
   }, []);
-
-  // 오늘 출근 기록 가져오기
-  useEffect(() => {
-    const fetchTodayAttendance = async () => {
-      if (!user) return;
-
-      try {
-        const attendance = await getTodayAttendance(user.id);
-        setTodayAttendance(attendance);
-      } catch (error) {
-        console.error("오늘 출근 기록 조회 오류:", error);
-        setMessage({
-          type: "error",
-          text: "출근 기록을 불러오는 중 오류가 발생했습니다.",
-        });
-      }
-    };
-
-    fetchTodayAttendance();
-  }, [user]);
 
   // 업무협조요청 가져오기
   useEffect(() => {
@@ -278,83 +243,6 @@ export default function HomePage() {
     return `${year}년 ${month}월 ${day}일 (${weekday}) ${hours}:${minutes}:${seconds}`;
   };
 
-  const handleCheckIn = async () => {
-    if (!user) return;
-
-    setAttendanceLoading(true);
-    try {
-      const result = await checkIn(user.id);
-
-      if (result.success) {
-        setTodayAttendance(result.data || null);
-        setMessage({ type: "success", text: "출근이 완료되었습니다!" });
-        setCurrentTime(new Date());
-      } else {
-        setMessage({
-          type: "error",
-          text: result.error || "출근 처리 중 오류가 발생했습니다.",
-        });
-      }
-    } catch (error) {
-      console.error("출근 처리 오류:", error);
-      setMessage({ type: "error", text: "출근 처리 중 오류가 발생했습니다." });
-    } finally {
-      setAttendanceLoading(false);
-    }
-  };
-
-  const handleCheckOut = async () => {
-    if (!user) return;
-
-    setAttendanceLoading(true);
-    try {
-      const result = await checkOut(user.id);
-
-      if (result.success) {
-        setTodayAttendance(result.data || null);
-        setMessage({ type: "success", text: "퇴근이 완료되었습니다!" });
-        setCurrentTime(new Date());
-      } else {
-        setMessage({
-          type: "error",
-          text: result.error || "퇴근 처리 중 오류가 발생했습니다.",
-        });
-      }
-    } catch (error) {
-      console.error("퇴근 처리 오류:", error);
-      setMessage({ type: "error", text: "퇴근 처리 중 오류가 발생했습니다." });
-    } finally {
-      setAttendanceLoading(false);
-    }
-  };
-
-  // 12시 이후 자동 퇴근 처리
-  useEffect(() => {
-    const checkAutoCheckout = () => {
-      if (!user || !todayAttendance) return;
-
-      const isClockedIn = !!todayAttendance.check_in_time;
-      const isClockedOut = !!todayAttendance.check_out_time;
-      const now = new Date();
-      const currentHour = now.getHours();
-      const shouldAutoCheckout =
-        isClockedIn && !isClockedOut && currentHour >= 12;
-
-      if (shouldAutoCheckout) {
-        handleCheckOut();
-        setMessage({
-          type: "success",
-          text: "12시가 지나 자동으로 19시 퇴근 처리되었습니다.",
-        });
-      }
-    };
-
-    // 매분마다 체크
-    const interval = setInterval(checkAutoCheckout, 60000);
-
-    return () => clearInterval(interval);
-  }, [user, todayAttendance, handleCheckOut]);
-
   if (isLoading) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
@@ -376,89 +264,6 @@ export default function HomePage() {
       </div>
     );
   }
-
-  // 출근 상태에 따른 UI 데이터 계산
-  const getAttendanceDisplayData = () => {
-    if (!todayAttendance) {
-      return {
-        clockInTime: "미등록",
-        clockOutTime: "미등록",
-        workHours: "0h 0m",
-        isClockedIn: false,
-        canCheckIn: true,
-        canCheckOut: false,
-        status: "미출근",
-        progressPercentage: 0,
-        currentWorkHours: 0,
-        shouldAutoCheckout: false,
-      };
-    }
-
-    const clockInTime = todayAttendance.check_in_time
-      ? new Date(todayAttendance.check_in_time).toLocaleTimeString("ko-KR", {
-          hour: "2-digit",
-          minute: "2-digit",
-        })
-      : "미등록";
-
-    const clockOutTime = todayAttendance.check_out_time
-      ? new Date(todayAttendance.check_out_time).toLocaleTimeString("ko-KR", {
-          hour: "2-digit",
-          minute: "2-digit",
-        })
-      : "미등록";
-
-    // 현재 근무시간 계산
-    let currentWorkHours = 0;
-    if (todayAttendance.work_hours) {
-      // 퇴근한 경우
-      currentWorkHours = todayAttendance.work_hours;
-    } else if (todayAttendance.check_in_time) {
-      // 출근했지만 퇴근하지 않은 경우 - 실시간 계산
-      const checkInTime = new Date(todayAttendance.check_in_time);
-      const now = new Date();
-      currentWorkHours =
-        (now.getTime() - checkInTime.getTime()) / (1000 * 60 * 60);
-    }
-
-    const workHours = `${Math.floor(currentWorkHours)}h ${Math.round(
-      (currentWorkHours % 1) * 60
-    )}m`;
-
-    // 진행률 계산 (9시간 기준)
-    const progressPercentage = Math.min((currentWorkHours / 9) * 100, 100);
-
-    const isClockedIn = !!todayAttendance.check_in_time;
-    const isClockedOut = !!todayAttendance.check_out_time;
-
-    // 12시 이후 자동 퇴근 체크
-    const now = new Date();
-    const currentHour = now.getHours();
-    const shouldAutoCheckout =
-      isClockedIn && !isClockedOut && currentHour >= 12;
-
-    return {
-      clockInTime,
-      clockOutTime,
-      workHours,
-      isClockedIn,
-      canCheckIn: !isClockedIn,
-      canCheckOut: isClockedIn && !isClockedOut,
-      status:
-        todayAttendance.status === "present"
-          ? "정상 출근"
-          : todayAttendance.status === "late"
-          ? "지각"
-          : todayAttendance.status === "early_leave"
-          ? "조기 퇴근"
-          : "결근",
-      progressPercentage,
-      currentWorkHours,
-      shouldAutoCheckout,
-    };
-  };
-
-  const attendanceData = getAttendanceDisplayData();
 
   // 휴가 데이터를 날짜별로 그룹화
   const getVacationByDate = (date: Date) => {
@@ -569,7 +374,7 @@ export default function HomePage() {
                   {/* 데드라인 알림 */}
                   {user && <DeadlineAlert userId={user.id} />}
                   <Link
-                    href="/attendance"
+                    href="/work-cooperation"
                     className="text-sm text-blue-600 hover:text-blue-800 transition-colors whitespace-nowrap"
                   >
                     전체보기

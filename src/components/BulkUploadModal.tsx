@@ -3,7 +3,12 @@
 import React, { useState, useRef } from "react";
 import { supabase } from "@/lib/supabase";
 import { unformatPhoneNumber } from "@/lib/utils";
-import { getInstitutionBaseAmounts, validatePaymentAmount, calculateCommission } from "@/lib/commission";
+import {
+  getInstitutionBaseAmounts,
+  validatePaymentAmount,
+  calculateCommission,
+  getAllInstitutions,
+} from "@/lib/commission";
 import styles from "./BulkUploadModal.module.css";
 
 interface BulkUploadData {
@@ -59,29 +64,7 @@ const VALID_OPTIONS = {
     "네일아티스트",
     "메이크업아티스트",
   ],
-  institution: [
-    "서사평",
-    "서사평 대면",
-    "올티칭",
-    "해밀",
-    "이젠에듀",
-    "이젠 대면",
-    "올패스",
-    "라인원격",
-    "케이스터디",
-    "드림 원격",
-    "드림 한국어",
-    "드림 미용",
-    "에이스",
-    "뉴엠 경찰",
-    "뉴엠 소방",
-    "뉴엠 전기",
-    "뉴엠 한국어",
-    "서사에",
-    "아이티뱅크",
-    "영산대",
-    "이젠 문헌정보",
-  ],
+  institution: [] as string[], // 동적으로 로드됨
   education: [
     "고등학교 졸업",
     "고등학교 중퇴",
@@ -397,6 +380,7 @@ export default function BulkUploadModal({
   const [step, setStep] = useState<
     "upload" | "preview" | "processing" | "result"
   >("upload");
+  const [institutionList, setInstitutionList] = useState<string[]>([]);
   const [uploadedData, setUploadedData] = useState<BulkUploadData[]>([]);
   const [validationErrors, setValidationErrors] = useState<ValidationError[]>(
     []
@@ -410,6 +394,51 @@ export default function BulkUploadModal({
     errors: string[];
   }>({ success: 0, failed: 0, errors: [] });
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // 기관 목록 로드
+  const loadInstitutions = async () => {
+    try {
+      const institutions = await getAllInstitutions();
+      setInstitutionList(institutions);
+      // VALID_OPTIONS도 업데이트
+      VALID_OPTIONS.institution = institutions;
+    } catch (error) {
+      console.error("기관 목록 로드 오류:", error);
+      // 오류 시 기본 목록 사용
+      const fallbackInstitutions = [
+        "서사평",
+        "서사평대면",
+        "올티칭",
+        "해밀",
+        "이젠에듀",
+        "이젠대면",
+        "올패스",
+        "라인원격",
+        "케이스터디",
+        "드림원격",
+        "드림한국어",
+        "드림미용",
+        "에이스",
+        "뉴엠경찰",
+        "뉴엠소방",
+        "뉴엠전기",
+        "뉴엠한국어",
+        "서사에",
+        "아이티뱅크",
+        "영산대",
+        "이젠문헌정보",
+      ];
+      setInstitutionList(fallbackInstitutions);
+      VALID_OPTIONS.institution = fallbackInstitutions;
+    }
+  };
+
+  // 컴포넌트 마운트 시 기관 목록 로드
+  React.useEffect(() => {
+    if (isOpen) {
+      loadInstitutions();
+    }
+  }, [isOpen]);
 
   // CSV 파일 파싱 (개선된 버전)
   const parseCSV = (csvText: string): BulkUploadData[] => {
@@ -540,7 +569,9 @@ export default function BulkUploadModal({
       if (!validation.isValid) {
         errors.push({
           row: rowNum,
-          field: validation.expectedSubjectCount ? "subjectCount" : "paymentAmount",
+          field: validation.expectedSubjectCount
+            ? "subjectCount"
+            : "paymentAmount",
           message: validation.message || "금액 검증에 실패했습니다",
         });
       }
@@ -552,14 +583,19 @@ export default function BulkUploadModal({
           totalSubjects
         );
 
-        if (commissionResult.commission !== null && commissionResult.commission > 0) {
+        if (
+          commissionResult.commission !== null &&
+          commissionResult.commission > 0
+        ) {
           // 수수료 계산 성공 시 결과 저장
           commissionResults[index] = commissionResult.commission;
         } else {
           errors.push({
             row: rowNum,
             field: "institution",
-            message: commissionResult.message || `수수료 계산 불가: ${row.institution} 기관의 수수료를 계산할 수 없습니다`,
+            message:
+              commissionResult.message ||
+              `수수료 계산 불가: ${row.institution} 기관의 수수료를 계산할 수 없습니다`,
           });
         }
       } else if (paymentAmount <= 0) {
@@ -750,13 +786,15 @@ export default function BulkUploadModal({
 
           if (commissionResult.commission !== null) {
             commission = commissionResult.commission;
-            
+
             // 수당이 0원이면 계산 실패로 간주
             if (commission <= 0) {
               commissionError = `수수료 계산 실패: ${data.institution} 기관의 수수료가 0원입니다.`;
             }
           } else {
-            commissionError = commissionResult.message || `수수료 계산 실패: ${data.institution} 기관의 수수료를 계산할 수 없습니다.`;
+            commissionError =
+              commissionResult.message ||
+              `수수료 계산 실패: ${data.institution} 기관의 수수료를 계산할 수 없습니다.`;
           }
         } else if (paymentAmount <= 0) {
           commissionError = `결제금액이 0원입니다: ${data.paymentAmount}원`;

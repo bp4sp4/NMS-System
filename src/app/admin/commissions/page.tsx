@@ -62,18 +62,30 @@ export default function AdminCommissionsPage() {
     const loadData = async () => {
       setLoading(true);
       try {
+        console.log("수당관리 데이터 로딩 시작...");
+
         const [rulesData, statsData, institutionsData] = await Promise.all([
           getCommissionRules(),
           getCommissionStatistics(),
           getAllInstitutions(),
         ]);
+
+        console.log("수당 규칙 데이터:", rulesData);
+        console.log("통계 데이터:", statsData);
+        console.log("기관 목록:", institutionsData);
+
         setRules(rulesData);
         setStatistics(statsData);
         setInstitutions(institutionsData);
+
+        console.log("수당관리 데이터 로딩 완료");
       } catch (error) {
+        console.error("수당관리 데이터 로딩 오류:", error);
         setMessage({
           type: "error",
-          text: "데이터를 불러오는 중 오류가 발생했습니다.",
+          text: `데이터를 불러오는 중 오류가 발생했습니다: ${
+            error instanceof Error ? error.message : "알 수 없는 오류"
+          }`,
         });
       } finally {
         setLoading(false);
@@ -95,7 +107,7 @@ export default function AdminCommissionsPage() {
   const handleAddNew = () => {
     setIsAddingNew(true);
     setEditingRule({
-      id: "",
+      id: "", // 새 규칙이므로 id는 빈 문자열 (서버에서 생성됨)
       institution_name: "해밀",
       sales_amount: 150000,
       applied_sales: 126000,
@@ -108,7 +120,7 @@ export default function AdminCommissionsPage() {
   const handleAddForInstitution = (institution: string) => {
     setIsAddingNew(true);
     setEditingRule({
-      id: "",
+      id: "", // 새 규칙이므로 id는 빈 문자열 (서버에서 생성됨)
       institution_name: institution,
       sales_amount: 150000,
       applied_sales: 126000,
@@ -127,8 +139,23 @@ export default function AdminCommissionsPage() {
   const handleSave = async () => {
     if (!editingRule) return;
 
+    // 로그인 확인만 수행 (RLS 비활성화로 자유로운 접근 허용)
+    if (!user) {
+      setMessage({
+        type: "error",
+        text: "로그인이 필요합니다.",
+      });
+      return;
+    }
+
+    console.log("규칙 저장 시작:", editingRule);
+    console.log("새 규칙 추가 여부:", isAddingNew);
+    console.log("현재 사용자:", user.name, "RLS 비활성화로 자유로운 접근 허용");
+
     try {
       const result = await upsertCommissionRule(editingRule);
+      console.log("upsert 결과:", result);
+
       if (result.success) {
         setMessage({
           type: "success",
@@ -141,16 +168,21 @@ export default function AdminCommissionsPage() {
         // 데이터 새로고침
         const updatedRules = await getCommissionRules();
         setRules(updatedRules);
+        console.log("규칙 저장 성공 및 데이터 새로고침 완료");
       } else {
+        console.error("규칙 저장 실패:", result.error);
         setMessage({
           type: "error",
           text: result.error || "저장 중 오류가 발생했습니다.",
         });
       }
     } catch (error) {
+      console.error("규칙 저장 중 예외 발생:", error);
       setMessage({
         type: "error",
-        text: "저장 중 오류가 발생했습니다.",
+        text: `저장 중 오류가 발생했습니다: ${
+          error instanceof Error ? error.message : "알 수 없는 오류"
+        }`,
       });
     }
   };
@@ -300,7 +332,7 @@ export default function AdminCommissionsPage() {
                 <option value="전체">전체 기관</option>
                 {institutions.map((institution) => (
                   <option key={institution} value={institution}>
-                    {institution}
+                    {institution.replace(/\s+/g, "")}
                   </option>
                 ))}
               </select>
@@ -373,7 +405,7 @@ export default function AdminCommissionsPage() {
                   <div className="p-6 border-b border-gray-100">
                     <div className="flex items-center justify-between">
                       <h2 className="text-xl font-semibold text-gray-900">
-                        {institution}
+                        {institution.replace(/\s+/g, "")}
                       </h2>
                       <button
                         onClick={() => handleAddForInstitution(institution)}

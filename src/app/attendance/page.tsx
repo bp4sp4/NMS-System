@@ -181,11 +181,14 @@ export default function AttendancePage() {
     return `${h}h ${m}m`;
   };
 
-  // TIME 형식을 HH:MM으로 변환
+  // 시간 데이터가 있으면 날짜 표시 (MM/DD 형식)
   const formatTimeDisplay = (timeString?: string) => {
     if (!timeString) return "";
-    // TIME 형식 (HH:MM:SS)에서 HH:MM만 추출
-    return timeString.substring(0, 5);
+    // 시간 데이터가 있으면 오늘 날짜를 MM/DD 형식으로 표시
+    const today = new Date();
+    const month = String(today.getMonth() + 1).padStart(2, "0");
+    const day = String(today.getDate()).padStart(2, "0");
+    return `${month}/${day}`;
   };
 
   // 현재 날짜/시간 포맷
@@ -220,11 +223,14 @@ export default function AttendancePage() {
     }
   };
 
-  // 교육 일정 테이블 렌더링 함수
+  // 교육 일정 테이블 렌더링 함수 (간소화: 오전 출석, 오후 퇴실만)
   const renderScheduleTable = (
     schedules: UserEducationSchedule[],
     title: string
   ) => {
+    // 데이터가 없어도 기본 테이블 구조 표시
+    const hasData = schedules && schedules.length > 0;
+
     return (
       <div className={styles.scheduleCard}>
         <h3 className={styles.scheduleTitle}>{title}</h3>
@@ -244,47 +250,20 @@ export default function AttendancePage() {
             {/* 오전 출석 */}
             <div className={styles.scheduleHeaderCell}>오전 출석</div>
             {Array.from({ length: 10 }, (_, i) => i + 1).map((num) => {
-              const item = schedules.find((s) => s.session_number === num);
+              const item = hasData
+                ? schedules.find((s) => s.session_number === num)
+                : null;
+              const hasMorningCheckIn = item?.morning_check_in;
               return (
                 <div
                   key={num}
                   className={`${styles.scheduleCell} ${
-                    item?.morning_check_in ? styles.hasTime : ""
+                    hasMorningCheckIn ? styles.hasTime : ""
                   }`}
                 >
-                  {formatTimeDisplay(item?.morning_check_in)}
-                </div>
-              );
-            })}
-
-            {/* 오전 퇴실 */}
-            <div className={styles.scheduleHeaderCell}>오전 퇴실</div>
-            {Array.from({ length: 10 }, (_, i) => i + 1).map((num) => {
-              const item = schedules.find((s) => s.session_number === num);
-              return (
-                <div
-                  key={num}
-                  className={`${styles.scheduleCell} ${
-                    item?.morning_check_out ? styles.hasTime : ""
-                  }`}
-                >
-                  {formatTimeDisplay(item?.morning_check_out)}
-                </div>
-              );
-            })}
-
-            {/* 오후 출석 */}
-            <div className={styles.scheduleHeaderCell}>오후 출석</div>
-            {Array.from({ length: 10 }, (_, i) => i + 1).map((num) => {
-              const item = schedules.find((s) => s.session_number === num);
-              return (
-                <div
-                  key={num}
-                  className={`${styles.scheduleCell} ${
-                    item?.afternoon_check_in ? styles.hasTime : ""
-                  }`}
-                >
-                  {formatTimeDisplay(item?.afternoon_check_in)}
+                  {hasMorningCheckIn
+                    ? formatTimeDisplay(item.morning_check_in)
+                    : ""}
                 </div>
               );
             })}
@@ -292,7 +271,9 @@ export default function AttendancePage() {
             {/* 오후 퇴실 */}
             <div className={styles.scheduleHeaderCell}>오후 퇴실</div>
             {Array.from({ length: 10 }, (_, i) => i + 1).map((num) => {
-              const item = schedules.find((s) => s.session_number === num);
+              const item = hasData
+                ? schedules.find((s) => s.session_number === num)
+                : null;
               return (
                 <div
                   key={num}
@@ -322,47 +303,20 @@ export default function AttendancePage() {
             {/* 오전 출석 */}
             <div className={styles.scheduleHeaderCell}>오전 출석</div>
             {Array.from({ length: 10 }, (_, i) => i + 11).map((num) => {
-              const item = schedules.find((s) => s.session_number === num);
+              const item = hasData
+                ? schedules.find((s) => s.session_number === num)
+                : null;
+              const hasMorningCheckIn = item?.morning_check_in;
               return (
                 <div
                   key={num}
                   className={`${styles.scheduleCell} ${
-                    item?.morning_check_in ? styles.hasTime : ""
+                    hasMorningCheckIn ? styles.hasTime : ""
                   }`}
                 >
-                  {formatTimeDisplay(item?.morning_check_in)}
-                </div>
-              );
-            })}
-
-            {/* 오전 퇴실 */}
-            <div className={styles.scheduleHeaderCell}>오전 퇴실</div>
-            {Array.from({ length: 10 }, (_, i) => i + 11).map((num) => {
-              const item = schedules.find((s) => s.session_number === num);
-              return (
-                <div
-                  key={num}
-                  className={`${styles.scheduleCell} ${
-                    item?.morning_check_out ? styles.hasTime : ""
-                  }`}
-                >
-                  {formatTimeDisplay(item?.morning_check_out)}
-                </div>
-              );
-            })}
-
-            {/* 오후 출석 */}
-            <div className={styles.scheduleHeaderCell}>오후 출석</div>
-            {Array.from({ length: 10 }, (_, i) => i + 11).map((num) => {
-              const item = schedules.find((s) => s.session_number === num);
-              return (
-                <div
-                  key={num}
-                  className={`${styles.scheduleCell} ${
-                    item?.afternoon_check_in ? styles.hasTime : ""
-                  }`}
-                >
-                  {formatTimeDisplay(item?.afternoon_check_in)}
+                  {hasMorningCheckIn
+                    ? formatTimeDisplay(item.morning_check_in)
+                    : ""}
                 </div>
               );
             })}
@@ -370,7 +324,9 @@ export default function AttendancePage() {
             {/* 오후 퇴실 */}
             <div className={styles.scheduleHeaderCell}>오후 퇴실</div>
             {Array.from({ length: 10 }, (_, i) => i + 11).map((num) => {
-              const item = schedules.find((s) => s.session_number === num);
+              const item = hasData
+                ? schedules.find((s) => s.session_number === num)
+                : null;
               return (
                 <div
                   key={num}
@@ -408,22 +364,24 @@ export default function AttendancePage() {
       <Header />
 
       <div className="max-w-7xl mx-auto px-6 py-8">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          {/* 왼쪽 패널: 출석 관리 */}
-          <div className="space-y-6">
-            {/* 교육생 정보 */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          {/* 왼쪽 패널: 교육생 정보 & 출석 관리 */}
+          <div className="lg:col-span-1 space-y-4">
+            {/* 교육생 정보 - 가로 한 줄 배치 */}
             <div className={styles.studentInfoCard}>
               <h3 className={styles.cardTitle}>교육생 정보</h3>
-              <div className={styles.studentDetails}>
-                <div className={styles.studentItem}>
+              <div className={styles.studentInfoHorizontal}>
+                <span className={styles.studentInfoItem}>
                   {attendanceData.user.branch}
-                </div>
-                <div className={styles.studentItem}>
+                </span>
+                <span className={styles.studentInfoSeparator}>|</span>
+                <span className={styles.studentInfoItem}>
                   {attendanceData.user.team}
-                </div>
-                <div className={styles.studentItem}>
+                </span>
+                <span className={styles.studentInfoSeparator}>|</span>
+                <span className={styles.studentInfoItem}>
                   {attendanceData.user.name} (교육생)
-                </div>
+                </span>
               </div>
             </div>
 
@@ -514,11 +472,11 @@ export default function AttendancePage() {
           </div>
 
           {/* 오른쪽 패널: 교육 일정 */}
-          <div className="space-y-6">
-            {/* 1회차 교육 */}
+          <div className="lg:col-span-2 space-y-6">
+            {/* 오전 출석 테이블 */}
             {renderScheduleTable(schedule1, "1회차 교육")}
 
-            {/* 2회차 교육 */}
+            {/* 오후 퇴실 테이블 */}
             {renderScheduleTable(schedule2, "2회차 교육")}
           </div>
         </div>

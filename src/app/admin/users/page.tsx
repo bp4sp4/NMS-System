@@ -112,35 +112,68 @@ export default function SuperAdminUsersPage() {
       // 각 사용자별로 프로필 정보 가져오기
       const usersWithProfiles = await Promise.all(
         (usersData || []).map(async (user) => {
-          const { data: profileData } = await supabase
-            .from("user_profiles")
-            .select(
-              "hire_date, bank, bank_account, address, resident_number, emergency_contact"
-            )
-            .eq("user_id", user.id)
-            .single();
+          try {
+            const { data: profileData, error: profileError } = await supabase
+              .from("user_profiles")
+              .select(
+                "hire_date, bank, bank_account, address, resident_number, emergency_contact"
+              )
+              .eq("user_id", user.id)
+              .single();
 
-          return {
-            id: user.id,
-            email: user.email || "",
-            name: user.name || "",
-            branch: user.branch || "",
-            team: user.team || "",
-            position_id: user.position_id || null,
-            position_name: user.position_id
-              ? positionMap[user.position_id] || "미지정"
-              : "미지정",
-            is_admin: user.is_admin || false,
-            is_super_admin: user.is_super_admin || false,
-            created_at: user.created_at?.split("T")[0] || "",
-            updated_at: user.updated_at?.split("T")[0] || "",
-            hire_date: profileData?.hire_date || "",
-            bank: profileData?.bank || "",
-            bank_account: profileData?.bank_account || "",
-            address: profileData?.address || "",
-            resident_number: profileData?.resident_number || "",
-            emergency_contact: profileData?.emergency_contact || "",
-          };
+            if (profileError) {
+              console.warn(
+                `사용자 ${user.name}의 프로필 조회 오류:`,
+                profileError
+              );
+            }
+
+            return {
+              id: user.id,
+              email: user.email || "",
+              name: user.name || "",
+              branch: user.branch || "",
+              team: user.team || "",
+              position_id: user.position_id || null,
+              position_name: user.position_id
+                ? positionMap[user.position_id] || "미지정"
+                : "미지정",
+              is_admin: user.is_admin || false,
+              is_super_admin: user.is_super_admin || false,
+              created_at: user.created_at?.split("T")[0] || "",
+              updated_at: user.updated_at?.split("T")[0] || "",
+              hire_date: profileData?.hire_date || "",
+              bank: profileData?.bank || "",
+              bank_account: profileData?.bank_account || "",
+              address: profileData?.address || "",
+              resident_number: profileData?.resident_number || "",
+              emergency_contact: profileData?.emergency_contact || "",
+            };
+          } catch (error) {
+            console.error(`사용자 ${user.name}의 프로필 처리 오류:`, error);
+            // 에러가 발생해도 기본 사용자 정보는 반환
+            return {
+              id: user.id,
+              email: user.email || "",
+              name: user.name || "",
+              branch: user.branch || "",
+              team: user.team || "",
+              position_id: user.position_id || null,
+              position_name: user.position_id
+                ? positionMap[user.position_id] || "미지정"
+                : "미지정",
+              is_admin: user.is_admin || false,
+              is_super_admin: user.is_super_admin || false,
+              created_at: user.created_at?.split("T")[0] || "",
+              updated_at: user.updated_at?.split("T")[0] || "",
+              hire_date: "",
+              bank: "",
+              bank_account: "",
+              address: "",
+              resident_number: "",
+              emergency_contact: "",
+            };
+          }
         })
       );
 

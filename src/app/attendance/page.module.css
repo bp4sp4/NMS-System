@@ -11,6 +11,11 @@
     border: 1px solid #e5e7eb;
 }
 
+/* 출석관리 카드 크기 축소 */
+.attendanceCard {
+    padding: 20px;
+}
+
 /* 카드 제목 */
 .cardTitle {
     font-size: 18px;
@@ -21,7 +26,31 @@
     border-bottom: 2px solid #f3f4f6;
 }
 
-/* 교육생 정보 */
+/* 교육생 정보 - 가로 한 줄 배치 */
+.studentInfoHorizontal {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 16px;
+
+    border-radius: 8px;
+
+}
+
+.studentInfoItem {
+    font-size: 14px;
+    color: #374151;
+    font-weight: 600;
+}
+
+.studentInfoSeparator {
+    font-size: 14px;
+    color: #9ca3af;
+    font-weight: 400;
+}
+
+/* 기존 세로 배치 스타일 (호환성 유지) */
 .studentDetails {
     display: flex;
     flex-direction: column;
@@ -40,7 +69,7 @@
 /* 출석 관리 섹션 */
 .datetimeSection {
     text-align: center;
-    margin-bottom: 20px;
+    margin-bottom: 16px;
 }
 
 .dateText {
@@ -83,7 +112,7 @@
 
 /* 진행률 바 */
 .progressSection {
-    margin-bottom: 24px;
+    margin-bottom: 16px;
 }
 
 .progressBar {
@@ -122,7 +151,7 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 16px;
-    margin-bottom: 24px;
+    margin-bottom: 16px;
 }
 
 .timeField {

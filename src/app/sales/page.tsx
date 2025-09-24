@@ -15,6 +15,7 @@ import {
   getInstitutionBaseAmounts,
   validatePaymentAmount,
   calculateCommission,
+  getAllInstitutions,
 } from "@/lib/commission";
 import * as XLSX from "xlsx";
 
@@ -236,9 +237,8 @@ export default function CRMPage() {
 
   // 자동완성 필터링 함수들
   const getFilteredInstitutions = () => {
-    const allInstitutions = getAllInstitutions();
-    if (!institutionSearchTerm) return allInstitutions;
-    return allInstitutions.filter((institution) =>
+    if (!institutionSearchTerm) return institutionList;
+    return institutionList.filter((institution) =>
       institution.toLowerCase().includes(institutionSearchTerm.toLowerCase())
     );
   };
@@ -854,6 +854,11 @@ export default function CRMPage() {
     }
   }, [fetchCRMData]);
 
+  // 기관 목록 로드
+  useEffect(() => {
+    loadInstitutions();
+  }, []);
+
   // 인증 상태 확인 및 리다이렉트
   useEffect(() => {
     // isLoading이 false가 될 때까지 기다림
@@ -866,31 +871,40 @@ export default function CRMPage() {
     }
   }, [user, isLoading, router]);
 
-  // 모든 기관 목록
-  const getAllInstitutions = () => {
-    return [
-      "서사평",
-      "서사평 대면",
-      "올티칭",
-      "해밀",
-      "이젠 에듀",
-      "이젠 대면",
-      "올패스",
-      "라인원격",
-      "케이스터디",
-      "드림원격",
-      "드림 한국어",
-      "드림 미용",
-      "에이스",
-      "뉴엠 경찰",
-      "뉴엠 소방",
-      "뉴엠 전기",
-      "뉴엠 한국어",
-      "서사에",
-      "아이티뱅크",
-      "영산대",
-      "이젠 문헌정보",
-    ];
+  // 모든 기관 목록 (어드민에서 동적으로 가져옴)
+  const [institutionList, setInstitutionList] = useState<string[]>([]);
+
+  const loadInstitutions = async () => {
+    try {
+      const institutions = await getAllInstitutions();
+      setInstitutionList(institutions);
+    } catch (error) {
+      console.error("기관 목록 로드 오류:", error);
+      // 오류 시 기본 목록 사용
+      setInstitutionList([
+        "서사평",
+        "서사평대면",
+        "올티칭",
+        "해밀",
+        "이젠에듀",
+        "이젠대면",
+        "올패스",
+        "라인원격",
+        "케이스터디",
+        "드림원격",
+        "드림한국어",
+        "드림미용",
+        "에이스",
+        "뉴엠경찰",
+        "뉴엠소방",
+        "뉴엠전기",
+        "뉴엠한국어",
+        "서사에",
+        "아이티뱅크",
+        "영산대",
+        "이젠문헌정보",
+      ]);
+    }
   };
 
   // 모든 과정분류 목록
@@ -1209,7 +1223,7 @@ export default function CRMPage() {
     switch (institution) {
       case "서사평":
         return ["학점은행제"];
-      case "서사평 대면":
+      case "서사평대면":
         return ["학점은행제"];
       case "올티칭":
         return ["학점은행제"];
@@ -1217,7 +1231,7 @@ export default function CRMPage() {
         return ["학점은행제"];
       case "이젠에듀":
         return ["학점은행제"];
-      case "이젠 대면":
+      case "이젠대면":
         return ["학점은행제"];
       case "올패스":
         return ["민간자격증"];
@@ -1227,19 +1241,19 @@ export default function CRMPage() {
         return ["학점은행제"];
       case "드림원격":
         return ["인터넷강의"];
-      case "드림 한국어":
+      case "드림한국어":
         return ["학점은행제"];
-      case "드림 미용":
+      case "드림미용":
         return ["실습서비스"];
       case "에이스":
         return ["민간자격증"];
-      case "뉴엠 경찰":
+      case "뉴엠경찰":
         return ["민간자격증"];
-      case "뉴엠 소방":
+      case "뉴엠소방":
         return ["민간자격증"];
-      case "뉴엠 전기":
+      case "뉴엠전기":
         return ["민간자격증"];
-      case "뉴엠 한국어":
+      case "뉴엠한국어":
         return ["학점은행제"];
       case "서사에":
         return ["학점은행제"];
@@ -1249,7 +1263,7 @@ export default function CRMPage() {
         return ["학점은행제"];
       case "이젠":
         return ["학점은행제"];
-      case "문헌정보":
+      case "이젠문헌정보":
         return ["학점은행제"];
       default:
         return getAllCourseTypes();

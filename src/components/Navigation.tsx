@@ -129,6 +129,9 @@ export default function Navigation() {
                       >
                         가망등록
                       </Link>
+                      <Link href="/attendance" className={styles.dropdownItem}>
+                        실무교육
+                      </Link>
                     </div>
                   )}
                 </div>
@@ -163,9 +166,10 @@ export default function Navigation() {
               >
                 전자계약
               </Link>
+
               {!isFreelancer && (
                 <Link
-                  href="/attendance"
+                  href="/work-cooperation"
                   className={`${styles.menuLink} ${styles.menuLinkInactive}`}
                 >
                   업무협조요청
@@ -316,7 +320,12 @@ export default function Navigation() {
                   >
                     가망고객
                   </Link>
-
+                  <Link
+                    href="/attendance"
+                    className={styles.mobileDropdownItem}
+                  >
+                    실무교육
+                  </Link>
                   <Link href="/sms" className={styles.mobileDropdownItem}>
                     SMS 전송
                   </Link>
@@ -339,8 +348,9 @@ export default function Navigation() {
           <Link href="/contracts" className={styles.mobileMenuItem}>
             전자계약
           </Link>
+
           {!isFreelancer && (
-            <Link href="/attendance" className={styles.mobileMenuItem}>
+            <Link href="/work-cooperation" className={styles.mobileMenuItem}>
               업무협조요청
             </Link>
           )}

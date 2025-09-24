@@ -1,540 +1,490 @@
-/* 업무협조요청 페이지 스타일 */
-.container {
-    max-width: 1200px;
-    margin: 0 auto;
+/* 개인 출석 관리 시스템 스타일 */
+
+/* 카드 기본 스타일 */
+.studentInfoCard,
+.attendanceCard,
+.scheduleCard {
+    background: white;
+    border-radius: 12px;
     padding: 24px;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    border: 1px solid #e5e7eb;
 }
 
-/* 헤더 */
-.header {
+/* 카드 제목 */
+.cardTitle {
+    font-size: 18px;
+    font-weight: 600;
+    color: #1f2937;
+    margin-bottom: 16px;
+    padding-bottom: 8px;
+    border-bottom: 2px solid #f3f4f6;
+}
+
+/* 교육생 정보 */
+.studentDetails {
     display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 24px;
-    padding: 20px 0;
-    border-bottom: 1px solid #e9ecef;
+    flex-direction: column;
+    gap: 8px;
 }
 
-.title {
-    font-size: 28px;
-    font-weight: 700;
-    color: #212529;
-    margin: 0;
+.studentItem {
+    padding: 8px 12px;
+    background: #f8fafc;
+    border-radius: 6px;
+    font-size: 14px;
+    color: #374151;
+    border-left: 3px solid #3b82f6;
 }
 
-.subtitle {
+/* 출석 관리 섹션 */
+.datetimeSection {
+    text-align: center;
+    margin-bottom: 20px;
+}
+
+.dateText {
     font-size: 16px;
     color: #6b7280;
-    margin: 4px 0 0 0;
+    margin-bottom: 4px;
 }
 
-.headerActions {
-    display: flex;
-    align-items: center;
-    gap: 16px;
+.timeText {
+    font-size: 14px;
+    color: #9ca3af;
 }
 
-.createButton {
-    background-color: #007bff;
-    color: white;
-    border: none;
-    border-radius: 8px;
-    padding: 12px 24px;
-    cursor: pointer;
-    font-size: 16px;
-    font-weight: 500;
-    transition: background-color 0.2s;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.createButton:hover {
-    background-color: #0056b3;
-}
-
-/* 요청 섹션 */
-.requestsSection {
-    margin-bottom: 32px;
-}
-
-.emptyState {
+.attendanceTimeSection {
     text-align: center;
-    padding: 60px 20px;
-    background: white;
-    border-radius: 12px;
-    border: 1px solid #e9ecef;
+    margin-bottom: 20px;
 }
 
-.emptyState p {
-    font-size: 18px;
-    color: #6c757d;
+.totalHoursText {
+    font-size: 32px;
+    font-weight: bold;
+    color: #3b82f6;
+    margin-bottom: 12px;
+}
+
+.statusSection {
+    margin-bottom: 8px;
+}
+
+.statusLabel {
+    font-size: 14px;
+    color: #374151;
+    margin-bottom: 4px;
+}
+
+.statusHint {
+    font-size: 12px;
+    color: #9ca3af;
+}
+
+/* 진행률 바 */
+.progressSection {
     margin-bottom: 24px;
 }
 
-.createFirstButton {
-    background-color: #007bff;
+.progressBar {
+    width: 100%;
+    height: 12px;
+    background: #e5e7eb;
+    border-radius: 6px;
+    overflow: hidden;
+    margin-bottom: 8px;
+}
+
+.progressFill {
+    height: 100%;
+    background: linear-gradient(90deg, #3b82f6 0%, #1d4ed8 100%);
+    border-radius: 6px;
+    transition: width 0.3s ease;
+}
+
+.progressLabels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: #6b7280;
+}
+
+.progressStart {
+    font-weight: 500;
+}
+
+.progressEnd {
+    font-weight: 500;
+}
+
+/* 시간 필드 */
+.timeFieldsSection {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.timeField {
+    display: flex;
+    flex-direction: column;
+}
+
+.timeFieldLabel {
+    font-size: 12px;
+    color: #6b7280;
+    margin-bottom: 4px;
+    font-weight: 500;
+}
+
+.timeFieldValue {
+    padding: 8px 12px;
+    background: #f9fafb;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    font-size: 14px;
+    color: #374151;
+    min-height: 36px;
+    display: flex;
+    align-items: center;
+}
+
+.exitTimeField {
+    border-color: #10b981 !important;
+    border-width: 2px !important;
+    text-align: right !important;
+}
+
+/* 버튼 섹션 */
+.buttonSection {
+    display: flex;
+    gap: 12px;
+}
+
+.attendButton {
+    flex: 1;
+    background: #3b82f6;
     color: white;
     border: none;
     border-radius: 8px;
     padding: 12px 24px;
-    cursor: pointer;
-    font-size: 16px;
-    font-weight: 500;
-    transition: background-color 0.2s;
-}
-
-.createFirstButton:hover {
-    background-color: #0056b3;
-}
-
-/* 요청 그리드 */
-.requestsGrid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
-    gap: 20px;
-}
-
-.requestCard {
-    background: white;
-    border: 1px solid #e9ecef;
-    border-radius: 12px;
-    padding: 20px;
-    cursor: pointer;
-    transition: all 0.2s;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-}
-
-.requestCard:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-    border-color: #007bff;
-}
-
-.requestHeader {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    margin-bottom: 16px;
-}
-
-.requestTitle {
-    font-size: 18px;
+    font-size: 14px;
     font-weight: 600;
-    color: #212529;
-    margin: 0;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.attendButton:hover:not(:disabled) {
+    background: #2563eb;
+    transform: translateY(-1px);
+}
+
+.attendButton:disabled {
+    background: #9ca3af;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.exitButton {
     flex: 1;
-    margin-right: 12px;
-}
-
-.requestStatus {
-    padding: 4px 12px;
-    border-radius: 20px;
-    font-size: 12px;
-    font-weight: 500;
+    background: #6b7280;
     color: white;
-    white-space: nowrap;
-}
-
-.requestInfo {
-    margin-bottom: 16px;
-}
-
-.requestMeta {
-    display: flex;
-    align-items: center;
-    margin-bottom: 8px;
-    font-size: 14px;
-}
-
-.requestLabel {
-    font-weight: 500;
-    color: #6c757d;
-    margin-right: 8px;
-    min-width: 60px;
-}
-
-.requestDescription {
-    font-size: 14px;
-    color: #495057;
-    line-height: 1.5;
-    margin-bottom: 16px;
-}
-
-.requestFooter {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding-top: 16px;
-    border-top: 1px solid #f8f9fa;
-}
-
-.deadlineAlert {
-    font-size: 14px;
-    font-weight: 600;
-}
-
-.requestDate {
-    font-size: 12px;
-    color: #6c757d;
-}
-
-/* 모달 */
-.modalOverlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background-color: rgba(0, 0, 0, 0.5);
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    z-index: 1000;
-    padding: 20px;
-}
-
-.modalContent {
-    background: white;
-    border-radius: 12px;
-    max-width: 600px;
-    width: 100%;
-    max-height: 90vh;
-    overflow-y: auto;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
-}
-
-.modalHeader {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 24px 24px 0 24px;
-    border-bottom: 1px solid #e9ecef;
-    margin-bottom: 24px;
-}
-
-.modalHeader h2 {
-    font-size: 24px;
-    font-weight: 600;
-    color: #212529;
-    margin: 0;
-}
-
-.closeButton {
-    background: none;
     border: none;
-    font-size: 24px;
-    color: #6c757d;
+    border-radius: 8px;
+    padding: 12px 24px;
+    font-size: 14px;
+    font-weight: 600;
     cursor: pointer;
-    padding: 0;
-    width: 32px;
-    height: 32px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 50%;
-    transition: background-color 0.2s;
+    transition: all 0.2s ease;
 }
 
-.closeButton:hover {
-    background-color: #f8f9fa;
+.exitButton:hover:not(:disabled) {
+    background: #4b5563;
+    transform: translateY(-1px);
 }
 
-.modalBody {
-    padding: 0 24px;
+.exitButton:disabled {
+    background: #d1d5db;
+    cursor: not-allowed;
+    transform: none;
 }
 
-.detailSection {
-    margin-bottom: 24px;
-}
-
-.detailSection h3 {
+/* 교육 일정 */
+.scheduleTitle {
     font-size: 18px;
     font-weight: 600;
-    color: #212529;
+    color: #1f2937;
+    margin-bottom: 16px;
+    padding-bottom: 8px;
+    border-bottom: 2px solid #f3f4f6;
+}
+
+.scheduleTable {
+    display: grid;
+    grid-template-columns: 80px repeat(10, 1fr);
+    gap: 1px;
+    background: #e5e7eb;
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 20px;
+}
+
+.scheduleTableCompact {
+    display: grid;
+    grid-template-columns: 80px repeat(10, 1fr);
+    gap: 1px;
+    background: #e5e7eb;
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 20px;
+}
+
+.scheduleHeaderCell {
+    background: #f8fafc;
+    padding: 6px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #374151;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+}
+
+.scheduleCell {
+    background: white;
+    padding: 4px 6px;
+    font-size: 10px;
+    color: #6b7280;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    min-height: 24px;
+}
+
+.scheduleCell.hasTime {
+    background: #dbeafe;
+    color: #1e40af;
+    font-weight: 600;
+    font-size: 11px;
+}
+
+.scheduleRow {
+    display: contents;
+}
+
+/* 회차별 그룹 스타일 */
+.sessionGroup {
     margin-bottom: 16px;
 }
 
-.detailGrid {
-    display: grid;
-    gap: 12px;
-}
-
-.detailItem {
-    display: flex;
-    align-items: center;
-    font-size: 14px;
-}
-
-.detailLabel {
-    font-weight: 500;
-    color: #6c757d;
-    margin-right: 12px;
-    min-width: 80px;
-}
-
-.statusBadge {
-    padding: 4px 12px;
-    border-radius: 20px;
+.sessionGroupTitle {
     font-size: 12px;
-    font-weight: 500;
-    color: white;
+    font-weight: 600;
+    color: #6b7280;
+    margin-bottom: 8px;
+    text-align: center;
 }
 
-.descriptionBox,
-.responseBox {
-    background-color: #f8f9fa;
-    border: 1px solid #e9ecef;
-    border-radius: 8px;
-    padding: 16px;
-    font-size: 14px;
-    line-height: 1.6;
-    color: #495057;
-}
-
-.modalFooter {
-    padding: 24px;
-    border-top: 1px solid #e9ecef;
-    display: flex;
-    justify-content: flex-end;
-    gap: 12px;
-}
-
-.responseButtons {
-    display: flex;
-    gap: 12px;
-}
-
-.approveButton {
-    background-color: #28a745;
-    color: white;
-    border: none;
+/* 컴팩트 버전 - 회차별로 시간을 한 줄에 표시 */
+.scheduleTableCompact {
+    display: grid;
+    grid-template-columns: 60px repeat(10, 1fr);
+    gap: 1px;
+    background: #e5e7eb;
     border-radius: 6px;
-    padding: 8px 16px;
-    cursor: pointer;
-    font-size: 14px;
+    overflow: hidden;
+    margin-bottom: 12px;
+}
+
+.scheduleTableCompact .scheduleHeaderCell {
+    background: #f1f5f9;
+    padding: 4px 6px;
+    font-size: 10px;
+    font-weight: 600;
+    color: #475569;
+}
+
+.scheduleTableCompact .scheduleCell {
+    padding: 3px 4px;
+    font-size: 9px;
+    min-height: 20px;
+}
+
+.scheduleTableCompact .scheduleCell.hasTime {
+    background: #e0f2fe;
+    color: #0277bd;
     font-weight: 500;
-    transition: background-color 0.2s;
 }
 
-.approveButton:hover {
-    background-color: #218838;
-}
-
-.rejectButton {
-    background-color: #dc3545;
-    color: white;
-    border: none;
-    border-radius: 6px;
-    padding: 8px 16px;
-    cursor: pointer;
-    font-size: 14px;
-    font-weight: 500;
-    transition: background-color 0.2s;
-}
-
-.rejectButton:hover {
-    background-color: #c82333;
-}
-
-.holdButton {
-    background-color: #6c757d;
-    color: white;
-    border: none;
-    border-radius: 6px;
-    padding: 8px 16px;
-    cursor: pointer;
-    font-size: 14px;
-    font-weight: 500;
-    transition: background-color 0.2s;
-}
-
-.holdButton:hover {
-    background-color: #5a6268;
-}
-
-.completeButton {
-    background-color: #28a745;
-    color: white;
-    border: none;
-    border-radius: 6px;
-    padding: 8px 16px;
-    cursor: pointer;
-    font-size: 14px;
-    font-weight: 500;
-    transition: background-color 0.2s;
-}
-
-.completeButton:hover {
-    background-color: #218838;
-}
-
-.extendButton {
-    background-color: #ffc107;
-    color: #212529;
-    border: none;
-    border-radius: 6px;
-    padding: 8px 16px;
-    cursor: pointer;
-    font-size: 14px;
-    font-weight: 500;
-    transition: background-color 0.2s;
-}
-
-.extendButton:hover {
-    background-color: #e0a800;
-}
-
-.cancelButton {
-    background: none;
-    border: 1px solid #dee2e6;
-    border-radius: 6px;
-    padding: 8px 16px;
-    cursor: pointer;
-    font-size: 14px;
-    color: #495057;
-    transition: all 0.2s;
-}
-
-.cancelButton:hover {
-    background-color: #f8f9fa;
-    border-color: #adb5bd;
-}
-
-.submitButton {
-    background-color: #007bff;
-    color: white;
-    border: none;
-    border-radius: 6px;
-    padding: 8px 16px;
-    cursor: pointer;
-    font-size: 14px;
-    font-weight: 500;
-    transition: background-color 0.2s;
-}
-
-.submitButton:hover {
-    background-color: #0056b3;
-}
-
-/* 폼 */
-.createForm {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-}
-
-.formGroup {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.formGroup label {
-    font-size: 14px;
-    font-weight: 500;
-    color: #495057;
-}
-
-.formGroup input,
-.formGroup select,
-.formGroup textarea {
-    padding: 12px;
-    border: 1px solid #dee2e6;
-    border-radius: 6px;
-    font-size: 14px;
-    transition: border-color 0.2s;
-}
-
-.formGroup input:focus,
-.formGroup select:focus,
-.formGroup textarea:focus {
-    outline: none;
-    border-color: #007bff;
-    box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.1);
-}
-
-.formGroup textarea {
-    resize: vertical;
-    min-height: 120px;
-}
-
-/* 로딩 */
-.loading {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    height: 200px;
-    font-size: 16px;
-    color: #6c757d;
-}
-
-/* 반응형 */
-@media (max-width: 768px) {
-    .container {
-        padding: 16px;
-    }
-
-    .header {
-        flex-direction: column;
-        gap: 16px;
-        align-items: stretch;
-    }
-
-    .headerActions {
-        justify-content: space-between;
-    }
-
-    .requestsGrid {
+/* 반응형 디자인 */
+@media (max-width: 1024px) {
+    .timeFieldsSection {
         grid-template-columns: 1fr;
-        gap: 16px;
     }
 
-    .requestCard {
-        padding: 16px;
-    }
-
-    .modalContent {
-        margin: 10px;
-        max-height: calc(100vh - 20px);
-    }
-
-    .modalHeader,
-    .modalBody,
-    .modalFooter {
-        padding: 16px;
-    }
-
-    .responseButtons {
+    .buttonSection {
         flex-direction: column;
     }
 
-    .modalFooter {
-        flex-direction: column;
+    .scheduleCell,
+    .scheduleHeaderCell {
+        min-width: 40px;
+        font-size: 11px;
+        padding: 6px 8px;
     }
 }
 
-@media (max-width: 480px) {
-    .requestHeader {
-        flex-direction: column;
-        gap: 12px;
-        align-items: flex-start;
+@media (max-width: 768px) {
+
+    .studentInfoCard,
+    .attendanceCard,
+    .scheduleCard {
+        padding: 16px;
     }
 
-    .requestFooter {
-        flex-direction: column;
-        gap: 8px;
-        align-items: flex-start;
+    .cardTitle,
+    .scheduleTitle {
+        font-size: 16px;
     }
 
-    .detailItem {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 4px;
+    .totalHoursText {
+        font-size: 24px;
     }
 
-    .detailLabel {
-        min-width: auto;
+    .scheduleCell,
+    .scheduleHeaderCell {
+        min-width: 35px;
+        font-size: 10px;
+        padding: 4px 6px;
+    }
+}
+
+/* 로딩 스타일 */
+.loadingContainer {
+    min-height: 100vh;
+    background-color: #f9fafb;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.loadingSpinner {
+    width: 48px;
+    height: 48px;
+    border: 4px solid #e5e7eb;
+    border-top: 4px solid #3b82f6;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}
+
+.loadingText {
+    margin-top: 16px;
+    color: #6b7280;
+    font-size: 16px;
+}
+
+@keyframes spin {
+    0% {
+        transform: rotate(0deg);
+    }
+
+    100% {
+        transform: rotate(360deg);
+    }
+}
+
+/* 호버 효과 */
+.studentInfoCard:hover,
+.attendanceCard:hover,
+.scheduleCard:hover {
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    transform: translateY(-2px);
+    transition: all 0.2s ease;
+}
+
+/* 포커스 상태 */
+.attendButton:focus,
+.exitButton:focus {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+/* 상태별 색상 */
+.statusPresent {
+    color: #059669;
+    font-weight: 600;
+}
+
+.statusAbsent {
+    color: #dc2626;
+    font-weight: 600;
+}
+
+.statusExit {
+    color: #7c3aed;
+    font-weight: 600;
+}
+
+/* 실시간 시계 애니메이션 */
+.timeText {
+    font-family: 'Courier New', monospace;
+    font-weight: 500;
+}
+
+/* 진행률 바 애니메이션 */
+.progressFill {
+    transition: width 0.5s ease-in-out;
+}
+
+/* 버튼 활성화/비활성화 상태 */
+.attendButton:not(:disabled) {
+    box-shadow: 0 2px 4px rgba(59, 130, 246, 0.2);
+}
+
+.exitButton:not(:disabled) {
+    box-shadow: 0 2px 4px rgba(107, 114, 128, 0.2);
+}
+
+/* 카드 간격 조정 */
+.studentInfoCard {
+    margin-bottom: 16px;
+}
+
+.attendanceCard {
+    margin-bottom: 16px;
+}
+
+/* 테이블 셀 호버 효과 */
+.scheduleCell:hover {
+    background-color: #f8fafc;
+    cursor: pointer;
+}
+
+/* 상태 표시 강조 */
+.statusLabel {
+    font-weight: 600;
+}
+
+/* 시간 필드 강조 */
+.timeFieldValue {
+    font-weight: 500;
+    transition: border-color 0.2s ease;
+}
+
+.timeFieldValue:hover {
+    border-color: #9ca3af;
+}
+
+/* 반응형 그리드 조정 */
+@media (max-width: 640px) {
+    .max-w-7xl {
+        padding-left: 1rem;
+        padding-right: 1rem;
+    }
+
+    .grid-cols-1 {
+        gap: 1rem;
     }
 }

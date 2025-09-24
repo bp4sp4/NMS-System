@@ -578,32 +578,65 @@ export async function recordUserEducationCheckIn(
     const today = getTodayDateString();
     const dayOfWeek = new Date().getDay();
 
-    // 평일만 교육 일정에 기록 (월-금)
+    // 평일만 교육 일정에 기록 (월-금, 9시-19시)
     if (dayOfWeek >= 1 && dayOfWeek <= 5) {
       const hour = parseInt(checkInTime.split(":")[0]);
-      const isAfternoon = hour >= 12;
 
-      // 오늘의 기존 교육 일정 확인
+      // 9시-19시 범위 내에서만 출석 처리
+      if (hour < 9 || hour >= 19) {
+        console.log("출석 시간이 교육 시간(9시-19시) 범위를 벗어났습니다.");
+        return;
+      }
+
+      const isAfternoon = hour >= 14; // 14시(오후 2시)부터 오후로 구분
+
+      // 오늘의 기존 교육 일정 확인 (1회차와 2회차 모두)
       const { data: existingSchedules } = await supabase
         .from("user_education_schedules")
         .select("*")
         .eq("user_id", userId)
         .eq("date", today)
-        .eq("course_type", "1회차")
+        .order("course_type")
         .order("session_number");
 
+      // 1회차와 2회차 각각의 진행 상황 확인
+      const session1Schedules =
+        existingSchedules?.filter((s) => s.course_type === "1회차") || [];
+      const session2Schedules =
+        existingSchedules?.filter((s) => s.course_type === "2회차") || [];
+
+      let targetCourseType: "1회차" | "2회차" = "1회차";
       let targetSession = 1;
-      if (existingSchedules && existingSchedules.length > 0) {
-        // 가장 큰 회차 번호를 찾아서 +1
-        const maxSession = Math.max(
-          ...existingSchedules.map((s) => s.session_number)
+
+      if (session1Schedules.length > 0) {
+        const maxSession1 = Math.max(
+          ...session1Schedules.map((s) => s.session_number)
         );
-        targetSession = Math.min(maxSession + 1, 20);
+        if (maxSession1 < 20) {
+          // 1회차가 20회차 미만이면 1회차 계속
+          targetCourseType = "1회차";
+          targetSession = maxSession1 + 1;
+        } else {
+          // 1회차가 20회차 완료면 2회차로 넘어감
+          if (session2Schedules.length > 0) {
+            const maxSession2 = Math.max(
+              ...session2Schedules.map((s) => s.session_number)
+            );
+            targetCourseType = "2회차";
+            targetSession = Math.min(maxSession2 + 1, 20);
+          } else {
+            // 2회차가 시작되지 않았으면 2회차 1회차부터 시작
+            targetCourseType = "2회차";
+            targetSession = 1;
+          }
+        }
       }
 
       // 해당 회차의 교육 일정이 있는지 확인
       const existingSchedule = existingSchedules?.find(
-        (s) => s.session_number === targetSession
+        (s) =>
+          s.session_number === targetSession &&
+          s.course_type === targetCourseType
       );
 
       if (existingSchedule) {
@@ -620,7 +653,7 @@ export async function recordUserEducationCheckIn(
         const newSchedule = {
           user_id: userId,
           session_number: targetSession,
-          course_type: "1회차" as const,
+          course_type: targetCourseType,
           date: today,
           morning_check_in: isAfternoon ? null : checkInTime + ":00", // TIME 형식으로 변환
           afternoon_check_in: isAfternoon ? checkInTime + ":00" : null, // TIME 형식으로 변환
@@ -657,30 +690,56 @@ export async function recordUserEducationCheckOut(
     const today = getTodayDateString();
     const dayOfWeek = new Date().getDay();
 
-    // 평일만 교육 일정에 기록 (월-금)
+    // 평일만 교육 일정에 기록 (월-금, 10시 이후)
     if (dayOfWeek >= 1 && dayOfWeek <= 5) {
       const hour = parseInt(checkOutTime.split(":")[0]);
-      const isAfternoon = hour >= 12;
 
-      // 오늘의 최신 교육 일정 찾기
+      // 10시 이후에만 퇴실 처리
+      if (hour < 10) {
+        console.log("퇴실 시간이 교육 시작 시간(10시) 이전입니다.");
+        return;
+      }
+
+      const isAfternoon = hour >= 14; // 14시(오후 2시)부터 오후로 구분
+      // 오늘의 최신 교육 일정 찾기 (1회차와 2회차 모두 고려)
       const { data: existingSchedules } = await supabase
         .from("user_education_schedules")
         .select("*")
         .eq("user_id", userId)
         .eq("date", today)
-        .eq("course_type", "1회차")
+        .order("course_type")
         .order("session_number", { ascending: false });
 
       if (existingSchedules && existingSchedules.length > 0) {
-        const latestSchedule = existingSchedules[0];
-        const updateField = isAfternoon
-          ? "afternoon_check_out"
-          : "morning_check_out";
+        // 가장 최신 교육 일정 찾기 (2회차 우선, 그 다음 1회차)
+        let latestSchedule: any = null;
 
-        await supabase
-          .from("user_education_schedules")
-          .update({ [updateField]: checkOutTime + ":00" }) // TIME 형식으로 변환
-          .eq("id", latestSchedule.id);
+        // 2회차 중 가장 최신 일정 찾기
+        const session2Schedules = existingSchedules.filter(
+          (s) => s.course_type === "2회차"
+        );
+        if (session2Schedules.length > 0) {
+          latestSchedule = session2Schedules[0];
+        } else {
+          // 2회차가 없으면 1회차 중 가장 최신 일정
+          const session1Schedules = existingSchedules.filter(
+            (s) => s.course_type === "1회차"
+          );
+          if (session1Schedules.length > 0) {
+            latestSchedule = session1Schedules[0];
+          }
+        }
+
+        if (latestSchedule) {
+          const updateField = isAfternoon
+            ? "afternoon_check_out"
+            : "morning_check_out";
+
+          await supabase
+            .from("user_education_schedules")
+            .update({ [updateField]: checkOutTime + ":00" }) // TIME 형식으로 변환
+            .eq("id", latestSchedule.id);
+        }
       }
     }
   } catch (error) {

@@ -209,20 +209,6 @@ export default function AttendancePage() {
     });
   };
 
-  // 상태 한글 변환
-  const getStatusText = (status: "absent" | "present" | "exit") => {
-    switch (status) {
-      case "absent":
-        return "결석";
-      case "present":
-        return "출석";
-      case "exit":
-        return "퇴실";
-      default:
-        return "결석";
-    }
-  };
-
   // 교육 일정 테이블 렌더링 함수 (간소화: 오전 출석, 오후 퇴실만)
   const renderScheduleTable = (
     schedules: UserEducationSchedule[],
@@ -399,14 +385,6 @@ export default function AttendancePage() {
               <div className={styles.attendanceTimeSection}>
                 <div className={styles.totalHoursText}>
                   {formatHours(attendanceData.totalWorkHours)}
-                </div>
-                <div className={styles.statusSection}>
-                  <div className={styles.statusLabel}>
-                    상태 : {getStatusText(attendanceData.currentStatus)}
-                  </div>
-                  <div className={styles.statusHint}>
-                    &lt;결석, 출석, 퇴실&gt;
-                  </div>
                 </div>
               </div>
 

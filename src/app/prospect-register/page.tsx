@@ -28,6 +28,9 @@ export default function ProspectRegisterPage() {
   } | null>(null);
   const [prospectData, setProspectData] = useState<ProspectData[]>([]);
   const [isLoadingData, setIsLoadingData] = useState(false);
+  const [customerContacts, setCustomerContacts] = useState<Set<string>>(
+    new Set()
+  );
   const [filters, setFilters] = useState({
     year: "2025",
     month: "전체",
@@ -41,6 +44,30 @@ export default function ProspectRegisterPage() {
     contact: "",
     education: "고등학교 졸업",
   });
+
+  // customer 테이블에서 연락처 번호들 가져오기
+  const fetchCustomerContacts = async () => {
+    try {
+      const { data, error } = await supabase
+        .from("customers")
+        .select("contact");
+
+      if (error) {
+        console.error("고객 연락처 데이터 가져오기 오류:", error);
+        return;
+      }
+
+      const contacts = new Set(
+        data
+          ?.map((item) => unformatPhoneNumber(item.contact || ""))
+          .filter(Boolean) || []
+      );
+      console.log("Customer contacts loaded:", Array.from(contacts));
+      setCustomerContacts(contacts);
+    } catch (error) {
+      console.error("고객 연락처 데이터 가져오기 오류:", error);
+    }
+  };
 
   // 가망고객 데이터 가져오기
   const fetchProspectData = async () => {
@@ -68,6 +95,10 @@ export default function ProspectRegisterPage() {
           registrationDate: item.created_at?.split("T")[0] || "",
         })) || [];
 
+      console.log(
+        "Prospect contacts:",
+        mappedData.map((item) => item.contact)
+      );
       setProspectData(mappedData);
     } catch (error) {
       console.error("가망고객 데이터 가져오기 오류:", error);
@@ -80,6 +111,7 @@ export default function ProspectRegisterPage() {
     if (!isLoading && !user) {
       router.push("/auth/login");
     } else if (user) {
+      fetchCustomerContacts();
       fetchProspectData();
     }
   }, [user, isLoading, router]);
@@ -315,11 +347,22 @@ export default function ProspectRegisterPage() {
                 <input
                   type="tel"
                   required
-                  className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                  className={`w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm ${
+                    customerContacts.has(unformatPhoneNumber(formData.contact))
+                      ? "ring-2 ring-purple-500 bg-purple-50"
+                      : ""
+                  }`}
                   value={formData.contact}
                   onChange={(e) => handleInputChange("contact", e.target.value)}
                   placeholder="010-0000-0000"
                 />
+                {customerContacts.has(
+                  unformatPhoneNumber(formData.contact)
+                ) && (
+                  <p className="text-xs text-purple-600 mt-1">
+                    ⚠️ 이미 등록된 고객 번호입니다
+                  </p>
+                )}
               </div>
 
               {/* 교육수준 */}
@@ -483,8 +526,19 @@ export default function ProspectRegisterPage() {
                           <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-900">
                             {item.customerName}
                           </td>
-                          <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-900">
+                          <td
+                            className={`px-4 py-4 whitespace-nowrap text-sm ${
+                              customerContacts.has(item.contact)
+                                ? "text-blue-600 font-semibold bg-blue-50"
+                                : "text-gray-900"
+                            }`}
+                          >
                             {formatPhoneNumber(item.contact)}
+                            {customerContacts.has(item.contact) && (
+                              <span className="ml-2 text-xs text-blue-500">
+                                (기존고객)
+                              </span>
+                            )}
                           </td>
                           <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-900">
                             {item.education}

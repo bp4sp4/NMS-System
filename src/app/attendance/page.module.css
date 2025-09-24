@@ -7,7 +7,7 @@
     background: white;
     border-radius: 12px;
     padding: 24px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+
     border: 1px solid #e5e7eb;
 }
 
@@ -20,7 +20,7 @@
 .cardTitle {
     font-size: 18px;
     font-weight: 600;
-    color: #1f2937;
+    color: #1e1e1e;
     margin-bottom: 16px;
     padding-bottom: 8px;
     border-bottom: 2px solid #f3f4f6;
@@ -31,15 +31,14 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 12px;
+    gap: 20px;
     padding: 16px;
-
     border-radius: 8px;
 
 }
 
 .studentInfoItem {
-    font-size: 14px;
+    font-size: 17px;
     color: #374151;
     font-weight: 600;
 }
@@ -179,7 +178,7 @@
 }
 
 .exitTimeField {
-    border-color: #10b981 !important;
+
     border-width: 2px !important;
     text-align: right !important;
 }
@@ -336,8 +335,8 @@
 }
 
 .scheduleTableCompact .scheduleCell {
-    padding: 3px 4px;
-    font-size: 9px;
+    padding: 6px 10px;
+    font-size: 11px;
     min-height: 20px;
 }
 
@@ -424,14 +423,6 @@
     }
 }
 
-/* 호버 효과 */
-.studentInfoCard:hover,
-.attendanceCard:hover,
-.scheduleCard:hover {
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-    transform: translateY(-2px);
-    transition: all 0.2s ease;
-}
 
 /* 포커스 상태 */
 .attendButton:focus,
@@ -458,8 +449,8 @@
 
 /* 실시간 시계 애니메이션 */
 .timeText {
-    font-family: 'Courier New', monospace;
-    font-weight: 500;
+
+    font-weight: 600;
 }
 
 /* 진행률 바 애니메이션 */

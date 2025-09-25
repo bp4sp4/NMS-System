@@ -392,3 +392,64 @@
     color: #374151;
     margin-top: 0.5rem;
 }
+
+/* 결재 완료 상태 표시 */
+.completedSection {
+    margin: 2rem 0;
+}
+
+.completedMessage {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1.5rem;
+    border-radius: 0.75rem;
+    border: 2px solid;
+}
+
+.approvedMessage {
+    background: #f0fdf4;
+    border-color: #22c55e;
+    color: #166534;
+}
+
+.rejectedMessage {
+    background: #fef2f2;
+    border-color: #ef4444;
+    color: #dc2626;
+}
+
+.completedIcon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.8);
+    flex-shrink: 0;
+}
+
+.approvedMessage .completedIcon {
+    color: #22c55e;
+}
+
+.rejectedMessage .completedIcon {
+    color: #ef4444;
+}
+
+.completedContent {
+    flex: 1;
+}
+
+.completedTitle {
+    font-size: 1.25rem;
+    font-weight: 600;
+    margin: 0 0 0.5rem 0;
+}
+
+.completedDescription {
+    font-size: 0.875rem;
+    margin: 0;
+    opacity: 0.8;
+}

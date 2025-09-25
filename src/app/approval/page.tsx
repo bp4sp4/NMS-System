@@ -39,11 +39,9 @@ function ApprovalPageContent() {
   const [activeTab, setActiveTab] = useState<
     | "pending-approvals"
     | "approved-documents"
-    | "my-documents"
+    | "reference-box"
     | "draft-box"
     | "approved-box"
-    | "reference-box"
-    | "sent-box"
   >("pending-approvals");
   const [canApprove, setCanApprove] = useState(false);
 
@@ -58,24 +56,22 @@ function ApprovalPageContent() {
     // URL 파라미터에서 탭 확인
     const tabParam = searchParams.get("tab");
 
-    // 승인 권한 확인: 경영지원본부 실장(level 5+)만 접근 가능
+    // 승인 권한 확인: 경영지원본부는 직급과 관계없이 접근 가능, 대표이사도 접근 가능
     const userLevel = user?.positions?.level ?? 0;
     const hasApprovalPermission =
-      user.branch === "경영지원본부" && userLevel >= 5;
+      user.branch === "경영지원본부" ||
+      userLevel === 6 ||
+      user.name === "양병웅 대표이사";
 
-    // 권한이 없는 사용자가 결재 관련 탭에 접근하려고 하면 my-documents로 리다이렉트
+    // 권한이 없는 사용자가 결재 관련 탭에 접근하려고 하면 approved-documents로 리다이렉트
     if (!hasApprovalPermission) {
-      if (
-        tabParam === "pending-approvals" ||
-        tabParam === "approved-documents" ||
-        tabParam === "reference-box"
-      ) {
-        router.replace("/approval?tab=my-documents");
-        setActiveTab("my-documents");
+      if (tabParam === "pending-approvals" || tabParam === "reference-box") {
+        router.replace("/approval?tab=approved-documents");
+        setActiveTab("approved-documents");
         return;
       }
-      // 권한이 없으면 기본적으로 my-documents 탭으로 설정
-      setActiveTab("my-documents");
+      // 권한이 없으면 기본적으로 approved-documents 탭으로 설정
+      setActiveTab("approved-documents");
       return;
     }
   }, [user, isLoading, router, searchParams]);
@@ -103,10 +99,8 @@ function ApprovalPageContent() {
             "pending-approvals",
             "approved-documents",
             "reference-box",
-            "my-documents",
             "draft-box",
             "approved-box",
-            "sent-box",
           ].includes(tabParam)
         ) {
           setActiveTab(tabParam as any);
@@ -114,8 +108,8 @@ function ApprovalPageContent() {
           setActiveTab("pending-approvals");
         }
       } else {
-        // 권한이 없는 경우 my-documents로만 설정
-        setActiveTab("my-documents");
+        // 권한이 없는 경우 approved-documents로만 설정
+        setActiveTab("approved-documents");
       }
 
       loadDocuments();
@@ -125,17 +119,13 @@ function ApprovalPageContent() {
   // 탭 변경 시 문서 로드
   useEffect(() => {
     if (user?.id) {
-      // 권한이 없는 탭으로 변경하려고 하면 my-documents로 강제 변경
+      // 권한이 없는 탭으로 변경하려고 하면 approved-documents로 강제 변경
       if (activeTab === "pending-approvals" && !canViewPendingApprovals()) {
-        setActiveTab("my-documents");
-        return;
-      }
-      if (activeTab === "approved-documents" && !canViewPendingApprovals()) {
-        setActiveTab("my-documents");
+        setActiveTab("approved-documents");
         return;
       }
       if (activeTab === "reference-box" && !canViewReferenceDocuments()) {
-        setActiveTab("my-documents");
+        setActiveTab("approved-documents");
         return;
       }
 
@@ -180,8 +170,13 @@ function ApprovalPageContent() {
   const checkApprovalPermission = () => {
     const userLevel = user?.positions?.level ?? 0;
 
-    // 경영지원본부 실장(level 5+)만 결재 권한 있음
-    if (user?.branch === "경영지원본부" && userLevel >= 5) {
+    // 경영지원본부는 직급과 관계없이 결재 권한 있음
+    // 대표이사(level 6)도 결재 권한 있음
+    if (
+      user?.branch === "경영지원본부" ||
+      userLevel === 6 ||
+      user?.name === "양병웅 대표이사"
+    ) {
       setCanApprove(true);
       return;
     }
@@ -191,15 +186,21 @@ function ApprovalPageContent() {
 
   // 권한 체크 함수들
   const canViewPendingApprovals = () => {
-    // 경영지원본부 실장(level 5+)만 결재 대기 문서 볼 수 있음
+    // 경영지원본부는 직급과 관계없이 결재 권한 있음
+    // 대표이사(level 6)는 모든 결재 문서 조회 가능
+    // 양병웅 대표이사는 무조건 권한 있음
     const userLevel = user?.positions?.level ?? 0;
+    const userBranch = user?.branch;
 
-    const canView = user?.branch === "경영지원본부" && userLevel >= 5;
+    const canView =
+      userBranch === "경영지원본부" ||
+      userLevel === 6 ||
+      user?.name === "양병웅 대표이사";
 
     // 임시 디버깅
     console.log("결재하기 권한 체크:", {
       user: user?.name,
-      branch: user?.branch,
+      branch: userBranch,
       level: userLevel,
       positions: user?.positions,
       canView,
@@ -224,17 +225,9 @@ function ApprovalPageContent() {
 
       let result;
 
-      if (activeTab === "my-documents") {
-        // 내가 작성한 문서들 조회
-        result = await getApprovalDocuments(
-          user.id,
-          undefined,
-          currentPage,
-          pageSize
-        );
-      } else if (activeTab === "approved-documents") {
-        // 결재 완료된 문서들 조회
-        result = await getApprovedDocuments(user.id, currentPage, pageSize);
+      if (activeTab === "approved-documents") {
+        // 결재 완료된 문서들 조회 (자신이 작성한 문서만)
+        result = await getMyCompletedDocuments(user.id, currentPage, pageSize);
       } else if (activeTab === "reference-box") {
         // 참조/열람 대기 문서 조회 (현재는 결재 대기 문서와 동일)
         result = await getPendingApprovalDocuments(
@@ -242,15 +235,17 @@ function ApprovalPageContent() {
           currentPage,
           pageSize
         );
+      } else if (activeTab === "draft-box") {
+        // 기안 문서함 (임시저장 및 제출된 문서들)
+        result = await getApprovalDocuments(
+          user.id,
+          undefined,
+          currentPage,
+          pageSize
+        );
       } else if (activeTab === "approved-box") {
-        // 자기가 올린 결재 완료된 문서들 조회 (승인/반려 완료)
+        // 결재완료 문서함 (자신이 작성한 완료된 문서들)
         result = await getMyCompletedDocuments(user.id, currentPage, pageSize);
-      } else if (activeTab === "draft-box" || activeTab === "sent-box") {
-        // 기안 문서함, 발송 문서함 (현재는 빈 상태)
-        result = {
-          success: true,
-          data: { documents: [], totalCount: 0, totalPages: 0 },
-        };
       } else {
         // 내가 결재해야 할 문서들 조회
         result = await getPendingApprovalDocuments(
@@ -410,7 +405,7 @@ function ApprovalPageContent() {
                         if (canViewPendingApprovals()) {
                           setActiveTab("pending-approvals");
                         } else {
-                          setActiveTab("my-documents");
+                          setActiveTab("approved-documents");
                         }
                       }}
                     >
@@ -429,7 +424,7 @@ function ApprovalPageContent() {
                         if (canViewPendingApprovals()) {
                           setActiveTab("approved-documents");
                         } else {
-                          setActiveTab("my-documents");
+                          setActiveTab("approved-documents");
                         }
                       }}
                     >
@@ -448,7 +443,7 @@ function ApprovalPageContent() {
                         if (canViewReferenceDocuments()) {
                           setActiveTab("reference-box");
                         } else {
-                          setActiveTab("my-documents");
+                          setActiveTab("approved-documents");
                         }
                       }}
                     >
@@ -466,16 +461,6 @@ function ApprovalPageContent() {
                 <h3 className={styles.navSectionTitle}>개인 문서함</h3>
               </div>
               <ul className={styles.navList}>
-                <li>
-                  <button
-                    className={`${styles.navItem} ${
-                      activeTab === "my-documents" ? styles.activeNavItem : ""
-                    }`}
-                    onClick={() => setActiveTab("my-documents")}
-                  >
-                    <FileText size={16} />내 문서
-                  </button>
-                </li>
                 <li>
                   <button
                     className={`${styles.navItem} ${
@@ -498,17 +483,6 @@ function ApprovalPageContent() {
                     결재완료 문서함
                   </button>
                 </li>
-                <li>
-                  <button
-                    className={`${styles.navItem} ${
-                      activeTab === "sent-box" ? styles.activeNavItem : ""
-                    }`}
-                    onClick={() => setActiveTab("sent-box")}
-                  >
-                    <Send size={16} />
-                    발송 문서함
-                  </button>
-                </li>
               </ul>
             </div>
           </nav>
@@ -519,12 +493,11 @@ function ApprovalPageContent() {
           <div className={styles.header}>
             <h1 className={styles.title}>
               {activeTab === "pending-approvals" && "결재 대기 문서"}
-              {activeTab === "approved-documents" && "결재 완료 문서함"}
-              {activeTab === "my-documents" && "내가 작성한 결재 문서"}
-              {activeTab === "draft-box" && "기안 문서함"}
-              {activeTab === "approved-box" && "결재완료 문서함"}
+              {activeTab === "approved-documents" &&
+                "내가 작성한 결재 완료 문서"}
               {activeTab === "reference-box" && "참조/열람 대기 문서"}
-              {activeTab === "sent-box" && "발송 문서함"}
+              {activeTab === "draft-box" && "기안 문서함 문서"}
+              {activeTab === "approved-box" && "결재완료 문서함"}
             </h1>
             <p className={styles.subtitle}>
               {user?.branch} - {user?.name}님의 결재 문서를 관리하세요
@@ -538,31 +511,25 @@ function ApprovalPageContent() {
               <div className={styles.emptyState}>
                 <FileText size={48} className={styles.emptyIcon} />
                 <h3 className={styles.emptyTitle}>
-                  {activeTab === "my-documents" &&
-                    "작성한 결재 문서가 없습니다"}
                   {activeTab === "pending-approvals" &&
                     "결재할 문서가 없습니다"}
                   {activeTab === "approved-documents" &&
                     "결재 완료된 문서가 없습니다"}
-                  {activeTab === "draft-box" && "임시저장된 문서가 없습니다"}
-                  {activeTab === "approved-box" && "결재완료된 문서가 없습니다"}
                   {activeTab === "reference-box" &&
                     "참조/열람할 문서가 없습니다"}
-                  {activeTab === "sent-box" && "발송된 문서가 없습니다"}
+                  {activeTab === "draft-box" && "작성한 문서가 없습니다"}
+                  {activeTab === "approved-box" && "결재완료된 문서가 없습니다"}
                 </h3>
                 <p className={styles.emptyDescription}>
-                  {activeTab === "my-documents" &&
-                    "아직 작성한 결재 문서가 없습니다."}
                   {activeTab === "pending-approvals" &&
                     "결재 대기 중인 문서가 없습니다."}
                   {activeTab === "approved-documents" &&
-                    "결재가 완료된 문서가 없습니다."}
-                  {activeTab === "draft-box" && "임시저장된 문서가 없습니다."}
-                  {activeTab === "approved-box" &&
-                    "결재완료된 문서가 없습니다."}
+                    "내가 작성한 결재 완료 문서가 없습니다."}
                   {activeTab === "reference-box" &&
                     "참조/열람이 필요한 문서가 없습니다."}
-                  {activeTab === "sent-box" && "발송된 문서가 없습니다."}
+                  {activeTab === "draft-box" && "아직 작성한 문서가 없습니다."}
+                  {activeTab === "approved-box" &&
+                    "결재완료된 문서가 없습니다."}
                 </p>
               </div>
             ) : (

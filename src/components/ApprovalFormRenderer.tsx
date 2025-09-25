@@ -325,8 +325,9 @@ export default function ApprovalFormRenderer({
   };
 
   const renderField = (field: FormField) => {
-    const value = formData[field.name] || "";
-    const error = errors[field.name];
+    const fieldName = field.id || field.name || "";
+    const value = formData[fieldName] || "";
+    const error = errors[fieldName];
 
     switch (field.type) {
       case "text":
@@ -334,7 +335,7 @@ export default function ApprovalFormRenderer({
           <input
             type="text"
             value={value}
-            onChange={(e) => handleFieldChange(field.name, e.target.value)}
+            onChange={(e) => handleFieldChange(fieldName, e.target.value)}
             placeholder={field.placeholder}
             disabled={readonly}
             className={`${styles.input} ${error ? styles.inputError : ""}`}
@@ -347,7 +348,7 @@ export default function ApprovalFormRenderer({
             <input
               type="date"
               value={value}
-              onChange={(e) => handleFieldChange(field.name, e.target.value)}
+              onChange={(e) => handleFieldChange(fieldName, e.target.value)}
               disabled={readonly}
               className={`${styles.input} ${error ? styles.inputError : ""}`}
             />
@@ -355,10 +356,11 @@ export default function ApprovalFormRenderer({
           </div>
         );
 
+      case "date_range":
       case "dateRange":
-        const startDate = formData[`${field.name}_start`] || "";
-        const endDate = formData[`${field.name}_end`] || "";
-        const days = formData[`${field.name}_days`] || "";
+        const startDate = formData[`${fieldName}_start`] || "";
+        const endDate = formData[`${fieldName}_end`] || "";
+        const days = formData[`${fieldName}_days`] || "";
 
         return (
           <div className={styles.dateRangeInput}>
@@ -369,9 +371,9 @@ export default function ApprovalFormRenderer({
                   value={startDate}
                   onChange={(e) => {
                     const newStartDate = e.target.value;
-                    handleFieldChange(`${field.name}_start`, newStartDate);
+                    handleFieldChange(`${fieldName}_start`, newStartDate);
                     handleFieldChange(
-                      field.name,
+                      fieldName,
                       `${newStartDate} ~ ${endDate}`
                     );
 
@@ -385,7 +387,7 @@ export default function ApprovalFormRenderer({
                       const diffDays =
                         Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
                       handleFieldChange(
-                        `${field.name}_days`,
+                        `${fieldName}_days`,
                         diffDays.toString()
                       );
                     }
@@ -404,9 +406,9 @@ export default function ApprovalFormRenderer({
                   value={endDate}
                   onChange={(e) => {
                     const newEndDate = e.target.value;
-                    handleFieldChange(`${field.name}_end`, newEndDate);
+                    handleFieldChange(`${fieldName}_end`, newEndDate);
                     handleFieldChange(
-                      field.name,
+                      fieldName,
                       `${startDate} ~ ${newEndDate}`
                     );
 
@@ -420,7 +422,7 @@ export default function ApprovalFormRenderer({
                       const diffDays =
                         Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
                       handleFieldChange(
-                        `${field.name}_days`,
+                        `${fieldName}_days`,
                         diffDays.toString()
                       );
                     }
@@ -445,7 +447,7 @@ export default function ApprovalFormRenderer({
           <input
             type="number"
             value={value}
-            onChange={(e) => handleFieldChange(field.name, e.target.value)}
+            onChange={(e) => handleFieldChange(fieldName, e.target.value)}
             placeholder={field.placeholder}
             disabled={readonly}
             className={`${styles.input} ${error ? styles.inputError : ""}`}
@@ -458,16 +460,22 @@ export default function ApprovalFormRenderer({
         return (
           <select
             value={value}
-            onChange={(e) => handleFieldChange(field.name, e.target.value)}
+            onChange={(e) => handleFieldChange(fieldName, e.target.value)}
             disabled={readonly}
             className={`${styles.select} ${error ? styles.inputError : ""}`}
           >
             <option value="">선택</option>
-            {field.options?.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
+            {field.options?.map((option: any, index) => {
+              const optionValue =
+                typeof option === "object" ? option.value : option;
+              const optionLabel =
+                typeof option === "object" ? option.label : option;
+              return (
+                <option key={optionValue || index} value={optionValue}>
+                  {optionLabel}
+                </option>
+              );
+            })}
           </select>
         );
 
@@ -475,11 +483,135 @@ export default function ApprovalFormRenderer({
         return (
           <textarea
             value={value}
-            onChange={(e) => handleFieldChange(field.name, e.target.value)}
+            onChange={(e) => handleFieldChange(fieldName, e.target.value)}
             placeholder={field.placeholder}
             disabled={readonly}
             rows={4}
             className={`${styles.textarea} ${error ? styles.inputError : ""}`}
+          />
+        );
+
+      case "participant_table":
+        return (
+          <div className={styles.participantTable}>
+            <table className={styles.table}>
+              <thead>
+                <tr>
+                  {field.columns?.map((col: any, index: number) => (
+                    <th key={index}>{col.label}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {Array.from({ length: field.rows || 4 }).map((_, rowIndex) => (
+                  <tr key={rowIndex}>
+                    {field.columns?.map((col: any, colIndex: number) => (
+                      <td key={colIndex}>
+                        <input
+                          type="text"
+                          value={
+                            formData[`${fieldName}_${rowIndex}_${col.id}`] || ""
+                          }
+                          onChange={(e) =>
+                            handleFieldChange(
+                              `${fieldName}_${rowIndex}_${col.id}`,
+                              e.target.value
+                            )
+                          }
+                          placeholder="ㅇㅇ"
+                          disabled={readonly}
+                          className={styles.input}
+                        />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        );
+
+      case "expense_table":
+        return (
+          <div className={styles.expenseTable}>
+            <table className={styles.table}>
+              <thead>
+                <tr>
+                  {field.columns?.map((col: any, index: number) => (
+                    <th key={index}>{col.label}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {(Array.isArray(field.rows) ? field.rows : []).map(
+                  (row: any, rowIndex: number) => (
+                    <tr key={rowIndex}>
+                      <td>{row.category}</td>
+                      <td>
+                        <input
+                          type="number"
+                          value={
+                            formData[`${fieldName}_${rowIndex}_amount`] ||
+                            row.amount ||
+                            ""
+                          }
+                          onChange={(e) =>
+                            handleFieldChange(
+                              `${fieldName}_${rowIndex}_amount`,
+                              e.target.value
+                            )
+                          }
+                          placeholder="금액"
+                          disabled={readonly}
+                          className={styles.input}
+                        />
+                      </td>
+                      <td>
+                        <input
+                          type="text"
+                          value={
+                            formData[`${fieldName}_${rowIndex}_remarks`] ||
+                            row.remarks ||
+                            ""
+                          }
+                          onChange={(e) =>
+                            handleFieldChange(
+                              `${fieldName}_${rowIndex}_remarks`,
+                              e.target.value
+                            )
+                          }
+                          placeholder="특이사항"
+                          disabled={readonly}
+                          className={styles.input}
+                        />
+                      </td>
+                    </tr>
+                  )
+                )}
+              </tbody>
+            </table>
+            <div className={styles.expenseNote}>
+              ※ 사용한 경비는 영수증 필참
+            </div>
+          </div>
+        );
+
+      case "checkbox":
+        return (
+          <input
+            type="checkbox"
+            checked={
+              formData[fieldName] === "completed" ||
+              formData[fieldName] === true
+            }
+            onChange={(e) =>
+              handleFieldChange(
+                fieldName,
+                e.target.checked ? "completed" : "not_completed"
+              )
+            }
+            disabled={readonly}
+            className={styles.checkbox}
           />
         );
 
@@ -495,96 +627,41 @@ export default function ApprovalFormRenderer({
     return `${date.toLocaleDateString("ko-KR")}(${days[date.getDay()]})`;
   };
 
+  // 결재 단계 배열 가져오기
+  const approvalSteps = template.approval_flow?.steps || template.approval_flow;
+
   // 동적 결재선 렌더링 (테이블 형식)
   const renderApprovalLine = () => {
-    if (!template.approval_flow?.steps) return null;
+    if (!approvalSteps || !Array.isArray(approvalSteps)) return null;
 
     return (
       <table className={styles.approvalTable}>
-        <thead>
-          <tr>
-            <th className={styles.approvalLabel}>결재선</th>
-            {template.approval_flow.steps.map((step, index) => {
-              const title = getApproverTitle(step.approverType);
-              return (
-                <th key={index} className={styles.approverHeader}>
-                  {title}
-                </th>
-              );
-            })}
-          </tr>
-        </thead>
         <tbody>
           <tr>
-            <td className={styles.approvalLabel}></td>
-            {template.approval_flow.steps.map((step, index) => {
-              const approverInfo = getApproverInfo(step.approverType);
-              const title = getApproverTitle(step.approverType);
+            <td rowSpan={3} className={styles.approvalLabelCell}>
+              <div className={styles.approvalLabel}>결재선</div>
+            </td>
+            {approvalSteps.map((step, index) => {
               return (
-                <td key={index} className={styles.approverCell}>
-                  <div className={styles.approverName}>{approverInfo.name}</div>
-                  <div className={styles.approverTitle}>{title}</div>
-                  <div className={styles.approverDept}>{approverInfo.dept}</div>
+                <td key={index} className={styles.approverHeader}>
+                  {(step as any).role}
                 </td>
               );
             })}
           </tr>
           <tr>
-            <td className={styles.approvalLabel}></td>
-            {template.approval_flow.steps.map((step, index) => {
-              // 승인 상태에 따라 날짜 표시
-              const approvalHistory = documentInfo?.approval_history || [];
-              console.log("승인 이력:", approvalHistory);
-              console.log("현재 단계:", step.approverType);
-
-              const approverHistory = approvalHistory.find((history) => {
-                if (
-                  history.action !== "approve" &&
-                  history.action !== "reject"
-                ) {
-                  return false;
-                }
-
-                // 승인자 이름으로 직접 매칭
-                if (
-                  step.approverType === "general_manager" &&
-                  history.approver_name === "유현모"
-                ) {
-                  return true;
-                }
-                if (
-                  step.approverType === "ceo" &&
-                  history.approver_name === "양병웅 대표이사"
-                ) {
-                  return true;
-                }
-
-                return false;
-              });
-
-              console.log("찾은 승인 이력:", approverHistory);
-
-              let approvalDate = "";
-              if (approverHistory?.created_at) {
-                const date = new Date(approverHistory.created_at);
-                approvalDate = `${date.getFullYear()}.${String(
-                  date.getMonth() + 1
-                ).padStart(2, "0")}.${String(date.getDate()).padStart(2, "0")}`;
-                console.log("승인 날짜:", approvalDate);
-              }
-
+            {approvalSteps.map((step, index) => {
               return (
-                <td
-                  key={index}
-                  className={styles.approverCell}
-                  style={{
-                    backgroundColor: approvalDate ? "#f0f9ff" : "#ffffff",
-                  }}
-                >
-                  {approvalDate}
+                <td key={index} className={styles.approverCell}>
+                  {(step as any).name}
                 </td>
               );
             })}
+          </tr>
+          <tr>
+            {approvalSteps.map((step, index) => (
+              <td key={index} className={styles.approverCell}></td>
+            ))}
           </tr>
         </tbody>
       </table>
@@ -644,7 +721,6 @@ export default function ApprovalFormRenderer({
             </div>
 
             <div className={styles.approvalLine}>
-              <div className={styles.approvalLabel}>결재선</div>
               <div className={styles.approverInfo}>{renderApprovalLine()}</div>
             </div>
           </div>
@@ -684,31 +760,569 @@ export default function ApprovalFormRenderer({
 
           {/* 양식 필드들 - 테이블 형태 */}
           <div className={styles.formFields}>
-            <table className={styles.formTable}>
-              <tbody>
-                {Array.isArray(template.fields) &&
-                  template.fields.map((field, index) => (
-                    <React.Fragment key={field.name}>
-                      <tr className={styles.tableRow}>
-                        <td className={styles.tableLabel}>
-                          {field.required && (
-                            <span className={styles.required}>*</span>
-                          )}
-                          {field.label}
-                        </td>
-                        <td className={styles.tableValue}>
-                          {renderField(field)}
-                          {errors[field.name] && (
-                            <div className={styles.errorMessage}>
-                              {errors[field.name]}
-                            </div>
-                          )}
-                        </td>
-                      </tr>
-                    </React.Fragment>
-                  ))}
-              </tbody>
-            </table>
+            {template.name === "사원증 신청서" ? (
+              // 사원증 신청서 특별 레이아웃
+              <div>
+                {/* 신청 상세내용 섹션 */}
+                <table className={styles.formTable}>
+                  <tbody>
+                    <tr className={styles.tableRow}>
+                      <td className={styles.tableLabel}>
+                        <span className={styles.required}>*</span>
+                        부서명
+                      </td>
+                      <td className={styles.tableValue}>
+                        {Array.isArray(template.fields) &&
+                          template.fields.length > 0 &&
+                          renderField(template.fields[0])}
+                      </td>
+                      <td className={styles.tableLabel}>
+                        <span className={styles.required}>*</span>
+                        이름
+                      </td>
+                      <td className={styles.tableValue}>
+                        {Array.isArray(template.fields) &&
+                          template.fields.length > 1 &&
+                          renderField(template.fields[1])}
+                      </td>
+                    </tr>
+                    <tr className={styles.tableRow}>
+                      <td className={styles.tableLabel}>
+                        <span className={styles.required}>*</span>
+                        영문이름
+                      </td>
+                      <td className={styles.tableValue}>
+                        {Array.isArray(template.fields) &&
+                          template.fields.length > 2 &&
+                          renderField(template.fields[2])}
+                      </td>
+                      <td className={styles.tableLabel}></td>
+                      <td className={styles.tableValue}></td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                {/* 증명사진 첨부파일 제출 안내 */}
+                <div className={styles.idCardInstructions}>
+                  <div className={styles.instructionTitle}>
+                    ※ 증명사진 첨부파일 제출 안내
+                  </div>
+
+                  <div className={styles.instructionSection}>
+                    <div className={styles.instructionSubtitle}>
+                      1. 사진 제출 조건
+                    </div>
+                    <ul className={styles.instructionList}>
+                      <li>
+                        사진관에서 촬영한 파일 형태의 증명사진만 제출
+                        가능합니다.
+                      </li>
+                      <li>핸드폰으로 찍은 증명사진은 제출이 불가합니다.</li>
+                    </ul>
+                  </div>
+
+                  <div className={styles.instructionSection}>
+                    <div className={styles.instructionSubtitle}>
+                      2. 사진 배경조건
+                    </div>
+                    <ul className={styles.instructionList}>
+                      <li>사진의 뒷 배경은 반드시 흰색 바탕이어야 합니다.</li>
+                    </ul>
+                  </div>
+
+                  <div className={styles.instructionSection}>
+                    <div className={styles.instructionSubtitle}>신청 자격</div>
+                    <ul className={styles.instructionList}>
+                      <li>※ 일반부서는 입사 후 신청 가능합니다</li>
+                      <li>
+                        ※ 사업부는 경력 사원 되기 직전에 신청이
+                        가능합니다.(교육생 사원증은 반납해야 합니다.)
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            ) : template.name === "명함 신청서" ? (
+              // 명함 신청서 특별 레이아웃
+              <div>
+                {/* 신청 상세내용 섹션 */}
+                <table className={styles.formTable}>
+                  <tbody>
+                    <tr className={styles.tableRow}>
+                      <td className={styles.tableLabel}>
+                        <span className={styles.required}>*</span>
+                        부서명
+                      </td>
+                      <td className={styles.tableValue}>
+                        {Array.isArray(template.fields) &&
+                          template.fields.length > 0 &&
+                          renderField(template.fields[0])}
+                      </td>
+                      <td className={styles.tableLabel}>
+                        <span className={styles.required}>*</span>
+                        대표번호
+                      </td>
+                      <td className={styles.tableValue}>
+                        {Array.isArray(template.fields) &&
+                          template.fields.length > 1 &&
+                          renderField(template.fields[1])}
+                      </td>
+                    </tr>
+                    <tr className={styles.tableRow}>
+                      <td className={styles.tableLabel}>
+                        <span className={styles.required}>*</span>
+                        소속
+                      </td>
+                      <td className={styles.tableValue}>
+                        {Array.isArray(template.fields) &&
+                          template.fields.length > 2 &&
+                          renderField(template.fields[2])}
+                      </td>
+                      <td className={styles.tableLabel}>
+                        <span className={styles.required}>*</span>
+                        전화번호
+                      </td>
+                      <td className={styles.tableValue}>
+                        {Array.isArray(template.fields) &&
+                          template.fields.length > 3 &&
+                          renderField(template.fields[3])}
+                      </td>
+                    </tr>
+                    <tr className={styles.tableRow}>
+                      <td className={styles.tableLabel}>
+                        <span className={styles.required}>*</span>
+                        성명
+                      </td>
+                      <td className={styles.tableValue}>
+                        {Array.isArray(template.fields) &&
+                          template.fields.length > 4 &&
+                          renderField(template.fields[4])}
+                      </td>
+                      <td className={styles.tableLabel}>
+                        <span className={styles.required}>*</span>
+                        이메일
+                      </td>
+                      <td className={styles.tableValue}>
+                        {Array.isArray(template.fields) &&
+                          template.fields.length > 5 &&
+                          renderField(template.fields[5])}
+                      </td>
+                    </tr>
+                    <tr className={styles.tableRow}>
+                      <td className={styles.tableLabel}>
+                        <span className={styles.required}>*</span>
+                        직급
+                      </td>
+                      <td className={styles.tableValue}>
+                        {Array.isArray(template.fields) &&
+                          template.fields.length > 6 &&
+                          renderField(template.fields[6])}
+                      </td>
+                      <td className={styles.tableLabel}>
+                        <span className={styles.required}>*</span>
+                        주소
+                      </td>
+                      <td className={styles.tableValue}>
+                        {Array.isArray(template.fields) &&
+                          template.fields.length > 7 &&
+                          renderField(template.fields[7])}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                {/* 안내 문구 */}
+                <div className={styles.businessCardNote}>
+                  ※ 입사 후 2개월 차부터 신청이 가능합니다.
+                  <br />※ 명함 제작은 회사에서 1회만 지원합니다.
+                </div>
+              </div>
+            ) : template.name === "퇴사확정일 요청서" ? (
+              // 퇴사확정일 요청서 특별 레이아웃
+              <div>
+                {/* 퇴사확정일 요청 상세내용 섹션 */}
+                <div className={styles.sectionTitle}>
+                  퇴사확정일 요청 상세내용
+                </div>
+                <table className={styles.formTable}>
+                  <tbody>
+                    <tr className={styles.tableRow}>
+                      <td className={styles.tableLabel}>
+                        <span className={styles.required}>*</span>
+                        사업단/부서
+                      </td>
+                      <td className={styles.tableValue}>
+                        {Array.isArray(template.fields) &&
+                          template.fields.length > 0 &&
+                          renderField(template.fields[0])}
+                      </td>
+                    </tr>
+                    <tr className={styles.tableRow}>
+                      <td className={styles.tableLabel}>
+                        <span className={styles.required}>*</span>
+                        입사일자
+                      </td>
+                      <td className={styles.tableValue}>
+                        {Array.isArray(template.fields) &&
+                          template.fields.length > 1 &&
+                          renderField(template.fields[1])}
+                      </td>
+                    </tr>
+                    <tr className={styles.tableRow}>
+                      <td className={styles.tableLabel}>
+                        <span className={styles.required}>*</span>
+                        인수인계 기간
+                      </td>
+                      <td className={styles.tableValue}>
+                        {Array.isArray(template.fields) &&
+                          template.fields.length > 2 &&
+                          renderField(template.fields[2])}
+                      </td>
+                    </tr>
+                    <tr className={styles.tableRow}>
+                      <td className={styles.tableLabel}>
+                        <span className={styles.required}>*</span>
+                        퇴사 후 연락처
+                      </td>
+                      <td className={styles.tableValue}>
+                        {Array.isArray(template.fields) &&
+                          template.fields.length > 3 &&
+                          renderField(template.fields[3])}
+                      </td>
+                    </tr>
+                    <tr className={styles.tableRow}>
+                      <td className={styles.tableLabel}>
+                        <span className={styles.required}>*</span>
+                        퇴사사유
+                      </td>
+                      <td className={styles.tableValue}>
+                        {Array.isArray(template.fields) &&
+                          template.fields.length > 4 &&
+                          renderField(template.fields[4])}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                {/* 퇴사 전 유무 및 점검사항 섹션 */}
+                <div className={styles.sectionTitle}>
+                  퇴사 전 유무 및 점검사항
+                </div>
+                <table className={styles.formTable}>
+                  <tbody>
+                    <tr className={styles.tableRow}>
+                      <td className={styles.tableLabel}>항목</td>
+                      <td className={styles.tableLabel}>이행</td>
+                      <td className={styles.tableLabel}>미이행</td>
+                    </tr>
+                    <tr className={styles.tableRow}>
+                      <td className={styles.tableLabel}>학생관리파일</td>
+                      <td className={styles.tableValue}>
+                        {Array.isArray(template.fields) &&
+                          template.fields.length > 5 &&
+                          renderField(template.fields[5])}
+                      </td>
+                      <td className={styles.tableValue}>
+                        <input
+                          type="checkbox"
+                          checked={
+                            formData["student_management_file"] ===
+                            "not_completed"
+                          }
+                          onChange={(e) =>
+                            handleFieldChange(
+                              "student_management_file",
+                              e.target.checked ? "not_completed" : "completed"
+                            )
+                          }
+                          disabled={readonly}
+                          className={styles.checkbox}
+                        />
+                      </td>
+                    </tr>
+                    <tr className={styles.tableRow}>
+                      <td className={styles.tableLabel}>
+                        영업 및 상담용 DB관리파일
+                      </td>
+                      <td className={styles.tableValue}>
+                        {Array.isArray(template.fields) &&
+                          template.fields.length > 6 &&
+                          renderField(template.fields[6])}
+                      </td>
+                      <td className={styles.tableValue}>
+                        <input
+                          type="checkbox"
+                          checked={
+                            formData["sales_db_file"] === "not_completed"
+                          }
+                          onChange={(e) =>
+                            handleFieldChange(
+                              "sales_db_file",
+                              e.target.checked ? "not_completed" : "completed"
+                            )
+                          }
+                          disabled={readonly}
+                          className={styles.checkbox}
+                        />
+                      </td>
+                    </tr>
+                    <tr className={styles.tableRow}>
+                      <td className={styles.tableLabel}>학습플랜</td>
+                      <td className={styles.tableValue}>
+                        {Array.isArray(template.fields) &&
+                          template.fields.length > 7 &&
+                          renderField(template.fields[7])}
+                      </td>
+                      <td className={styles.tableValue}>
+                        <input
+                          type="checkbox"
+                          checked={
+                            formData["learning_plan"] === "not_completed"
+                          }
+                          onChange={(e) =>
+                            handleFieldChange(
+                              "learning_plan",
+                              e.target.checked ? "not_completed" : "completed"
+                            )
+                          }
+                          disabled={readonly}
+                          className={styles.checkbox}
+                        />
+                      </td>
+                    </tr>
+                    <tr className={styles.tableRow}>
+                      <td className={styles.tableLabel}>
+                        근무 중 모든 매출파일
+                      </td>
+                      <td className={styles.tableValue}>
+                        {Array.isArray(template.fields) &&
+                          template.fields.length > 8 &&
+                          renderField(template.fields[8])}
+                      </td>
+                      <td className={styles.tableValue}>
+                        <input
+                          type="checkbox"
+                          checked={formData["sales_files"] === "not_completed"}
+                          onChange={(e) =>
+                            handleFieldChange(
+                              "sales_files",
+                              e.target.checked ? "not_completed" : "completed"
+                            )
+                          }
+                          disabled={readonly}
+                          className={styles.checkbox}
+                        />
+                      </td>
+                    </tr>
+                    <tr className={styles.tableRow}>
+                      <td className={styles.tableLabel}>전 학생 카톡 캡쳐본</td>
+                      <td className={styles.tableValue}>
+                        {Array.isArray(template.fields) &&
+                          template.fields.length > 9 &&
+                          renderField(template.fields[9])}
+                      </td>
+                      <td className={styles.tableValue}>
+                        <input
+                          type="checkbox"
+                          checked={
+                            formData["kakao_screenshots"] === "not_completed"
+                          }
+                          onChange={(e) =>
+                            handleFieldChange(
+                              "kakao_screenshots",
+                              e.target.checked ? "not_completed" : "completed"
+                            )
+                          }
+                          disabled={readonly}
+                          className={styles.checkbox}
+                        />
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                {/* 업무 인수인계 내용 섹션 */}
+                <div className={styles.sectionTitle}>업무 인수인계 내용</div>
+                <table className={styles.formTable}>
+                  <tbody>
+                    <tr className={styles.tableRow}>
+                      <td className={styles.tableLabel}>
+                        <span className={styles.required}>*</span>
+                        업무 인수인계 내용
+                      </td>
+                    </tr>
+                    <tr className={styles.tableRow}>
+                      <td className={styles.tableValue}>
+                        {Array.isArray(template.fields) &&
+                          template.fields.length > 10 &&
+                          renderField(template.fields[10])}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                {/* 안내 문구 */}
+                <div className={styles.resignationNote}>
+                  ※ 인수인계 규정 서류 첨부가 안 될 시 반려됩니다.
+                </div>
+              </div>
+            ) : template.name === "인수인계 요청서" ? (
+              // 인수인계 요청서 특별 레이아웃
+              <div>
+                {/* 인수인계 인적사항 섹션 */}
+                <div className={styles.sectionTitle}>인수인계 인적사항</div>
+                <table className={styles.formTable}>
+                  <tbody>
+                    <tr className={styles.tableRow}>
+                      <td className={styles.tableLabel}>인수자</td>
+                      <td className={styles.tableLabel}>인계자</td>
+                    </tr>
+                    <tr className={styles.tableRow}>
+                      <td className={styles.tableLabel}>이름</td>
+                      <td className={styles.tableLabel}>이름</td>
+                    </tr>
+                    <tr className={styles.tableRow}>
+                      <td className={styles.tableValue}>
+                        {Array.isArray(template.fields) &&
+                          template.fields.length > 0 &&
+                          renderField(template.fields[0])}
+                      </td>
+                      <td className={styles.tableValue}>
+                        {Array.isArray(template.fields) &&
+                          template.fields.length > 3 &&
+                          renderField(template.fields[3])}
+                      </td>
+                    </tr>
+                    <tr className={styles.tableRow}>
+                      <td className={styles.tableLabel}>부서/직급</td>
+                      <td className={styles.tableLabel}>부서/직급</td>
+                    </tr>
+                    <tr className={styles.tableRow}>
+                      <td className={styles.tableValue}>
+                        {Array.isArray(template.fields) &&
+                          template.fields.length > 1 &&
+                          renderField(template.fields[1])}
+                      </td>
+                      <td className={styles.tableValue}>
+                        {Array.isArray(template.fields) &&
+                          template.fields.length > 4 &&
+                          renderField(template.fields[4])}
+                      </td>
+                    </tr>
+                    <tr className={styles.tableRow}>
+                      <td className={styles.tableLabel}>업무내용</td>
+                      <td className={styles.tableLabel}>업무내용</td>
+                    </tr>
+                    <tr className={styles.tableRow}>
+                      <td className={styles.tableValue}>
+                        {Array.isArray(template.fields) &&
+                          template.fields.length > 2 &&
+                          renderField(template.fields[2])}
+                      </td>
+                      <td className={styles.tableValue}>
+                        {Array.isArray(template.fields) &&
+                          template.fields.length > 5 &&
+                          renderField(template.fields[5])}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                {/* 인수인계 체크리스트 섹션 */}
+                <div className={styles.sectionTitle}>인수인계 체크리스트</div>
+                <table className={styles.formTable}>
+                  <tbody>
+                    <tr className={styles.tableRow}>
+                      <td className={styles.tableLabel}>
+                        <span className={styles.required}>*</span>
+                        인수인계 항목
+                      </td>
+                    </tr>
+                    <tr className={styles.tableRow}>
+                      <td className={styles.tableValue}>
+                        {Array.isArray(template.fields) &&
+                          template.fields.length > 6 &&
+                          renderField(template.fields[6])}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                {/* 안내 문구 */}
+                <div className={styles.handoverNote}>
+                  ※ 인수인계 요청서 승인 시 아래 목록을 참고하여 완료 후
+                  퇴사확정 요청서를 상신할 수 있습니다.
+                </div>
+              </div>
+            ) : template.name === "근태사유서" ? (
+              // 근태사유서 특별 레이아웃
+              <table className={styles.formTable}>
+                <tbody>
+                  <tr className={styles.tableRow}>
+                    <td className={styles.tableLabel}>
+                      <span className={styles.required}>*</span>
+                      날짜
+                    </td>
+                    <td className={styles.tableLabel}>
+                      <span className={styles.required}>*</span>
+                      구분
+                    </td>
+                  </tr>
+                  <tr className={styles.tableRow}>
+                    <td className={styles.tableValue}>
+                      {Array.isArray(template.fields) &&
+                        template.fields.length > 0 &&
+                        renderField(template.fields[0])}
+                    </td>
+                    <td className={styles.tableValue}>
+                      {Array.isArray(template.fields) &&
+                        template.fields.length > 1 &&
+                        renderField(template.fields[1])}
+                    </td>
+                  </tr>
+                  <tr className={styles.tableRow}>
+                    <td colSpan={2} className={styles.tableLabel}>
+                      <span className={styles.required}>*</span>
+                      사유
+                    </td>
+                  </tr>
+                  <tr className={styles.tableRow}>
+                    <td colSpan={2} className={styles.tableValue}>
+                      {Array.isArray(template.fields) &&
+                        template.fields.length > 2 &&
+                        renderField(template.fields[2])}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            ) : (
+              // 일반 양식 레이아웃
+              <table className={styles.formTable}>
+                <tbody>
+                  {Array.isArray(template.fields) &&
+                    template.fields.map((field, index) => (
+                      <React.Fragment key={field.id || `field-${index}`}>
+                        <tr className={styles.tableRow}>
+                          <td className={styles.tableLabel}>
+                            {field.required && (
+                              <span className={styles.required}>*</span>
+                            )}
+                            {field.label}
+                          </td>
+                          <td className={styles.tableValue}>
+                            {renderField(field)}
+                            {errors[field.name] && (
+                              <div className={styles.errorMessage}>
+                                {errors[field.name]}
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      </React.Fragment>
+                    ))}
+                </tbody>
+              </table>
+            )}
           </div>
 
           {/* 첨부파일 안내 */}
@@ -855,90 +1469,81 @@ export default function ApprovalFormRenderer({
             </div>
 
             {/* 동적 결재선 */}
-            {template.approval_flow?.steps?.map((step, index) => {
-              const title = getApproverTitle(step.approverType);
-              const approverInfo = getApproverInfo(step.approverType);
+            {Array.isArray(approvalSteps) &&
+              approvalSteps.map((step, index) => {
+                const title = (step as any).role || "승인자";
+                const approverName = (step as any).name || "승인자";
+                const approverDept = (step as any).role || "부서";
 
-              // 승인 이력에서 해당 승인자의 상태 확인
-              const approvalHistory = documentInfo?.approval_history || [];
-              const approverHistory = approvalHistory.find((history) => {
-                if (
-                  history.action !== "approve" &&
-                  history.action !== "reject"
-                ) {
-                  return false;
+                // 승인 이력에서 해당 승인자의 상태 확인
+                const approvalHistory = documentInfo?.approval_history || [];
+                const approverHistory = approvalHistory.find((history) => {
+                  if (
+                    history.action !== "approve" &&
+                    history.action !== "reject"
+                  ) {
+                    return false;
+                  }
+
+                  // step_order로 매칭 (더 안전한 방식)
+                  return (history as any).step_order === (step as any).step;
+                });
+
+                let statusText = "결재 대기";
+                let statusClass = "";
+                let approvalDate = "";
+
+                if (approverHistory?.created_at) {
+                  const date = new Date(approverHistory.created_at);
+                  approvalDate = `${date.getFullYear()}-${String(
+                    date.getMonth() + 1
+                  ).padStart(2, "0")}-${String(date.getDate()).padStart(
+                    2,
+                    "0"
+                  )}(${
+                    ["일", "월", "화", "수", "목", "금", "토"][date.getDay()]
+                  }) ${String(date.getHours()).padStart(2, "0")}:${String(
+                    date.getMinutes()
+                  ).padStart(2, "0")}`;
+
+                  if (approverHistory.action === "approve") {
+                    statusText = "결재 승인";
+                    statusClass = styles.approved;
+                  } else if (approverHistory.action === "reject") {
+                    statusText = "결재 반려";
+                    statusClass = styles.rejected;
+                  }
+                } else if (index === 0) {
+                  statusText = "결재 대기";
                 }
 
-                // 승인자 이름으로 직접 매칭
-                if (
-                  step.approverType === "general_manager" &&
-                  history.approver_name === "유현모"
-                ) {
-                  return true;
-                }
-                if (
-                  step.approverType === "ceo" &&
-                  history.approver_name === "양병웅 대표이사"
-                ) {
-                  return true;
-                }
-
-                return false;
-              });
-
-              let statusText = "결재 대기";
-              let statusClass = "";
-              let approvalDate = "";
-
-              if (approverHistory?.created_at) {
-                const date = new Date(approverHistory.created_at);
-                approvalDate = `${date.getFullYear()}-${String(
-                  date.getMonth() + 1
-                ).padStart(2, "0")}-${String(date.getDate()).padStart(
-                  2,
-                  "0"
-                )}(${
-                  ["일", "월", "화", "수", "목", "금", "토"][date.getDay()]
-                }) ${String(date.getHours()).padStart(2, "0")}:${String(
-                  date.getMinutes()
-                ).padStart(2, "0")}`;
-
-                if (approverHistory.action === "approve") {
-                  statusText = "결재 승인";
-                  statusClass = styles.approved;
-                } else if (approverHistory.action === "reject") {
-                  statusText = "결재 반려";
-                  statusClass = styles.rejected;
-                }
-              } else if (index === 0) {
-                statusText = "결재 대기";
-              }
-
-              return (
-                <div key={index}>
-                  <div className={styles.approvalArrow}>↓</div>
-                  <div className={`${styles.approvalStep} ${statusClass}`}>
-                    <div className={styles.approverAvatar}>
-                      <User size={20} />
-                    </div>
-                    <div className={styles.approverDetails}>
-                      <div className={styles.approverName}>
-                        {approverInfo.name}
+                return (
+                  <div key={index}>
+                    <div className={styles.approvalArrow}>↓</div>
+                    <div className={`${styles.approvalStep} ${statusClass}`}>
+                      <div className={styles.approverAvatar}>
+                        <User size={20} />
                       </div>
-                      <div className={styles.approverDept}>
-                        {approverInfo.dept}
-                      </div>
-                      <div className={styles.approvalStatus}>{statusText}</div>
-                      {approvalDate && (
-                        <div className={styles.approvalDate}>
-                          {approvalDate}
+                      <div className={styles.approverDetails}>
+                        <div className={styles.approverName}>
+                          {approverName}
                         </div>
-                      )}
+                        <div className={styles.approverDept}>
+                          {approverDept}
+                        </div>
+                        <div className={styles.approvalStatus}>
+                          {statusText}
+                        </div>
+                        {approvalDate && (
+                          <div className={styles.approvalDate}>
+                            {approvalDate}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })}
           </div>
         </div>
       </div>

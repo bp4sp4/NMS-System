@@ -30,15 +30,6 @@ function ApprovalDetailContent() {
   // 문서 로드 및 접근 권한 확인
   useEffect(() => {
     if (documentId && user) {
-      // 승인 권한 확인: 경영지원본부 실장(level 5+)만 접근 가능
-      const userLevel = user?.positions?.level ?? 0;
-      const hasApprovalPermission =
-        user.branch === "경영지원본부" && userLevel >= 5;
-
-      if (!hasApprovalPermission) {
-        router.push("/approval?tab=my-documents");
-        return;
-      }
       loadDocument();
     }
   }, [documentId, user, router]);
@@ -51,15 +42,37 @@ function ApprovalDetailContent() {
       const result = await getApprovalDocument(documentId, user?.id);
 
       if (result.success && result.data) {
-        console.log("Document loaded:", result.data);
-        console.log("Applicant name:", result.data.applicant_name);
-        console.log("Applicant branch:", result.data.applicant_branch);
-        console.log("Approval history:", result.data.approval_history);
-        setDocument(result.data);
+        const document = result.data;
+
+        // 접근 권한 확인
+        const userLevel = user?.positions?.level ?? 0;
+        const hasApprovalPermission =
+          user?.branch === "경영지원본부" ||
+          userLevel === 6 ||
+          user?.name === "양병웅 대표이사";
+
+        // 권한이 있는 사용자이거나 문서 작성자이거나 결재 완료된 문서인 경우 접근 허용
+        const canAccess =
+          hasApprovalPermission ||
+          document.applicant_id === user?.id ||
+          document.status === "approved" ||
+          document.status === "rejected";
+
+        if (!canAccess) {
+          setError("이 문서에 접근할 권한이 없습니다.");
+          router.push("/approval?tab=my-documents");
+          return;
+        }
+
+        console.log("Document loaded:", document);
+        console.log("Applicant name:", document.applicant_name);
+        console.log("Applicant branch:", document.applicant_branch);
+        console.log("Approval history:", document.approval_history);
+        setDocument(document);
 
         // 승인 이력은 이미 document에 포함되어 있음
-        if (result.data.approval_history) {
-          setApprovalHistory(result.data.approval_history);
+        if (document.approval_history) {
+          setApprovalHistory(document.approval_history);
         }
       } else {
         setError(result.error || "문서를 불러오는데 실패했습니다.");
@@ -90,8 +103,20 @@ function ApprovalDetailContent() {
         alert(action === "approve" ? "승인되었습니다." : "반려되었습니다.");
         // 댓글 입력란 초기화
         setComment("");
+
         // 문서 상태 업데이트 후 다시 로드
         await loadDocument();
+
+        // 결재가 완료된 경우 (승인 또는 반려) 결재 완료 문서함으로 이동
+        // 문서를 다시 로드한 후 상태를 확인
+        setTimeout(() => {
+          if (
+            document &&
+            (document.status === "approved" || document.status === "rejected")
+          ) {
+            router.push("/approval?tab=approved-documents");
+          }
+        }, 1000); // 1초 후 리다이렉트
       } else {
         alert(result.error || "처리에 실패했습니다.");
       }
@@ -163,8 +188,11 @@ function ApprovalDetailContent() {
 
     const userLevel = user?.positions?.level ?? 0;
 
-    // 경영지원본부 실장(level 5+)만 승인 가능
-    const isApprover = user.branch === "경영지원본부" && userLevel >= 5;
+    // 경영지원본부는 직급과 관계없이 승인 가능, 대표이사도 승인 가능
+    const isApprover =
+      user?.branch === "경영지원본부" ||
+      userLevel === 6 ||
+      user?.name === "양병웅 대표이사";
 
     return (
       isApprover &&
@@ -352,6 +380,41 @@ function ApprovalDetailContent() {
             </div>
           </div>
         )}
+
+        {/* 결재 완료 상태 표시 */}
+        {document &&
+          (document.status === "approved" ||
+            document.status === "rejected") && (
+            <div className={styles.completedSection}>
+              <div
+                className={`${styles.completedMessage} ${
+                  document.status === "approved"
+                    ? styles.approvedMessage
+                    : styles.rejectedMessage
+                }`}
+              >
+                <div className={styles.completedIcon}>
+                  {document.status === "approved" ? (
+                    <CheckCircle size={24} />
+                  ) : (
+                    <XCircle size={24} />
+                  )}
+                </div>
+                <div className={styles.completedContent}>
+                  <h3 className={styles.completedTitle}>
+                    {document.status === "approved"
+                      ? "결재가 승인되었습니다"
+                      : "결재가 반려되었습니다"}
+                  </h3>
+                  <p className={styles.completedDescription}>
+                    {document.status === "approved"
+                      ? "이 문서는 승인되어 결재가 완료되었습니다."
+                      : "이 문서는 반려되어 결재가 완료되었습니다."}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
 
         {/* 승인 이력 섹션 */}
         {approvalHistory.length > 0 && (

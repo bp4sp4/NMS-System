@@ -1,19 +1,32 @@
 // 전자결재 관련 타입 정의
 
 export interface FormField {
-  name: string;
+  id?: string;
+  name?: string;
   type:
     | "text"
     | "date"
+    | "date_range"
+    | "dateRange"
     | "number"
     | "select"
     | "textarea"
     | "file"
-    | "dateRange";
+    | "participant_table"
+    | "expense_table"
+    | "checkbox";
   label: string;
   required: boolean;
-  options?: string[];
+  options?: string[] | Array<{ value: string; label: string }>;
   placeholder?: string;
+  rows?: number;
+  columns?: Array<{
+    id: string;
+    label: string;
+    type: string;
+    required?: boolean;
+  }>;
+  layout?: string;
   validation?: {
     min?: number;
     max?: number;

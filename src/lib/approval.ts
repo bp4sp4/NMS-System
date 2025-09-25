@@ -835,6 +835,9 @@ export async function getApprovalDocuments(
     // 상태 필터 적용
     if (status) {
       query = query.eq("status", status);
+    } else {
+      // 상태 필터가 없으면 승인/반려 완료된 문서는 제외 (내 문서에서는 완료된 문서 제외)
+      query = query.not("status", "in", "(approved,rejected)");
     }
 
     // 전체 개수 조회 (별도 쿼리)
@@ -845,6 +848,9 @@ export async function getApprovalDocuments(
 
     if (status) {
       countQuery = countQuery.eq("status", status);
+    } else {
+      // 상태 필터가 없으면 승인/반려 완료된 문서는 제외
+      countQuery = countQuery.not("status", "in", "(approved,rejected)");
     }
 
     const { count, error: countError } = await countQuery;
@@ -1006,9 +1012,11 @@ export async function getPendingApprovalDocuments(
       .in("status", ["submitted", "pending"]) // 제출됨 또는 승인대기 상태
       .order("created_at", { ascending: false });
 
-    // 경영지원본부 실장(level 8+) 또는 대표이사(level 6)는 모든 결재 문서를 볼 수 있음
+    // 경영지원본부는 직급과 관계없이 모든 결재 문서를 볼 수 있음
     const canViewAllDocuments =
-      (userBranch === "경영지원본부" && userLevel >= 8) || userLevel === 6; // 유현모 실장도 모든 문서 조회 가능
+      userBranch === "경영지원본부" ||
+      userLevel === 6 ||
+      userData.name === "양병웅 대표이사";
 
     if (canViewAllDocuments) {
       // 모든 결재 문서 조회 (필터 없음)
@@ -1154,15 +1162,72 @@ export async function getApprovedDocuments(
       userLevel === 6 ||
       userData.name === "양병웅 대표이사"; // 이름으로도 체크
 
+    // 권한이 없는 사용자는 자신이 작성한 문서만 조회 가능
     if (!hasApprovalPermission) {
+      // 자신이 작성한 결재 완료 문서만 조회
+      let query = supabase
+        .from("approval_documents")
+        .select(
+          `
+          *,
+          applicant:users!approval_documents_applicant_id_fkey(name),
+          current_approver:users!approval_documents_current_approver_id_fkey(name),
+          template:approval_form_templates(*),
+          approval_attachments(*)
+        `
+        )
+        .eq("applicant_id", userId) // 자신이 작성한 문서만
+        .eq("status", "approved") // 승인완료 상태만
+        .order("created_at", { ascending: false });
+
+      // 전체 개수 조회
+      const countQuery = supabase
+        .from("approval_documents")
+        .select("*", { count: "exact", head: true })
+        .eq("applicant_id", userId)
+        .eq("status", "approved");
+
+      const { count, error: countError } = await countQuery;
+      if (countError) throw countError;
+
+      const totalCount = count || 0;
+      const totalPages = Math.ceil(totalCount / pageSize);
+
+      // 페이징 적용
+      const from = (page - 1) * pageSize;
+      const to = from + pageSize - 1;
+      query = query.range(from, to);
+
+      const { data, error } = await query;
+      if (error) throw error;
+
+      // 데이터 변환
+      const transformedDocuments: ApprovalDocument[] = (data || []).map(
+        (doc: any) => ({
+          id: doc.id,
+          title: doc.title,
+          status: doc.status,
+          priority: doc.priority,
+          template_id: doc.template_id,
+          form_data: doc.form_data,
+          applicant_id: doc.applicant_id,
+          approval_flow: doc.approval_flow,
+          applicant_name: doc.applicant?.name || "알 수 없음",
+          current_approver_name: doc.current_approver?.name || null,
+          created_at: doc.created_at,
+          updated_at: doc.updated_at,
+          attachments: doc.approval_attachments || [],
+        })
+      );
+
       return {
         success: true,
         data: {
-          documents: [],
-          totalCount: 0,
-          totalPages: 0,
+          documents: transformedDocuments,
+          totalCount,
+          totalPages,
         },
-      }; // 빈 배열 반환
+      };
     }
 
     let query = supabase
@@ -1179,9 +1244,11 @@ export async function getApprovedDocuments(
       .eq("status", "approved") // 승인완료 상태만
       .order("created_at", { ascending: false });
 
-    // 경영지원본부 실장(level 8+) 또는 대표이사(level 6)는 모든 결재 문서를 볼 수 있음
+    // 경영지원본부는 직급과 관계없이 모든 결재 문서를 볼 수 있음
     const canViewAllDocuments =
-      (userBranch === "경영지원본부" && userLevel >= 8) || userLevel === 6; // 유현모 실장도 모든 문서 조회 가능
+      userBranch === "경영지원본부" ||
+      userLevel === 6 ||
+      userData.name === "양병웅 대표이사";
 
     if (canViewAllDocuments) {
       // 모든 결재 완료 문서 조회 (필터 없음)
@@ -1362,15 +1429,27 @@ export async function getApprovalDocument(
       }
       const userBranch = userData.branch;
 
-      // 특별 권한자 체크: 직급과 부서 기반
+      // 특별 권한자 체크: 경영지원본부는 직급과 관계없이 또는 대표이사
       const hasSpecialPermission =
-        (userBranch === "경영지원본부" && userLevel >= 8) || userLevel === 6;
+        userBranch === "경영지원본부" ||
+        userLevel === 6 ||
+        userData.name === "양병웅 대표이사";
 
       // 일반 권한 체크 (신청자 또는 현재 결재자)
       const hasGeneralPermission =
         data.applicant_id === userId || data.current_approver_id === userId;
 
-      if (!hasSpecialPermission && !hasGeneralPermission) {
+      // 결재 완료된 문서는 작성자도 볼 수 있음
+      const isCompletedDocument =
+        data.status === "approved" || data.status === "rejected";
+      const canViewCompletedDocument =
+        isCompletedDocument && data.applicant_id === userId;
+
+      if (
+        !hasSpecialPermission &&
+        !hasGeneralPermission &&
+        !canViewCompletedDocument
+      ) {
         return { success: false, error: "이 문서를 조회할 권한이 없습니다." };
       }
     }
@@ -1770,9 +1849,11 @@ export async function processApproval(
     // 권한 체크: 직급과 부서 기반으로 안전하게 확인
     const userBranch = userData.branch;
 
-    // 특별 권한자: 경영지원본부 실장(level 8+) 또는 대표이사(level 6)
+    // 특별 권한자: 경영지원본부는 직급과 관계없이 또는 대표이사(level 6)
     const hasSpecialPermission =
-      (userBranch === "경영지원본부" && userLevel >= 8) || userLevel === 6;
+      userBranch === "경영지원본부" ||
+      userLevel === 6 ||
+      userData.name === "양병웅 대표이사";
 
     // 일반 권한 체크: 현재 결재자이거나 특별 권한자
     const hasApprovalPermission =
@@ -1830,12 +1911,17 @@ export async function processApproval(
         approvalFlow?.steps?.findIndex((step: any) => {
           if (
             userBranch === "경영지원본부" &&
-            userLevel >= 8 &&
             step.approverType === "general_manager"
           ) {
             return true;
           }
           if (userLevel === 6 && step.approverType === "ceo") {
+            return true;
+          }
+          if (
+            userData.name === "양병웅 대표이사" &&
+            step.approverType === "ceo"
+          ) {
             return true;
           }
           return false;

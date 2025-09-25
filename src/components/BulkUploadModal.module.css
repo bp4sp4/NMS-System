@@ -83,6 +83,12 @@
     background: #f0f9ff;
 }
 
+.uploadArea.dragOver {
+    border-color: #10b981;
+    background: #ecfdf5;
+    transform: scale(1.02);
+}
+
 .uploadIcon {
     font-size: 48px;
     margin-bottom: 16px;

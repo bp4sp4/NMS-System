@@ -221,7 +221,9 @@ export async function calculateCommission(
   }
 
   const commission = Math.round(
-    paymentAmount * (matchingRule.commission_rate / 100)
+    matchingRule.applied_sales *
+      subjectCount *
+      (matchingRule.commission_rate / 100)
   );
 
   return {
@@ -262,7 +264,7 @@ export async function calculateCommissionLegacy(
     }
 
     const commission = Math.round(
-      params.sales_amount * (matchingRule.commission_rate / 100)
+      matchingRule.applied_sales * (matchingRule.commission_rate / 100)
     );
 
     return {
@@ -289,6 +291,7 @@ export async function upsertCommissionRule(rule: {
   id?: string;
   institution_name: string;
   sales_amount: number;
+  applied_sales?: number;
   commission_rate: number;
   is_active?: boolean;
 }): Promise<{
@@ -304,7 +307,7 @@ export async function upsertCommissionRule(rule: {
     const upsertData: any = {
       institution_name: rule.institution_name,
       sales_amount: rule.sales_amount,
-      applied_sales: rule.sales_amount, // applied_sales 필드 추가
+      applied_sales: rule.applied_sales ?? rule.sales_amount, // applied_sales 필드 추가
       commission_rate: rule.commission_rate,
       is_active: rule.is_active ?? true,
     };

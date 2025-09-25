@@ -167,7 +167,10 @@ export default function CRMPage() {
       searchTerm === "" ||
       item.customerName.toLowerCase().includes(searchTerm.toLowerCase()) ||
       normalizeContact(item.contact).includes(normalizeSearchTerm) ||
-      item.institution.toLowerCase().includes(searchTerm.toLowerCase());
+      item.institution
+        .replace(/\s+/g, "")
+        .toLowerCase()
+        .includes(searchTerm.toLowerCase());
 
     // 날짜 필터링
     const paymentDate = new Date(item.paymentDate);

@@ -359,13 +359,29 @@ const validateOption = (
   rowNum: number
 ): ValidationError[] => {
   const errors: ValidationError[] = [];
-  if (value && !VALID_OPTIONS[field].includes(value)) {
+  // 값이 있고, 유효한 옵션 목록이 있으며, 해당 값이 목록에 없는 경우만 오류
+  if (
+    value &&
+    value.trim() &&
+    VALID_OPTIONS[field].length > 0 &&
+    !VALID_OPTIONS[field].includes(value.trim())
+  ) {
+    // 필드명을 한국어로 변환
+    const fieldNames: { [key: string]: string } = {
+      courseType: "과정분류",
+      course: "세부과정",
+      institution: "기관",
+      education: "최종학력",
+      region: "지역",
+      subRegion: "세부지역",
+    };
+
+    const fieldName = fieldNames[field] || field;
+
     errors.push({
       row: rowNum,
-      field: field,
-      message: `${field}은(는) 다음 중 하나여야 합니다: ${VALID_OPTIONS[
-        field
-      ].join(", ")}`,
+      field: fieldName, // 영어 필드명 대신 한국어 필드명 사용
+      message: `${fieldName}을(를) 확인해주세요. 입력된 값: "${value.trim()}"`,
     });
   }
   return errors;
@@ -393,41 +409,43 @@ export default function BulkUploadModal({
     failed: number;
     errors: string[];
   }>({ success: 0, failed: 0, errors: [] });
+  const [isDragOver, setIsDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // 기관 목록 로드
   const loadInstitutions = async () => {
     try {
       const institutions = await getAllInstitutions();
+      console.log("로드된 기관 목록:", institutions);
       setInstitutionList(institutions);
       // VALID_OPTIONS도 업데이트
       VALID_OPTIONS.institution = institutions;
     } catch (error) {
       console.error("기관 목록 로드 오류:", error);
-      // 오류 시 기본 목록 사용
+      // 오류 시 기본 목록 사용 (데이터베이스와 일치하도록 수정)
       const fallbackInstitutions = [
-        "서사평",
-        "서사평대면",
-        "올티칭",
-        "해밀",
-        "이젠에듀",
-        "이젠대면",
-        "올패스",
-        "라인원격",
-        "케이스터디",
-        "드림원격",
-        "드림한국어",
-        "드림미용",
-        "에이스",
         "뉴엠경찰",
         "뉴엠소방",
         "뉴엠전기",
         "뉴엠한국어",
+        "드림미용",
+        "드림원격",
+        "드림한국어",
+        "라인원격",
         "서사에",
+        "서사평",
+        "서사평대면",
         "아이티뱅크",
         "영산대",
+        "올티칭",
+        "올패스",
+        "이젠대면",
         "이젠문헌정보",
+        "이젠에듀",
+        "케이스터디",
+        "해밀",
       ];
+      console.log("Fallback 기관 목록 사용:", fallbackInstitutions);
       setInstitutionList(fallbackInstitutions);
       VALID_OPTIONS.institution = fallbackInstitutions;
     }
@@ -524,16 +542,16 @@ export default function BulkUploadModal({
       if (!row.customerName.trim()) {
         errors.push({
           row: rowNum,
-          field: "customerName",
-          message: "고객명은 필수입니다",
+          field: "고객명",
+          message: "고객명을 입력해주세요",
         });
       }
 
       if (!row.contact.trim()) {
         errors.push({
           row: rowNum,
-          field: "contact",
-          message: "연락처는 필수입니다",
+          field: "연락처",
+          message: "연락처를 입력해주세요",
         });
       } else {
         // 전화번호 형식 검증 (010으로 시작하는 11자리 숫자)
@@ -541,14 +559,20 @@ export default function BulkUploadModal({
         if (!/^010\d{8}$/.test(unformattedContact)) {
           errors.push({
             row: rowNum,
-            field: "contact",
+            field: "연락처",
             message:
-              "연락처는 010으로 시작하는 11자리 숫자여야 합니다 (예: 010-1234-5678)",
+              "연락처 형식을 확인해주세요 (010-1234-5678 형식으로 입력해주세요)",
           });
         }
       }
 
       // 옵션 검증 추가
+      console.log(`행 ${rowNum} 검증 중:`, {
+        institution: row.institution,
+        validInstitutions: VALID_OPTIONS.institution,
+        isValid: VALID_OPTIONS.institution.includes(row.institution),
+      });
+
       errors.push(...validateOption(row.courseType, "courseType", rowNum));
       errors.push(...validateOption(row.course, "course", rowNum));
       errors.push(...validateOption(row.institution, "institution", rowNum));
@@ -569,10 +593,8 @@ export default function BulkUploadModal({
       if (!validation.isValid) {
         errors.push({
           row: rowNum,
-          field: validation.expectedSubjectCount
-            ? "subjectCount"
-            : "paymentAmount",
-          message: validation.message || "금액 검증에 실패했습니다",
+          field: validation.expectedSubjectCount ? "과목수" : "결제금액",
+          message: validation.message || "결제금액과 과목수를 확인해주세요",
         });
       }
 
@@ -592,23 +614,23 @@ export default function BulkUploadModal({
         } else {
           errors.push({
             row: rowNum,
-            field: "institution",
+            field: "기관",
             message:
               commissionResult.message ||
-              `수수료 계산 불가: ${row.institution} 기관의 수수료를 계산할 수 없습니다`,
+              `${row.institution} 기관의 수수료 계산 규칙을 찾을 수 없습니다`,
           });
         }
       } else if (paymentAmount <= 0) {
         errors.push({
           row: rowNum,
-          field: "paymentAmount",
-          message: "결제금액은 0원보다 커야 합니다",
+          field: "결제금액",
+          message: "결제금액을 확인해주세요 (0원보다 커야 합니다)",
         });
       } else if (totalSubjects <= 0) {
         errors.push({
           row: rowNum,
-          field: "subjectCount",
-          message: "과목수는 1개 이상이어야 합니다",
+          field: "과목수",
+          message: "과목수를 확인해주세요 (1개 이상이어야 합니다)",
         });
       }
 
@@ -616,22 +638,23 @@ export default function BulkUploadModal({
       if (!row.paymentDate) {
         errors.push({
           row: rowNum,
-          field: "paymentDate",
-          message: "결제일자가 필요합니다",
+          field: "결제일자",
+          message: "결제일자를 입력해주세요",
         });
       } else if (!/^\d{4}-\d{2}-\d{2}$/.test(row.paymentDate)) {
         errors.push({
           row: rowNum,
-          field: "paymentDate",
-          message: "결제일자는 YYYY-MM-DD 형식이어야 합니다 (예: 2025-12-12)",
+          field: "결제일자",
+          message:
+            "결제일자 형식을 확인해주세요 (YYYY-MM-DD 형식, 예: 2025-12-12)",
         });
       }
 
       if (!row.paymentAmount || parseInt(row.paymentAmount) <= 0) {
         errors.push({
           row: rowNum,
-          field: "paymentAmount",
-          message: "계약고객은 결제금액이 필요합니다",
+          field: "결제금액",
+          message: "계약고객의 결제금액을 입력해주세요",
         });
       }
     }
@@ -639,13 +662,8 @@ export default function BulkUploadModal({
     return { errors, commissionResults };
   };
 
-  // 파일 업로드 처리
-  const handleFileUpload = async (
-    event: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
+  // 파일 처리 공통 함수
+  const processFile = async (file: File) => {
     // 파일 확장자 검증
     if (!file.name.toLowerCase().endsWith(".csv")) {
       alert("CSV 파일만 업로드 가능합니다.");
@@ -703,6 +721,43 @@ export default function BulkUploadModal({
 
     // UTF-8로 읽기 시도 (명시적 인코딩 설정)
     reader.readAsText(file, "utf-8");
+  };
+
+  // 파일 업로드 처리
+  const handleFileUpload = async (
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    await processFile(file);
+  };
+
+  // 드래그 앤 드롭 이벤트 핸들러들
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragOver(true);
+  };
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragOver(false);
+  };
+
+  const handleDrop = async (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragOver(false);
+
+    const files = Array.from(e.dataTransfer.files);
+    const csvFile = files.find((file) =>
+      file.name.toLowerCase().endsWith(".csv")
+    );
+
+    if (!csvFile) {
+      alert("CSV 파일만 업로드 가능합니다.");
+      return;
+    }
+
+    await processFile(csvFile);
   };
 
   // CSV 전처리 함수
@@ -789,17 +844,17 @@ export default function BulkUploadModal({
 
             // 수당이 0원이면 계산 실패로 간주
             if (commission <= 0) {
-              commissionError = `수수료 계산 실패: ${data.institution} 기관의 수수료가 0원입니다.`;
+              commissionError = `${data.institution} 기관의 수수료가 0원으로 계산되었습니다.`;
             }
           } else {
             commissionError =
               commissionResult.message ||
-              `수수료 계산 실패: ${data.institution} 기관의 수수료를 계산할 수 없습니다.`;
+              `${data.institution} 기관의 수수료 계산 규칙을 찾을 수 없습니다.`;
           }
         } else if (paymentAmount <= 0) {
-          commissionError = `결제금액이 0원입니다: ${data.paymentAmount}원`;
+          commissionError = `결제금액을 확인해주세요: ${data.paymentAmount}원`;
         } else if (totalSubjects <= 0) {
-          commissionError = `과목수가 0개입니다: ${data.subjectCount}개`;
+          commissionError = `과목수를 확인해주세요: ${data.subjectCount}개`;
         }
 
         // 수당 계산 실패 시 등록 차단
@@ -911,10 +966,10 @@ export default function BulkUploadModal({
       "8",
     ];
 
-    // 샘플 데이터 (서사평 대면 예시)
+    // 샘플 데이터 (서사평대면 예시)
     const sampleData2 = [
       "계약고객",
-      "서사평 대면",
+      "서사평대면",
       "학점은행제",
       "보육교사2급",
       "2025-03-15",
@@ -929,10 +984,10 @@ export default function BulkUploadModal({
       "5",
     ];
 
-    // 샘플 데이터 (민간자격증 예시 - 뉴엠 경찰)
+    // 샘플 데이터 (민간자격증 예시 - 뉴엠경찰)
     const sampleData3 = [
       "계약고객",
-      "뉴엠 경찰",
+      "뉴엠경찰",
       "민간자격증",
       "경찰공무원",
       "2025-04-01",
@@ -1007,7 +1062,14 @@ export default function BulkUploadModal({
         <div className={styles.content}>
           {step === "upload" && (
             <div className={styles.uploadStep}>
-              <div className={styles.uploadArea}>
+              <div
+                className={`${styles.uploadArea} ${
+                  isDragOver ? styles.dragOver : ""
+                }`}
+                onDragOver={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+              >
                 <div className={styles.uploadIcon}>📁</div>
                 <h3>CSV 파일을 업로드하세요</h3>
                 <p>
@@ -1042,6 +1104,10 @@ export default function BulkUploadModal({
                 </div>
                 <div className={styles.templateInfo}>
                   <div className={styles.templateInfoItem}>
+                    <strong>csv 파일명 클릭이 안될때 :</strong> 파일 선택을
+                    껐다가 다시 파일선택을 눌러주세요!
+                  </div>
+                  <div className={styles.templateInfoItem}>
                     <strong>필수 필드:</strong> 고객명, 연락처, 기관, 과정분류,
                     세부과정, 결제일자, 개강반, 학생아이디, 결제금액, 과목수
                   </div>
@@ -1050,11 +1116,10 @@ export default function BulkUploadModal({
                     인터넷강의, 실습서비스
                   </div>
                   <div className={styles.templateInfoItem}>
-                    <strong>기관:</strong> 서사평, 서사평 대면, 올티칭, 해밀,
-                    이젠에듀, 이젠 대면, 올패스, 라인원격, 케이스터디, 드림
-                    원격, 드림 한국어, 드림 미용, 에이스, 뉴엠 경찰, 뉴엠 소방,
-                    뉴엠 전기, 뉴엠 한국어, 서사에, 아이티뱅크, 영산대, 이젠
-                    문헌정보
+                    <strong>기관:</strong> 뉴엠경찰, 뉴엠소방, 뉴엠전기,
+                    뉴엠한국어, 드림미용, 드림원격, 드림한국어, 라인원격,
+                    서사에, 서사평, 서사평대면, 아이티뱅크, 영산대, 올티칭,
+                    올패스, 이젠대면, 이젠문헌정보, 이젠에듀, 케이스터디, 해밀
                   </div>
                   <div className={styles.templateInfoItem}>
                     <strong>과목수:</strong> 이론과목 + 대면과목 + 실습과목 =
@@ -1091,11 +1156,10 @@ export default function BulkUploadModal({
                       피부관리사, 네일아티스트, 메이크업아티스트
                     </li>
                     <li>
-                      <strong>기관:</strong> 서사평, 서사평 대면, 올티칭, 해밀,
-                      이젠에듀, 이젠 대면, 올패스, 라인원격, 케이스터디, 드림
-                      원격, 드림 한국어, 드림 미용, 에이스, 뉴엠 경찰, 뉴엠
-                      소방, 뉴엠 전기, 뉴엠 한국어, 서사에, 아이티뱅크, 영산대,
-                      이젠 문헌정보
+                      <strong>기관:</strong> 뉴엠경찰, 뉴엠소방, 뉴엠전기,
+                      뉴엠한국어, 드림미용, 드림원격, 드림한국어, 라인원격,
+                      서사에, 서사평, 서사평대면, 아이티뱅크, 영산대, 올티칭,
+                      올패스, 이젠대면, 이젠문헌정보, 이젠에듀, 케이스터디, 해밀
                     </li>
                     <li>
                       <strong>최종학력:</strong> 고등학교 졸업, 고등학교 중퇴,

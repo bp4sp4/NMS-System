@@ -1256,7 +1256,7 @@ export async function getReferenceDocuments(
       .order("created_at", { ascending: false });
 
     // 전체 개수 조회
-    let countQuery = supabase
+    const countQuery = supabase
       .from("approval_documents")
       .select("*", { count: "exact", head: true })
       .in("status", ["submitted", "pending"]);
@@ -2359,7 +2359,7 @@ export async function processApproval(
       });
 
       // 현재 승인자의 단계 찾기 - currentStepOrder를 기반으로
-      let currentStepIndex = currentStepOrder - 1; // currentStepOrder는 1부터 시작하므로 -1
+      const currentStepIndex = currentStepOrder - 1; // currentStepOrder는 1부터 시작하므로 -1
       let nextStep = null;
 
       if (Array.isArray(approvalFlow)) {

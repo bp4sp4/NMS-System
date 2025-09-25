@@ -21,6 +21,7 @@ import {
   getPendingApprovalDocuments,
   getApprovedDocuments,
   getMyCompletedDocuments,
+  getReferenceDocuments,
 } from "@/lib/approval";
 import type { ApprovalDocument, FormTemplate } from "@/types/approval";
 import styles from "./page.module.css";
@@ -42,7 +43,7 @@ function ApprovalPageContent() {
     | "reference-box"
     | "draft-box"
     | "approved-box"
-  >("pending-approvals");
+  >("draft-box"); // 초기값은 draft-box, 권한에 따라 동적으로 변경됨
   const [canApprove, setCanApprove] = useState(false);
 
   // 인증 상태 확인 및 리다이렉트
@@ -60,19 +61,25 @@ function ApprovalPageContent() {
     const userLevel = user?.positions?.level ?? 0;
     const hasApprovalPermission =
       user.branch === "경영지원본부" ||
-      userLevel === 6 ||
-      user.name === "양병웅 대표이사";
+      user.branch === "대표이사" ||
+      userLevel >= 6 ||
+      user?.name === "양병웅";
 
-    // 권한이 없는 사용자가 결재 관련 탭에 접근하려고 하면 approved-documents로 리다이렉트
+    // 권한이 없는 사용자가 결재 관련 탭에 접근하려고 하면 draft-box로 리다이렉트
     if (!hasApprovalPermission) {
       if (tabParam === "pending-approvals" || tabParam === "reference-box") {
-        router.replace("/approval?tab=approved-documents");
-        setActiveTab("approved-documents");
+        router.replace("/approval?tab=draft-box");
+        setActiveTab("draft-box");
         return;
       }
-      // 권한이 없으면 기본적으로 approved-documents 탭으로 설정
-      setActiveTab("approved-documents");
+      // 권한이 없으면 기본적으로 draft-box 탭으로 설정
+      setActiveTab("draft-box");
       return;
+    } else {
+      // 권한이 있는 사용자는 기본적으로 pending-approvals 탭으로 설정
+      if (!tabParam) {
+        setActiveTab("pending-approvals");
+      }
     }
   }, [user, isLoading, router, searchParams]);
 
@@ -92,7 +99,7 @@ function ApprovalPageContent() {
 
       // 권한에 따른 초기 탭 설정
       if (canViewPendingApprovals()) {
-        // 권한이 있는 경우 URL 파라미터가 있으면 해당 탭으로, 없으면 기본값
+        // 권한이 있는 경우 URL 파라미터가 있으면 해당 탭으로, 없으면 pending-approvals로 설정
         if (
           tabParam &&
           [
@@ -108,8 +115,8 @@ function ApprovalPageContent() {
           setActiveTab("pending-approvals");
         }
       } else {
-        // 권한이 없는 경우 approved-documents로만 설정
-        setActiveTab("approved-documents");
+        // 권한이 없는 경우 draft-box로만 설정
+        setActiveTab("draft-box");
       }
 
       loadDocuments();
@@ -119,13 +126,13 @@ function ApprovalPageContent() {
   // 탭 변경 시 문서 로드
   useEffect(() => {
     if (user?.id) {
-      // 권한이 없는 탭으로 변경하려고 하면 approved-documents로 강제 변경
+      // 권한이 없는 탭으로 변경하려고 하면 draft-box로 강제 변경
       if (activeTab === "pending-approvals" && !canViewPendingApprovals()) {
-        setActiveTab("approved-documents");
+        setActiveTab("draft-box");
         return;
       }
       if (activeTab === "reference-box" && !canViewReferenceDocuments()) {
-        setActiveTab("approved-documents");
+        setActiveTab("draft-box");
         return;
       }
 
@@ -174,8 +181,9 @@ function ApprovalPageContent() {
     // 대표이사(level 6)도 결재 권한 있음
     if (
       user?.branch === "경영지원본부" ||
-      userLevel === 6 ||
-      user?.name === "양병웅 대표이사"
+      user?.branch === "대표이사" ||
+      userLevel >= 6 ||
+      user?.name === "양병웅"
     ) {
       setCanApprove(true);
       return;
@@ -194,8 +202,9 @@ function ApprovalPageContent() {
 
     const canView =
       userBranch === "경영지원본부" ||
-      userLevel === 6 ||
-      user?.name === "양병웅 대표이사";
+      userBranch === "대표이사" ||
+      userLevel >= 6 ||
+      user?.name === "양병웅";
 
     // 임시 디버깅
     console.log("결재하기 권한 체크:", {
@@ -226,15 +235,11 @@ function ApprovalPageContent() {
       let result;
 
       if (activeTab === "approved-documents") {
-        // 결재 완료된 문서들 조회 (자신이 작성한 문서만)
-        result = await getMyCompletedDocuments(user.id, currentPage, pageSize);
+        // 결재 완료된 문서들 조회 (자신이 승인한 문서들)
+        result = await getApprovedDocuments(user.id, currentPage, pageSize);
       } else if (activeTab === "reference-box") {
-        // 참조/열람 대기 문서 조회 (현재는 결재 대기 문서와 동일)
-        result = await getPendingApprovalDocuments(
-          user.id,
-          currentPage,
-          pageSize
-        );
+        // 참조/열람 대기 문서 조회
+        result = await getReferenceDocuments(user.id, currentPage, pageSize);
       } else if (activeTab === "draft-box") {
         // 기안 문서함 (임시저장 및 제출된 문서들)
         result = await getApprovalDocuments(

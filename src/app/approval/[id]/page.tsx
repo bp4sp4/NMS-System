@@ -48,8 +48,9 @@ function ApprovalDetailContent() {
         const userLevel = user?.positions?.level ?? 0;
         const hasApprovalPermission =
           user?.branch === "경영지원본부" ||
-          userLevel === 6 ||
-          user?.name === "양병웅 대표이사";
+          user?.branch === "대표이사" ||
+          userLevel >= 6 ||
+          user?.name === "양병웅";
 
         // 권한이 있는 사용자이거나 문서 작성자이거나 결재 완료된 문서인 경우 접근 허용
         const canAccess =
@@ -188,11 +189,92 @@ function ApprovalDetailContent() {
 
     const userLevel = user?.positions?.level ?? 0;
 
-    // 경영지원본부는 직급과 관계없이 승인 가능, 대표이사도 승인 가능
+    // 디버깅 로그
+    console.log("canApprove 디버깅:");
+    console.log("- userName:", user?.name);
+    console.log("- userBranch:", user?.branch);
+    console.log("- userLevel:", userLevel);
+    console.log("- documentTemplate:", document.template?.name);
+    console.log("- currentApproverId:", document.current_approver_id);
+    console.log("- userId:", user?.id);
+    console.log(
+      "- isCurrentApprover:",
+      document.current_approver_id === user?.id
+    );
+
+    // 경영지원본부 사원 레벨(level 2)은 참조자 역할이므로 승인 권한 없음
+    if (user?.branch === "경영지원본부" && userLevel === 2) {
+      return false;
+    }
+
+    // 정채림의 경우 회계 관련 문서에 대해서만 승인 권한 부여
+    const isAccountingDocument =
+      document.template?.name &&
+      [
+        "[운영비]입금요청서",
+        "[제휴]입금요청서",
+        "[적립금] 지출결의서",
+        "[제휴] 환불요청서",
+        "법인카드 사용내역 제출서",
+      ].includes(document.template.name);
+
+    const hasChaerimAccountingPermission =
+      user?.name === "정채림" && isAccountingDocument;
+
+    // 현재 결재자인지 확인
+    const isCurrentApprover = document.current_approver_id === user?.id;
+
+    // 사용자 역할 체크 (향후 역할 테이블로 대체 예정)
+    const isCEO = userLevel >= 6 || user?.name === "양병웅"; // 대표이사 레벨 또는 양병웅 (임시)
+    const isAccountingManager = user?.name === "정채림"; // 회계 담당자 (임시 - 향후 역할 테이블로 대체)
+    const isGeneralManager = user?.branch === "경영지원본부" && userLevel >= 3; // 경영지원본부 실장급 이상
+
+    // TODO: 향후 사용자 역할 테이블을 만들어서 관리
+    // 예: user_roles 테이블에서 role_type (CEO, ACCOUNTING_MANAGER, GENERAL_MANAGER 등)으로 관리
+
+    // CEO가 승인할 수 없는 문서 유형 (휴가, 사원증, 명함 등)
+    const isCEORestrictedDocument =
+      isCEO &&
+      document.template?.name &&
+      [
+        "휴가신청서",
+        "사원증신청서",
+        "사원증 신청서",
+        "명함신청서",
+        "명함 신청서",
+      ].includes(document.template.name);
+
+    // CEO는 제한된 문서가 아닌 경우 승인 가능
+    const isCEOApprovalLine = isCEO && !isCEORestrictedDocument;
+
+    // 경영지원본부는 직급과 관계없이 승인 가능
+    // 단, 회계 담당자와 CEO는 별도 처리 (CEO 권한이 우선)
+    const hasGeneralApprovalPermission =
+      (user?.branch === "경영지원본부" && !isAccountingManager && !isCEO) ||
+      hasChaerimAccountingPermission;
+
+    // 순서대로 승인하도록 수정: 현재 결재자만 승인 가능
+    // 단, currentApproverId가 null인 경우는 일반 권한 사용 (임시 해결책)
     const isApprover =
-      user?.branch === "경영지원본부" ||
-      userLevel === 6 ||
-      user?.name === "양병웅 대표이사";
+      isCurrentApprover ||
+      (document.current_approver_id === null && hasGeneralApprovalPermission);
+
+    // 디버깅 로그
+    console.log("권한 체크 결과:");
+    console.log("- isCurrentApprover:", isCurrentApprover);
+    console.log("- isCEO:", isCEO);
+    console.log("- isCEOApprovalLine:", isCEOApprovalLine);
+    console.log(
+      "- hasGeneralApprovalPermission:",
+      hasGeneralApprovalPermission
+    );
+    console.log(
+      "- hasChaerimAccountingPermission:",
+      hasChaerimAccountingPermission
+    );
+    console.log("- isAccountingDocument:", isAccountingDocument);
+    console.log("- isApprover:", isApprover);
+    console.log("- documentStatus:", document.status);
 
     return (
       isApprover &&

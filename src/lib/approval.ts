@@ -700,7 +700,7 @@ export function getApproverInfo(approverType: string): {
 } {
   const approverMap: Record<string, { name: string; dept: string }> = {
     general_manager: { name: "유현모", dept: "경영지원본부" },
-    ceo: { name: "양병웅", dept: "한평생교육" },
+    ceo: { name: "양병웅", dept: "대표이사" },
     direct_manager: { name: "직속상관", dept: "해당부서" },
     department_head: { name: "부서장", dept: "해당부서" },
     finance_manager: { name: "정채림", dept: "경영지원본부" },
@@ -978,14 +978,21 @@ export async function getPendingApprovalDocuments(
       }
     }
     const userBranch = userData.branch;
+    console.log(
+      "getPendingApprovalDocuments - userLevel:",
+      userLevel,
+      "userBranch:",
+      userBranch
+    );
 
     // 경영지원본부는 직급과 관계없이 결재 권한 있음
     // 대표이사(level 6)는 모든 결재 문서 조회 가능
     // 양병웅 대표이사는 무조건 권한 있음
     const hasApprovalPermission =
       userBranch === "경영지원본부" ||
-      userLevel === 6 ||
-      userData.name === "양병웅 대표이사"; // 이름으로도 체크
+      userBranch === "대표이사" ||
+      userLevel >= 6 ||
+      userData.name === "양병웅"; // 이름으로도 체크
 
     if (!hasApprovalPermission) {
       return {
@@ -1013,13 +1020,49 @@ export async function getPendingApprovalDocuments(
       .order("created_at", { ascending: false });
 
     // 경영지원본부는 직급과 관계없이 모든 결재 문서를 볼 수 있음
+    // 단, 사원(level 2)은 회계 카테고리 문서만 결재 가능
     const canViewAllDocuments =
-      userBranch === "경영지원본부" ||
-      userLevel === 6 ||
-      userData.name === "양병웅 대표이사";
+      (userBranch === "경영지원본부" && userLevel > 2) || userLevel === 6;
+
+    // 사원 레벨의 경영지원본부 사용자는 회계 카테고리 문서만 결재 가능
+    const isStaffLevel = userBranch === "경영지원본부" && userLevel === 2;
+    let accountingTemplateIds: string[] = [];
 
     if (canViewAllDocuments) {
       // 모든 결재 문서 조회 (필터 없음)
+    } else if (isStaffLevel) {
+      // 사원 레벨의 경영지원본부 사용자는 회계 카테고리 문서만 조회
+      // 먼저 회계 카테고리 템플릿 ID들을 조회
+      const { data: accountingTemplates, error: templateError } = await supabase
+        .from("approval_form_templates")
+        .select("id")
+        .in("name", [
+          "[운영비]입금요청서",
+          "[제휴]입금요청서",
+          "[적립금] 지출결의서",
+          "[제휴] 환불요청서",
+          "법인카드 사용내역 제출서",
+        ])
+        .eq("is_active", true);
+
+      if (
+        templateError ||
+        !accountingTemplates ||
+        accountingTemplates.length === 0
+      ) {
+        // 회계 템플릿이 없으면 빈 결과 반환
+        return {
+          success: true,
+          data: {
+            documents: [],
+            totalCount: 0,
+            totalPages: 0,
+          },
+        };
+      }
+
+      accountingTemplateIds = accountingTemplates.map((t) => t.id);
+      query = query.in("template_id", accountingTemplateIds);
     } else {
       // 다른 사용자는 자신이 결재해야 할 문서만 조회
       query = query.eq("current_approver_id", userId);
@@ -1033,6 +1076,22 @@ export async function getPendingApprovalDocuments(
 
     if (canViewAllDocuments) {
       // 모든 결재 문서 조회 (필터 없음)
+    } else if (isStaffLevel) {
+      // 사원 레벨의 경영지원본부 사용자는 회계 카테고리 문서만 조회
+      // 위에서 이미 조회한 accountingTemplateIds 사용
+      if (accountingTemplateIds && accountingTemplateIds.length > 0) {
+        countQuery = countQuery.in("template_id", accountingTemplateIds);
+      } else {
+        // 회계 템플릿이 없으면 빈 결과 반환
+        return {
+          success: true,
+          data: {
+            documents: [],
+            totalCount: 0,
+            totalPages: 0,
+          },
+        };
+      }
     } else {
       // 다른 사용자는 자신이 결재해야 할 문서만 조회
       countQuery = countQuery.eq("current_approver_id", userId);
@@ -1110,6 +1169,176 @@ export async function getPendingApprovalDocuments(
   }
 }
 
+// 참조/열람 대기 문서 조회
+export async function getReferenceDocuments(
+  userId?: string,
+  page: number = 1,
+  pageSize: number = 10
+): Promise<
+  ApprovalApiResponse<{
+    documents: ApprovalDocument[];
+    totalCount: number;
+    totalPages: number;
+  }>
+> {
+  try {
+    if (!userId) {
+      return { success: false, error: "사용자 ID가 필요합니다." };
+    }
+
+    // 사용자 정보 조회
+    const { data: userData, error: userError } = await supabase
+      .from("users")
+      .select("*")
+      .eq("id", userId)
+      .single();
+
+    if (userError || !userData) {
+      console.error("사용자 정보 조회 오류:", userError);
+      return { success: false, error: "사용자 정보를 찾을 수 없습니다." };
+    }
+
+    // 직급 정보 조회
+    let userLevel = 0;
+    if (userData.position_id) {
+      const { data: positionData, error: positionError } = await supabase
+        .from("positions")
+        .select("level")
+        .eq("id", userData.position_id)
+        .single();
+
+      if (!positionError && positionData) {
+        userLevel = positionData.level || 0;
+      }
+    }
+    const userBranch = userData.branch;
+    console.log(
+      "getReferenceDocuments - userLevel:",
+      userLevel,
+      "userBranch:",
+      userBranch
+    );
+
+    // 모든 결재자는 참조/열람 대기 문서를 볼 수 있음
+    const hasReferencePermission =
+      userBranch === "경영지원본부" ||
+      userBranch === "대표이사" ||
+      userLevel >= 6 ||
+      userData.name === "양병웅";
+
+    if (!hasReferencePermission) {
+      // 권한이 없으면 빈 결과 반환
+      return {
+        success: true,
+        data: {
+          documents: [],
+          totalCount: 0,
+          totalPages: 0,
+        },
+      };
+    }
+
+    // 모든 결재자는 모든 문서를 참조/열람할 수 있음
+
+    // 모든 문서 조회
+    let query = supabase
+      .from("approval_documents")
+      .select(
+        `
+        *,
+        applicant:users!approval_documents_applicant_id_fkey(name),
+        current_approver:users!approval_documents_current_approver_id_fkey(name),
+        template:approval_form_templates(*),
+        approval_attachments(*)
+      `
+      )
+      .in("status", ["submitted", "pending"])
+      .order("created_at", { ascending: false });
+
+    // 전체 개수 조회
+    let countQuery = supabase
+      .from("approval_documents")
+      .select("*", { count: "exact", head: true })
+      .in("status", ["submitted", "pending"]);
+
+    const { count, error: countError } = await countQuery;
+    if (countError) {
+      console.error("문서 개수 조회 오류:", countError);
+      return {
+        success: false,
+        error: "문서 개수 조회 중 오류가 발생했습니다.",
+      };
+    }
+
+    const totalCount = count ?? 0;
+    const totalPages = Math.ceil(totalCount / pageSize);
+
+    // 페이징 적용
+    const from = (page - 1) * pageSize;
+    const to = Math.max(from, from + pageSize - 1);
+    query = query.range(from, to);
+
+    const { data, error } = await query;
+
+    if (error) {
+      console.error("참조/열람 대기 문서 조회 오류:", error);
+      return {
+        success: false,
+        error: "참조/열람 대기 문서를 불러오는데 실패했습니다.",
+      };
+    }
+
+    console.log("getReferenceDocuments 결과:", data);
+
+    // 첨부파일 정보를 별도로 조회하여 추가
+    if (data && data.length > 0) {
+      const documentIds = data.map((doc) => doc.id);
+      const { data: attachmentsData, error: attachmentsError } = await supabase
+        .from("approval_attachments")
+        .select("*")
+        .in("document_id", documentIds);
+
+      if (!attachmentsError && attachmentsData) {
+        // 각 문서에 첨부파일 정보 추가
+        const documentsWithAttachments = data.map((doc) => ({
+          ...doc,
+          attachments: attachmentsData.filter(
+            (att) => att.document_id === doc.id
+          ),
+        }));
+
+        console.log(
+          "getReferenceDocuments 첨부파일 포함된 문서들:",
+          documentsWithAttachments
+        );
+        return {
+          success: true,
+          data: {
+            documents: documentsWithAttachments,
+            totalCount,
+            totalPages,
+          },
+        };
+      }
+    }
+
+    return {
+      success: true,
+      data: {
+        documents: data || [],
+        totalCount,
+        totalPages,
+      },
+    };
+  } catch (error) {
+    console.error("참조/열람 대기 문서 조회 오류:", error);
+    return {
+      success: false,
+      error: "참조/열람 대기 문서를 불러오는데 실패했습니다.",
+    };
+  }
+}
+
 // 결재 완료된 문서들 조회 (경영지원본부 실장, 대표이사만)
 export async function getApprovedDocuments(
   userId?: string,
@@ -1159,8 +1388,9 @@ export async function getApprovedDocuments(
     // 양병웅 대표이사는 무조건 권한 있음
     const hasApprovalPermission =
       userBranch === "경영지원본부" ||
-      userLevel === 6 ||
-      userData.name === "양병웅 대표이사"; // 이름으로도 체크
+      userBranch === "대표이사" ||
+      userLevel >= 6 ||
+      userData.name === "양병웅"; // 이름으로도 체크
 
     // 권한이 없는 사용자는 자신이 작성한 문서만 조회 가능
     if (!hasApprovalPermission) {
@@ -1241,33 +1471,71 @@ export async function getApprovedDocuments(
         approval_attachments(*)
       `
       )
-      .eq("status", "approved") // 승인완료 상태만
+      .in("status", ["approved", "pending"]) // 승인완료 또는 승인대기 상태
       .order("created_at", { ascending: false });
 
-    // 경영지원본부는 직급과 관계없이 모든 결재 문서를 볼 수 있음
-    const canViewAllDocuments =
-      userBranch === "경영지원본부" ||
-      userLevel === 6 ||
-      userData.name === "양병웅 대표이사";
+    // 모든 사용자는 자신이 승인한 문서만 조회
+    // 먼저 승인 이력에서 해당 사용자가 승인한 문서 ID들을 가져옴
+    console.log("getApprovedDocuments - 사용자 정보:", {
+      userId,
+      userName: userData.name,
+      userBranch,
+      userLevel,
+      hasApprovalPermission,
+    });
 
-    if (canViewAllDocuments) {
-      // 모든 결재 완료 문서 조회 (필터 없음)
+    const { data: approvedDocs } = await supabase
+      .from("approval_history")
+      .select("document_id")
+      .eq("approver_id", userId)
+      .eq("action", "approve");
+
+    console.log("getApprovedDocuments - 승인한 문서들:", approvedDocs);
+
+    if (approvedDocs && approvedDocs.length > 0) {
+      const documentIds = approvedDocs.map((doc) => doc.document_id);
+      query = query.in("id", documentIds);
     } else {
-      // 다른 사용자는 자신이 결재한 문서만 조회
-      query = query.eq("current_approver_id", userId);
+      // 승인한 문서가 없으면 빈 결과 반환
+      return {
+        success: true,
+        data: {
+          documents: [],
+          totalCount: 0,
+          totalPages: 0,
+        },
+      };
     }
 
     // 전체 개수 조회 (별도 쿼리)
     let countQuery = supabase
       .from("approval_documents")
       .select("*", { count: "exact", head: true })
-      .eq("status", "approved");
+      .in("status", ["approved", "pending"]);
 
-    if (canViewAllDocuments) {
-      // 모든 결재 완료 문서 조회 (필터 없음)
+    // 모든 사용자는 자신이 승인한 문서만 조회
+    // 먼저 승인 이력에서 해당 사용자가 승인한 문서 ID들을 가져옴
+    const { data: approvedDocsForCount } = await supabase
+      .from("approval_history")
+      .select("document_id")
+      .eq("approver_id", userId)
+      .eq("action", "approve");
+
+    if (approvedDocsForCount && approvedDocsForCount.length > 0) {
+      const documentIds = approvedDocsForCount.map((doc) => doc.document_id);
+      countQuery = countQuery.in("id", documentIds);
     } else {
-      // 다른 사용자는 자신이 결재한 문서만 조회
-      countQuery = countQuery.eq("current_approver_id", userId);
+      // 승인한 문서가 없으면 개수는 0
+      const totalCount = 0;
+      const totalPages = 0;
+      return {
+        success: true,
+        data: {
+          documents: [],
+          totalCount,
+          totalPages,
+        },
+      };
     }
 
     const { count, error: countError } = await countQuery;
@@ -1432,12 +1700,25 @@ export async function getApprovalDocument(
       // 특별 권한자 체크: 경영지원본부는 직급과 관계없이 또는 대표이사
       const hasSpecialPermission =
         userBranch === "경영지원본부" ||
-        userLevel === 6 ||
-        userData.name === "양병웅 대표이사";
+        userBranch === "대표이사" ||
+        userLevel >= 6 ||
+        userData.name === "양병웅";
 
       // 일반 권한 체크 (신청자 또는 현재 결재자)
       const hasGeneralPermission =
         data.applicant_id === userId || data.current_approver_id === userId;
+
+      // 디버깅 로그
+      console.log("getApprovalDocument 권한 체크:", {
+        userName: userData.name,
+        userBranch: userBranch,
+        userLevel: userLevel,
+        hasSpecialPermission: hasSpecialPermission,
+        hasGeneralPermission: hasGeneralPermission,
+        applicantId: data.applicant_id,
+        currentApproverId: data.current_approver_id,
+        userId: userId,
+      });
 
       // 결재 완료된 문서는 작성자도 볼 수 있음
       const isCompletedDocument =
@@ -1479,6 +1760,8 @@ export async function getApprovalDocument(
 
     if (historyError) {
       console.error("승인 이력 조회 오류:", historyError);
+    } else {
+      console.log("승인 이력 조회 성공:", approvalHistoryData);
     }
 
     // 첨부파일 조회
@@ -1500,12 +1783,14 @@ export async function getApprovalDocument(
       approval_history:
         approvalHistoryData?.map((history) => {
           const approverType = getApproverTypeFromName(history.approver?.name);
-          console.log(
-            "승인자 이름:",
-            history.approver?.name,
-            "매핑된 타입:",
-            approverType
-          );
+          console.log("승인 이력 매핑:", {
+            historyId: history.id,
+            approverName: history.approver?.name,
+            action: history.action,
+            stepOrder: history.step_order,
+            createdAt: history.created_at,
+            approverType,
+          });
           return {
             ...history,
             approver_name: history.approver?.name,
@@ -1728,9 +2013,17 @@ async function determineApprover(
   formData: Record<string, any>
 ): Promise<string | null> {
   try {
-    // 첫 번째 승인 단계의 승인자 찾기
-    const firstStep = approvalFlow.steps?.[0];
-    if (!firstStep) return null;
+    // 두 가지 형식 지원: steps 배열 또는 직접 배열
+    let firstStep;
+    if (approvalFlow.steps && approvalFlow.steps.length > 0) {
+      firstStep = approvalFlow.steps[0];
+    } else if (Array.isArray(approvalFlow) && approvalFlow.length > 0) {
+      firstStep = approvalFlow[0];
+    } else {
+      return null;
+    }
+
+    console.log("첫 번째 결재 단계:", firstStep);
 
     // 사용자 정보 조회
     const { data: userData, error: userError } = await supabase
@@ -1744,23 +2037,38 @@ async function determineApprover(
       return null;
     }
 
-    // 승인자 타입에 따른 승인자 찾기
-    const approverType = firstStep.approverType;
-    console.log("승인자 타입:", approverType);
+    // 승인자 찾기 - 두 가지 형식 지원
+    let approverName, approverDept;
 
-    // 승인자 매핑 정보 사용
-    const approverInfo = getApproverInfo(approverType);
-    console.log("승인자 정보:", approverInfo);
+    if (firstStep.approverType) {
+      // 기존 형식: approverType 사용
+      const approverInfo = getApproverInfo(firstStep.approverType);
+      approverName = approverInfo.name;
+      approverDept = approverInfo.dept;
+      console.log("승인자 타입:", firstStep.approverType);
+      console.log("승인자 정보:", approverInfo);
+    } else if (firstStep.name && firstStep.role) {
+      // 새로운 형식: name과 role 직접 사용
+      approverName = firstStep.name;
+      approverDept = firstStep.role;
+      console.log("직접 승인자 정보:", {
+        name: approverName,
+        dept: approverDept,
+      });
+    } else {
+      console.error("승인자 정보를 찾을 수 없습니다:", firstStep);
+      return null;
+    }
 
     // 실제 승인자 ID 찾기 - 더 유연한 검색
     const approverQuery = supabase
       .from("users")
       .select("id")
-      .eq("name", approverInfo.name);
+      .eq("name", approverName);
 
     // 부서가 일치하는 경우 우선 검색
     const { data: approverData, error: approverError } = await approverQuery
-      .eq("branch", approverInfo.dept)
+      .eq("branch", approverDept)
       .single();
 
     if (approverError || !approverData) {
@@ -1768,16 +2076,15 @@ async function determineApprover(
       const { data: fallbackData, error: fallbackError } = await supabase
         .from("users")
         .select("id")
-        .eq("name", approverInfo.name)
+        .eq("name", approverName)
         .single();
 
       if (fallbackError || !fallbackData) {
         console.error("승인자 조회 실패:", {
           approverError: approverError?.message || approverError,
           fallbackError: fallbackError?.message || fallbackError,
-          approverInfo,
-          approverName: approverInfo.name,
-          approverDept: approverInfo.dept,
+          approverName,
+          approverDept,
         });
         // 마지막 수단으로 관리자 사용
         const { data: adminData } = await supabase
@@ -1789,9 +2096,11 @@ async function determineApprover(
         return adminData?.id || null;
       }
 
+      console.log("승인자 ID 찾기 성공 (이름만으로):", fallbackData.id);
       return fallbackData.id;
     }
 
+    console.log("승인자 ID 찾기 성공 (부서 일치):", approverData.id);
     return approverData.id;
   } catch (error) {
     console.error("승인자 결정 오류:", error);
@@ -1835,10 +2144,16 @@ export async function processApproval(
       }
     }
 
-    // 문서 정보 조회하여 현재 결재자 확인
+    // 문서 정보 조회하여 현재 결재자 및 템플릿 정보 확인
     const { data: currentDocumentData, error: documentError } = await supabase
       .from("approval_documents")
-      .select("current_approver_id, status")
+      .select(
+        `
+        current_approver_id, 
+        status,
+        template:approval_form_templates(name)
+      `
+      )
       .eq("id", request.document_id)
       .single();
 
@@ -1849,16 +2164,63 @@ export async function processApproval(
     // 권한 체크: 직급과 부서 기반으로 안전하게 확인
     const userBranch = userData.branch;
 
-    // 특별 권한자: 경영지원본부는 직급과 관계없이 또는 대표이사(level 6)
-    const hasSpecialPermission =
-      userBranch === "경영지원본부" ||
-      userLevel === 6 ||
-      userData.name === "양병웅 대표이사";
+    // 현재 결재자인지 확인
+    const isCurrentApprover =
+      currentDocumentData.current_approver_id === userId;
 
-    // 일반 권한 체크: 현재 결재자이거나 특별 권한자
+    // 사용자 역할 체크
+    const isCEO = userLevel >= 6 || userData.name === "양병웅"; // 대표이사 레벨 또는 양병웅 (임시)
+    const isAccountingManager = userData.name === "정채림"; // 회계 담당자 (임시)
+
+    // 정채림의 경우 회계 관련 문서에 대해서만 승인 권한 부여
+    let templateName: string | null = null;
+    if (currentDocumentData.template) {
+      if (Array.isArray(currentDocumentData.template)) {
+        templateName = currentDocumentData.template[0]?.name || null;
+      } else {
+        templateName = (currentDocumentData.template as any)?.name || null;
+      }
+    }
+
+    const isAccountingDocument =
+      templateName &&
+      [
+        "[운영비]입금요청서",
+        "[제휴]입금요청서",
+        "[적립금] 지출결의서",
+        "[제휴] 환불요청서",
+        "법인카드 사용내역 제출서",
+      ].includes(templateName);
+
+    const hasChaerimAccountingPermission =
+      userData.name === "정채림" && isAccountingDocument;
+
+    // CEO가 승인할 수 없는 문서 유형 (휴가, 사원증, 명함 등)
+    const isCEORestrictedDocument =
+      isCEO &&
+      templateName &&
+      [
+        "휴가신청서",
+        "사원증신청서",
+        "사원증 신청서",
+        "명함신청서",
+        "명함 신청서",
+      ].includes(templateName);
+
+    // CEO는 제한된 문서가 아닌 경우 승인 가능
+    const isCEOApprovalLine = isCEO && !isCEORestrictedDocument;
+
+    // 경영지원본부는 직급과 관계없이 승인 가능
+    // 단, 회계 담당자와 CEO는 별도 처리
+    const hasGeneralApprovalPermission =
+      userBranch === "경영지원본부" && !isAccountingManager && !isCEO;
+
+    // 순서대로 승인하도록 수정: 현재 결재자만 승인 가능
+    // 단, currentApproverId가 null인 경우는 일반 권한 사용 (임시 해결책)
     const hasApprovalPermission =
-      currentDocumentData.current_approver_id === userId ||
-      hasSpecialPermission;
+      isCurrentApprover ||
+      (currentDocumentData.current_approver_id === null &&
+        hasGeneralApprovalPermission);
 
     if (
       !hasApprovalPermission ||
@@ -1871,19 +2233,6 @@ export async function processApproval(
       };
     }
 
-    // 승인 이력 추가
-    const { error: historyError } = await supabase
-      .from("approval_history")
-      .insert({
-        document_id: request.document_id,
-        approver_id: userId,
-        action: request.action,
-        comment: request.comment,
-        step_order: 1, // 실제로는 현재 단계 계산
-      });
-
-    if (historyError) throw historyError;
-
     // 문서의 결재선 정보 가져오기
     const { data: approvalFlowData } = await supabase
       .from("approval_documents")
@@ -1892,6 +2241,109 @@ export async function processApproval(
       .single();
 
     const approvalFlow = approvalFlowData?.approval_flow;
+
+    // 현재 단계 계산 - 현재 승인자가 처리해야 할 단계 찾기
+    let currentStepOrder = 1;
+    if (Array.isArray(approvalFlow)) {
+      // approval_flow가 직접 배열인 경우
+      const currentStepIndex = approvalFlow.findIndex((step: any) => {
+        if (userData.name === "정채림" && step.role === "사원") {
+          return true;
+        }
+        if (userBranch === "경영지원본부" && step.role === "실장") {
+          return true;
+        }
+        if (userLevel >= 6 && step.role === "대표이사") {
+          return true;
+        }
+        if (userData.name === "양병웅" && step.role === "대표이사") {
+          return true;
+        }
+        return false;
+      });
+      currentStepOrder = currentStepIndex >= 0 ? currentStepIndex + 1 : 1;
+    } else if (approvalFlow?.steps) {
+      // approval_flow.steps 구조인 경우
+      const currentStepIndex = approvalFlow.steps.findIndex((step: any) => {
+        if (userData.name === "정채림" && step.approverType === "staff") {
+          return true;
+        }
+        if (
+          userBranch === "경영지원본부" &&
+          step.approverType === "general_manager"
+        ) {
+          return true;
+        }
+        if (userLevel >= 6 && step.approverType === "ceo") {
+          return true;
+        }
+        if (userData.name === "양병웅" && step.approverType === "ceo") {
+          return true;
+        }
+        return false;
+      });
+      currentStepOrder = currentStepIndex >= 0 ? currentStepIndex + 1 : 1;
+    }
+
+    // 이미 승인된 단계 수를 확인하여 현재 단계 결정
+    const { data: existingHistory } = await supabase
+      .from("approval_history")
+      .select("step_order")
+      .eq("document_id", request.document_id)
+      .eq("action", "approve")
+      .order("step_order", { ascending: true });
+
+    if (existingHistory && existingHistory.length > 0) {
+      // 이미 승인된 단계가 있으면 다음 단계로 설정
+      const maxStepOrder = Math.max(
+        ...existingHistory.map((h) => h.step_order)
+      );
+      currentStepOrder = maxStepOrder + 1;
+    }
+
+    console.log("현재 승인자 정보:", {
+      userName: userData.name,
+      userBranch,
+      userLevel,
+      currentStepOrder,
+      approvalFlow,
+    });
+
+    // 중복 승인 방지: 이미 해당 단계에서 승인했는지 확인
+    const { data: existingApproval } = await supabase
+      .from("approval_history")
+      .select("id")
+      .eq("document_id", request.document_id)
+      .eq("approver_id", userId)
+      .eq("action", "approve")
+      .single();
+
+    if (existingApproval) {
+      return {
+        success: false,
+        error: "이미 해당 단계에서 승인하셨습니다. 중복 승인은 불가능합니다.",
+      };
+    }
+
+    // 승인 이력 추가
+    const { data: historyData, error: historyError } = await supabase
+      .from("approval_history")
+      .insert({
+        document_id: request.document_id,
+        approver_id: userId,
+        action: request.action,
+        comment: request.comment,
+        step_order: currentStepOrder,
+      })
+      .select()
+      .single();
+
+    if (historyError) {
+      console.error("승인 이력 저장 오류:", historyError);
+      throw historyError;
+    }
+
+    console.log("승인 이력 저장 완료:", historyData);
     console.log("문서의 결재선:", approvalFlow);
 
     // 다음 결재자 결정 및 문서 상태 업데이트
@@ -1906,43 +2358,43 @@ export async function processApproval(
         action: request.action,
       });
 
-      // 현재 승인자의 단계 찾기
-      const currentStepIndex =
-        approvalFlow?.steps?.findIndex((step: any) => {
-          if (
-            userBranch === "경영지원본부" &&
-            step.approverType === "general_manager"
-          ) {
-            return true;
-          }
-          if (userLevel === 6 && step.approverType === "ceo") {
-            return true;
-          }
-          if (
-            userData.name === "양병웅 대표이사" &&
-            step.approverType === "ceo"
-          ) {
-            return true;
-          }
-          return false;
-        }) ?? -1;
+      // 현재 승인자의 단계 찾기 - currentStepOrder를 기반으로
+      let currentStepIndex = currentStepOrder - 1; // currentStepOrder는 1부터 시작하므로 -1
+      let nextStep = null;
+
+      if (Array.isArray(approvalFlow)) {
+        // approval_flow가 직접 배열인 경우
+        nextStep = approvalFlow[currentStepIndex + 1];
+      } else if (approvalFlow?.steps) {
+        // approval_flow.steps 구조인 경우
+        nextStep = approvalFlow.steps[currentStepIndex + 1];
+      }
 
       console.log("현재 승인자 단계 인덱스:", currentStepIndex);
-
-      // 다음 단계가 있는지 확인
-      const nextStep = approvalFlow?.steps?.[currentStepIndex + 1];
       console.log("다음 단계:", nextStep);
 
       if (nextStep) {
         // 다음 단계가 있으면 다음 승인자로 넘어감
-        const nextApproverInfo = getApproverInfo(nextStep.approverType);
-        console.log("다음 승인자 정보:", nextApproverInfo);
+        let nextApproverName = "";
+
+        if (Array.isArray(approvalFlow)) {
+          // 직접 배열 구조인 경우
+          nextApproverName = (nextStep as any).name;
+        } else {
+          // steps 구조인 경우
+          const nextApproverInfo = getApproverInfo(
+            (nextStep as any).approverType
+          );
+          nextApproverName = nextApproverInfo.name;
+        }
+
+        console.log("다음 승인자 이름:", nextApproverName);
 
         // 다음 승인자 ID 찾기
         const { data: nextApproverData } = await supabase
           .from("users")
           .select("id")
-          .eq("name", nextApproverInfo.name)
+          .eq("name", nextApproverName)
           .single();
 
         if (nextApproverData) {
@@ -1999,6 +2451,8 @@ export async function processApproval(
       updateData.current_approver_id = nextApproverId;
     }
 
+    console.log("문서 상태 업데이트 데이터:", updateData);
+
     const { data, error } = await supabase
       .from("approval_documents")
       .update(updateData)
@@ -2006,7 +2460,12 @@ export async function processApproval(
       .select()
       .single();
 
-    if (error) throw error;
+    if (error) {
+      console.error("문서 상태 업데이트 오류:", error);
+      throw error;
+    }
+
+    console.log("문서 상태 업데이트 완료:", data);
 
     return { success: true, data };
   } catch (error) {

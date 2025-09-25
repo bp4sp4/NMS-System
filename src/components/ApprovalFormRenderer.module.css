@@ -122,7 +122,7 @@
 }
 
 .approvalLine {
-    width: 300px;
+
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -206,6 +206,12 @@
     font-size: 0.9rem;
     vertical-align: middle;
     height: 40px;
+}
+
+.approvalDate {
+    font-size: 0.7rem;
+    color: #666;
+    font-weight: 500;
 }
 
 .approvalLabelCell {
@@ -790,7 +796,7 @@
     font-size: 0.875rem;
     color: #475569;
     font-weight: 600;
-    padding: 0.25rem 0.5rem;
+
     background-color: #f1f5f9;
     border-radius: 0.375rem;
     display: inline-block;
@@ -927,6 +933,19 @@
     border-radius: 0.5rem;
     font-size: 0.9rem;
     color: #1565c0;
+    text-align: left;
+    line-height: 1.6;
+}
+
+/* 예상경비 안내 문구 */
+.expenseNote {
+    margin-top: 1rem;
+    padding: 1rem;
+    background-color: #fff3cd;
+    border: 1px solid #ffeaa7;
+    border-radius: 0.5rem;
+    font-size: 0.9rem;
+    color: #856404;
     text-align: left;
     line-height: 1.6;
 }

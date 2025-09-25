@@ -33,6 +33,8 @@ export interface FormField {
     pattern?: string;
     message?: string;
   };
+  defaultValue?: string;
+  readonly?: boolean;
 }
 
 export interface ApprovalStep {
@@ -249,6 +251,7 @@ export interface DynamicFormProps {
   onSave?: (data: Record<string, any>) => void;
   readonly?: boolean;
   loading?: boolean;
+  approvalHistory?: any[];
 }
 
 // 양식 필드 컴포넌트 props 타입

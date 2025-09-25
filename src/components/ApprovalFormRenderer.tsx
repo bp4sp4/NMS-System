@@ -101,18 +101,78 @@ export default function ApprovalFormRenderer({
     const fields = Array.isArray(template.fields) ? template.fields : [];
 
     fields.forEach((field) => {
+      const fieldName = field.id || field.name;
+      console.log(
+        `Validating field: ${fieldName}, type: ${field.type}, required: ${field.required}`
+      );
+      console.log(`Field value:`, formData[fieldName]);
+
+      // 특별한 타입들은 별도 유효성 검사에서 처리
       if (
-        field.required &&
-        (!formData[field.name] || formData[field.name] === "")
+        field.type === "participant_table" ||
+        field.type === "expense_table"
       ) {
-        newErrors[field.name] = `${field.label}은(는) 필수 입력 항목입니다.`;
+        console.log(`Field ${fieldName} will be validated separately`);
+      } else if (
+        field.required &&
+        (!formData[fieldName] || formData[fieldName] === "")
+      ) {
+        console.log(`Field ${fieldName} failed validation - empty or missing`);
+        newErrors[fieldName] = `${field.label}은(는) 필수 입력 항목입니다.`;
+      } else {
+        console.log(`Field ${fieldName} passed basic validation`);
       }
 
       // 날짜 유효성 검사
-      if (field.type === "date" && formData[field.name]) {
-        const date = new Date(formData[field.name]);
+      if (field.type === "date" && formData[fieldName]) {
+        const date = new Date(formData[fieldName]);
         if (isNaN(date.getTime())) {
-          newErrors[field.name] = "올바른 날짜를 입력해주세요.";
+          newErrors[fieldName] = "올바른 날짜를 입력해주세요.";
+        }
+      }
+
+      // participant_table 유효성 검사
+      if (field.type === "participant_table" && field.required) {
+        console.log("Participant table validation for field:", fieldName);
+        const hasAnyParticipant =
+          field.rows && field.rows > 0
+            ? Array.from({ length: field.rows }, (_, index) => {
+                const participantValue =
+                  formData[`${fieldName}_${index}_name_position`];
+                console.log(
+                  `Checking ${fieldName}_${index}_name_position:`,
+                  participantValue
+                );
+                return participantValue && participantValue !== "";
+              }).some(Boolean)
+            : false;
+
+        console.log("Has any participant:", hasAnyParticipant);
+
+        if (!hasAnyParticipant) {
+          newErrors[fieldName] = `${field.label}은(는) 필수 입력 항목입니다.`;
+        }
+      }
+
+      // expense_table 유효성 검사
+      if (field.type === "expense_table" && field.required) {
+        console.log("Expense table validation for field:", fieldName);
+        console.log("Field rows:", field.rows);
+        console.log(
+          "FormData keys:",
+          Object.keys(formData).filter((key) => key.includes(fieldName))
+        );
+
+        const hasAnyAmount = field.rows?.some((row: any, index: number) => {
+          const amountValue = formData[`${fieldName}_${index}_amount`];
+          console.log(`Checking ${fieldName}_${index}_amount:`, amountValue);
+          return amountValue && amountValue !== "" && amountValue !== "0";
+        });
+
+        console.log("Has any amount:", hasAnyAmount);
+
+        if (!hasAnyAmount) {
+          newErrors[fieldName] = `${field.label}은(는) 필수 입력 항목입니다.`;
         }
       }
 
@@ -145,6 +205,8 @@ export default function ApprovalFormRenderer({
     });
 
     setErrors(newErrors);
+    console.log("Final validation errors:", newErrors);
+    console.log("Validation passed:", Object.keys(newErrors).length === 0);
     return Object.keys(newErrors).length === 0;
   };
 
@@ -326,8 +388,9 @@ export default function ApprovalFormRenderer({
 
   const renderField = (field: FormField) => {
     const fieldName = field.id || field.name || "";
-    const value = formData[fieldName] || "";
+    const value = formData[fieldName] || field.defaultValue || "";
     const error = errors[fieldName];
+    const isFieldReadonly = readonly || field.readonly;
 
     switch (field.type) {
       case "text":
@@ -337,7 +400,7 @@ export default function ApprovalFormRenderer({
             value={value}
             onChange={(e) => handleFieldChange(fieldName, e.target.value)}
             placeholder={field.placeholder}
-            disabled={readonly}
+            disabled={isFieldReadonly}
             className={`${styles.input} ${error ? styles.inputError : ""}`}
           />
         );
@@ -349,7 +412,7 @@ export default function ApprovalFormRenderer({
               type="date"
               value={value}
               onChange={(e) => handleFieldChange(fieldName, e.target.value)}
-              disabled={readonly}
+              disabled={isFieldReadonly}
               className={`${styles.input} ${error ? styles.inputError : ""}`}
             />
             <Calendar size={16} className={styles.dateIcon} />
@@ -392,7 +455,7 @@ export default function ApprovalFormRenderer({
                       );
                     }
                   }}
-                  disabled={readonly}
+                  disabled={isFieldReadonly}
                   className={`${styles.input} ${
                     error ? styles.inputError : ""
                   }`}
@@ -427,7 +490,7 @@ export default function ApprovalFormRenderer({
                       );
                     }
                   }}
-                  disabled={readonly}
+                  disabled={isFieldReadonly}
                   className={`${styles.input} ${
                     error ? styles.inputError : ""
                   }`}
@@ -449,7 +512,7 @@ export default function ApprovalFormRenderer({
             value={value}
             onChange={(e) => handleFieldChange(fieldName, e.target.value)}
             placeholder={field.placeholder}
-            disabled={readonly}
+            disabled={isFieldReadonly}
             className={`${styles.input} ${error ? styles.inputError : ""}`}
             min={field.validation?.min}
             max={field.validation?.max}
@@ -461,7 +524,7 @@ export default function ApprovalFormRenderer({
           <select
             value={value}
             onChange={(e) => handleFieldChange(fieldName, e.target.value)}
-            disabled={readonly}
+            disabled={isFieldReadonly}
             className={`${styles.select} ${error ? styles.inputError : ""}`}
           >
             <option value="">선택</option>
@@ -485,7 +548,7 @@ export default function ApprovalFormRenderer({
             value={value}
             onChange={(e) => handleFieldChange(fieldName, e.target.value)}
             placeholder={field.placeholder}
-            disabled={readonly}
+            disabled={isFieldReadonly}
             rows={4}
             className={`${styles.textarea} ${error ? styles.inputError : ""}`}
           />
@@ -610,7 +673,7 @@ export default function ApprovalFormRenderer({
                 e.target.checked ? "completed" : "not_completed"
               )
             }
-            disabled={readonly}
+            disabled={isFieldReadonly}
             className={styles.checkbox}
           />
         );
@@ -659,9 +722,32 @@ export default function ApprovalFormRenderer({
             })}
           </tr>
           <tr>
-            {approvalSteps.map((step, index) => (
-              <td key={index} className={styles.approverCell}></td>
-            ))}
+            {approvalSteps.map((step, index) => {
+              // 해당 단계의 승인 히스토리 찾기
+              const stepHistory = documentInfo?.approval_history?.find(
+                (history: any) =>
+                  (history as any).step_order === index + 1 &&
+                  (history as any).action === "approve"
+              );
+
+              return (
+                <td key={index} className={styles.approverCell}>
+                  {stepHistory ? (
+                    <div className={styles.approvalDate}>
+                      {new Date(
+                        (stepHistory as any).created_at
+                      ).toLocaleDateString("ko-KR", {
+                        year: "numeric",
+                        month: "2-digit",
+                        day: "2-digit",
+                      })}
+                    </div>
+                  ) : (
+                    <div className={styles.approvalDate}></div>
+                  )}
+                </td>
+              );
+            })}
           </tr>
         </tbody>
       </table>
@@ -710,9 +796,10 @@ export default function ApprovalFormRenderer({
                     <td className={styles.valueCell}>
                       <input
                         type="text"
-                        placeholder="정채림 사원"
+                        value="정채림 사원"
                         className={styles.referenceInput}
-                        disabled={readonly}
+                        disabled={true}
+                        readOnly
                       />
                     </td>
                   </tr>
@@ -760,7 +847,73 @@ export default function ApprovalFormRenderer({
 
           {/* 양식 필드들 - 테이블 형태 */}
           <div className={styles.formFields}>
-            {template.name === "사원증 신청서" ? (
+            {template.name === "출장 신청서" ? (
+              // 출장 신청서 특별 레이아웃
+              <div>
+                {/* 출장 신청 상세내용 섹션 */}
+                <table className={styles.formTable}>
+                  <tbody>
+                    <tr className={styles.tableRow}>
+                      <td className={styles.tableLabel}>
+                        <span className={styles.required}>*</span>
+                        출장기간
+                      </td>
+                      <td className={styles.tableValue}>
+                        {Array.isArray(template.fields) &&
+                          template.fields.length > 0 &&
+                          renderField(template.fields[0])}
+                      </td>
+                      <td className={styles.tableLabel}>
+                        <span className={styles.required}>*</span>
+                        출장지역
+                      </td>
+                      <td className={styles.tableValue}>
+                        {Array.isArray(template.fields) &&
+                          template.fields.length > 1 &&
+                          renderField(template.fields[1])}
+                      </td>
+                    </tr>
+                    <tr className={styles.tableRow}>
+                      <td className={styles.tableLabel}>
+                        <span className={styles.required}>*</span>
+                        방문기관
+                      </td>
+                      <td className={styles.tableValue}>
+                        {Array.isArray(template.fields) &&
+                          template.fields.length > 2 &&
+                          renderField(template.fields[2])}
+                      </td>
+                      <td className={styles.tableLabel}>
+                        <span className={styles.required}>*</span>
+                        출장목적
+                      </td>
+                      <td className={styles.tableValue}>
+                        {Array.isArray(template.fields) &&
+                          template.fields.length > 3 &&
+                          renderField(template.fields[3])}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                {/* 예상경비 */}
+                {Array.isArray(template.fields) &&
+                  template.fields.length > 4 && (
+                    <div className={styles.fieldGroup}>
+                      <div className={styles.fieldLabel}>
+                        <span className={styles.required}>*</span>
+                        {template.fields[4].label}
+                      </div>
+                      {renderField(template.fields[4])}
+
+                      {/* 예상경비 안내 문구 */}
+                      <div className={styles.expenseNote}>
+                        ※ 사용한 경비는 영수증 필참
+                      </div>
+                    </div>
+                  )}
+              </div>
+            ) : template.name === "사원증 신청서" ? (
               // 사원증 신청서 특별 레이아웃
               <div>
                 {/* 신청 상세내용 섹션 */}
@@ -1486,7 +1639,11 @@ export default function ApprovalFormRenderer({
                   }
 
                   // step_order로 매칭 (더 안전한 방식)
-                  return (history as any).step_order === (step as any).step;
+                  // 회계 카테고리 문서들은 step_order 필드를 사용
+                  const historyStepOrder = (history as any).step_order;
+                  const stepOrder =
+                    (step as any).step_order || (step as any).step;
+                  return historyStepOrder === stepOrder;
                 });
 
                 let statusText = "결재 대기";
@@ -1495,16 +1652,12 @@ export default function ApprovalFormRenderer({
 
                 if (approverHistory?.created_at) {
                   const date = new Date(approverHistory.created_at);
-                  approvalDate = `${date.getFullYear()}-${String(
+                  approvalDate = `${date.getFullYear()}. ${String(
                     date.getMonth() + 1
-                  ).padStart(2, "0")}-${String(date.getDate()).padStart(
+                  ).padStart(2, "0")}. ${String(date.getDate()).padStart(
                     2,
                     "0"
-                  )}(${
-                    ["일", "월", "화", "수", "목", "금", "토"][date.getDay()]
-                  }) ${String(date.getHours()).padStart(2, "0")}:${String(
-                    date.getMinutes()
-                  ).padStart(2, "0")}`;
+                  )}.`;
 
                   if (approverHistory.action === "approve") {
                     statusText = "결재 승인";
@@ -1533,12 +1686,8 @@ export default function ApprovalFormRenderer({
                         </div>
                         <div className={styles.approvalStatus}>
                           {statusText}
+                          {approvalDate && ` ${approvalDate}`}
                         </div>
-                        {approvalDate && (
-                          <div className={styles.approvalDate}>
-                            {approvalDate}
-                          </div>
-                        )}
                       </div>
                     </div>
                   </div>

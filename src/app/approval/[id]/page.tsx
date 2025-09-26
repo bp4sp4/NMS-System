@@ -377,13 +377,7 @@ function ApprovalDetailContent() {
                 ]
               }`}
             >
-              {document.priority === "very_urgent"
-                ? "매우긴급"
-                : document.priority === "urgent"
-                ? "긴급"
-                : document.priority === "normal"
-                ? "보통"
-                : "낮음"}
+              {document.priority === "urgent" ? "긴급" : "보통"}
             </span>
           </div>
           <div className={styles.infoRow}>

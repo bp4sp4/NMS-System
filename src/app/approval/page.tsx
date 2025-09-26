@@ -79,6 +79,8 @@ function ApprovalPageContent() {
       // 권한이 있는 사용자는 기본적으로 pending-approvals 탭으로 설정
       if (!tabParam) {
         setActiveTab("pending-approvals");
+      } else {
+        setActiveTab(tabParam as any);
       }
     }
   }, [user, isLoading, router, searchParams]);
@@ -343,16 +345,9 @@ function ApprovalPageContent() {
 
   const getPriorityColor = (priority: string) => {
     switch (priority) {
-      case "very_urgent":
-        return styles.priorityVeryUrgent;
       case "urgent":
         return styles.priorityUrgent;
-      case "high":
-        return styles.priorityHigh;
       case "normal":
-        return styles.priorityNormal;
-      case "low":
-        return styles.priorityLow;
       default:
         return styles.priorityNormal;
     }
@@ -561,13 +556,7 @@ function ApprovalPageContent() {
                           document.priority
                         )}`}
                       >
-                        {document.priority === "very_urgent"
-                          ? "매우긴급"
-                          : document.priority === "urgent"
-                          ? "긴급"
-                          : document.priority === "normal"
-                          ? "보통"
-                          : "낮음"}
+                        {document.priority === "urgent" ? "긴급" : "보통"}
                       </span>
                     </div>
                     <div className={styles.cell}>

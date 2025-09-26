@@ -845,11 +845,10 @@ export default function ApprovalFormRenderer({
                     >
                       <option value="normal">보통</option>
                       <option value="urgent">긴급</option>
-                      <option value="very_urgent">매우긴급</option>
                     </select>
-                    {formData.priority === "very_urgent" && (
+                    {formData.priority === "urgent" && (
                       <div className={styles.urgentWarning}>
-                        ⚠️ 매우긴급 문서는 결재자들에게 즉시 알림이 전송됩니다.
+                        ⚠️ 긴급 문서는 결재자들에게 즉시 알림이 전송됩니다.
                       </div>
                     )}
                   </td>

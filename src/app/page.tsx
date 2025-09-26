@@ -9,7 +9,10 @@ import DeadlineAlert from "@/components/DeadlineAlert";
 import { getRecentPosts } from "@/lib/board";
 import { getRecentMeetingReservations } from "@/lib/meetingRooms";
 import { getDepartmentColor } from "@/lib/utils";
-import { getApprovedVacationRequests } from "@/lib/approval";
+import {
+  getApprovedVacationRequests,
+  getPendingApprovalDocuments,
+} from "@/lib/approval";
 import { getWorkCooperationRequests } from "@/lib/workCooperation";
 import { supabase } from "@/lib/supabase";
 import type { MeetingReservation } from "@/lib/meetingRooms";
@@ -32,6 +35,7 @@ import Link from "next/link";
 interface DashboardData {
   todayEmails: number;
   pendingDocuments: number;
+  urgentDocuments: number;
 }
 
 interface Post {
@@ -75,9 +79,10 @@ export default function HomePage() {
   // 프리랜서 여부 확인
   const isFreelancer = user?.position === "프리랜서";
 
-  const [dashboardData] = useState<DashboardData>({
+  const [dashboardData, setDashboardData] = useState<DashboardData>({
     todayEmails: 0,
     pendingDocuments: 0,
+    urgentDocuments: 0,
   });
 
   useEffect(() => {
@@ -115,6 +120,52 @@ export default function HomePage() {
     };
 
     fetchVacationRequests();
+  }, []);
+
+  // 결재 대기 문서 수 가져오기
+  useEffect(() => {
+    const fetchPendingDocuments = async () => {
+      if (!user?.id) return;
+
+      try {
+        const result = await getPendingApprovalDocuments(user.id, 1, 1);
+        if (result.success && result.data) {
+          setDashboardData((prev) => ({
+            ...prev,
+            pendingDocuments: result.data?.totalCount || 0,
+          }));
+        }
+      } catch (error) {
+        console.error("결재 대기 문서 수 가져오기 오류:", error);
+      }
+    };
+
+    const fetchUrgentDocuments = async () => {
+      if (!user?.id) return;
+
+      try {
+        // 긴급 문서만 필터링하여 가져오기
+        const result = await getPendingApprovalDocuments(user.id, 1, 100);
+        if (result.success && result.data) {
+          const urgentCount =
+            result.data.documents?.filter(
+              (doc: any) => doc.priority === "urgent"
+            ).length || 0;
+
+          setDashboardData((prev) => ({
+            ...prev,
+            urgentDocuments: urgentCount,
+          }));
+        }
+      } catch (error) {
+        console.error("긴급 문서 수 가져오기 오류:", error);
+      }
+    };
+
+    if (user) {
+      fetchPendingDocuments();
+      fetchUrgentDocuments();
+    }
 
     // Supabase Realtime 연결 설정
     const channel = supabase
@@ -128,7 +179,15 @@ export default function HomePage() {
         },
         (payload) => {
           // 전자결재 문서 변경 시 휴가 데이터 다시 가져오기
-          fetchVacationRequests();
+          const refetchVacationRequests = async () => {
+            try {
+              const data = await getApprovedVacationRequests();
+              setVacationRequests(data);
+            } catch (error) {
+              console.error("휴가 신청 데이터 다시 가져오기 오류:", error);
+            }
+          };
+          refetchVacationRequests();
         }
       )
       .subscribe();
@@ -365,13 +424,39 @@ export default function HomePage() {
                     {dashboardData.todayEmails}
                   </span>
                 </div>
-                <div className="flex items-center space-x-2 text-sm text-gray-600">
+                <Link
+                  href={(() => {
+                    // 권한 체크: 경영지원본부는 직급과 관계없이 접근 가능, 대표이사도 접근 가능
+                    const userLevel = user?.positions?.level ?? 0;
+                    const hasApprovalPermission =
+                      user?.branch === "경영지원본부" ||
+                      user?.branch === "대표이사" ||
+                      userLevel >= 6 ||
+                      user?.name === "양병웅";
+
+                    return hasApprovalPermission
+                      ? "/approval?tab=pending-approvals"
+                      : "/approval?tab=draft-box";
+                  })()}
+                  className="flex items-center space-x-2 text-sm text-gray-600 hover:text-blue-600 transition-colors cursor-pointer"
+                >
                   <FileText className="w-4 h-4" />
                   <span>결재할 문서</span>
-                  <span className="font-semibold text-gray-900">
+                  <span
+                    className={`font-semibold ${
+                      dashboardData.urgentDocuments > 0
+                        ? "text-red-600"
+                        : "text-gray-900"
+                    }`}
+                  >
                     {dashboardData.pendingDocuments}
+                    {dashboardData.urgentDocuments > 0 && (
+                      <span className="ml-2 text-xs bg-red-100 text-red-600 px-2 py-1 rounded-full">
+                        긴급 {dashboardData.urgentDocuments}
+                      </span>
+                    )}
                   </span>
-                </div>
+                </Link>
               </div>
             </div>
 

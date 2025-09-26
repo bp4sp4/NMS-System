@@ -18,7 +18,15 @@ export const canWritePost = async (
 
     console.log("사용자 데이터:", userData, "에러:", userError);
 
-    if (userError) return false;
+    if (userError) {
+      console.error("사용자 정보 조회 실패:", userError);
+      return false;
+    }
+
+    if (!userData) {
+      console.error("사용자 데이터가 없습니다.");
+      return false;
+    }
 
     // 2. 해당 카테고리의 직급별 권한 확인
     console.log("직급별 권한 쿼리:", {
@@ -39,7 +47,8 @@ export const canWritePost = async (
     // 3. 해당 카테고리의 팀별 권한 확인 (특별 권한)
     let teamPermission = null;
     if (userData.team && userData.team.trim() !== "") {
-      const { data } = await supabase
+      console.log("팀별 권한 확인:", { category, team: userData.team });
+      const { data, error: teamError } = await supabase
         .from("post_category_permissions")
         .select("*")
         .eq("category", category)
@@ -47,13 +56,23 @@ export const canWritePost = async (
         .eq("can_write", true)
         .single();
       teamPermission = data;
+      console.log("팀별 권한 결과:", teamPermission, "에러:", teamError);
     }
-
-    console.log("팀별 권한:", teamPermission);
 
     // 4. 둘 중 하나라도 만족하면 작성 가능
     const result = !!(positionPermission || teamPermission);
-    console.log("최종 권한 결과:", result);
+    console.log("최종 권한 결과:", {
+      positionPermission: !!positionPermission,
+      teamPermission: !!teamPermission,
+      finalResult: result,
+    });
+
+    // 임시: 실장 이상은 모든 카테고리에서 작성 가능하도록 설정
+    if (userData.position_id >= 5) {
+      console.log("실장 이상 권한으로 모든 카테고리 작성 허용");
+      return true;
+    }
+
     return result;
   } catch (error) {
     console.error("권한 확인 오류:", error);

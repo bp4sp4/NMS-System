@@ -6,6 +6,7 @@ import { useEffect, useState, Suspense } from "react";
 import Header from "@/components/Navigation";
 import { createPost, canWritePost } from "@/lib/board";
 import { ArrowLeft, Save, X } from "lucide-react";
+
 import styles from "./page.module.css";
 
 function WritePostForm() {
@@ -24,8 +25,10 @@ function WritePostForm() {
   const [loading, setLoading] = useState(false);
   const [canWrite, setCanWrite] = useState(false);
   const [error, setError] = useState("");
+  const [tempSaveCount, setTempSaveCount] = useState(0);
 
   const categories = ["공지사항", "업무 공지", "회사 알림", "일반"];
+  const prefixes = ["전체", "공지사항", "업무공지", "회사알림", "일반"];
 
   // 파일 크기 포맷팅
   const formatFileSize = (bytes: number): string => {
@@ -172,7 +175,7 @@ function WritePostForm() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen">
       <Header />
 
       <div className={styles.container}>
@@ -181,23 +184,35 @@ function WritePostForm() {
           <button onClick={handleCancel} className={styles.backButton}>
             <ArrowLeft className="w-6 h-6" />
           </button>
-          <h1 className={styles.title}>게시글 작성</h1>
+          <h1 className={styles.title}>게시판 글쓰기</h1>
+          <div className={styles.headerButtons}>
+            <button type="button" className={styles.tempSaveButton}>
+              임시등록 {tempSaveCount}
+            </button>
+            <button
+              type="submit"
+              form="writeForm"
+              className={styles.submitButton}
+            >
+              등록
+            </button>
+          </div>
         </div>
 
-        {/* 폼 */}
-        <form onSubmit={handleSubmit} className={styles.form}>
-          {/* 카테고리 선택 */}
+        {/* 메인 폼 영역 */}
+        <form id="writeForm" onSubmit={handleSubmit} className={styles.form}>
+          {/* 말머리 선택 */}
           <div className={styles.formGroup}>
-            <label className={styles.label}>카테고리</label>
             <select
               value={formData.category}
               onChange={(e) => handleCategoryChange(e.target.value)}
-              className={styles.select}
+              className={styles.prefixSelect}
               disabled={loading}
             >
-              {categories.map((category) => (
-                <option key={category} value={category}>
-                  {category}
+              <option value="">말머리 선택</option>
+              {prefixes.map((prefix) => (
+                <option key={prefix} value={prefix}>
+                  {prefix}
                 </option>
               ))}
             </select>
@@ -205,15 +220,14 @@ function WritePostForm() {
 
           {/* 제목 입력 */}
           <div className={styles.formGroup}>
-            <label className={styles.label}>제목</label>
             <input
               type="text"
               value={formData.title}
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, title: e.target.value }))
               }
-              className={styles.input}
-              placeholder="제목을 입력하세요"
+              className={styles.titleInput}
+              placeholder="제목을 입력해 주세요."
               disabled={loading}
               required
             />
@@ -221,139 +235,25 @@ function WritePostForm() {
 
           {/* 내용 입력 */}
           <div className={styles.formGroup}>
-            <label className={styles.label}>내용</label>
             <textarea
               value={formData.content}
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, content: e.target.value }))
               }
-              className={styles.textarea}
-              placeholder="내용을 입력하세요"
-              rows={10}
+              className={styles.contentTextarea}
+              placeholder="내용을 입력하세요..."
               disabled={loading}
               required
             />
           </div>
-
-          {/* 고정글 설정 */}
-          <div className={styles.formGroup}>
-            <label className={styles.checkboxLabel}>
-              <input
-                type="checkbox"
-                checked={formData.is_pinned}
-                onChange={(e) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    is_pinned: e.target.checked,
-                  }))
-                }
-                className={styles.checkbox}
-                disabled={loading}
-              />
-              <span>고정글으로 설정</span>
-            </label>
-          </div>
-
-          {/* 파일 첨부 */}
-          <div className={styles.formGroup}>
-            <label className={styles.label}>파일 첨부</label>
-            <input
-              type="file"
-              onChange={handleFileAttach}
-              multiple
-              className={styles.fileInput}
-              disabled={loading}
-            />
-            <p className={styles.fileHelp}>
-              최대 5개 파일, 총 10MB까지 첨부 가능합니다.
-            </p>
-
-            {/* 첨부된 파일 목록 */}
-            {attachedFiles.length > 0 && (
-              <div className="space-y-2">
-                {attachedFiles.map((file, index) => (
-                  <div
-                    key={index}
-                    className="flex items-center justify-between bg-white rounded-lg px-3 py-2 border border-gray-200"
-                  >
-                    <div className="flex items-center space-x-3">
-                      <div className="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center">
-                        <span className="text-blue-600 text-xs font-medium">
-                          {file.name.split(".").pop()?.toUpperCase() || "FILE"}
-                        </span>
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium text-gray-800 truncate max-w-xs">
-                          {file.name}
-                        </p>
-                        <p className="text-xs text-gray-500">
-                          {formatFileSize(file.size)}
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleFileRemove(index)}
-                      className="text-red-500 hover:text-red-700 p-1 rounded transition-colors"
-                      disabled={loading}
-                    >
-                      <svg
-                        className="w-4 h-4"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M6 18L18 6M6 6l12 12"
-                        />
-                      </svg>
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* 오류 메시지 */}
-          {error && (
-            <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
-              <p className="text-red-600">{error}</p>
-            </div>
-          )}
-
-          {/* 버튼 */}
-          <div className="flex justify-end space-x-3 pt-6 border-t border-gray-200">
-            <button
-              type="button"
-              onClick={handleCancel}
-              disabled={loading}
-              className="px-6 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:border-transparent disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
-              <X className="w-4 h-4 inline mr-2" />
-              취소
-            </button>
-            <button
-              type="submit"
-              disabled={loading || !canWrite}
-              className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
-              {loading ? (
-                <>
-                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white inline mr-2"></div>
-                  작성 중...
-                </>
-              ) : (
-                <>
-                  <Save className="w-4 h-4 inline mr-2" />
-                  작성하기
-                </>
-              )}
-            </button>
-          </div>
         </form>
+
+        {/* 오류 메시지 */}
+        {error && (
+          <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
+            <p className="text-red-600">{error}</p>
+          </div>
+        )}
       </div>
     </div>
   );

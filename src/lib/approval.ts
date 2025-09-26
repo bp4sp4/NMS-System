@@ -2037,10 +2037,18 @@ async function determineApprover(
       return null;
     }
 
-    // 승인자 찾기 - 두 가지 형식 지원
+    // 승인자 찾기 - 새로운 형식 지원
     let approverName, approverDept;
 
-    if (firstStep.approverType) {
+    if (firstStep.approver_id) {
+      // 새로운 형식: approver_id 직접 사용
+      approverName = firstStep.approver_id;
+      approverDept = firstStep.approver_type || "specific_user";
+      console.log("직접 승인자 정보:", {
+        name: approverName,
+        type: approverDept,
+      });
+    } else if (firstStep.approverType) {
       // 기존 형식: approverType 사용
       const approverInfo = getApproverInfo(firstStep.approverType);
       approverName = approverInfo.name;
@@ -2048,7 +2056,7 @@ async function determineApprover(
       console.log("승인자 타입:", firstStep.approverType);
       console.log("승인자 정보:", approverInfo);
     } else if (firstStep.name && firstStep.role) {
-      // 새로운 형식: name과 role 직접 사용
+      // 기존 형식: name과 role 직접 사용
       approverName = firstStep.name;
       approverDept = firstStep.role;
       console.log("직접 승인자 정보:", {
@@ -2377,7 +2385,10 @@ export async function processApproval(
         // 다음 단계가 있으면 다음 승인자로 넘어감
         let nextApproverName = "";
 
-        if (Array.isArray(approvalFlow)) {
+        if ((nextStep as any).approver_id) {
+          // 새로운 형식: approver_id 직접 사용
+          nextApproverName = (nextStep as any).approver_id;
+        } else if (Array.isArray(approvalFlow)) {
           // 직접 배열 구조인 경우
           nextApproverName = (nextStep as any).name;
         } else {

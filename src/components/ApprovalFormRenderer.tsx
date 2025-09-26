@@ -705,9 +705,22 @@ export default function ApprovalFormRenderer({
               <div className={styles.approvalLabel}>결재선</div>
             </td>
             {approvalSteps.map((step, index) => {
+              // 승인자 이름으로 직급/부서 정보 가져오기
+              const approverName =
+                (step as any).name || (step as any).approver_id;
+              let roleText = "결재자";
+
+              if (approverName === "유현모") {
+                roleText = "경영지원본부 실장";
+              } else if (approverName === "양병웅") {
+                roleText = "대표이사";
+              } else if (approverName === "정채림") {
+                roleText = "경영지원본부";
+              }
+
               return (
                 <td key={index} className={styles.approverHeader}>
-                  {(step as any).role}
+                  {roleText}
                 </td>
               );
             })}
@@ -716,7 +729,7 @@ export default function ApprovalFormRenderer({
             {approvalSteps.map((step, index) => {
               return (
                 <td key={index} className={styles.approverCell}>
-                  {(step as any).name}
+                  {(step as any).name || (step as any).approver_id || "승인자"}
                 </td>
               );
             })}
@@ -1436,7 +1449,10 @@ export default function ApprovalFormRenderer({
                   <tr className={styles.tableRow}>
                     <td colSpan={2} className={styles.tableLabel}>
                       <span className={styles.required}>*</span>
-                      사유
+                      {Array.isArray(template.fields) &&
+                      template.fields.length > 2
+                        ? template.fields[2].label || template.fields[2].name
+                        : "사유"}
                     </td>
                   </tr>
                   <tr className={styles.tableRow}>
@@ -1460,7 +1476,7 @@ export default function ApprovalFormRenderer({
                             {field.required && (
                               <span className={styles.required}>*</span>
                             )}
-                            {field.label}
+                            {field.label || field.name}
                           </td>
                           <td className={styles.tableValue}>
                             {renderField(field)}
@@ -1624,9 +1640,23 @@ export default function ApprovalFormRenderer({
             {/* 동적 결재선 */}
             {Array.isArray(approvalSteps) &&
               approvalSteps.map((step, index) => {
-                const title = (step as any).role || "승인자";
-                const approverName = (step as any).name || "승인자";
-                const approverDept = (step as any).role || "부서";
+                const approverName =
+                  (step as any).name || (step as any).approver_id || "승인자";
+
+                // 승인자 이름으로 직급/부서 정보 가져오기
+                let title = "승인자";
+                let approverDept = "부서";
+
+                if (approverName === "유현모") {
+                  title = "경영지원본부 실장";
+                  approverDept = "경영지원본부";
+                } else if (approverName === "양병웅") {
+                  title = "대표이사";
+                  approverDept = "대표이사";
+                } else if (approverName === "정채림") {
+                  title = "경영지원본부";
+                  approverDept = "경영지원본부";
+                }
 
                 // 승인 이력에서 해당 승인자의 상태 확인
                 const approvalHistory = documentInfo?.approval_history || [];

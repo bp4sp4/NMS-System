@@ -12,6 +12,10 @@ export interface Post {
   user_team: string;
   attachments?: PostAttachment[];
   comments?: PostComment[];
+  view_count?: number;
+  comment_count?: number;
+  like_count?: number;
+  has_new_comments?: boolean;
 }
 
 export interface PostAttachment {

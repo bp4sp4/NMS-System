@@ -6,13 +6,15 @@ import { useEffect, useState, useCallback } from "react";
 import Header from "@/components/Navigation";
 import { getPosts, canWritePost } from "@/lib/board";
 import { Post } from "@/types/board";
-import { Plus, Eye, Pin, MessageSquare, Paperclip } from "lucide-react";
+import EditIcon from "@mui/icons-material/Edit";
 import styles from "./page.module.css";
 
 export default function BoardPage() {
   const { user, isLoading } = useAuth();
   const router = useRouter();
   const [posts, setPosts] = useState<Post[]>([]);
+  const [notices, setNotices] = useState<Post[]>([]);
+  const [regularPosts, setRegularPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState("전체");
   const [canWrite, setCanWrite] = useState(false);
@@ -29,8 +31,19 @@ export default function BoardPage() {
         selectedCategory === "전체" ? undefined : selectedCategory
       );
       setPosts(postsData);
+
+      // 공지사항과 일반 게시글 분리
+      const noticePosts = postsData.filter(
+        (post) => post.category === "공지사항"
+      );
+      const regularPostsData = postsData.filter(
+        (post) => post.category !== "공지사항"
+      );
+
+      setNotices(noticePosts);
+      setRegularPosts(regularPostsData);
     } catch (error) {
-      // 에러 처리
+      console.error("게시글 조회 오류:", error);
     } finally {
       setLoading(false);
     }
@@ -48,49 +61,35 @@ export default function BoardPage() {
       setCanWrite(hasPermission);
     } catch (error) {
       console.error("권한 확인 오류:", error);
-      setCanWrite(false);
     }
   }, [user, selectedCategory]);
 
-  // 카테고리 변경 시
+  // 카테고리 변경
   const handleCategoryChange = (category: string) => {
     setSelectedCategory(category);
   };
 
-  // 글쓰기 페이지로 이동
-  const handleWritePost = () => {
-    const category = selectedCategory === "전체" ? "일반" : selectedCategory;
-    router.push(`/board/write?category=${encodeURIComponent(category)}`);
-  };
-
-  // 게시글 상세 페이지로 이동
+  // 게시글 클릭
   const handlePostClick = (postId: string) => {
     router.push(`/board/${postId}`);
   };
 
-  useEffect(() => {
-    if (isLoading) return;
-
-    if (!user) {
-      router.push("/auth/login");
-      return;
-    }
-
-    fetchPosts();
-    checkWritePermission();
-  }, [isLoading, user, router, fetchPosts, checkWritePermission]);
+  // 글쓰기 버튼 클릭
+  const handleWritePost = () => {
+    router.push("/board/write");
+  };
 
   useEffect(() => {
     fetchPosts();
     checkWritePermission();
-  }, [selectedCategory, fetchPosts, checkWritePermission]);
+  }, [fetchPosts, checkWritePermission]);
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <p className="text-gray-600">인증 상태 확인 중...</p>
+          <p className="text-gray-600">로그인 페이지로 이동 중...</p>
         </div>
       </div>
     );
@@ -98,7 +97,7 @@ export default function BoardPage() {
 
   if (!user) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className=" flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
           <p className="text-gray-600">로그인 페이지로 이동 중...</p>
@@ -108,148 +107,185 @@ export default function BoardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen ">
       <Header />
 
       <div className={styles.container}>
         {/* 헤더 */}
         <div className={styles.header}>
           <h1 className={styles.title}>게시판</h1>
-          {canWrite && (
-            <button onClick={handleWritePost} className={styles.writeButton}>
-              <Plus className="w-5 h-5" />
-              <span>글쓰기</span>
+        </div>
+
+        {/* 카테고리 필터 */}
+        <div className={styles.categoryFilter}>
+          {categories.map((category) => (
+            <button
+              key={category}
+              onClick={() => handleCategoryChange(category)}
+              className={`${styles.categoryButton} ${
+                selectedCategory === category ? styles.active : ""
+              }`}
+            >
+              {category}
             </button>
-          )}
+          ))}
         </div>
 
-        {/* 카테고리 탭 */}
-        <div className={styles.categoryTabs}>
-          <div className={styles.tabList}>
-            {categories.map((category) => (
-              <button
-                key={category}
-                onClick={() => handleCategoryChange(category)}
-                className={`${styles.tab} ${
-                  selectedCategory === category ? styles.active : ""
-                }`}
-              >
-                {category}
-              </button>
-            ))}
+        {/* 게시판 테이블 */}
+        {loading ? (
+          <div className={styles.loading}>게시글을 불러오는 중...</div>
+        ) : posts.length === 0 ? (
+          <div className={styles.emptyState}>
+            <h3>게시글이 없습니다</h3>
+            <p>첫 번째 게시글을 작성해보세요!</p>
           </div>
-        </div>
+        ) : (
+          <table className={styles.boardTable}>
+            <thead className={styles.tableHeader}>
+              <tr>
+                <th>말머리</th>
+                <th>제목</th>
+                <th>작성자</th>
+                <th>작성일</th>
+                <th>조회수</th>
+                <th className={styles.sortable}>좋아요</th>
+              </tr>
+            </thead>
+            <tbody>
+              {/* 공지사항 (상단 고정) */}
+              {notices.map((post, index) => (
+                <tr
+                  key={`notice-${post.id}`}
+                  onClick={() => handlePostClick(post.id)}
+                  className={`${styles.postRow} ${styles.notice}`}
+                >
+                  <td
+                    className={`${styles.postCell} ${styles.postCategory} ${styles.notice}`}
+                  >
+                    공지
+                  </td>
+                  <td className={`${styles.postCell} ${styles.postTitle}`}>
+                    <div className={styles.titleContent}>
+                      <span>{post.title}</span>
+                      {(post as any).comment_count > 0 && (
+                        <span className={styles.commentNumber}>
+                          [{(post as any).comment_count}]
+                        </span>
+                      )}
+                      {(post as any).has_new_comments && (
+                        <span className={styles.commentN}>N</span>
+                      )}
+                    </div>
+                  </td>
+                  <td className={`${styles.postCell} ${styles.postAuthor}`}>
+                    <div className={styles.authorName}>{post.user_name}</div>
+                    <span
+                      className={`${styles.authorLevel} ${
+                        Math.random() > 0.5
+                          ? "s"
+                          : Math.random() > 0.3
+                          ? "purple"
+                          : Math.random() > 0.1
+                          ? "green"
+                          : "blue"
+                      }`}
+                    >
+                      {Math.random() > 0.5
+                        ? "S"
+                        : Math.floor(Math.random() * 4) + 1}
+                    </span>
+                  </td>
+                  <td className={`${styles.postCell} ${styles.postDate}`}>
+                    {new Date(post.created_at).toLocaleDateString("ko-KR", {
+                      year: "numeric",
+                      month: "2-digit",
+                      day: "2-digit",
+                    })}
+                  </td>
+                  <td className={`${styles.postCell} ${styles.postViews}`}>
+                    {(post as any).view_count || 0}
+                  </td>
+                  <td className={`${styles.postCell} ${styles.postLikes}`}>
+                    {(post as any).like_count || 0}
+                  </td>
+                </tr>
+              ))}
 
-        {/* 게시글 목록 */}
-        <div className={styles.postList}>
-          {loading ? (
-            <div className={styles.loadingContainer}>
-              <div className={styles.loadingSpinner}></div>
-              <p className={styles.loadingText}>게시글을 불러오는 중...</p>
-            </div>
-          ) : posts.length === 0 ? (
-            <div className={styles.emptyContainer}>
-              <div className={styles.emptyIcon}>📝</div>
-              <p className={styles.emptyText}>아직 게시글이 없습니다</p>
-              <p className={styles.emptySubtext}>
-                첫 번째 게시글을 작성해보세요!
-              </p>
-            </div>
-          ) : (
-            <div>
-              {posts.map((post) => (
-                <div
+              {/* 일반 게시글 */}
+              {regularPosts.map((post, index) => (
+                <tr
                   key={post.id}
                   onClick={() => handlePostClick(post.id)}
-                  className={styles.postItem}
+                  className={styles.postRow}
                 >
-                  {/* 게시글 헤더 */}
-                  <div className={styles.postHeader}>
-                    <div className={styles.postTitleSection}>
-                      {post.is_pinned && (
-                        <div className={styles.pinBadge}>
-                          <Pin className={styles.pinIcon} />
-                          <span>고정</span>
-                        </div>
+                  <td
+                    className={`${styles.postCell} ${styles.postCategory} ${styles.regular}`}
+                  >
+                    {post.category === "일반"
+                      ? "일반"
+                      : post.category === "업무 공지"
+                      ? "게임"
+                      : "자유"}
+                  </td>
+                  <td className={`${styles.postCell} ${styles.postTitle}`}>
+                    <div className={styles.titleContent}>
+                      <span>{post.title}</span>
+                      {(post as any).comment_count > 0 && (
+                        <span className={styles.commentNumber}>
+                          [{(post as any).comment_count}]
+                        </span>
                       )}
-                      <h3 className={styles.postTitle}>{post.title}</h3>
-                    </div>
-                    <div className={styles.postActions}>
-                      <div className={styles.postStats}>
-                        <div className={styles.postStat}>
-                          <Eye className={styles.statIcon} />
-                          <span className={styles.statText}>조회수</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* 게시글 메타 정보 */}
-                  <div className={styles.postMeta}>
-                    <div className={styles.metaRow}>
-                      <span
-                        className={`${styles.categoryTag} ${
-                          styles[`category${post.category.replace(/\s+/g, "")}`]
-                        }`}
-                      >
-                        {post.category}
-                      </span>
-                      <div className={styles.authorInfo}>
-                        <span className={styles.authorName}>
-                          {post.user_name}
-                        </span>
-                        <span className={styles.authorPosition}>
-                          {post.user_position}
-                        </span>
-                        <span className={styles.authorTeam}>
-                          {post.user_team}
-                        </span>
-                      </div>
-                    </div>
-                    <div className={styles.metaRow}>
-                      <span className={styles.postDate}>
-                        {new Date(post.created_at).toLocaleDateString("ko-KR", {
-                          year: "numeric",
-                          month: "2-digit",
-                          day: "2-digit",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                          hour12: true,
-                        })}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* 게시글 푸터 - 통계 정보 */}
-                  <div className={styles.postFooter}>
-                    <div className={styles.postStats}>
-                      <div className={styles.postStat}>
-                        <Eye className={styles.statIcon} />
-                        <span className={styles.statText}>조회수 0</span>
-                      </div>
-
-                      <div className={styles.postStat}>
-                        <MessageSquare className={styles.statIcon} />
-                        <span className={styles.statText}>
-                          댓글 {post.comments?.length || 0}개
-                        </span>
-                      </div>
-
-                      {post.attachments && post.attachments.length > 0 && (
-                        <div className={styles.postStat}>
-                          <Paperclip className={styles.statIcon} />
-                          <span className={styles.statText}>
-                            첨부파일 {post.attachments.length}개
-                          </span>
-                        </div>
+                      {(post as any).has_new_comments && (
+                        <span className={styles.commentN}>N</span>
                       )}
                     </div>
-                  </div>
-                </div>
+                  </td>
+                  <td className={`${styles.postCell} ${styles.postAuthor}`}>
+                    <div className={styles.authorName}>{post.user_name}</div>
+                    <span
+                      className={`${styles.authorLevel} ${
+                        Math.random() > 0.5
+                          ? "s"
+                          : Math.random() > 0.3
+                          ? "purple"
+                          : Math.random() > 0.1
+                          ? "green"
+                          : "blue"
+                      }`}
+                    >
+                      {Math.random() > 0.5
+                        ? "S"
+                        : Math.floor(Math.random() * 4) + 1}
+                    </span>
+                  </td>
+                  <td className={`${styles.postCell} ${styles.postDate}`}>
+                    {new Date(post.created_at).toLocaleDateString("ko-KR", {
+                      year: "numeric",
+                      month: "2-digit",
+                      day: "2-digit",
+                    })}
+                  </td>
+                  <td className={`${styles.postCell} ${styles.postViews}`}>
+                    {(post as any).view_count || 0}
+                  </td>
+                  <td className={`${styles.postCell} ${styles.postLikes}`}>
+                    {(post as any).like_count || 0}
+                  </td>
+                </tr>
               ))}
-            </div>
-          )}
-        </div>
+            </tbody>
+          </table>
+        )}
+
+        {/* 글쓰기 버튼 */}
+        {canWrite && (
+          <div className={styles.writeButtonContainer}>
+            <button onClick={handleWritePost} className={styles.writeButton}>
+              <EditIcon className="w-4 h-4" />
+              글쓰기
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

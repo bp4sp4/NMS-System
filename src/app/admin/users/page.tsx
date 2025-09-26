@@ -428,7 +428,7 @@ export default function SuperAdminUsersPage() {
             <div className="text-sm text-gray-600">관리자</div>
           </div>
           <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
-            <div className="text-2xl font-bold text-purple-600">
+            <div className="text-2xl font-bold text-blue-600">
               {superAdminUsers}
             </div>
             <div className="text-sm text-gray-600">어드민</div>
@@ -500,7 +500,7 @@ export default function SuperAdminUsersPage() {
             </div>
             <button
               onClick={() => router.push("/admin/users/create")}
-              className="px-6 py-2 rounded-lg transition-all font-semibold shadow-sm bg-green-500 text-white hover:bg-green-600"
+              className="px-6 py-2 rounded-lg transition-all font-semibold shadow-sm bg-blue-500 text-white hover:bg-green-600"
             >
               새 사용자 생성
             </button>

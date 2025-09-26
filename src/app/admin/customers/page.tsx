@@ -488,7 +488,7 @@ export default function SuperAdminCustomersPage() {
               <div className="text-sm text-gray-600">가망고객</div>
             </div>
             <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
-              <div className="text-2xl font-bold text-purple-600">
+              <div className="text-2xl font-bold text-blue-600">
                 {totalPaymentAmount.toLocaleString()}
               </div>
               <div className="text-sm text-gray-600">총 결제금액</div>

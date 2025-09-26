@@ -146,11 +146,50 @@ export const getPosts = async (
       console.error("첨부파일 조회 오류:", attachmentsError);
     }
 
-    // 6단계: 데이터 매칭 및 변환
+    // 6단계: 댓글 개수 조회
+    const { data: commentsData, error: commentsError } = await supabase
+      .from("post_comments")
+      .select("post_id, created_at")
+      .in("post_id", postIds);
+
+    if (commentsError) {
+      console.error("댓글 조회 오류:", commentsError);
+    }
+
+    // 7단계: 좋아요 개수 조회
+    const { data: likesData, error: likesError } = await supabase
+      .from("post_likes")
+      .select("post_id")
+      .in("post_id", postIds);
+
+    if (likesError) {
+      console.error("좋아요 조회 오류:", likesError);
+    }
+
+    // 8단계: 데이터 매칭 및 변환
     const usersMap = new Map(usersData?.map((user) => [user.id, user]) || []);
     const positionNamesMap = new Map(
       positionMaster?.map((pos) => [pos.id, pos.name]) || []
     );
+
+    // 댓글 개수 계산
+    const commentCounts = new Map<string, number>();
+
+    if (commentsData) {
+      commentsData.forEach((comment) => {
+        const postId = comment.post_id;
+        commentCounts.set(postId, (commentCounts.get(postId) || 0) + 1);
+      });
+    }
+
+    // 좋아요 개수 계산
+    const likeCounts = new Map<string, number>();
+    if (likesData) {
+      likesData.forEach((like) => {
+        const postId = like.post_id;
+        likeCounts.set(postId, (likeCounts.get(postId) || 0) + 1);
+      });
+    }
 
     return postsData.map((post) => {
       const user = usersMap.get(post.author_id);
@@ -158,6 +197,14 @@ export const getPosts = async (
       const positionName = positionId ? positionNamesMap.get(positionId) : null;
       const attachments =
         attachmentsData?.filter((att) => att.post_id === post.id) || [];
+
+      const commentCount = commentCounts.get(post.id) || 0;
+      const likeCount = likeCounts.get(post.id) || 0;
+
+      // 게시글 작성일 기준으로 1일 이내인지 확인 (N 표시용)
+      const oneDayAgo = new Date();
+      oneDayAgo.setDate(oneDayAgo.getDate() - 1);
+      const isNewPost = new Date(post.created_at) > oneDayAgo;
 
       return {
         id: post.id,
@@ -173,6 +220,10 @@ export const getPosts = async (
         user_team: user?.team || "팀 미설정",
         attachments: attachments,
         comments: [], // 댓글은 별도로 조회해야 함
+        view_count: post.view_count || 0,
+        comment_count: commentCount,
+        like_count: likeCount,
+        has_new_comments: isNewPost,
       } as Post;
     });
   } catch (error) {

@@ -70,6 +70,7 @@ export default function HomePage() {
     type: "success" | "error";
     text: string;
   } | null>(null);
+  const [selectedDate, setSelectedDate] = useState<Date | null>(null);
 
   // 프리랜서 여부 확인
   const isFreelancer = user?.position === "프리랜서";
@@ -275,14 +276,24 @@ export default function HomePage() {
 
     return vacationRequests.filter((vacation) => {
       const formData = vacation.form_data;
-      const startDate = formData?.startDate || formData?.start_date;
-      const endDate = formData?.endDate || formData?.end_date;
+      // 다양한 날짜 필드명을 확인
+      const startDate =
+        formData?.startDate ||
+        formData?.start_date ||
+        formData?.leavePeriod_start;
+      const endDate =
+        formData?.endDate || formData?.end_date || formData?.leavePeriod_end;
 
       if (!startDate || !endDate) return false;
 
       // 날짜 문자열을 직접 비교
       return dateStr >= startDate && dateStr <= endDate;
     });
+  };
+
+  // 날짜 클릭 핸들러
+  const handleDateClick = (date: Date) => {
+    setSelectedDate(date);
   };
 
   // 현재 달력의 날짜들 생성
@@ -740,12 +751,17 @@ export default function HomePage() {
                   const vacationCount = vacations.length;
                   const isPastDate =
                     date < new Date(new Date().setHours(0, 0, 0, 0));
+                  const isSelected =
+                    selectedDate &&
+                    date.toDateString() === selectedDate.toDateString();
 
                   return (
                     <div
                       key={i}
                       className={`aspect-square rounded-lg flex flex-col items-center justify-center text-xs font-medium cursor-pointer transition-colors relative ${
-                        isToday
+                        isSelected
+                          ? "bg-gray-800 text-white"
+                          : isToday
                           ? "bg-blue-500 text-white"
                           : isPastDate
                           ? "text-gray-400"
@@ -765,6 +781,7 @@ export default function HomePage() {
                               .join("\n")
                           : ""
                       }
+                      onClick={() => handleDateClick(date)}
                     >
                       <span>{date.getDate()}</span>
                       {vacationCount > 0 && (
@@ -777,51 +794,144 @@ export default function HomePage() {
                 })}
               </div>
 
+              {/* 선택된 날짜의 일정 표시 */}
+              {selectedDate && (
+                <div className="mt-4 pt-4 border-t border-gray-200">
+                  <div className="flex items-center space-x-2 mb-3">
+                    <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
+                    <h4 className="text-sm font-medium text-gray-700">
+                      {selectedDate.getMonth() + 1}월 {selectedDate.getDate()}일
+                      일정
+                    </h4>
+                  </div>
+
+                  {getVacationByDate(selectedDate).length > 0 ? (
+                    <div className="space-y-2">
+                      {getVacationByDate(selectedDate).map(
+                        (vacation, index) => {
+                          const leaveType =
+                            vacation.form_data?.leaveType || "연차";
+                          const reason = vacation.form_data?.reason || "휴가";
+
+                          return (
+                            <div
+                              key={index}
+                              className="flex items-center justify-between py-2 px-3 bg-gray-50 rounded-lg"
+                            >
+                              <div className="flex items-center space-x-2">
+                                <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                                <span className="text-sm font-medium text-gray-900">
+                                  {vacation.applicant_name}
+                                </span>
+                                <span className="text-xs text-gray-500 bg-gray-200 px-2 py-1 rounded">
+                                  {leaveType}
+                                </span>
+                              </div>
+                              <span className="text-xs text-gray-500">
+                                {reason}
+                              </span>
+                            </div>
+                          );
+                        }
+                      )}
+                    </div>
+                  ) : (
+                    <div className="text-center py-4 text-gray-500 text-sm">
+                      등록된 일정이 없습니다.
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* 휴가 일정 목록 */}
               {vacationRequests.length > 0 && (
                 <div className="mt-4 pt-4 border-t border-gray-100">
-                  <h4 className="text-sm font-medium text-gray-700 mb-2 flex items-center space-x-2">
+                  <h4 className="text-sm font-medium text-gray-700 mb-3 flex items-center space-x-2">
                     <User className="w-4 h-4" />
-                    <span>휴가 일정</span>
+                    <span>전체 휴가 일정</span>
                   </h4>
-                  <div className="space-y-1 max-h-32 overflow-y-auto">
+                  <div className="space-y-2 max-h-40 overflow-y-auto">
                     {vacationRequests.map((vacation, index) => {
+                      const startDate =
+                        vacation.form_data?.startDate ||
+                        vacation.form_data?.start_date ||
+                        vacation.form_data?.leavePeriod_start;
                       const endDate =
                         vacation.form_data?.endDate ||
-                        vacation.form_data?.end_date;
+                        vacation.form_data?.end_date ||
+                        vacation.form_data?.leavePeriod_end;
+                      const reason = vacation.form_data?.reason || "휴가";
+                      const leaveType = vacation.form_data?.leaveType || "연차";
+
                       const isPastVacation =
                         endDate &&
                         new Date(endDate) <
                           new Date(new Date().setHours(0, 0, 0, 0));
+                      const isCurrentVacation =
+                        startDate &&
+                        endDate &&
+                        new Date(startDate) <= new Date() &&
+                        new Date(endDate) >= new Date();
 
                       return (
                         <div
                           key={index}
-                          className="flex items-center space-x-2 text-xs"
+                          className={`flex items-center justify-between p-3 rounded-lg border ${
+                            isCurrentVacation
+                              ? "bg-blue-50 border-blue-200"
+                              : isPastVacation
+                              ? "bg-gray-50 border-gray-200"
+                              : "bg-green-50 border-green-200"
+                          }`}
                         >
-                          <div
-                            className={`w-2 h-2 rounded-full ${
-                              isPastVacation ? "bg-gray-400" : "bg-green-500"
-                            }`}
-                          ></div>
-                          <span
-                            className={`font-medium ${
-                              isPastVacation ? "text-gray-400" : "text-gray-600"
-                            }`}
-                          >
-                            {vacation.applicant_name}
-                          </span>
-                          <span
-                            className={`${
-                              isPastVacation ? "text-gray-400" : "text-gray-500"
-                            }`}
-                          >
-                            {vacation.form_data?.startDate ||
-                              vacation.form_data?.start_date}{" "}
-                            ~{" "}
-                            {vacation.form_data?.endDate ||
-                              vacation.form_data?.end_date}
-                          </span>
+                          <div className="flex items-center space-x-3">
+                            <div
+                              className={`w-3 h-3 rounded-full ${
+                                isCurrentVacation
+                                  ? "bg-blue-500"
+                                  : isPastVacation
+                                  ? "bg-gray-400"
+                                  : "bg-green-500"
+                              }`}
+                            ></div>
+                            <div>
+                              <div className="flex items-center space-x-2">
+                                <span
+                                  className={`text-sm font-medium ${
+                                    isPastVacation
+                                      ? "text-gray-500"
+                                      : "text-gray-900"
+                                  }`}
+                                >
+                                  {vacation.applicant_name}
+                                </span>
+                                <span
+                                  className={`text-xs px-2 py-1 rounded ${
+                                    isCurrentVacation
+                                      ? "bg-blue-100 text-blue-700"
+                                      : isPastVacation
+                                      ? "bg-gray-100 text-gray-600"
+                                      : "bg-green-100 text-green-700"
+                                  }`}
+                                >
+                                  {leaveType}
+                                </span>
+                              </div>
+                              <div className="text-xs text-gray-500 mt-1">
+                                {startDate} ~ {endDate}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <div className="text-xs text-gray-500">
+                              {reason}
+                            </div>
+                            {isCurrentVacation && (
+                              <div className="text-xs text-blue-600 font-medium mt-1">
+                                진행중
+                              </div>
+                            )}
+                          </div>
                         </div>
                       );
                     })}

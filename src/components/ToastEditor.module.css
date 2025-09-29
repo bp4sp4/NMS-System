@@ -13,6 +13,14 @@
     box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
 }
 
+/* 비활성화 상태 */
+.disabled {
+    opacity: 0.6;
+    pointer-events: none;
+    background-color: #f9fafb;
+    cursor: not-allowed;
+}
+
 /* 로딩 컨테이너 */
 .loadingContainer {
     display: flex;

@@ -72,6 +72,22 @@ function WritePostForm() {
     }
   };
 
+  // 포커스 변경 디버깅
+  useEffect(() => {
+    const handleFocusChange = (event: FocusEvent) => {
+      console.log("포커스 변경:", {
+        from: event.relatedTarget,
+        to: event.target,
+        timestamp: new Date().toISOString(),
+      });
+    };
+
+    document.addEventListener("focusin", handleFocusChange);
+    return () => {
+      document.removeEventListener("focusin", handleFocusChange);
+    };
+  }, []);
+
   // 폼 제출
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -99,6 +115,10 @@ function WritePostForm() {
     try {
       setLoading(true);
       setError("");
+
+      console.log("게시글 작성 데이터:", formData);
+      console.log("제목:", formData.title);
+      console.log("내용:", formData.content);
 
       const result = await createPost(user.id, formData, attachedFiles);
 
@@ -224,13 +244,43 @@ function WritePostForm() {
             <input
               type="text"
               value={formData.title}
-              onChange={(e) =>
-                setFormData((prev) => ({ ...prev, title: e.target.value }))
-              }
+              onChange={(e) => {
+                console.log("제목 입력 onChange:", e.target.value);
+                setFormData((prev) => ({ ...prev, title: e.target.value }));
+              }}
+              onKeyDown={(e) => {
+                console.log("제목 입력 onKeyDown:", e.key);
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                }
+              }}
+              onFocus={(e) => {
+                console.log("제목 입력 onFocus");
+              }}
+              onBlur={(e) => {
+                console.log(
+                  "제목 입력 onBlur, 다음 포커스:",
+                  document.activeElement
+                );
+
+                // 에디터로 포커스가 이동한 경우 제목 필드로 다시 포커스
+                const activeElement = document.activeElement;
+                const editorElement = document.querySelector(
+                  ".toastui-editor .ProseMirror"
+                );
+
+                if (editorElement && activeElement === editorElement) {
+                  console.log("에디터로 포커스 이동 감지, 제목 필드로 복원");
+                  setTimeout(() => {
+                    e.currentTarget.focus();
+                  }, 10);
+                }
+              }}
               className={styles.titleInput}
               placeholder="제목을 입력해 주세요."
               disabled={loading}
               required
+              autoFocus
             />
           </div>
 
@@ -238,13 +288,69 @@ function WritePostForm() {
           <div className={styles.formGroup}>
             <ToastEditor
               content={formData.content}
-              onChange={(content) =>
-                setFormData((prev) => ({ ...prev, content }))
-              }
+              onChange={(content) => {
+                console.log("ToastEditor onChange:", content);
+                setFormData((prev) => ({ ...prev, content }));
+              }}
               placeholder="내용을 입력하세요..."
-              disabled={loading}
               className={styles.editorContainer}
             />
+          </div>
+
+          {/* 파일 첨부 */}
+          <div className={styles.formGroup}>
+            <div className={styles.fileSection}>
+              <div className={styles.fileUploadRow}>
+                <input
+                  type="file"
+                  id="fileInput"
+                  multiple
+                  onChange={handleFileAttach}
+                  className={styles.fileInput}
+                  disabled={loading}
+                />
+                <label htmlFor="fileInput" className={styles.fileButton}>
+                  파일 첨부
+                </label>
+                <span className={styles.fileInfo}>
+                  최대 5개, 총 10MB까지 첨부 가능
+                </span>
+              </div>
+
+              {/* 첨부된 파일 목록 */}
+              {attachedFiles.length > 0 && (
+                <div className={styles.attachedFiles}>
+                  <div className={styles.attachedFilesTitle}>
+                    첨부된 파일 ({attachedFiles.length}개)
+                  </div>
+                  <div className={styles.fileList}>
+                    {attachedFiles.map((file, index) => (
+                      <div key={index} className={styles.fileItem}>
+                        <div className={styles.fileInfo}>
+                          <div className={styles.fileIcon}>
+                            {file.type.startsWith("image/") ? "🖼️" : "📄"}
+                          </div>
+                          <div className={styles.fileDetails}>
+                            <div className={styles.fileName}>{file.name}</div>
+                            <div className={styles.fileSize}>
+                              {formatFileSize(file.size)}
+                            </div>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleFileRemove(index)}
+                          className={styles.removeButton}
+                          disabled={loading}
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </form>
 

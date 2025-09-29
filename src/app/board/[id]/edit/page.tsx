@@ -185,7 +185,12 @@ export default function EditPostPage() {
       setSaving(true);
       setError("");
 
-      const result = await updatePost(postId, formData, attachedFiles);
+      const result = await updatePost(
+        postId,
+        formData,
+        attachedFiles,
+        user?.id
+      );
 
       if (result.success) {
         alert("게시글이 성공적으로 수정되었습니다!");
@@ -214,7 +219,7 @@ export default function EditPostPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
           <p className="text-gray-600">인증 상태 확인 중...</p>
@@ -230,7 +235,7 @@ export default function EditPostPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
           <p className="text-gray-600">게시글을 불러오는 중...</p>
@@ -241,7 +246,7 @@ export default function EditPostPage() {
 
   if (!isAuthor) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
           <p className="text-gray-600">수정 권한이 없습니다.</p>
         </div>
@@ -250,7 +255,7 @@ export default function EditPostPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen">
       <Header />
 
       <div className={styles.container}>
@@ -260,21 +265,48 @@ export default function EditPostPage() {
             <ArrowLeft className="w-6 h-6" />
           </button>
           <h1 className={styles.title}>게시글 수정</h1>
+          <div className={styles.headerButtons}>
+            <button
+              type="button"
+              onClick={handleCancel}
+              className={styles.tempSaveButton}
+              disabled={saving}
+            >
+              취소
+            </button>
+            <button
+              type="submit"
+              className={styles.submitButton}
+              disabled={saving}
+            >
+              {saving ? (
+                <>
+                  <div className={styles.loadingSpinner}></div>
+                  저장 중...
+                </>
+              ) : (
+                <>
+                  <Save className="w-4 h-4" />
+                  저장
+                </>
+              )}
+            </button>
+          </div>
         </div>
 
         {/* 폼 */}
         <form onSubmit={handleSubmit} className={styles.form}>
-          {/* 카테고리 선택 */}
+          {/* 말머리 선택 */}
           <div className={styles.formGroup}>
-            <label className={styles.label}>카테고리</label>
             <select
               value={formData.category}
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, category: e.target.value }))
               }
-              className={styles.select}
+              className={styles.prefixSelect}
               disabled={saving}
             >
+              <option value="">말머리 선택</option>
               {categories.map((category) => (
                 <option key={category} value={category}>
                   {category}
@@ -285,16 +317,19 @@ export default function EditPostPage() {
 
           {/* 제목 */}
           <div className={styles.formGroup}>
-            <label className={styles.label}>
-              제목 <span className={styles.required}>*</span>
-            </label>
             <input
               type="text"
               value={formData.title}
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, title: e.target.value }))
               }
-              className={styles.input}
+              onKeyDown={(e) => {
+                // Enter 키만 방지하고 나머지는 정상 처리
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                }
+              }}
+              className={styles.titleInput}
               placeholder="제목을 입력하세요"
               disabled={saving}
               required
@@ -303,9 +338,6 @@ export default function EditPostPage() {
 
           {/* 내용 */}
           <div className={styles.formGroup}>
-            <label className={styles.label}>
-              내용 <span className={styles.required}>*</span>
-            </label>
             <ToastEditor
               content={formData.content}
               onChange={(content) =>
@@ -438,36 +470,6 @@ export default function EditPostPage() {
               <p className={styles.errorText}>{error}</p>
             </div>
           )}
-
-          {/* 버튼 */}
-          <div className={styles.buttonGroup}>
-            <button
-              type="button"
-              onClick={handleCancel}
-              disabled={saving}
-              className={styles.cancelButton}
-            >
-              <X className="w-4 h-4" />
-              취소
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className={styles.submitButton}
-            >
-              {saving ? (
-                <>
-                  <div className={styles.loadingSpinner}></div>
-                  수정 중...
-                </>
-              ) : (
-                <>
-                  <Save className="w-4 h-4" />
-                  수정하기
-                </>
-              )}
-            </button>
-          </div>
         </form>
       </div>
     </div>

@@ -1,6 +1,66 @@
 import { supabase } from "./supabase";
 import { Post, CreatePostData, CreateCommentData } from "@/types/board";
 
+// 파일명에서 MIME 타입을 추론하는 함수
+const getMimeTypeFromFileName = (fileName: string): string => {
+  const extension = fileName.split(".").pop()?.toLowerCase();
+
+  const mimeTypes: { [key: string]: string } = {
+    // 이미지
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    png: "image/png",
+    gif: "image/gif",
+    webp: "image/webp",
+    svg: "image/svg+xml",
+    bmp: "image/bmp",
+    ico: "image/x-icon",
+
+    // 문서
+    pdf: "application/pdf",
+    doc: "application/msword",
+    docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    xls: "application/vnd.ms-excel",
+    xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ppt: "application/vnd.ms-powerpoint",
+    pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    txt: "text/plain",
+    rtf: "application/rtf",
+
+    // 압축
+    zip: "application/zip",
+    rar: "application/x-rar-compressed",
+    "7z": "application/x-7z-compressed",
+    tar: "application/x-tar",
+    gz: "application/gzip",
+
+    // 오디오
+    mp3: "audio/mpeg",
+    wav: "audio/wav",
+    ogg: "audio/ogg",
+    m4a: "audio/mp4",
+
+    // 비디오
+    mp4: "video/mp4",
+    avi: "video/x-msvideo",
+    mov: "video/quicktime",
+    wmv: "video/x-ms-wmv",
+    flv: "video/x-flv",
+    webm: "video/webm",
+
+    // 기타
+    json: "application/json",
+    xml: "application/xml",
+    csv: "text/csv",
+    html: "text/html",
+    css: "text/css",
+    js: "application/javascript",
+    ts: "application/typescript",
+  };
+
+  return mimeTypes[extension || ""] || "application/octet-stream";
+};
+
 // 사용자가 특정 카테고리에 글을 쓸 수 있는지 확인
 export const canWritePost = async (
   userId: string,
@@ -287,31 +347,78 @@ export const createPost = async (
 
     // 2단계: 첨부파일 저장 (있는 경우)
     if (attachments && attachments.length > 0) {
+      // 현재 인증된 사용자 확인
+      const {
+        data: { user: currentUser },
+      } = await supabase.auth.getUser();
+      console.log("현재 인증된 사용자:", currentUser?.id);
+
       try {
-        const attachmentData = attachments.map((file) => ({
-          post_id: data.id,
-          file_name: file.name,
-          file_path: `/uploads/${file.name}`, // 임시 경로
-          file_size: file.size,
-          mime_type: file.type || "application/octet-stream",
-        }));
+        const attachmentData: Array<{
+          post_id: string;
+          file_name: string;
+          file_path: string;
+          file_size: number;
+          mime_type: string;
+          uploaded_by?: string;
+        }> = [];
 
-        const { data: attachmentResult, error: attachmentError } =
-          await supabase
-            .from("post_attachments")
-            .insert(attachmentData)
-            .select();
+        for (const file of attachments) {
+          // 파일명을 안전하게 처리 (한글 제거, 특수문자 제거)
+          const safeFileName = file.name
+            .replace(/[^\w\s.-]/g, "") // 특수문자 제거
+            .replace(/\s+/g, "_") // 공백을 언더스코어로 변경
+            .replace(/[가-힣]/g, "") // 한글 제거
+            .toLowerCase();
 
-        if (attachmentError) {
-          console.error("첨부파일 저장 오류 상세:", {
-            message: attachmentError.message,
-            details: attachmentError.details,
-            hint: attachmentError.hint,
-            code: attachmentError.code,
-          });
-          // 첨부파일 저장 실패해도 게시글은 성공으로 처리
-          console.warn("첨부파일 저장에 실패했지만 게시글은 작성되었습니다.");
-        } else {
+          const fileName = `${Date.now()}-${safeFileName}`;
+          const { data: uploadData, error: uploadError } =
+            await supabase.storage
+              .from("post-attachments")
+              .upload(fileName, file);
+
+          if (uploadError) {
+            console.error("파일 업로드 오류:", uploadError);
+            continue; // 이 파일은 건너뛰고 다음 파일 처리
+          }
+
+          // 공개 URL 생성
+          const {
+            data: { publicUrl },
+          } = supabase.storage.from("post-attachments").getPublicUrl(fileName);
+
+          // uploaded_by 필드를 완전히 제거하고 테스트
+          const attachmentRecord = {
+            post_id: data.id,
+            file_name: file.name,
+            file_path: publicUrl,
+            file_size: file.size,
+            mime_type: file.type || getMimeTypeFromFileName(file.name),
+          };
+
+          attachmentData.push(attachmentRecord);
+        }
+
+        if (attachmentData.length > 0) {
+          const { data: attachmentResult, error: attachmentError } =
+            await supabase
+              .from("post_attachments")
+              .insert(attachmentData)
+              .select();
+
+          if (attachmentError) {
+            console.error("첨부파일 저장 오류 상세:", {
+              message: attachmentError.message,
+              details: attachmentError.details,
+              hint: attachmentError.hint,
+              code: attachmentError.code,
+              fullError: attachmentError,
+            });
+            // 첨부파일 저장 실패해도 게시글은 성공으로 처리
+            console.warn("첨부파일 저장에 실패했지만 게시글은 작성되었습니다.");
+          } else {
+            console.log("첨부파일 저장 성공:", attachmentData.length, "개");
+          }
         }
       } catch (error) {
         console.error("첨부파일 저장 중 예외 발생:", error);
@@ -484,7 +591,8 @@ export const getPostById = async (postId: string): Promise<Post | null> => {
 export const updatePost = async (
   postId: string,
   postData: CreatePostData,
-  newAttachments?: File[]
+  newAttachments?: File[],
+  userId?: string
 ): Promise<{ success: boolean; error?: string }> => {
   try {
     // 1단계: 게시글 정보 수정
@@ -506,23 +614,107 @@ export const updatePost = async (
 
     // 2단계: 새로운 첨부파일 추가 (있는 경우)
     if (newAttachments && newAttachments.length > 0) {
-      const attachmentData = newAttachments.map((file) => ({
-        post_id: postId,
-        file_name: file.name,
-        file_path: `/uploads/${file.name}`, // 임시 경로
-        file_size: file.size,
-        mime_type: file.type || "application/octet-stream",
-      }));
+      console.log("사용자 ID:", userId);
+      console.log("첨부파일 개수:", newAttachments.length);
 
-      const { error: attachmentError } = await supabase
-        .from("post_attachments")
-        .insert(attachmentData);
+      // 현재 인증된 사용자 확인
+      const {
+        data: { user: currentUser },
+      } = await supabase.auth.getUser();
+      console.log("현재 인증된 사용자:", currentUser?.id);
 
-      if (attachmentError) {
-        console.error("새 첨부파일 추가 오류:", attachmentError);
-        console.warn("새 첨부파일 추가에 실패했지만 게시글은 수정되었습니다.");
-      } else {
-        console.log("새 첨부파일 추가 성공:", newAttachments.length, "개");
+      try {
+        const attachmentData: Array<{
+          post_id: string;
+          file_name: string;
+          file_path: string;
+          file_size: number;
+          mime_type: string;
+          uploaded_by?: string;
+        }> = [];
+
+        for (const file of newAttachments) {
+          console.log("파일 처리 시작:", file.name, "크기:", file.size);
+
+          // 파일명을 안전하게 처리 (한글 제거, 특수문자 제거)
+          const safeFileName = file.name
+            .replace(/[^\w\s.-]/g, "") // 특수문자 제거
+            .replace(/\s+/g, "_") // 공백을 언더스코어로 변경
+            .replace(/[가-힣]/g, "") // 한글 제거
+            .toLowerCase();
+
+          const fileName = `${Date.now()}-${safeFileName}`;
+          console.log("안전한 파일명:", fileName);
+
+          const { data: uploadData, error: uploadError } =
+            await supabase.storage
+              .from("post-attachments")
+              .upload(fileName, file);
+
+          if (uploadError) {
+            console.error("파일 업로드 오류:", uploadError);
+            continue; // 이 파일은 건너뛰고 다음 파일 처리
+          }
+
+          console.log("파일 업로드 성공:", fileName);
+
+          // 공개 URL 생성
+          const {
+            data: { publicUrl },
+          } = supabase.storage.from("post-attachments").getPublicUrl(fileName);
+
+          console.log("공개 URL:", publicUrl);
+
+          // uploaded_by 필드를 완전히 제거하고 테스트
+          const attachmentRecord = {
+            post_id: postId,
+            file_name: file.name,
+            file_path: publicUrl,
+            file_size: file.size,
+            mime_type: file.type || getMimeTypeFromFileName(file.name),
+          };
+
+          attachmentData.push(attachmentRecord);
+
+          console.log(
+            "첨부파일 데이터 추가됨:",
+            attachmentData[attachmentData.length - 1]
+          );
+        }
+
+        if (attachmentData.length > 0) {
+          console.log("첨부파일 데이터:", attachmentData);
+          console.log("첨부파일 개수:", attachmentData.length);
+
+          // 각 첨부파일 데이터의 uploaded_by 확인
+          attachmentData.forEach((data, index) => {
+            console.log(`첨부파일 ${index + 1} uploaded_by:`, data.uploaded_by);
+          });
+
+          const { error: attachmentError } = await supabase
+            .from("post_attachments")
+            .insert(attachmentData);
+
+          if (attachmentError) {
+            console.error("새 첨부파일 추가 오류 상세:", {
+              message: attachmentError.message,
+              details: attachmentError.details,
+              hint: attachmentError.hint,
+              code: attachmentError.code,
+              fullError: attachmentError,
+            });
+            console.warn(
+              "새 첨부파일 추가에 실패했지만 게시글은 수정되었습니다."
+            );
+          } else {
+            console.log("새 첨부파일 추가 성공:", attachmentData.length, "개");
+          }
+        } else {
+          console.log("첨부파일 데이터가 없습니다.");
+        }
+      } catch (error) {
+        console.error("첨부파일 처리 중 오류:", error);
+        console.warn("첨부파일 처리에 실패했지만 게시글은 수정되었습니다.");
       }
     }
 

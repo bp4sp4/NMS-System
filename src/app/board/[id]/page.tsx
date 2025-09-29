@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import Header from "@/components/Navigation";
 import "@toast-ui/editor/dist/toastui-editor.css";
 import styles from "./page.module.css";
+import MarkdownIt from "markdown-it";
 import {
   getPostById,
   deletePost,
@@ -31,6 +32,17 @@ export default function PostDetailPage() {
   const [submittingComment, setSubmittingComment] = useState(false);
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [editingCommentContent, setEditingCommentContent] = useState("");
+
+  // 마크다운을 HTML로 변환하는 함수
+  const convertMarkdownToHtml = (markdown: string): string => {
+    try {
+      const md = new MarkdownIt();
+      return md.render(markdown);
+    } catch (error) {
+      console.error("마크다운 변환 오류:", error);
+      return markdown; // 변환 실패 시 원본 반환
+    }
+  };
 
   // 파일 크기 포맷팅
   const formatFileSize = (bytes: number): string => {
@@ -264,6 +276,9 @@ export default function PostDetailPage() {
         const postData = await getPostById(postId);
 
         if (postData) {
+          console.log("게시글 데이터:", postData);
+          console.log("제목:", postData.title);
+          console.log("내용:", postData.content);
           setPost(postData);
           // 작성자 여부 확인
           setIsAuthor(user?.id === postData.user_id);
@@ -473,7 +488,9 @@ export default function PostDetailPage() {
             <div className={`prose max-w-none ${styles.toastuiEditorContents}`}>
               <div
                 className="text-gray-800 leading-relaxed"
-                dangerouslySetInnerHTML={{ __html: post.content }}
+                dangerouslySetInnerHTML={{
+                  __html: convertMarkdownToHtml(post.content),
+                }}
               />
             </div>
 

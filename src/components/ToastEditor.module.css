@@ -1,316 +1,36 @@
 /* TOAST UI Editor 컨테이너 */
 .editorContainer {
-    border: 1px solid #d1d5db;
-    border-radius: 8px;
-    background: white;
-    overflow: hidden;
-    min-height: 400px;
-}
-
-/* 색상 피커 스타일 (tui-color-picker 대체) */
-.editorContainer .tui-colorpicker-container {
-    position: relative;
-    display: inline-block;
-    font-family: monospace;
-    display: inline-block;
-    zoom: 1;
-    width: 60px;
-    vertical-align: middle;
-}
-
-.editorContainer .tui-colorpicker-container .tui-colorpicker-palette {
-    position: absolute;
-    top: 100%;
-    left: 0;
-    z-index: 1000;
-    background: white;
-    border: 1px solid #ccc;
-    border-radius: 4px;
-    padding: 8px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-}
-
-.editorContainer .tui-colorpicker-container .tui-colorpicker-palette-button {
-    width: 20px;
-    height: 20px;
-    border: 1px solid #ddd;
-    border-radius: 2px;
-    cursor: pointer;
-    margin: 2px;
-    display: inline-block;
-}
-
-.editorContainer .tui-colorpicker-container .tui-colorpicker-palette-button:hover {
-    border-color: #999;
-}
-
-/* TOAST UI Editor 기본 스타일 오버라이드 */
-.editorContainer .toastui-editor {
-    border: none;
-    border-radius: 8px;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-}
-
-.editorContainer .toastui-editor .toastui-editor-toolbar {
-    background: #f9fafb;
-    border-bottom: 1px solid #e5e7eb;
-    padding: 8px 12px;
-}
-
-.editorContainer .toastui-editor .toastui-editor-toolbar .toastui-editor-toolbar-group {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-}
-
-.editorContainer .toastui-editor .toastui-editor-toolbar .toastui-editor-toolbar-group .toastui-editor-toolbar-button {
-    width: 28px;
-    height: 28px;
-    border: none;
-    background: transparent;
-    border-radius: 4px;
-    cursor: pointer;
-    color: #6b7280;
-    transition: all 0.15s ease;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin: 0 2px;
-}
-
-.editorContainer .toastui-editor .toastui-editor-toolbar .toastui-editor-toolbar-group .toastui-editor-toolbar-button:hover {
-    background: #e5e7eb;
-    color: #374151;
-}
-
-.editorContainer .toastui-editor .toastui-editor-toolbar .toastui-editor-toolbar-group .toastui-editor-toolbar-button.active {
-    background: #3b82f6;
-    color: white;
-}
-
-.editorContainer .toastui-editor .toastui-editor-toolbar .toastui-editor-toolbar-group .toastui-editor-toolbar-button:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-}
-
-/* 에디터 내용 영역 */
-.editorContainer .toastui-editor .toastui-editor-contents {
-    padding: 16px;
-    min-height: 200px;
-    font-size: 14px;
-    line-height: 1.6;
-    color: #374151;
-}
-
-.editorContainer .toastui-editor .toastui-editor-contents:focus {
-    outline: none;
-}
-
-/* 제목 스타일 */
-.editorContainer .toastui-editor .toastui-editor-contents h1 {
-    font-size: 24px;
-    font-weight: 700;
-    margin: 16px 0 8px 0;
-    color: #111827;
-    line-height: 1.3;
-}
-
-.editorContainer .toastui-editor .toastui-editor-contents h2 {
-    font-size: 20px;
-    font-weight: 600;
-    margin: 14px 0 6px 0;
-    color: #111827;
-    line-height: 1.3;
-}
-
-.editorContainer .toastui-editor .toastui-editor-contents h3 {
-    font-size: 18px;
-    font-weight: 600;
-    margin: 12px 0 6px 0;
-    color: #111827;
-    line-height: 1.3;
-}
-
-.editorContainer .toastui-editor .toastui-editor-contents h4 {
-    font-size: 16px;
-    font-weight: 600;
-    margin: 10px 0 4px 0;
-    color: #111827;
-    line-height: 1.3;
-}
-
-.editorContainer .toastui-editor .toastui-editor-contents h5 {
-    font-size: 14px;
-    font-weight: 600;
-    margin: 8px 0 4px 0;
-    color: #111827;
-    line-height: 1.3;
-}
-
-.editorContainer .toastui-editor .toastui-editor-contents h6 {
-    font-size: 13px;
-    font-weight: 600;
-    margin: 8px 0 4px 0;
-    color: #111827;
-    line-height: 1.3;
-}
-
-/* 문단 스타일 */
-.editorContainer .toastui-editor .toastui-editor-contents p {
-    margin: 8px 0;
-    line-height: 1.6;
-}
-
-.editorContainer .toastui-editor .toastui-editor-contents p:first-child {
-    margin-top: 0;
-}
-
-.editorContainer .toastui-editor .toastui-editor-contents p:last-child {
-    margin-bottom: 0;
-}
-
-/* 강조 스타일 */
-.editorContainer .toastui-editor .toastui-editor-contents strong {
-    font-weight: 600;
-    color: #111827;
-}
-
-.editorContainer .toastui-editor .toastui-editor-contents em {
-    font-style: italic;
-}
-
-.editorContainer .toastui-editor .toastui-editor-contents code {
-    background: #f3f4f6;
-    padding: 2px 4px;
-    border-radius: 3px;
-    font-family: "Monaco", "Menlo", "Ubuntu Mono", monospace;
-    font-size: 13px;
-    color: #dc2626;
-}
-
-/* 링크 스타일 */
-.editorContainer .toastui-editor .toastui-editor-contents a {
-    color: #2563eb;
-    text-decoration: underline;
-    cursor: pointer;
-}
-
-.editorContainer .toastui-editor .toastui-editor-contents a:hover {
-    color: #1d4ed8;
-}
-
-/* 목록 스타일 */
-.editorContainer .toastui-editor .toastui-editor-contents ul,
-.editorContainer .toastui-editor .toastui-editor-contents ol {
-    margin: 8px 0;
-    padding-left: 24px;
-}
-
-.editorContainer .toastui-editor .toastui-editor-contents li {
-    margin: 4px 0;
-    line-height: 1.6;
-}
-
-.editorContainer .toastui-editor .toastui-editor-contents ul li {
-    list-style-type: disc;
-}
-
-.editorContainer .toastui-editor .toastui-editor-contents ol li {
-    list-style-type: decimal;
-}
-
-/* 인용문 스타일 */
-.editorContainer .toastui-editor .toastui-editor-contents blockquote {
-    border-left: 4px solid #e5e7eb;
-    margin: 16px 0;
-    padding: 8px 16px;
-    background: #f9fafb;
-    color: #6b7280;
-    font-style: italic;
-}
-
-/* 코드 블록 스타일 */
-.editorContainer .toastui-editor .toastui-editor-contents pre {
-    background: #f8fafc;
-    border: 1px solid #e5e7eb;
-    border-radius: 6px;
-    padding: 16px;
-    margin: 16px 0;
-    overflow-x: auto;
-    font-family: "Monaco", "Menlo", "Ubuntu Mono", monospace;
-    font-size: 13px;
-    line-height: 1.5;
-}
-
-.editorContainer .toastui-editor .toastui-editor-contents pre code {
-    background: none;
-    padding: 0;
-    color: #374151;
-    font-size: inherit;
-}
-
-/* 구분선 스타일 */
-.editorContainer .toastui-editor .toastui-editor-contents hr {
-    border: none;
-    border-top: 1px solid #e5e7eb;
-    margin: 24px 0;
-}
-
-/* 테이블 스타일 */
-.editorContainer .toastui-editor .toastui-editor-contents table {
     width: 100%;
-    border-collapse: collapse;
-    margin: 16px 0;
+    border: 2px solid #d1d5db;
+    border-radius: 0.5rem;
+    transition: all 0.2s;
+    background-color: white;
+    overflow: hidden;
 }
 
-.editorContainer .toastui-editor .toastui-editor-contents table th,
-.editorContainer .toastui-editor .toastui-editor-contents table td {
-    border: 1px solid #d1d5db;
-    padding: 8px 12px;
-    text-align: left;
-}
-
-.editorContainer .toastui-editor .toastui-editor-contents table th {
-    background: #f9fafb;
-    font-weight: 600;
-}
-
-/* 이미지 스타일 */
-.editorContainer .toastui-editor .toastui-editor-contents img {
-    max-width: 100%;
-    height: auto;
-    border-radius: 4px;
-}
-
-/* 선택된 텍스트 스타일 */
-.editorContainer .toastui-editor .toastui-editor-contents ::selection {
-    background: #dbeafe;
-}
-
-/* 포커스 상태 */
 .editorContainer:focus-within {
     border-color: #3b82f6;
     box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
 }
 
-/* 로딩 스타일 */
+/* 로딩 컨테이너 */
 .loadingContainer {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    height: 400px;
+    padding: 2rem;
     color: #6b7280;
 }
 
 .loadingSpinner {
-    width: 32px;
-    height: 32px;
+    width: 2rem;
+    height: 2rem;
     border: 3px solid #e5e7eb;
     border-top: 3px solid #3b82f6;
     border-radius: 50%;
     animation: spin 1s linear infinite;
-    margin-bottom: 16px;
+    margin-bottom: 1rem;
 }
 
 @keyframes spin {
@@ -323,62 +43,292 @@
     }
 }
 
-/* 반응형 디자인 */
-@media (max-width: 768px) {
-    .editorContainer .toastui-editor .toastui-editor-contents {
-        padding: 12px;
-        font-size: 16px;
-        /* 모바일에서 줌 방지 */
-    }
-
-    .editorContainer .toastui-editor .toastui-editor-toolbar {
-        padding: 6px 8px;
-    }
-
-    .editorContainer .toastui-editor .toastui-editor-toolbar .toastui-editor-toolbar-group .toastui-editor-toolbar-button {
-        width: 32px;
-        height: 32px;
-    }
+/* TOAST UI Editor 커스텀 스타일 */
+.editorContainer :global(.toastui-editor) {
+    border: none;
+    border-radius: 0.5rem;
 }
 
-/* 접근성 개선 */
-.editorContainer:focus {
-    outline: 2px solid #3b82f6;
-    outline-offset: 2px;
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI) {
+    border: none;
 }
 
-/* 다크 모드 지원 (선택사항) */
-@media (prefers-color-scheme: dark) {
-    .editorContainer {
-        border-color: #374151;
-        background: #1f2937;
-    }
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI-toolbar) {
+    border-bottom: 1px solid #e5e7eb;
+    background-color: #f9fafb;
+}
 
-    .editorContainer .toastui-editor {
-        background: #1f2937;
-    }
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI-toolbar .toastui-editor-toolbar-icons) {
+    background-color: transparent;
+    border: none;
+    color: #374151;
+}
 
-    .editorContainer .toastui-editor .toastui-editor-contents {
-        color: #f9fafb;
-        background: #1f2937;
-    }
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI-toolbar .toastui-editor-toolbar-icons:hover) {
+    background-color: #e5e7eb;
+}
 
-    .editorContainer .toastui-editor .toastui-editor-toolbar {
-        background: #374151;
-        border-bottom-color: #4b5563;
-    }
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI-toolbar .toastui-editor-toolbar-icons.active) {
+    background-color: #dbeafe;
+    color: #1e40af;
+}
 
-    .editorContainer .toastui-editor .toastui-editor-toolbar .toastui-editor-toolbar-group .toastui-editor-toolbar-button {
-        color: #d1d5db;
-    }
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container) {
+    background-color: white;
+}
 
-    .editorContainer .toastui-editor .toastui-editor-toolbar .toastui-editor-toolbar-group .toastui-editor-toolbar-button:hover {
-        background: #4b5563;
-        color: #f9fafb;
-    }
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor) {
+    background-color: white;
+    color: #1e1e1e;
+}
 
-    .editorContainer .toastui-editor .toastui-editor-toolbar .toastui-editor-toolbar-group .toastui-editor-toolbar-button.active {
-        background: #3b82f6;
-        color: white;
-    }
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor .ProseMirror) {
+    background-color: white;
+    color: #1e1e1e;
+    padding: 1rem;
+    min-height: 300px;
+}
+
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor .ProseMirror:focus) {
+    outline: none;
+}
+
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor .ProseMirror p) {
+    margin: 0.5rem 0;
+    line-height: 1.6;
+}
+
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor .ProseMirror h1) {
+    font-size: 1.875rem;
+    font-weight: 700;
+    color: #1e1e1e;
+    margin: 1rem 0 0.5rem 0;
+    line-height: 1.2;
+}
+
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor .ProseMirror h2) {
+    font-size: 1.5rem;
+    font-weight: 600;
+    color: #1e1e1e;
+    margin: 0.875rem 0 0.5rem 0;
+    line-height: 1.3;
+}
+
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor .ProseMirror h3) {
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: #1e1e1e;
+    margin: 0.75rem 0 0.5rem 0;
+    line-height: 1.4;
+}
+
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor .ProseMirror ul) {
+    margin: 0.5rem 0;
+    padding-left: 1.5rem;
+}
+
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor .ProseMirror ol) {
+    margin: 0.5rem 0;
+    padding-left: 1.5rem;
+}
+
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor .ProseMirror li) {
+    margin: 0.25rem 0;
+    line-height: 1.6;
+}
+
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor .ProseMirror blockquote) {
+    border-left: 4px solid #d1d5db;
+    padding-left: 1rem;
+    margin: 1rem 0;
+    color: #6b7280;
+    font-style: italic;
+}
+
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor .ProseMirror code) {
+    background-color: #f3f4f6;
+    padding: 0.125rem 0.25rem;
+    border-radius: 0.25rem;
+    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+    font-size: 0.875rem;
+    color: #1e1e1e;
+}
+
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor .ProseMirror pre) {
+    background-color: #f3f4f6;
+    padding: 1rem;
+    border-radius: 0.5rem;
+    margin: 1rem 0;
+    overflow-x: auto;
+}
+
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor .ProseMirror pre code) {
+    background-color: transparent;
+    padding: 0;
+    color: #1e1e1e;
+}
+
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor .ProseMirror table) {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 1rem 0;
+}
+
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor .ProseMirror table th) {
+    background-color: #f9fafb;
+    border: 1px solid #d1d5db;
+    padding: 0.5rem;
+    text-align: left;
+    font-weight: 600;
+}
+
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor .ProseMirror table td) {
+    border: 1px solid #d1d5db;
+    padding: 0.5rem;
+}
+
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor .ProseMirror a) {
+    color: #3b82f6;
+    text-decoration: underline;
+}
+
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor .ProseMirror a:hover) {
+    color: #1d4ed8;
+}
+
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor .ProseMirror img) {
+    max-width: 100%;
+    height: auto;
+    border-radius: 0.5rem;
+    margin: 0.5rem 0;
+}
+
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor .ProseMirror hr) {
+    border: none;
+    border-top: 2px solid #e5e7eb;
+    margin: 1.5rem 0;
+}
+
+/* 미리보기 스타일 */
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor-md-preview) {
+    background-color: white;
+    color: #1e1e1e;
+    padding: 1rem;
+    min-height: 300px;
+}
+
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor-md-preview h1) {
+    font-size: 1.875rem;
+    font-weight: 700;
+    color: #1e1e1e;
+    margin: 1rem 0 0.5rem 0;
+    line-height: 1.2;
+}
+
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor-md-preview h2) {
+    font-size: 1.5rem;
+    font-weight: 600;
+    color: #1e1e1e;
+    margin: 0.875rem 0 0.5rem 0;
+    line-height: 1.3;
+}
+
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor-md-preview h3) {
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: #1e1e1e;
+    margin: 0.75rem 0 0.5rem 0;
+    line-height: 1.4;
+}
+
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor-md-preview p) {
+    margin: 0.5rem 0;
+    line-height: 1.6;
+}
+
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor-md-preview ul) {
+    margin: 0.5rem 0;
+    padding-left: 1.5rem;
+}
+
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor-md-preview ol) {
+    margin: 0.5rem 0;
+    padding-left: 1.5rem;
+}
+
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor-md-preview li) {
+    margin: 0.25rem 0;
+    line-height: 1.6;
+}
+
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor-md-preview blockquote) {
+    border-left: 4px solid #d1d5db;
+    padding-left: 1rem;
+    margin: 1rem 0;
+    color: #6b7280;
+    font-style: italic;
+}
+
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor-md-preview code) {
+    background-color: #f3f4f6;
+    padding: 0.125rem 0.25rem;
+    border-radius: 0.25rem;
+    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+    font-size: 0.875rem;
+    color: #1e1e1e;
+}
+
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor-md-preview pre) {
+    background-color: #f3f4f6;
+    padding: 1rem;
+    border-radius: 0.5rem;
+    margin: 1rem 0;
+    overflow-x: auto;
+}
+
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor-md-preview pre code) {
+    background-color: transparent;
+    padding: 0;
+    color: #1e1e1e;
+}
+
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor-md-preview table) {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 1rem 0;
+}
+
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor-md-preview table th) {
+    background-color: #f9fafb;
+    border: 1px solid #d1d5db;
+    padding: 0.5rem;
+    text-align: left;
+    font-weight: 600;
+}
+
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor-md-preview table td) {
+    border: 1px solid #d1d5db;
+    padding: 0.5rem;
+}
+
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor-md-preview a) {
+    color: #3b82f6;
+    text-decoration: underline;
+}
+
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor-md-preview a:hover) {
+    color: #1d4ed8;
+}
+
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor-md-preview img) {
+    max-width: 100%;
+    height: auto;
+    border-radius: 0.5rem;
+    margin: 0.5rem 0;
+}
+
+.editorContainer :global(.toastui-editor .toastui-editor-defaultUI .toastui-editor-md-container .toastui-editor-md-preview hr) {
+    border: none;
+    border-top: 2px solid #e5e7eb;
+    margin: 1.5rem 0;
 }

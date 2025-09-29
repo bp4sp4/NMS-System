@@ -284,8 +284,12 @@
     background: #f9f9f8;
 }
 
-.postRow.notice .postTitle,
-.postRow.notice .postTitle span {
+.postRow.notice .postRow.notice .titleContent span {
+    color: #ffffff !important;
+    font-weight: 700;
+}
+
+.noticeTitle {
     color: #ff4e59 !important;
     font-weight: 700;
 }
@@ -409,25 +413,27 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 1Rem;
-    font-size: 10px;
-    font-weight: 600;
-    width: 14px;
-    height: 14px;
-}
-
-.newPostN {
-    background: #ff2f3b;
-    color: #fff;
-    display: flex;
-    align-items: center;
-    justify-content: center;
     border-radius: 1rem;
     font-size: 10px;
     font-weight: 600;
     width: 14px;
     height: 14px;
+    margin-left: 4px;
+}
 
+.newPostN {
+    background: #ff2f3b;
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 1rem;
+    font-size: 12px;
+    font-weight: 700;
+    width: 16px;
+    height: 16px;
+    margin-left: 4px;
+    line-height: 1;
 }
 
 /* 작성자 */

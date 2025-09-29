@@ -231,7 +231,7 @@ export default function BoardPage() {
                   </td>
                   <td className={`${styles.postCell} ${styles.postTitle}`}>
                     <div className={styles.titleContent}>
-                      <span>{post.title}</span>
+                      <span className={styles.noticeTitle}>{post.title}</span>
                       {(post as any).comment_count > 0 && (
                         <span className={styles.commentNumber}>
                           [{(post as any).comment_count}]

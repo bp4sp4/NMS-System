@@ -57,6 +57,15 @@ export default function HomePage() {
   const [recentPosts, setRecentPosts] = useState<Post[]>([]);
   const [postsLoading, setPostsLoading] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState("전체");
+  const [hasNewPosts, setHasNewPosts] = useState(false);
+  const [newPostsByCategory, setNewPostsByCategory] = useState<{
+    [key: string]: boolean;
+  }>({
+    전체: false,
+    공지사항: false,
+    "업무 공지": false,
+    "회사 알림": false,
+  });
   const [recentMeetingReservations, setRecentMeetingReservations] = useState<
     MeetingReservation[]
   >([]);
@@ -197,6 +206,89 @@ export default function HomePage() {
     };
   }, []);
 
+  // 게시글 실시간 알림
+  useEffect(() => {
+    if (!user) return;
+
+    const channel = supabase
+      .channel("board-updates")
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "posts",
+        },
+        (payload) => {
+          console.log("새 게시글 감지:", payload);
+
+          // 새 게시글의 카테고리 확인
+          const newPost = payload.new;
+          if (newPost && newPost.category) {
+            setNewPostsByCategory((prev) => ({
+              ...prev,
+              전체: true,
+              [newPost.category]: true,
+            }));
+            setHasNewPosts(true);
+          }
+
+          // 게시글 목록 새로고침
+          const refetchPosts = async () => {
+            try {
+              const result = await getRecentPosts(5);
+              if (result.success && result.posts) {
+                setRecentPosts(result.posts);
+              }
+            } catch (error) {
+              console.error("게시글 새로고침 오류:", error);
+            }
+          };
+          refetchPosts();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [user]);
+
+  // 페이지 포커스 시 알림 제거
+  useEffect(() => {
+    const handleFocus = () => {
+      // 게시판 페이지에서 돌아왔을 때 알림 제거
+      setHasNewPosts(false);
+      setNewPostsByCategory({
+        전체: false,
+        공지사항: false,
+        "업무 공지": false,
+        "회사 알림": false,
+      });
+    };
+
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        // 페이지가 다시 보이게 되었을 때 알림 제거
+        setHasNewPosts(false);
+        setNewPostsByCategory({
+          전체: false,
+          공지사항: false,
+          "업무 공지": false,
+          "회사 알림": false,
+        });
+      }
+    };
+
+    window.addEventListener("focus", handleFocus);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      window.removeEventListener("focus", handleFocus);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, []);
+
   // 업무협조요청 가져오기
   useEffect(() => {
     const fetchWorkCooperationRequests = async () => {
@@ -239,6 +331,34 @@ export default function HomePage() {
 
         if (result.success && result.posts) {
           setRecentPosts(result.posts);
+
+          // 새 게시글 감지 (24시간 이내) - 카테고리별로
+          const oneDayAgo = new Date();
+          oneDayAgo.setDate(oneDayAgo.getDate() - 1);
+
+          const newPostsByCategoryState = {
+            전체: false,
+            공지사항: false,
+            "업무 공지": false,
+            "회사 알림": false,
+          };
+
+          result.posts.forEach((post) => {
+            const isNew = new Date(post.created_at) > oneDayAgo;
+            if (isNew) {
+              newPostsByCategoryState["전체"] = true;
+              if (post.category === "공지사항") {
+                newPostsByCategoryState["공지사항"] = true;
+              } else if (post.category === "업무 공지") {
+                newPostsByCategoryState["업무 공지"] = true;
+              } else if (post.category === "회사 알림") {
+                newPostsByCategoryState["회사 알림"] = true;
+              }
+            }
+          });
+
+          setNewPostsByCategory(newPostsByCategoryState);
+          setHasNewPosts(newPostsByCategoryState["전체"]);
         } else {
         }
       } catch (error) {
@@ -273,6 +393,11 @@ export default function HomePage() {
       fetchRecentMeetingReservations();
     }
   }, [user]);
+
+  // 카테고리 변경 핸들러
+  const handleCategoryChange = (category: string) => {
+    setSelectedCategory(category);
+  };
 
   // 카테고리별 게시글 필터링
   const filteredPosts = recentPosts.filter((post) => {
@@ -711,14 +836,17 @@ export default function HomePage() {
                 {["전체", "공지사항", "업무 공지", "회사 알림"].map((tab) => (
                   <button
                     key={tab}
-                    onClick={() => setSelectedCategory(tab)}
-                    className={`flex-1 py-3 px-4 text-sm font-medium transition-colors ${
+                    onClick={() => handleCategoryChange(tab)}
+                    className={`flex-1 py-3 px-4 text-sm font-medium transition-colors relative ${
                       selectedCategory === tab
                         ? "text-blue-600 border-b-2 border-blue-600"
                         : "text-gray-500 hover:text-gray-700"
                     }`}
                   >
                     {tab}
+                    {newPostsByCategory[tab] && (
+                      <span className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full"></span>
+                    )}
                   </button>
                 ))}
               </div>

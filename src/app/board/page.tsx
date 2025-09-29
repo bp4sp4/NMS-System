@@ -240,6 +240,16 @@ export default function BoardPage() {
                       {(post as any).has_new_comments && (
                         <span className={styles.commentN}>N</span>
                       )}
+                      {(() => {
+                        const oneDayAgo = new Date();
+                        oneDayAgo.setDate(oneDayAgo.getDate() - 1);
+                        const isNewPost = new Date(post.created_at) > oneDayAgo;
+                        return (
+                          isNewPost && (
+                            <span className={styles.newPostN}>N</span>
+                          )
+                        );
+                      })()}
                     </div>
                   </td>
                   <td className={`${styles.postCell} ${styles.postAuthor}`}>
@@ -303,6 +313,16 @@ export default function BoardPage() {
                       {(post as any).has_new_comments && (
                         <span className={styles.commentN}>N</span>
                       )}
+                      {(() => {
+                        const oneDayAgo = new Date();
+                        oneDayAgo.setDate(oneDayAgo.getDate() - 1);
+                        const isNewPost = new Date(post.created_at) > oneDayAgo;
+                        return (
+                          isNewPost && (
+                            <span className={styles.newPostN}>N</span>
+                          )
+                        );
+                      })()}
                     </div>
                   </td>
                   <td className={`${styles.postCell} ${styles.postAuthor}`}>

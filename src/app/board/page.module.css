@@ -414,7 +414,19 @@
     font-weight: 600;
     width: 14px;
     height: 14px;
+}
 
+.newPostN {
+    background: #ff2f3b;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 1rem;
+    font-size: 10px;
+    font-weight: 600;
+    width: 14px;
+    height: 14px;
 
 }
 

@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import Header from "@/components/Navigation";
 import { getPostById, updatePost, deleteAttachment } from "@/lib/board";
 import { ArrowLeft, Save, X, Trash2 } from "lucide-react";
+import ToastEditor from "@/components/ToastEditor";
 import styles from "./page.module.css";
 
 export default function EditPostPage() {
@@ -305,15 +306,13 @@ export default function EditPostPage() {
             <label className={styles.label}>
               내용 <span className={styles.required}>*</span>
             </label>
-            <textarea
-              value={formData.content}
-              onChange={(e) =>
-                setFormData((prev) => ({ ...prev, content: e.target.value }))
+            <ToastEditor
+              content={formData.content}
+              onChange={(content) =>
+                setFormData((prev) => ({ ...prev, content }))
               }
-              className={styles.textarea}
               placeholder="내용을 입력하세요"
-              disabled={saving}
-              required
+              className={styles.editorContainer}
             />
           </div>
 

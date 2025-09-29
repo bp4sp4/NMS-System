@@ -611,7 +611,6 @@ export default function SuperAdminCustomersPage() {
                 }
               >
                 <option value="전체">전체 분류</option>
-                <option value="계약고객">계약고객</option>
                 <option value="가망고객">가망고객</option>
               </select>
               <div className="flex-1 min-w-64">

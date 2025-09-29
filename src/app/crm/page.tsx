@@ -49,8 +49,8 @@ export default function CRMDBPage() {
   const { user, isLoading } = useAuth();
   const router = useRouter();
   const [filters, setFilters] = useState({
-    year: new Date().getFullYear().toString(),
-    month: (new Date().getMonth() + 1).toString() + "월",
+    year: "", // 전체 연도
+    month: "전체", // 전체 월
   });
 
   // 업셀링 상태
@@ -398,6 +398,12 @@ export default function CRMDBPage() {
                   setFilters({ ...filters, year: e.target.value })
                 }
               >
+                <option value="">전체</option>
+                <option value="2020">2020</option>
+                <option value="2021">2021</option>
+                <option value="2022">2022</option>
+                <option value="2023">2023</option>
+                <option value="2024">2024</option>
                 <option value="2025">2025</option>
                 <option value="2026">2026</option>
                 <option value="2027">2027</option>

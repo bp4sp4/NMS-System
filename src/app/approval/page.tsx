@@ -21,6 +21,7 @@ import {
   getPendingApprovalDocuments,
   getApprovedDocuments,
   getMyCompletedDocuments,
+  getMyRejectedDocuments,
   getReferenceDocuments,
 } from "@/lib/approval";
 import type { ApprovalDocument, FormTemplate } from "@/types/approval";
@@ -43,6 +44,7 @@ function ApprovalPageContent() {
     | "reference-box"
     | "draft-box"
     | "approved-box"
+    | "rejected-by-me"
   >("draft-box"); // 초기값은 draft-box, 권한에 따라 동적으로 변경됨
   const [canApprove, setCanApprove] = useState(false);
 
@@ -110,6 +112,7 @@ function ApprovalPageContent() {
             "reference-box",
             "draft-box",
             "approved-box",
+            "rejected-by-me",
           ].includes(tabParam)
         ) {
           setActiveTab(tabParam as any);
@@ -134,6 +137,10 @@ function ApprovalPageContent() {
         return;
       }
       if (activeTab === "reference-box" && !canViewReferenceDocuments()) {
+        setActiveTab("draft-box");
+        return;
+      }
+      if (activeTab === "rejected-by-me" && !canViewPendingApprovals()) {
         setActiveTab("draft-box");
         return;
       }
@@ -253,6 +260,9 @@ function ApprovalPageContent() {
       } else if (activeTab === "approved-box") {
         // 결재완료 문서함 (자신이 작성한 완료된 문서들)
         result = await getMyCompletedDocuments(user.id, currentPage, pageSize);
+      } else if (activeTab === "rejected-by-me") {
+        // 내가 반려한 문서들
+        result = await getMyRejectedDocuments(user.id, currentPage, pageSize);
       } else {
         // 내가 결재해야 할 문서들 조회
         result = await getPendingApprovalDocuments(
@@ -282,6 +292,49 @@ function ApprovalPageContent() {
             attachments: doc.attachments || [],
           })
         );
+
+        // 문서 상태별로 구분하여 로깅
+        if (activeTab === "approved-box") {
+          const approvedDocs = transformedDocuments.filter(
+            (doc) => doc.status === "approved"
+          );
+          const rejectedDocs = transformedDocuments.filter(
+            (doc) => doc.status === "rejected"
+          );
+
+          console.log("결재완료 문서함 - 승인된 문서 수:", approvedDocs.length);
+          console.log("결재완료 문서함 - 반려된 문서 수:", rejectedDocs.length);
+          console.log(
+            "결재완료 문서함 - 반려된 문서 목록:",
+            rejectedDocs.map((doc) => ({
+              id: doc.id,
+              title: doc.title,
+              status: doc.status,
+            }))
+          );
+        } else if (activeTab === "reference-box") {
+          const submittedDocs = transformedDocuments.filter(
+            (doc) => doc.status === "submitted"
+          );
+          const pendingDocs = transformedDocuments.filter(
+            (doc) => doc.status === "pending"
+          );
+          const rejectedDocs = transformedDocuments.filter(
+            (doc) => doc.status === "rejected"
+          );
+
+          console.log("참조/열람 대기 문서 - 제출됨:", submittedDocs.length);
+          console.log("참조/열람 대기 문서 - 승인대기:", pendingDocs.length);
+          console.log("참조/열람 대기 문서 - 반려됨:", rejectedDocs.length);
+          console.log(
+            "참조/열람 대기 문서 - 반려된 문서 목록:",
+            rejectedDocs.map((doc) => ({
+              id: doc.id,
+              title: doc.title,
+              status: doc.status,
+            }))
+          );
+        }
 
         setDocuments(transformedDocuments);
         setTotalCount(totalCount);
@@ -432,6 +485,21 @@ function ApprovalPageContent() {
                       결재 완료 문서함
                     </button>
                   </li>
+                  {canViewPendingApprovals() && (
+                    <li>
+                      <button
+                        className={`${styles.navItem} ${
+                          activeTab === "rejected-by-me"
+                            ? styles.activeNavItem
+                            : ""
+                        }`}
+                        onClick={() => setActiveTab("rejected-by-me")}
+                      >
+                        <XCircle size={16} />
+                        결재 반려 문서함
+                      </button>
+                    </li>
+                  )}
                   <li>
                     <button
                       className={`${styles.navItem} ${
@@ -498,6 +566,7 @@ function ApprovalPageContent() {
               {activeTab === "reference-box" && "참조/열람 대기 문서"}
               {activeTab === "draft-box" && "기안 문서함 문서"}
               {activeTab === "approved-box" && "결재완료 문서함"}
+              {activeTab === "rejected-by-me" && "내가 반려한 문서"}
             </h1>
             <p className={styles.subtitle}>
               {user?.branch} - {user?.name}님의 결재 문서를 관리하세요
@@ -519,6 +588,7 @@ function ApprovalPageContent() {
                     "참조/열람할 문서가 없습니다"}
                   {activeTab === "draft-box" && "작성한 문서가 없습니다"}
                   {activeTab === "approved-box" && "결재완료된 문서가 없습니다"}
+                  {activeTab === "rejected-by-me" && "반려한 문서가 없습니다"}
                 </h3>
                 <p className={styles.emptyDescription}>
                   {activeTab === "pending-approvals" &&
@@ -530,6 +600,8 @@ function ApprovalPageContent() {
                   {activeTab === "draft-box" && "아직 작성한 문서가 없습니다."}
                   {activeTab === "approved-box" &&
                     "결재완료된 문서가 없습니다."}
+                  {activeTab === "rejected-by-me" &&
+                    "아직 반려한 문서가 없습니다."}
                 </p>
               </div>
             ) : (

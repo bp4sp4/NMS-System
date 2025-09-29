@@ -1240,7 +1240,7 @@ export async function getReferenceDocuments(
 
     // 모든 결재자는 모든 문서를 참조/열람할 수 있음
 
-    // 모든 문서 조회
+    // 모든 문서 조회 (제출됨, 승인대기, 반려됨 포함)
     let query = supabase
       .from("approval_documents")
       .select(
@@ -1252,14 +1252,14 @@ export async function getReferenceDocuments(
         approval_attachments(*)
       `
       )
-      .in("status", ["submitted", "pending"])
+      .in("status", ["submitted", "pending", "rejected"])
       .order("created_at", { ascending: false });
 
     // 전체 개수 조회
     const countQuery = supabase
       .from("approval_documents")
       .select("*", { count: "exact", head: true })
-      .in("status", ["submitted", "pending"]);
+      .in("status", ["submitted", "pending", "rejected"]);
 
     const { count, error: countError } = await countQuery;
     if (countError) {
@@ -1289,6 +1289,25 @@ export async function getReferenceDocuments(
     }
 
     console.log("getReferenceDocuments 결과:", data);
+
+    // 문서 상태별로 구분하여 로깅
+    if (data) {
+      const submittedDocs = data.filter((doc) => doc.status === "submitted");
+      const pendingDocs = data.filter((doc) => doc.status === "pending");
+      const rejectedDocs = data.filter((doc) => doc.status === "rejected");
+
+      console.log("참조/열람 대기 문서 - 제출됨:", submittedDocs.length);
+      console.log("참조/열람 대기 문서 - 승인대기:", pendingDocs.length);
+      console.log("참조/열람 대기 문서 - 반려됨:", rejectedDocs.length);
+      console.log(
+        "참조/열람 대기 문서 - 반려된 문서 목록:",
+        rejectedDocs.map((doc) => ({
+          id: doc.id,
+          title: doc.title,
+          status: doc.status,
+        }))
+      );
+    }
 
     // 첨부파일 정보를 별도로 조회하여 추가
     if (data && data.length > 0) {
@@ -2623,6 +2642,136 @@ async function sendUrgentNotifications(
   }
 }
 
+// 결재자가 반려한 문서들 조회
+export async function getMyRejectedDocuments(
+  userId?: string,
+  page: number = 1,
+  pageSize: number = 10
+): Promise<
+  ApprovalApiResponse<{
+    documents: ApprovalDocument[];
+    totalCount: number;
+    totalPages: number;
+  }>
+> {
+  try {
+    if (!userId) {
+      return { success: false, error: "사용자 ID가 필요합니다." };
+    }
+
+    // approval_history에서 해당 사용자가 반려한 문서들을 조회
+    const { data: historyData, error: historyError } = await supabase
+      .from("approval_history")
+      .select(
+        `
+        document_id,
+        action,
+        comment,
+        created_at
+      `
+      )
+      .eq("approver_id", userId)
+      .eq("action", "reject")
+      .order("created_at", { ascending: false });
+
+    if (historyError) throw historyError;
+
+    if (!historyData || historyData.length === 0) {
+      return {
+        success: true,
+        data: {
+          documents: [],
+          totalCount: 0,
+          totalPages: 0,
+        },
+      };
+    }
+
+    // 문서 ID 목록 추출
+    const documentIds = historyData.map((h) => h.document_id);
+
+    // 해당 문서들의 상세 정보 조회
+    let query = supabase
+      .from("approval_documents")
+      .select(
+        `
+        *,
+        applicant:users!approval_documents_applicant_id_fkey(name),
+        current_approver:users!approval_documents_current_approver_id_fkey(name),
+        template:approval_form_templates(*),
+        approval_attachments(*)
+      `
+      )
+      .in("id", documentIds)
+      .eq("status", "rejected") // 반려된 문서만
+      .order("created_at", { ascending: false });
+
+    // 전체 개수 조회
+    const countQuery = supabase
+      .from("approval_documents")
+      .select("*", { count: "exact", head: true })
+      .in("id", documentIds)
+      .eq("status", "rejected");
+
+    const { count, error: countError } = await countQuery;
+    if (countError) throw countError;
+
+    const totalCount = count || 0;
+    const totalPages = Math.ceil(totalCount / pageSize);
+
+    // 페이징 적용
+    const from = (page - 1) * pageSize;
+    const to = from + pageSize - 1;
+    query = query.range(from, to);
+
+    const { data, error } = await query;
+
+    if (error) throw error;
+
+    console.log("getMyRejectedDocuments 결과:", data);
+
+    // 첨부파일 정보를 별도로 조회하여 추가
+    if (data && data.length > 0) {
+      const docIds = data.map((doc) => doc.id);
+      const { data: attachmentsData, error: attachmentsError } = await supabase
+        .from("approval_attachments")
+        .select("*")
+        .in("document_id", docIds);
+
+      if (!attachmentsError && attachmentsData) {
+        // 첨부파일을 문서별로 그룹화
+        const attachmentsByDocument = attachmentsData.reduce(
+          (acc: any, attachment: any) => {
+            if (!acc[attachment.document_id]) {
+              acc[attachment.document_id] = [];
+            }
+            acc[attachment.document_id].push(attachment);
+            return acc;
+          },
+          {}
+        );
+
+        // 각 문서에 첨부파일 정보 추가
+        data.forEach((doc: any) => {
+          doc.attachments = attachmentsByDocument[doc.id] || [];
+        });
+      }
+    }
+
+    return {
+      success: true,
+      data: {
+        documents: data || [],
+        totalCount,
+        totalPages,
+      },
+    };
+  } catch (error) {
+    console.error("반려한 문서 조회 오류:", error);
+    return { success: false, error: "반려한 문서 조회에 실패했습니다." };
+  }
+}
+
 // 자기가 올린 결재 완료된 문서들 조회 (승인/반려 완료)
 export async function getMyCompletedDocuments(
   userId?: string,
@@ -2655,6 +2804,11 @@ export async function getMyCompletedDocuments(
       .in("status", ["approved", "rejected"]) // 승인 또는 반려 완료된 문서만
       .order("created_at", { ascending: false });
 
+    console.log("getMyCompletedDocuments 쿼리 실행:", {
+      userId,
+      statusFilter: ["approved", "rejected"],
+    });
+
     // 전체 개수 조회 (별도 쿼리)
     const countQuery = supabase
       .from("approval_documents")
@@ -2678,6 +2832,23 @@ export async function getMyCompletedDocuments(
     if (error) throw error;
 
     console.log("getMyCompletedDocuments 결과:", data);
+
+    // 반려된 문서와 승인된 문서를 구분하여 로깅
+    if (data) {
+      const approvedDocs = data.filter((doc) => doc.status === "approved");
+      const rejectedDocs = data.filter((doc) => doc.status === "rejected");
+
+      console.log("승인된 문서 수:", approvedDocs.length);
+      console.log("반려된 문서 수:", rejectedDocs.length);
+      console.log(
+        "반려된 문서 목록:",
+        rejectedDocs.map((doc) => ({
+          id: doc.id,
+          title: doc.title,
+          status: doc.status,
+        }))
+      );
+    }
 
     // 첨부파일 정보를 별도로 조회하여 추가
     if (data && data.length > 0) {

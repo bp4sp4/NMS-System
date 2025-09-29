@@ -26,6 +26,7 @@ interface BulkUploadData {
   paymentDate: string;
   paymentAmount: string;
   subjectCount: number; // 과목수 (sales 페이지와 동일)
+  inflowPath: string; // 유입경로 추가
 }
 
 interface ValidationError {
@@ -501,19 +502,20 @@ export default function BulkUploadModal({
         // CRM에서는 계약고객만 등록
         data.push({
           customerType: "계약고객",
-          institution: values[1] || "서사평",
-          courseType: values[2] || "학점은행제",
-          course: values[3] || "사회복지사2급",
-          classStartDate: values[4] || "",
-          studentId: values[5] || "",
-          customerName: values[6] || "",
-          contact: values[7] || "",
-          education: values[8] || "고등학교 졸업",
-          region: values[9] || "서울",
-          subRegion: values[10] || "도봉구",
-          paymentDate: values[11] || "",
-          paymentAmount: values[12] || "",
-          subjectCount: parseInt(values[13]) || 0,
+          institution: values[0] || "서사평",
+          courseType: values[1] || "학점은행제",
+          course: values[2] || "사회복지사2급",
+          classStartDate: values[3] || "",
+          studentId: values[4] || "",
+          customerName: values[5] || "",
+          contact: values[6] || "",
+          education: values[7] || "고등학교 졸업",
+          region: values[8] || "서울",
+          subRegion: values[9] || "도봉구",
+          paymentDate: values[10] || "",
+          paymentAmount: values[11] || "",
+          subjectCount: parseInt(values[12]) || 0,
+          inflowPath: "기타",
         });
       } catch (error) {
         console.warn(`행 ${i + 1} 파싱 오류:`, error);
@@ -573,7 +575,10 @@ export default function BulkUploadModal({
         isValid: VALID_OPTIONS.institution.includes(row.institution),
       });
 
-      errors.push(...validateOption(row.courseType, "courseType", rowNum));
+      // 과정분류는 선택사항이므로 빈 값이 아닐 때만 검증
+      if (row.courseType && row.courseType.trim()) {
+        errors.push(...validateOption(row.courseType, "courseType", rowNum));
+      }
       errors.push(...validateOption(row.course, "course", rowNum));
       errors.push(...validateOption(row.institution, "institution", rowNum));
       errors.push(...validateOption(row.education, "education", rowNum));
@@ -869,7 +874,7 @@ export default function BulkUploadModal({
           team: user.team || "",
           manager: user.name,
           customer_type: "계약고객", // CRM에서는 계약고객만 등록
-          course_type: data.courseType,
+          course_type: data.courseType || "학점은행제",
           detail_course: data.course,
           institution: data.institution,
           customer_name: data.customerName,
@@ -885,6 +890,7 @@ export default function BulkUploadModal({
           subject_theory_count: totalSubjects,
           subject_face_to_face_count: 0,
           subject_practice_count: 0,
+          inflow_path: data.inflowPath,
           student_id: data.studentId,
         });
 
@@ -906,6 +912,11 @@ export default function BulkUploadModal({
       errors,
     });
     setStep("result");
+
+    // 성공적으로 처리된 경우 부모 컴포넌트에 알림
+    if (successCount > 0) {
+      onSuccess();
+    }
   };
 
   // 모달 초기화
@@ -932,7 +943,6 @@ export default function BulkUploadModal({
   // CSV 템플릿 다운로드 (계약고객만)
   const downloadTemplate = () => {
     const headers = [
-      "고객유형",
       "기관",
       "과정분류",
       "세부과정",
@@ -948,9 +958,8 @@ export default function BulkUploadModal({
       "과목수",
     ];
 
-    // 샘플 데이터 (학점은행제 예시)
+    // 샘플 데이터 1 (서사평)
     const sampleData1 = [
-      "계약고객",
       "서사평",
       "학점은행제",
       "사회복지사2급",
@@ -966,40 +975,38 @@ export default function BulkUploadModal({
       "8",
     ];
 
-    // 샘플 데이터 (서사평대면 예시)
+    // 샘플 데이터 2 (뉴엠경찰)
     const sampleData2 = [
-      "계약고객",
-      "서사평대면",
-      "학점은행제",
-      "보육교사2급",
-      "2025-03-15",
-      "student002",
-      "박민수",
-      "010-1234-5678",
-      "대학교 졸업",
-      "부산",
-      "해운대구",
-      "2025-01-20",
-      "1680000",
-      "5",
-    ];
-
-    // 샘플 데이터 (민간자격증 예시 - 뉴엠경찰)
-    const sampleData3 = [
-      "계약고객",
       "뉴엠경찰",
       "민간자격증",
       "경찰공무원",
       "2025-04-01",
+      "student002",
+      "박민수",
+      "010-1234-5678",
+      "고등학교 졸업",
+      "부산",
+      "해운대구",
+      "2025-01-20",
+      "150000",
+      "1",
+    ];
+
+    // 샘플 데이터 3 (드림원격)
+    const sampleData3 = [
+      "드림원격",
+      "인터넷강의",
+      "컴퓨터공학과",
+      "2025-05-01",
       "student003",
       "이지은",
       "010-5555-7777",
-      "고등학교 졸업",
+      "대학교 졸업",
       "경기",
       "수원시",
       "2025-01-25",
-      "2000000",
-      "8",
+      "300000",
+      "2",
     ];
 
     // 안전한 CSV 생성 (모든 필드를 따옴표로 감싸서 안정성 확보)
@@ -1029,7 +1036,7 @@ export default function BulkUploadModal({
       const link = document.createElement("a");
       const url = URL.createObjectURL(blob);
       link.href = url;
-      link.download = `CRM_계약고객_일괄등록_템플릿.csv`;
+      link.download = `고객_일괄등록_템플릿.csv`;
       link.style.display = "none";
 
       // DOM에 추가하고 클릭 실행
@@ -1093,13 +1100,13 @@ export default function BulkUploadModal({
 
               <div className={styles.templateSection}>
                 <h4>CSV 템플릿 다운로드</h4>
-                <p>계약고객 등록을 위한 CSV 템플릿을 다운로드하세요.</p>
+                <p>고객 등록을 위한 CSV 템플릿을 다운로드하세요.</p>
                 <div className={styles.templateButtons}>
                   <button
                     className={styles.templateButton}
                     onClick={() => downloadTemplate()}
                   >
-                    계약고객 템플릿
+                    CSV 템플릿 다운로드
                   </button>
                 </div>
                 <div className={styles.templateInfo}>
@@ -1108,22 +1115,19 @@ export default function BulkUploadModal({
                     껐다가 다시 파일선택을 눌러주세요!
                   </div>
                   <div className={styles.templateInfoItem}>
-                    <strong>필수 필드:</strong> 고객명, 연락처, 기관, 과정분류,
-                    세부과정, 결제일자, 개강반, 학생아이디, 결제금액, 과목수
+                    <strong>필수 필드:</strong> 고객명, 연락처, 기관, 세부과정,
+                    결제일자, 결제금액, 과목수
                   </div>
                   <div className={styles.templateInfoItem}>
-                    <strong>과정분류:</strong> 학점은행제, 민간자격증,
-                    인터넷강의, 실습서비스
+                    <strong>선택 필드:</strong> 과정분류, 개강반, 학생아이디
+                    (비워두면 기본값)
                   </div>
                   <div className={styles.templateInfoItem}>
-                    <strong>기관:</strong> 뉴엠경찰, 뉴엠소방, 뉴엠전기,
-                    뉴엠한국어, 드림미용, 드림원격, 드림한국어, 라인원격,
-                    서사에, 서사평, 서사평대면, 아이티뱅크, 영산대, 올티칭,
-                    올패스, 이젠대면, 이젠문헌정보, 이젠에듀, 케이스터디, 해밀
+                    <strong>기관:</strong> 서사평, 서사평대면, 뉴엠경찰,
+                    뉴엠소방, 뉴엠전기, 드림원격, 라인원격, 올티칭, 해밀 등
                   </div>
                   <div className={styles.templateInfoItem}>
-                    <strong>과목수:</strong> 이론과목 + 대면과목 + 실습과목 =
-                    최대 8개 (학점은행제 기준)
+                    <strong>과목수:</strong> 1-8개 (예: 8)
                   </div>
                 </div>
 
@@ -1147,19 +1151,16 @@ export default function BulkUploadModal({
                     <li>빈 행은 자동으로 무시됩니다</li>
                     <li>
                       <strong>과정분류:</strong> 학점은행제, 민간자격증,
-                      인터넷강의, 실습서비스
+                      인터넷강의, 실습서비스 (선택사항)
                     </li>
                     <li>
                       <strong>세부과정:</strong> 사회복지사2급, 보육교사2급,
                       평생교육사2급, 한국어교원2급, 경찰공무원, 소방설비기사,
-                      전기기사, 컴퓨터공학과, 정보통신공학과, 미용사자격증,
-                      피부관리사, 네일아티스트, 메이크업아티스트
+                      전기기사 등
                     </li>
                     <li>
-                      <strong>기관:</strong> 뉴엠경찰, 뉴엠소방, 뉴엠전기,
-                      뉴엠한국어, 드림미용, 드림원격, 드림한국어, 라인원격,
-                      서사에, 서사평, 서사평대면, 아이티뱅크, 영산대, 올티칭,
-                      올패스, 이젠대면, 이젠문헌정보, 이젠에듀, 케이스터디, 해밀
+                      <strong>기관:</strong> 서사평, 서사평대면, 뉴엠경찰,
+                      뉴엠소방, 뉴엠전기, 드림원격, 라인원격, 올티칭, 해밀 등
                     </li>
                     <li>
                       <strong>최종학력:</strong> 고등학교 졸업, 고등학교 중퇴,
@@ -1227,7 +1228,6 @@ export default function BulkUploadModal({
                     <tr>
                       <th>고객명</th>
                       <th>연락처</th>
-                      <th>분류</th>
                       <th>과정분류</th>
                       <th>과정</th>
                       <th>기관</th>
@@ -1246,13 +1246,6 @@ export default function BulkUploadModal({
                       <tr key={index}>
                         <td>{row.customerName}</td>
                         <td>{row.contact}</td>
-                        <td>
-                          <span
-                            className={`${styles.customerType} ${styles.contractCustomer}`}
-                          >
-                            계약고객
-                          </span>
-                        </td>
                         <td>{row.courseType}</td>
                         <td>{row.course}</td>
                         <td>{row.institution}</td>

@@ -6,6 +6,7 @@ import { useEffect, useState, Suspense } from "react";
 import Header from "@/components/Navigation";
 import { createPost, canWritePost } from "@/lib/board";
 import { ArrowLeft, Save, X } from "lucide-react";
+import ToastEditor from "@/components/ToastEditor";
 
 import styles from "./page.module.css";
 
@@ -235,15 +236,14 @@ function WritePostForm() {
 
           {/* 내용 입력 */}
           <div className={styles.formGroup}>
-            <textarea
-              value={formData.content}
-              onChange={(e) =>
-                setFormData((prev) => ({ ...prev, content: e.target.value }))
+            <ToastEditor
+              content={formData.content}
+              onChange={(content) =>
+                setFormData((prev) => ({ ...prev, content }))
               }
-              className={styles.contentTextarea}
               placeholder="내용을 입력하세요..."
               disabled={loading}
-              required
+              className={styles.editorContainer}
             />
           </div>
         </form>

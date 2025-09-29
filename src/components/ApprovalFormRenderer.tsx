@@ -1603,12 +1603,6 @@ export default function ApprovalFormRenderer({
               ))}
             </div>
           )}
-
-          {/* 관련 문서 */}
-          <div className={styles.relatedDocuments}>
-            <label className={styles.relatedDocsLabel}>관련문서</label>
-            <button className={styles.documentSearchButton}>문서 검색</button>
-          </div>
         </div>
 
         {/* 우측 사이드바 - 결재선 */}
@@ -1749,14 +1743,6 @@ export default function ApprovalFormRenderer({
                 임시저장
               </button>
             )}
-          </div>
-          <div className={styles.rightActions}>
-            <select className={styles.autoSaveSelect}>
-              <option>자동저장안함</option>
-              <option>5분마다</option>
-              <option>10분마다</option>
-            </select>
-            <button className={styles.listButton}>목록</button>
           </div>
         </div>
       )}

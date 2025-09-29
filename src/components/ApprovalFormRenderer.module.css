@@ -10,7 +10,7 @@
 /* 하단 액션 바 스타일 */
 .bottomActions {
     display: flex;
-    justify-content: space-between;
+    justify-content: right;
     align-items: center;
     padding: 1rem 2rem;
     background-color: #f5f5f5;
@@ -52,23 +52,6 @@
     cursor: not-allowed;
 }
 
-.autoSaveSelect {
-    padding: 0.5rem;
-    border: 1px solid #000000;
-    font-size: 0.875rem;
-    background-color: white;
-    font-family: 'Malgun Gothic', '맑은 고딕', sans-serif;
-}
-
-.listButton {
-    padding: 0.5rem 1rem;
-    background-color: white;
-    color: #000000;
-    border: 1px solid #000000;
-    font-size: 0.875rem;
-    cursor: pointer;
-    font-family: 'Malgun Gothic', '맑은 고딕', sans-serif;
-}
 
 .listButton:hover {
     background-color: #f5f5f5;
@@ -545,6 +528,7 @@
     background-color: #f9f9f9;
     border: 1px solid #000000;
     border-radius: 0.5rem;
+    margin-bottom: 1rem;
     font-size: 0.85rem;
     color: #000000;
 }
@@ -669,32 +653,7 @@
     font-weight: 500;
 }
 
-/* 관련 문서 */
-.relatedDocuments {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 2rem;
-    padding: 1rem;
-    background-color: #f9f9f9;
-    border: 1px solid #000000;
-}
 
-.relatedDocsLabel {
-    font-weight: 600;
-    color: #000000;
-    font-size: 0.9rem;
-}
-
-.documentSearchButton {
-    padding: 0.5rem 1rem;
-    background-color: white;
-    color: #000000;
-    border: 1px solid #000000;
-    font-size: 0.85rem;
-    cursor: pointer;
-    font-family: 'Malgun Gothic', '맑은 고딕', sans-serif;
-}
 
 .documentSearchButton:hover {
     background-color: #f0f0f0;
@@ -705,12 +664,13 @@
     width: 250px;
     background-color: white;
     border-radius: 0.75rem;
-    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+
     padding: 1rem;
 }
 
 .sidebarTabs {
     margin-bottom: 1rem;
+    width: 280px;
 }
 
 .sidebarTab {
@@ -726,6 +686,7 @@
 }
 
 .activeTab {
+    width: 100%;
     background-color: white;
     border-bottom: 1px solid white;
     color: #3b82f6;
@@ -753,12 +714,7 @@
     position: relative;
 }
 
-.approvalStep:hover {
-    background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
-    border-color: #cbd5e1;
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-    transform: translateY(-1px);
-}
+
 
 .approverAvatar {
     width: 48px;

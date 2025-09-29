@@ -4,6 +4,8 @@ import { useAuth } from "@/components/AuthContext";
 import { useRouter, useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import Header from "@/components/Navigation";
+import "@toast-ui/editor/dist/toastui-editor.css";
+import styles from "./page.module.css";
 import {
   getPostById,
   deletePost,
@@ -338,7 +340,7 @@ export default function PostDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
           <p className="text-gray-600">인증 상태 확인 중...</p>
@@ -354,7 +356,7 @@ export default function PostDetailPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
           <p className="text-gray-600">게시글을 불러오는 중...</p>
@@ -365,7 +367,7 @@ export default function PostDetailPage() {
 
   if (!post) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
           <p className="text-gray-600">게시글을 찾을 수 없습니다.</p>
         </div>
@@ -374,7 +376,7 @@ export default function PostDetailPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen">
       <Header />
 
       <div className="max-w-4xl mx-auto px-4 py-8">
@@ -422,7 +424,7 @@ export default function PostDetailPage() {
         </div>
 
         {/* 게시글 내용 */}
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+        <div className="bg-white rounded-lg  overflow-hidden">
           {/* 게시글 헤더 */}
           <div className="p-6 border-b border-gray-200">
             <div className="flex items-start justify-between mb-4">
@@ -468,10 +470,11 @@ export default function PostDetailPage() {
 
           {/* 게시글 본문 */}
           <div className="p-6">
-            <div className="prose max-w-none">
-              <div className="whitespace-pre-wrap text-gray-800 leading-relaxed">
-                {post.content}
-              </div>
+            <div className={`prose max-w-none ${styles.toastuiEditorContents}`}>
+              <div
+                className="text-gray-800 leading-relaxed"
+                dangerouslySetInnerHTML={{ __html: post.content }}
+              />
             </div>
 
             {/* 첨부파일 표시 */}

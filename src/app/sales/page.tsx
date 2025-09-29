@@ -172,10 +172,10 @@ export default function CRMPage() {
         .toLowerCase()
         .includes(searchTerm.toLowerCase());
 
-    // 날짜 필터링
-    const paymentDate = new Date(item.paymentDate);
-    const itemYear = paymentDate.getFullYear().toString();
-    const itemMonth = paymentDate.getMonth() + 1;
+    // 날짜 필터링 - 등록일자 기준으로 변경
+    const registrationDate = new Date(item.registrationDate);
+    const itemYear = registrationDate.getFullYear().toString();
+    const itemMonth = registrationDate.getMonth() + 1;
 
     const yearMatch = filters.year === "" || itemYear === filters.year;
     const monthMatch =
@@ -1447,7 +1447,6 @@ export default function CRMPage() {
                     }
                     onKeyDown={handleCourseTypeKeyDown}
                     placeholder="과정분류를 입력하세요"
-                    required
                     disabled={!formData.institution}
                   />
                   {showCourseTypeDropdown &&
@@ -1965,6 +1964,12 @@ export default function CRMPage() {
                       setFilters({ ...filters, year: e.target.value })
                     }
                   >
+                    <option value="">전체</option>
+                    <option value="2020">2020</option>
+                    <option value="2021">2021</option>
+                    <option value="2022">2022</option>
+                    <option value="2023">2023</option>
+                    <option value="2024">2024</option>
                     <option value="2025">2025</option>
                     <option value="2026">2026</option>
                     <option value="2027">2027</option>

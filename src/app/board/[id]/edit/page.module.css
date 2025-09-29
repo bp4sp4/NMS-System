@@ -103,6 +103,20 @@
     color: #9ca3af;
 }
 
+/* 에디터 컨테이너 */
+.editorContainer {
+    width: 100%;
+    border: 2px solid #d1d5db;
+    border-radius: 0.5rem;
+    transition: all 0.2s;
+    background-color: white;
+}
+
+.editorContainer:focus-within {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
 /* 셀렉트 박스 스타일 */
 .select {
     width: 100%;

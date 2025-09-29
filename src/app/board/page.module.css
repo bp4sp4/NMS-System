@@ -10,14 +10,89 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-
     padding: 1.5rem 0;
+}
+
+.headerActions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+
 }
 
 .title {
     font-size: 2rem;
     font-weight: 700;
     color: #1e1e1e;
+}
+
+/* 페이징 */
+.pagination {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 2rem 0;
+    padding: 1rem 0;
+    font-family: arial, sans-serif;
+}
+
+.paginationButton {
+    padding: 0 2px;
+    min-width: 24px;
+    height: 24px;
+    margin: 0 4px;
+    border: none;
+    background-color: transparent;
+    color: #000;
+    border-radius: 4px;
+    font-size: 0.875rem;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.paginationButton:hover:not(:disabled) {
+    background-color: #e5e7eb;
+}
+
+.paginationButton:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.paginationButton.active {
+    background-color: #f3f4f6;
+    color: #000000;
+    border: 1px solid #d1d5db;
+    font-weight: 700;
+}
+
+.paginationArrow {
+    padding: 0 2px;
+    min-width: 24px;
+    height: 24px;
+    margin: 0 4px;
+    border: 1px solid #d1d5db;
+    background-color: #f3f4f6;
+    color: #6b7280;
+    border-radius: 4px;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: all 0.2s;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.paginationArrow:hover:not(:disabled) {
+    background-color: #e5e7eb;
+    border-color: #9ca3af;
+}
+
+.paginationArrow:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
 }
 
 .writeButtonContainer {
@@ -27,29 +102,25 @@
 }
 
 .writeButton {
-    background: #5da1f9;
-    color: #0a2580;
-    width: 90px;
-    height: 36px;
     padding: 0 12px;
-    border-radius: 0.5rem;
-    font-weight: 700;
+    min-width: 46px;
+    height: 36px;
+    background-color: #eff0f2;
+    color: #000000;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    border: none;
     display: flex;
     gap: 0.5rem;
     align-items: center;
-    transition: all 0.2s ease;
-    border: none;
-    cursor: pointer;
-    font-size: 13px;
-    display: flex;
     justify-content: center;
-    align-items: center;
 }
 
 .writeButton:hover {
-    background: #3b82f6;
-    color: #ffffff;
-    transform: translateY(-1px);
+    background-color: #e5e7eb;
 }
 
 .writeButton svg {
@@ -61,6 +132,71 @@
     opacity: 0.5;
     cursor: not-allowed;
     transform: none;
+}
+
+/* 페이지 번호 표시 */
+.pageIndicator {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 1rem;
+}
+
+.pageNumber {
+    background-color: #f3f4f6;
+    color: #000000;
+    padding: 0.25rem 0.75rem;
+    border-radius: 0.375rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+/* 검색 섹션 */
+.searchSection {
+    margin-bottom: 1.5rem;
+}
+
+.searchFilters {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 1rem;
+}
+
+.filterSelect {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid #d1d5db;
+    border-radius: 0.375rem;
+    background-color: white;
+    font-size: 0.875rem;
+    cursor: pointer;
+    min-width: 100px;
+}
+
+.searchInput {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid #d1d5db;
+    border-radius: 0.375rem;
+    font-size: 0.875rem;
+    min-width: 200px;
+}
+
+.searchButton {
+    padding: 0.5rem 1rem;
+    background-color: #10b981;
+    color: white;
+    border: none;
+    border-radius: 0.375rem;
+    font-size: 0.875rem;
+    cursor: pointer;
+    transition: background-color 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.searchButton:hover {
+    background-color: #059669;
 }
 
 /* 카테고리 필터 */
@@ -263,7 +399,7 @@
     color: #ff2f3b;
     padding: 0.125rem 0.25rem;
     border-radius: 0.25rem;
-    font-size: 0.625rem;
+    font-size: 14px;
     font-weight: 700;
 }
 
@@ -275,9 +411,9 @@
     justify-content: center;
     border-radius: 1Rem;
     font-size: 10px;
-    font-weight: 400;
-    width: 12px;
-    height: 12px;
+    font-weight: 600;
+    width: 14px;
+    height: 14px;
 
 
 }

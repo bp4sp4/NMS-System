@@ -1,3 +1,488 @@
+/* 게시글 상세 페이지 스타일 */
+.container {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 0 1rem;
+}
+
+.header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1rem 0;
+
+}
+
+.title {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #1e1e1e;
+    margin: 0;
+}
+
+.headerButtons {
+    display: flex;
+    gap: 0.75rem;
+}
+
+.actionButton {
+    padding: 0 12px;
+    min-width: 46px;
+    height: 36px;
+    background-color: #eff0f2;
+    color: #000000;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    border: none;
+}
+
+.actionButton:hover {
+    background-color: #e5e7eb;
+}
+
+
+.postCard {
+    background: white;
+    border-radius: 0.5rem;
+    border: 1px solid #ebecef;
+    overflow: hidden;
+    margin-bottom: 1rem;
+}
+
+.postHeader {
+    padding: 20px;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.category {
+    color: #10b981;
+    font-size: 0.875rem;
+    font-weight: 500;
+    margin-bottom: 0.5rem;
+}
+
+.postTitle {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #1e1e1e;
+    margin-bottom: 10px;
+}
+
+.authorSection {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.5rem;
+}
+
+.authorInfo {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.avatar {
+    width: 2.5rem;
+    height: 2.5rem;
+    background-color: #e5e7eb;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #6b7280;
+    font-size: 0.875rem;
+    font-weight: 600;
+    flex-shrink: 0;
+}
+
+.authorName {
+    font-weight: 500;
+    color: #374151;
+}
+
+.postMeta {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    color: #6b7280;
+    font-size: 0.875rem;
+}
+
+.postActions {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.rightSection {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.commentCount {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: #374151;
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+.urlCopy {
+    color: #6b7280;
+    font-size: 0.875rem;
+    cursor: pointer;
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.25rem;
+    transition: all 0.2s;
+}
+
+.urlCopy:hover {
+    color: #374151;
+    background-color: #f3f4f6;
+}
+
+/* 좋아요 버튼 스타일 */
+.likeButton {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    background-color: #f9fafb;
+    border: 1px solid #e5e7eb;
+    border-radius: 0.5rem;
+    color: #6b7280;
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.likeButton:hover:not(:disabled) {
+    background-color: #f3f4f6;
+    border-color: #d1d5db;
+    color: #374151;
+}
+
+.likeButton:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.likeButton.liked {
+    background-color: #fef2f2;
+    border-color: #fecaca;
+    color: #dc2626;
+}
+
+.likeButton.liked:hover:not(:disabled) {
+    background-color: #fee2e2;
+    border-color: #fca5a5;
+}
+
+.postContent {
+    padding: 20px;
+}
+
+.attachmentSection {
+    margin-top: 1.5rem;
+    padding-top: 1.5rem;
+
+}
+
+.attachmentTitle {
+    font-size: 1rem;
+    font-weight: 600;
+    color: #374151;
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.attachmentItem {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.75rem 1rem;
+    background-color: #f9fafb;
+    border-radius: 0.5rem;
+    border: 1px solid #e5e7eb;
+    margin-bottom: 0.5rem;
+}
+
+.attachmentInfo {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.attachmentIcon {
+    width: 2rem;
+    height: 2rem;
+    background-color: #dbeafe;
+    border-radius: 0.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #1e40af;
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+
+.attachmentDetails {
+    display: flex;
+    flex-direction: column;
+}
+
+.attachmentName {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: #1e1e1e;
+}
+
+.attachmentSize {
+    font-size: 0.75rem;
+    color: #6b7280;
+}
+
+.downloadButton {
+    padding: 0.5rem 1rem;
+    background-color: #3b82f6;
+    color: white;
+    border: none;
+    border-radius: 0.375rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.downloadButton:hover {
+    background-color: #2563eb;
+}
+
+/* 댓글 섹션 스타일 */
+.commentSection {
+    margin-top: 2rem;
+    padding-top: 2rem;
+
+}
+
+.commentHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+}
+
+.commentSort {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    color: #6b7280;
+    font-size: 0.875rem;
+}
+
+.sortActive {
+    color: #374151;
+    font-weight: 500;
+}
+
+.sortInactive {
+    color: #9ca3af;
+}
+
+.commentItem {
+    padding: 14px 23px 14px 0;
+    border-bottom: 1px solid #f3f4f6;
+}
+
+
+.commentMainContent {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    margin-bottom: 0.5rem;
+}
+
+.commentRightContent {
+    flex: 1;
+    min-width: 0;
+
+}
+
+.commentContentWrapper {
+    margin-bottom: 4px;
+}
+
+.commentAvatar {
+    width: 2rem;
+    height: 2rem;
+    background-color: #e5e7eb;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #6b7280;
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+
+.commentAuthor {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+
+}
+
+.commentAuthorName {
+    font-weight: 600;
+    color: #1e1e1e;
+    font-size: 0.875rem;
+    margin-bottom: 4px;
+}
+
+.commentAuthorTag {
+    background-color: #10b981;
+    color: white;
+    padding: 0.125rem 0.5rem;
+    border-radius: 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+
+.commentContent {
+    color: #374151;
+    font-size: 15px;
+    line-height: 1.5;
+    word-wrap: break-word;
+
+}
+
+.commentMeta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: #979797;
+    font-size: 13px;
+
+}
+
+.commentActions {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.commentAction {
+    color: #9ca3af;
+    font-size: 0.75rem;
+    cursor: pointer;
+    transition: color 0.2s;
+}
+
+.commentAction:hover {
+    color: #6b7280;
+}
+
+.commentInputSection {
+    margin-top: 1rem;
+    padding: 1rem;
+
+    border: 1px solid #e5e7eb;
+    border-radius: 0.5rem;
+}
+
+.commentInputHeader {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+}
+
+.commentInputAvatar {
+    width: 1.5rem;
+    height: 1.5rem;
+    background-color: #e5e7eb;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #6b7280;
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+
+.commentInputName {
+    font-weight: 600;
+    color: #1e1e1e;
+    font-size: 0.875rem;
+}
+
+.commentInputField {
+    width: 100%;
+    padding: 14px;
+    border-radius: 0.375rem;
+    font-size: 0.875rem;
+    resize: none;
+    outline: none;
+    transition: border-color 0.2s;
+}
+
+.commentInputField:focus {
+    border-color: #3b82f6;
+}
+
+.commentInputFooter {
+    display: flex;
+    align-items: center;
+    justify-content: right;
+    margin-top: 0.75rem;
+}
+
+.commentInputIcons {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    color: #9ca3af;
+}
+
+.commentInputIcon {
+    cursor: pointer;
+    transition: color 0.2s;
+}
+
+.commentInputIcon:hover {
+    color: #6b7280;
+}
+
+.commentSubmitButton {
+    padding: 0.5rem 1rem;
+    background-color: #e5e7eb;
+    color: #9ca3af;
+    border: none;
+    border-radius: 0.375rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: not-allowed;
+    transition: all 0.2s;
+}
+
+.commentSubmitButton.active {
+    background-color: #3b82f6;
+    color: white;
+    cursor: pointer;
+}
+
+.commentSubmitButton.active:hover {
+    background-color: #2563eb;
+}
+
 /* TOAST UI Editor 콘텐츠 스타일링 */
 .toastuiEditorContents {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;

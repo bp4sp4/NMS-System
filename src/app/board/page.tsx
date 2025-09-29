@@ -4,7 +4,7 @@ import { useAuth } from "@/components/AuthContext";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useCallback } from "react";
 import Header from "@/components/Navigation";
-import { getPosts, canWritePost } from "@/lib/board";
+import { getPostsWithPagination, canWritePost } from "@/lib/board";
 import { Post } from "@/types/board";
 import EditIcon from "@mui/icons-material/Edit";
 import styles from "./page.module.css";
@@ -19,6 +19,13 @@ export default function BoardPage() {
   const [selectedCategory, setSelectedCategory] = useState("전체");
   const [canWrite, setCanWrite] = useState(false);
 
+  // 페이징 및 검색 상태
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchType, setSearchType] = useState("전체");
+  const [timeFilter, setTimeFilter] = useState("전체기간");
+
   const categories = ["전체", "공지사항", "업무 공지", "회사 알림", "일반"];
 
   // 게시글 목록 조회
@@ -27,16 +34,23 @@ export default function BoardPage() {
 
     try {
       setLoading(true);
-      const postsData = await getPosts(
-        selectedCategory === "전체" ? undefined : selectedCategory
+      const result = await getPostsWithPagination(
+        selectedCategory === "전체" ? undefined : selectedCategory,
+        currentPage,
+        10,
+        searchQuery,
+        searchType,
+        timeFilter
       );
-      setPosts(postsData);
+
+      setPosts(result.posts);
+      setTotalPages(result.totalPages);
 
       // 공지사항과 일반 게시글 분리
-      const noticePosts = postsData.filter(
+      const noticePosts = result.posts.filter(
         (post) => post.category === "공지사항"
       );
-      const regularPostsData = postsData.filter(
+      const regularPostsData = result.posts.filter(
         (post) => post.category !== "공지사항"
       );
 
@@ -47,7 +61,14 @@ export default function BoardPage() {
     } finally {
       setLoading(false);
     }
-  }, [user, selectedCategory]);
+  }, [
+    user,
+    selectedCategory,
+    currentPage,
+    searchQuery,
+    searchType,
+    timeFilter,
+  ]);
 
   // 권한 확인
   const checkWritePermission = useCallback(async () => {
@@ -77,6 +98,39 @@ export default function BoardPage() {
   // 글쓰기 버튼 클릭
   const handleWritePost = () => {
     router.push("/board/write");
+  };
+
+  // 검색 핸들러
+  const handleSearch = () => {
+    setCurrentPage(1); // 검색 시 첫 페이지로 이동
+    fetchPosts();
+  };
+
+  // 페이지 변경 핸들러
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+  };
+
+  // 검색어 입력 핸들러
+  const handleSearchInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSearchQuery(e.target.value);
+  };
+
+  // 검색 타입 변경 핸들러
+  const handleSearchTypeChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    setSearchType(e.target.value);
+  };
+
+  // 시간 필터 변경 핸들러
+  const handleTimeFilterChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    setTimeFilter(e.target.value);
+  };
+
+  // Enter 키로 검색
+  const handleKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      handleSearch();
+    }
   };
 
   useEffect(() => {
@@ -116,19 +170,30 @@ export default function BoardPage() {
           <h1 className={styles.title}>게시판</h1>
         </div>
 
-        {/* 카테고리 필터 */}
-        <div className={styles.categoryFilter}>
-          {categories.map((category) => (
-            <button
-              key={category}
-              onClick={() => handleCategoryChange(category)}
-              className={`${styles.categoryButton} ${
-                selectedCategory === category ? styles.active : ""
-              }`}
-            >
-              {category}
+        {/* 카테고리 필터와 글쓰기 버튼 */}
+        <div className={styles.headerActions}>
+          {/* 카테고리 필터 */}
+          <div className={styles.categoryFilter}>
+            {categories.map((category) => (
+              <button
+                key={category}
+                onClick={() => handleCategoryChange(category)}
+                className={`${styles.categoryButton} ${
+                  selectedCategory === category ? styles.active : ""
+                }`}
+              >
+                {category}
+              </button>
+            ))}
+          </div>
+
+          {/* 글쓰기 버튼 */}
+          {canWrite && (
+            <button onClick={handleWritePost} className={styles.writeButton}>
+              <EditIcon className="w-4 h-4" />
+              글쓰기
             </button>
-          ))}
+          )}
         </div>
 
         {/* 게시판 테이블 */}
@@ -277,13 +342,44 @@ export default function BoardPage() {
           </table>
         )}
 
-        {/* 글쓰기 버튼 */}
-        {canWrite && (
-          <div className={styles.writeButtonContainer}>
-            <button onClick={handleWritePost} className={styles.writeButton}>
-              <EditIcon className="w-4 h-4" />
-              글쓰기
-            </button>
+        {/* 페이징 */}
+        {totalPages > 1 && (
+          <div className={styles.pagination}>
+            {currentPage > 1 && (
+              <button
+                onClick={() => handlePageChange(currentPage - 1)}
+                className={styles.paginationArrow}
+              >
+                ‹
+              </button>
+            )}
+
+            {Array.from({ length: Math.min(10, totalPages) }, (_, i) => {
+              const startPage = Math.max(1, currentPage - 5);
+              const page = startPage + i;
+              if (page > totalPages) return null;
+
+              return (
+                <button
+                  key={page}
+                  onClick={() => handlePageChange(page)}
+                  className={`${styles.paginationButton} ${
+                    currentPage === page ? styles.active : ""
+                  }`}
+                >
+                  {page}
+                </button>
+              );
+            })}
+
+            {currentPage < totalPages && (
+              <button
+                onClick={() => handlePageChange(currentPage + 1)}
+                className={styles.paginationArrow}
+              >
+                ›
+              </button>
+            )}
           </div>
         )}
       </div>

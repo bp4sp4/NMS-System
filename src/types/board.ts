@@ -8,6 +8,7 @@ export interface Post {
   updated_at: string;
   user_id: string;
   user_name: string;
+  user_avatar?: string | null;
   user_position: string;
   user_team: string;
   attachments?: PostAttachment[];
@@ -36,6 +37,7 @@ export interface PostComment {
   created_at: string;
   updated_at: string;
   user_name: string;
+  user_avatar?: string | null;
   user_position: string;
   user_team: string;
 }

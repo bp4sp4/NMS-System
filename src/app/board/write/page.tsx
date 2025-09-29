@@ -202,13 +202,14 @@ function WritePostForm() {
       <div className={styles.container}>
         {/* 헤더 */}
         <div className={styles.header}>
-          <button onClick={handleCancel} className={styles.backButton}>
-            <ArrowLeft className="w-6 h-6" />
-          </button>
           <h1 className={styles.title}>게시판 글쓰기</h1>
           <div className={styles.headerButtons}>
-            <button type="button" className={styles.tempSaveButton}>
-              임시등록 {tempSaveCount}
+            <button
+              type="button"
+              onClick={handleCancel}
+              className={styles.tempSaveButton}
+            >
+              취소
             </button>
             <button
               type="submit"

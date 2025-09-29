@@ -14,8 +14,10 @@ import {
   createComment,
   deleteComment,
   updateComment,
+  toggleLike,
+  getLikeStatus,
 } from "@/lib/board";
-import { ArrowLeft, Edit, Trash2, Eye, Pin, X } from "lucide-react";
+import { ArrowLeft, Edit, Trash2, Eye, Pin, X, Heart } from "lucide-react";
 import { Post, PostAttachment } from "@/types/board";
 
 export default function PostDetailPage() {
@@ -28,6 +30,9 @@ export default function PostDetailPage() {
   const [loading, setLoading] = useState(true);
   const [isAuthor, setIsAuthor] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [isLiked, setIsLiked] = useState(false);
+  const [likeCount, setLikeCount] = useState(0);
+  const [liking, setLiking] = useState(false);
   const [commentContent, setCommentContent] = useState("");
   const [submittingComment, setSubmittingComment] = useState(false);
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
@@ -279,9 +284,18 @@ export default function PostDetailPage() {
           console.log("게시글 데이터:", postData);
           console.log("제목:", postData.title);
           console.log("내용:", postData.content);
+          console.log("작성자 아바타:", (postData as any).user_avatar);
+          console.log("댓글 데이터:", postData.comments);
           setPost(postData);
           // 작성자 여부 확인
           setIsAuthor(user?.id === postData.user_id);
+
+          // 좋아요 상태 조회
+          if (user?.id) {
+            const likeStatus = await getLikeStatus(postId, user.id);
+            setIsLiked(likeStatus.isLiked);
+            setLikeCount(likeStatus.likeCount);
+          }
         } else {
           alert("게시글을 찾을 수 없습니다.");
           router.push("/board");
@@ -353,6 +367,41 @@ export default function PostDetailPage() {
     router.push("/board");
   };
 
+  // URL 복사
+  const handleCopyUrl = async () => {
+    try {
+      const currentUrl = window.location.href;
+      await navigator.clipboard.writeText(currentUrl);
+      alert("URL이 클립보드에 복사되었습니다.");
+    } catch (error) {
+      console.error("URL 복사 실패:", error);
+      alert("URL 복사에 실패했습니다.");
+    }
+  };
+
+  // 좋아요 토글 핸들러
+  const handleToggleLike = async () => {
+    if (!user?.id || liking) return;
+
+    console.log("좋아요 버튼 클릭:", { userId: user.id, postId, liking });
+    setLiking(true);
+    try {
+      const result = await toggleLike(postId, user.id);
+      if (result.success) {
+        setIsLiked(result.isLiked);
+        setLikeCount(result.likeCount);
+      } else {
+        console.error("좋아요 처리 실패:", result.error);
+        alert(result.error || "좋아요 처리에 실패했습니다.");
+      }
+    } catch (error) {
+      console.error("좋아요 토글 중 오류:", error);
+      alert("좋아요 처리 중 오류가 발생했습니다.");
+    } finally {
+      setLiking(false);
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -394,97 +443,86 @@ export default function PostDetailPage() {
     <div className="min-h-screen">
       <Header />
 
-      <div className="max-w-4xl mx-auto px-4 py-8">
+      <div className={styles.container}>
         {/* 헤더 */}
-        <div className="flex items-center justify-between mb-8">
-          <div className="flex items-center space-x-4">
-            <button
-              onClick={handleBack}
-              className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-            >
-              <ArrowLeft className="w-6 h-6 text-gray-600" />
-            </button>
-            <h1 className="text-3xl font-bold text-gray-900">게시글</h1>
-          </div>
+        <div className={styles.header}>
+          <div className={styles.headerButtons}>
+            {isAuthor && (
+              <>
+                <button onClick={handleEdit} className={styles.actionButton}>
+                  수정
+                </button>
+                <button onClick={handleDelete} className={styles.actionButton}>
+                  삭제
+                </button>
+              </>
+            )}
 
-          {/* 수정/삭제 버튼 */}
-          {isAuthor && (
-            <div className="flex space-x-3">
-              <button
-                onClick={handleEdit}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center space-x-2"
-              >
-                <Edit className="w-4 h-4" />
-                <span>수정</span>
-              </button>
-              <button
-                onClick={handleDelete}
-                disabled={deleting}
-                className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors flex items-center space-x-2 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {deleting ? (
-                  <>
-                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                    <span>삭제 중...</span>
-                  </>
-                ) : (
-                  <>
-                    <Trash2 className="w-4 h-4" />
-                    <span>삭제</span>
-                  </>
-                )}
-              </button>
-            </div>
-          )}
+            <button onClick={handleBack} className={styles.actionButton}>
+              목록
+            </button>
+          </div>
         </div>
 
         {/* 게시글 내용 */}
-        <div className="bg-white rounded-lg  overflow-hidden">
+        <div className={styles.postCard}>
           {/* 게시글 헤더 */}
-          <div className="p-6 border-b border-gray-200">
-            <div className="flex items-start justify-between mb-4">
-              <div className="flex-1">
-                <div className="flex items-center space-x-3 mb-2">
-                  {post.is_pinned && <Pin className="w-5 h-5 text-red-500" />}
-                  <h2 className="text-2xl font-bold text-gray-900">
-                    {post.title}
-                  </h2>
+          <div className={styles.postHeader}>
+            <div className={styles.category}>{post.category} &gt;</div>
+            <h2 className={styles.postTitle}>{post.title}</h2>
+            <div className={styles.authorInfo}>
+              <div className={styles.avatar}>
+                {post.user_avatar ? (
+                  <img
+                    src={post.user_avatar}
+                    alt={post.user_name}
+                    className="w-full h-full rounded-full object-cover"
+                  />
+                ) : (
+                  post.user_name?.charAt(0) || "U"
+                )}
+              </div>
+              <span className={styles.authorName}>{post.user_name}</span>
+            </div>
+            <div className={styles.authorSection}>
+              <div className={styles.postMeta}>
+                <span>
+                  {new Date(post.created_at).toLocaleDateString("ko-KR", {
+                    year: "numeric",
+                    month: "2-digit",
+                    day: "2-digit",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                </span>
+                <span>조회 {post.view_count}</span>
+              </div>
+              <div className={styles.postActions}>
+                <button
+                  onClick={handleToggleLike}
+                  disabled={!user || liking}
+                  className={`${styles.likeButton} ${
+                    isLiked ? styles.liked : ""
+                  }`}
+                >
+                  <Heart
+                    className={`w-4 h-4 ${isLiked ? "fill-current" : ""}`}
+                  />
+                  <span>{likeCount}</span>
+                </button>
+                <div className={styles.commentCount}>
+                  <span>💬</span>
+                  <span>댓글 {post.comments?.length || 0}</span>
                 </div>
-                <div className="flex items-center space-x-2 text-sm text-gray-500">
-                  <span>작성자:</span>
-                  <span className="font-medium">
-                    {post.user_name} {post.user_position}
-                  </span>
-                  <span className="text-gray-400">•</span>
-                  <span>{post.user_team}</span>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <span>작성일:</span>
-                  <span>
-                    {new Date(post.created_at).toLocaleDateString("ko-KR", {
-                      year: "numeric",
-                      month: "2-digit",
-                      day: "2-digit",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
-                  </span>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                    {post.category}
-                  </span>
-                  <span className="text-sm text-gray-500 flex items-center space-x-1">
-                    <Eye className="w-4 h-4" />
-                    <span>조회수 {post.view_count}</span>
-                  </span>
-                </div>
+                <span className={styles.urlCopy} onClick={handleCopyUrl}>
+                  URL 복사
+                </span>
               </div>
             </div>
           </div>
 
           {/* 게시글 본문 */}
-          <div className="p-6">
+          <div className={styles.postContent}>
             <div className={`prose max-w-none ${styles.toastuiEditorContents}`}>
               <div
                 className="text-gray-800 leading-relaxed"
@@ -496,66 +534,91 @@ export default function PostDetailPage() {
 
             {/* 첨부파일 표시 */}
             {post.attachments && post.attachments.length > 0 && (
-              <div className="mt-6 pt-6 border-t border-gray-200">
-                <h3 className="text-lg font-semibold text-gray-900 mb-4">
-                  첨부파일
-                </h3>
-                <div className="space-y-3">
-                  {post.attachments.map((attachment: any, index: number) => (
-                    <div
-                      key={index}
-                      className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-200"
-                    >
-                      <div className="flex items-center space-x-3">
-                        <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
-                          <span className="text-blue-600 text-sm font-medium">
-                            {attachment.file_name
-                              .split(".")
-                              .pop()
-                              ?.toUpperCase() || "FILE"}
-                          </span>
+              <div className={styles.attachmentSection}>
+                {post.attachments.map((attachment: any, index: number) => (
+                  <div key={index} className={styles.attachmentItem}>
+                    <div className={styles.attachmentInfo}>
+                      <div className={styles.attachmentIcon}>
+                        {attachment.file_name.split(".").pop()?.toUpperCase() ||
+                          "FILE"}
+                      </div>
+                      <div className={styles.attachmentDetails}>
+                        <div className={styles.attachmentName}>
+                          {attachment.file_name}
                         </div>
-                        <div>
-                          <p className="text-sm font-medium text-gray-900">
-                            {attachment.file_name}
-                          </p>
-                          <p className="text-xs text-gray-500">
-                            {formatFileSize(attachment.file_size)}
-                          </p>
+                        <div className={styles.attachmentSize}>
+                          {formatFileSize(attachment.file_size)}
                         </div>
                       </div>
-                      <button
-                        onClick={() => handleDownloadFile(attachment)}
-                        className="px-3 py-1.5 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors"
-                      >
-                        다운로드
-                      </button>
                     </div>
-                  ))}
-                </div>
+                    <button
+                      onClick={() => handleDownloadFile(attachment)}
+                      className={styles.downloadButton}
+                    >
+                      다운로드
+                    </button>
+                  </div>
+                ))}
               </div>
             )}
 
             {/* 댓글 섹션 */}
-            <div className="mt-8 pt-6 border-t border-gray-200">
-              <h3 className="text-lg font-semibold text-gray-900 mb-4">
-                댓글 : {post.comments?.length || 0}개
-              </h3>
+            <div className={styles.commentSection}>
+              {/* 댓글 정렬 */}
+              <div className={styles.commentHeader}>
+                <div className={styles.commentSort}>
+                  <span className={styles.sortInactive}>등록순</span>
+                  <span className={styles.sortActive}>최신순</span>
+                </div>
+              </div>
 
               {/* 댓글 목록 */}
-              <div className="space-y-4 mb-6">
+              <div>
                 {post.comments && post.comments.length > 0 ? (
                   post.comments.map((comment: any) => (
-                    <div
-                      key={comment.id}
-                      className="p-4 bg-white rounded-lg border border-gray-200"
-                    >
-                      <div className="flex items-start justify-between">
-                        <div className="flex-1">
-                          {/* 작성자 정보 및 시간 */}
-                          <div className="flex items-center justify-between mb-2">
-                            <span className="text-sm text-gray-600">
-                              {comment.user_name}{" "}
+                    <div key={comment.id} className={styles.commentItem}>
+                      <div className={styles.commentMainContent}>
+                        {/* 아바타만 왼쪽에 */}
+                        <div className={styles.commentAvatar}>
+                          {comment.user_avatar ? (
+                            <img
+                              src={comment.user_avatar}
+                              alt={comment.user_name}
+                              className="w-full h-full rounded-full object-cover"
+                            />
+                          ) : (
+                            comment.user_name?.charAt(0) || "U"
+                          )}
+                        </div>
+
+                        {/* 작성자+내용+시간을 오른쪽에 한 묶음으로 */}
+                        <div className={styles.commentRightContent}>
+                          <div className={styles.commentAuthor}>
+                            <span className={styles.commentAuthorName}>
+                              {comment.user_name}
+                            </span>
+                          </div>
+
+                          {/* 댓글 내용 */}
+                          <div className={styles.commentContentWrapper}>
+                            {editingCommentId === comment.id ? (
+                              <textarea
+                                value={editingCommentContent}
+                                onChange={(e) =>
+                                  setEditingCommentContent(e.target.value)
+                                }
+                                className={styles.commentInputField}
+                                rows={3}
+                              />
+                            ) : (
+                              <div className={styles.commentContent}>
+                                {comment.content}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className={styles.commentMeta}>
+                            <span>
                               {new Date(comment.created_at).toLocaleDateString(
                                 "ko-KR",
                                 {
@@ -564,66 +627,52 @@ export default function PostDetailPage() {
                                   day: "2-digit",
                                   hour: "2-digit",
                                   minute: "2-digit",
-                                  second: "2-digit",
                                 }
                               )}
                             </span>
-                            {/* 본인 댓글일 때만 수정/삭제 버튼 표시 */}
-                            {user?.id === comment.user_id && (
-                              <div className="flex space-x-2">
-                                {editingCommentId === comment.id ? (
-                                  <>
-                                    <button
-                                      onClick={handleUpdateComment}
-                                      className="text-xs text-green-600 text-[#1e1e1e] hover:text-green-800 px-2 py-1 rounded hover:bg-green-50"
-                                    >
-                                      완료
-                                    </button>
-                                    <button
-                                      onClick={handleCancelEditComment}
-                                      className="text-xs text-gray-600 text-[#1e1e1e] hover:text-gray-800 px-2 py-1 rounded hover:bg-gray-50"
-                                    >
-                                      취소
-                                    </button>
-                                  </>
-                                ) : (
-                                  <>
-                                    <button
-                                      onClick={() =>
-                                        handleStartEditComment(comment)
-                                      }
-                                      className="text-xs text-blue-600 hover:text-blue-800 px-2 py-1 rounded hover:bg-blue-50"
-                                    >
-                                      수정
-                                    </button>
-                                    <button
-                                      onClick={() =>
-                                        handleDeleteComment(comment.id)
-                                      }
-                                      className="text-xs text-red-600 hover:text-red-800 px-2 py-1 rounded hover:bg-red-50"
-                                    >
-                                      삭제
-                                    </button>
-                                  </>
-                                )}
-                              </div>
-                            )}
+                            <div className={styles.commentActions}>
+                              {/* 본인 댓글일 때만 수정/삭제 버튼 표시 */}
+                              {user?.id === comment.user_id && (
+                                <>
+                                  {editingCommentId === comment.id ? (
+                                    <>
+                                      <button
+                                        onClick={handleUpdateComment}
+                                        className={styles.commentAction}
+                                      >
+                                        완료
+                                      </button>
+                                      <button
+                                        onClick={handleCancelEditComment}
+                                        className={styles.commentAction}
+                                      >
+                                        취소
+                                      </button>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <button
+                                        onClick={() =>
+                                          handleStartEditComment(comment)
+                                        }
+                                        className={styles.commentAction}
+                                      >
+                                        수정
+                                      </button>
+                                      <button
+                                        onClick={() =>
+                                          handleDeleteComment(comment.id)
+                                        }
+                                        className={styles.commentAction}
+                                      >
+                                        삭제
+                                      </button>
+                                    </>
+                                  )}
+                                </>
+                              )}
+                            </div>
                           </div>
-                          {/* 댓글 내용 */}
-                          {editingCommentId === comment.id ? (
-                            <textarea
-                              value={editingCommentContent}
-                              onChange={(e) =>
-                                setEditingCommentContent(e.target.value)
-                              }
-                              className="w-full p-2 border border-gray-300 text-[#1e1e1e] rounded text-sm resize-none"
-                              rows={3}
-                            />
-                          ) : (
-                            <p className="text-gray-800 whitespace-pre-wrap text-sm leading-relaxed">
-                              {comment.content}
-                            </p>
-                          )}
                         </div>
                       </div>
                     </div>
@@ -639,38 +688,46 @@ export default function PostDetailPage() {
                 )}
               </div>
 
-              {/* 댓글 작성 폼 - 로그인한 사용자만 작성 가능 */}
+              {/* 댓글 작성 폼 */}
               {user && !isLoading ? (
-                <div className="p-4 bg-gray-50 rounded-lg">
-                  <div className="flex space-x-3">
-                    <textarea
-                      value={commentContent}
-                      onChange={(e) => setCommentContent(e.target.value)}
-                      placeholder="댓글을 입력하세요..."
-                      className="flex-1 p-3 border text-[#1e1e1e] border-gray-300 rounded-lg resize-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
-                      rows={3}
-                      disabled={submittingComment}
-                    />
+                <div className={styles.commentInputSection}>
+                  <div className={styles.commentInputHeader}>
+                    <div className={styles.commentInputAvatar}>
+                      {user.avatar ? (
+                        <img
+                          src={user.avatar}
+                          alt={user.name}
+                          className="w-full h-full rounded-full object-cover"
+                        />
+                      ) : (
+                        user.name?.charAt(0) || "U"
+                      )}
+                    </div>
+                    <span className={styles.commentInputName}>{user.name}</span>
+                  </div>
+                  <textarea
+                    value={commentContent}
+                    onChange={(e) => setCommentContent(e.target.value)}
+                    placeholder="댓글을 남겨보세요"
+                    className={styles.commentInputField}
+                    rows={3}
+                    disabled={submittingComment}
+                  />
+                  <div className={styles.commentInputFooter}>
                     <button
                       onClick={handleSubmitComment}
-                      disabled={submittingComment || !commentContent.trim()}
-                      className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium"
+                      disabled={!commentContent.trim() || submittingComment}
+                      className={`${styles.commentSubmitButton} ${
+                        commentContent.trim() ? styles.active : ""
+                      }`}
                     >
                       등록
                     </button>
                   </div>
                 </div>
               ) : (
-                <div className="p-4 bg-gray-50 rounded-lg text-center">
-                  <div className="text-gray-600 mb-2">
-                    댓글을 작성하려면 로그인이 필요합니다
-                  </div>
-                  <button
-                    onClick={() => (window.location.href = "/auth/login")}
-                    className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium"
-                  >
-                    로그인하기
-                  </button>
+                <div className="text-center py-4 text-gray-500 text-sm">
+                  댓글을 작성하려면 로그인해주세요.
                 </div>
               )}
             </div>

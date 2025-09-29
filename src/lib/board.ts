@@ -160,6 +160,208 @@ export const getReadableCategories = async (
 };
 
 // 게시글 목록 조회
+export const getPostsWithPagination = async (
+  category?: string,
+  page: number = 1,
+  limit: number = 10,
+  searchQuery?: string,
+  searchType?: string,
+  timeFilter?: string
+): Promise<{ posts: Post[]; totalCount: number; totalPages: number }> => {
+  try {
+    const offset = (page - 1) * limit;
+
+    // 1단계: 기본 쿼리 구성
+    let query = supabase
+      .from("posts")
+      .select("*", { count: "exact" })
+      .eq("status", "published")
+      .order("is_pinned", { ascending: false })
+      .order("created_at", { ascending: false });
+
+    // 카테고리 필터
+    if (category && category !== "전체") {
+      query = query.eq("category", category);
+    }
+
+    // 검색 필터
+    if (searchQuery && searchQuery.trim()) {
+      if (searchType === "제목") {
+        query = query.ilike("title", `%${searchQuery}%`);
+      } else if (searchType === "내용") {
+        query = query.ilike("content", `%${searchQuery}%`);
+      } else if (searchType === "작성자") {
+        // 작성자 검색을 위해 users 테이블과 조인 필요
+        const { data: users } = await supabase
+          .from("users")
+          .select("id")
+          .ilike("name", `%${searchQuery}%`);
+
+        if (users && users.length > 0) {
+          query = query.in(
+            "author_id",
+            users.map((u) => u.id)
+          );
+        } else {
+          // 검색 결과가 없으면 빈 배열 반환
+          return { posts: [], totalCount: 0, totalPages: 0 };
+        }
+      } else {
+        // 전체 검색 (제목 + 내용)
+        query = query.or(
+          `title.ilike.%${searchQuery}%,content.ilike.%${searchQuery}%`
+        );
+      }
+    }
+
+    // 시간 필터
+    if (timeFilter && timeFilter !== "전체기간") {
+      const now = new Date();
+      let startDate: Date;
+
+      switch (timeFilter) {
+        case "1일":
+          startDate = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+          break;
+        case "1주":
+          startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+          break;
+        case "1개월":
+          startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+          break;
+        case "3개월":
+          startDate = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
+          break;
+        default:
+          startDate = new Date(0);
+      }
+
+      query = query.gte("created_at", startDate.toISOString());
+    }
+
+    // 페이징 적용
+    query = query.range(offset, offset + limit - 1);
+
+    const { data: postsData, error: postsError, count } = await query;
+
+    if (postsError) {
+      console.error("게시글 조회 오류:", postsError);
+      return { posts: [], totalCount: 0, totalPages: 0 };
+    }
+
+    if (!postsData || postsData.length === 0) {
+      return { posts: [], totalCount: 0, totalPages: 0 };
+    }
+
+    // 2단계: 작성자 정보 조회
+    const authorIds = [...new Set(postsData.map((post) => post.author_id))];
+    const { data: usersData, error: usersError } = await supabase
+      .from("users")
+      .select("id, name, branch, team, position_id")
+      .in("id", authorIds);
+
+    if (usersError) {
+      console.error("사용자 정보 조회 오류:", usersError);
+    }
+
+    // 3단계: 직급 마스터 정보 조회
+    const positionIds =
+      usersData?.map((u) => u.position_id).filter(Boolean) || [];
+    const { data: positionMaster, error: masterError } = await supabase
+      .from("positions")
+      .select("id, name")
+      .in("id", positionIds);
+
+    if (masterError) {
+      console.error("직급 정보 조회 오류:", masterError);
+    }
+
+    // 4단계: 댓글 수 조회
+    const postIds = postsData.map((post) => post.id);
+    const { data: commentsData, error: commentsError } = await supabase
+      .from("post_comments")
+      .select("post_id")
+      .in("post_id", postIds);
+
+    if (commentsError) {
+      console.error("댓글 수 조회 오류:", commentsError);
+    }
+
+    // 5단계: 좋아요 수 조회
+    const { data: likesData, error: likesError } = await supabase
+      .from("post_likes")
+      .select("post_id")
+      .in("post_id", postIds);
+
+    if (likesError) {
+      console.error("좋아요 수 조회 오류:", likesError);
+    }
+
+    // 6단계: 조회수 조회 (post_views 테이블이 없으므로 posts 테이블의 view_count 컬럼 사용)
+    // const { data: viewsData, error: viewsError } = await supabase
+    //   .from("post_views")
+    //   .select("post_id")
+    //   .in("post_id", postIds);
+
+    // if (viewsError) {
+    //   console.error("조회수 조회 오류:", viewsError);
+    // }
+
+    // 7단계: 데이터 조합
+    const usersMap = new Map(
+      usersData?.map((user) => [
+        user.id,
+        {
+          ...user,
+          position_name:
+            positionMaster?.find((p) => p.id === user.position_id)?.name ||
+            "직급 정보 없음",
+        },
+      ]) || []
+    );
+
+    const commentsCountMap = new Map<string, number>();
+    commentsData?.forEach((comment) => {
+      const count = commentsCountMap.get(comment.post_id) || 0;
+      commentsCountMap.set(comment.post_id, count + 1);
+    });
+
+    const likesCountMap = new Map<string, number>();
+    likesData?.forEach((like) => {
+      const count = likesCountMap.get(like.post_id) || 0;
+      likesCountMap.set(like.post_id, count + 1);
+    });
+
+    // 조회수는 posts 테이블의 view_count 컬럼에서 직접 가져옴
+    const viewsCountMap = new Map<string, number>();
+    postsData.forEach((post) => {
+      viewsCountMap.set(post.id, post.view_count || 0);
+    });
+
+    const posts: Post[] = postsData.map((post) => {
+      const user = usersMap.get(post.author_id);
+      return {
+        ...post,
+        user_name: user?.name || "알 수 없음",
+        user_branch: user?.branch || "",
+        user_team: user?.team || "",
+        user_position: user?.position_name || "",
+        comment_count: commentsCountMap.get(post.id) || 0,
+        like_count: likesCountMap.get(post.id) || 0,
+        view_count: viewsCountMap.get(post.id) || 0,
+      };
+    });
+
+    const totalCount = count || 0;
+    const totalPages = Math.ceil(totalCount / limit);
+
+    return { posts, totalCount, totalPages };
+  } catch (error) {
+    console.error("게시글 조회 중 오류:", error);
+    return { posts: [], totalCount: 0, totalPages: 0 };
+  }
+};
+
 export const getPosts = async (
   category?: string,
   limit: number = 10,
@@ -452,12 +654,33 @@ export const getPostById = async (postId: string): Promise<Post | null> => {
     // 2단계: 작성자 정보 조회 (직급 정보 포함)
     const { data: userData, error: userError } = await supabase
       .from("users")
-      .select("id, name, branch, team, position_id")
+      .select(
+        `
+        id, name, branch, team, position_id,
+        user_profiles!user_profiles_user_id_fkey(avatar)
+      `
+      )
       .eq("id", postData.author_id)
       .single();
 
     if (userError) {
       console.error("사용자 정보 조회 오류:", userError);
+    } else {
+      console.log("게시글 작성자 정보:", userData);
+      console.log("게시글 작성자 user_profiles:", userData?.user_profiles);
+      console.log(
+        "게시글 작성자 user_profiles 타입:",
+        typeof userData?.user_profiles
+      );
+      console.log(
+        "게시글 작성자 user_profiles 길이:",
+        userData?.user_profiles?.length
+      );
+      console.log("게시글 작성자 user_profiles 객체:", userData?.user_profiles);
+      console.log(
+        "게시글 작성자 avatar:",
+        (userData?.user_profiles as any)?.avatar
+      );
     }
 
     // 3단계: 직급 마스터 정보 조회
@@ -519,7 +742,12 @@ export const getPostById = async (postId: string): Promise<Post | null> => {
           // 각 댓글의 사용자 정보 개별 조회
           const { data: userData, error: userError } = await supabase
             .from("users")
-            .select("name, branch, team")
+            .select(
+              `
+              name, branch, team,
+              user_profiles!user_profiles_user_id_fkey(avatar)
+            `
+            )
             .eq("id", comment.user_id)
             .single();
 
@@ -527,6 +755,25 @@ export const getPostById = async (postId: string): Promise<Post | null> => {
             console.warn(
               `사용자 정보 조회 실패 (${comment.user_id}):`,
               userError
+            );
+          } else {
+            console.log(`댓글 작성자 정보 (${comment.user_id}):`, userData);
+            console.log(`댓글 작성자 user_profiles:`, userData?.user_profiles);
+            console.log(
+              `댓글 작성자 user_profiles 타입:`,
+              typeof userData?.user_profiles
+            );
+            console.log(
+              `댓글 작성자 user_profiles 길이:`,
+              userData?.user_profiles?.length
+            );
+            console.log(
+              `댓글 작성자 user_profiles 객체:`,
+              userData?.user_profiles
+            );
+            console.log(
+              `댓글 작성자 avatar:`,
+              (userData?.user_profiles as any)?.avatar
             );
           }
 
@@ -538,6 +785,7 @@ export const getPostById = async (postId: string): Promise<Post | null> => {
             created_at: comment.created_at,
             updated_at: comment.updated_at,
             user_name: userData?.name || "알 수 없음",
+            user_avatar: (userData?.user_profiles as any)?.avatar || null,
             user_position: "직급 미설정", // 임시로 고정
             user_team: userData?.team || "팀 미설정",
           });
@@ -552,6 +800,7 @@ export const getPostById = async (postId: string): Promise<Post | null> => {
             created_at: comment.created_at,
             updated_at: comment.updated_at,
             user_name: "알 수 없음",
+            user_avatar: null,
             user_position: "직급 미설정",
             user_team: "팀 미설정",
           });
@@ -576,6 +825,7 @@ export const getPostById = async (postId: string): Promise<Post | null> => {
       updated_at: postData.updated_at,
       user_id: postData.author_id,
       user_name: userData?.name || "알 수 없음",
+      user_avatar: (userData?.user_profiles as any)?.avatar || null,
       user_position: positionName || "직급 미설정",
       user_team: userData?.team || "팀 미설정",
       attachments: attachmentsData || [],
@@ -1232,6 +1482,146 @@ export const getRecentPosts = async (
         error instanceof Error ? error.message : String(error)
       }`,
     };
+  }
+};
+
+// 좋아요 토글
+export const toggleLike = async (
+  postId: string,
+  userId: string
+): Promise<{
+  success: boolean;
+  isLiked: boolean;
+  likeCount: number;
+  error?: string;
+}> => {
+  try {
+    console.log("toggleLike 호출:", { postId, userId });
+
+    // 먼저 현재 좋아요 상태 확인
+    const { data: existingLike, error: checkError } = await supabase
+      .from("post_likes")
+      .select("id")
+      .eq("post_id", postId)
+      .eq("user_id", userId)
+      .single();
+
+    if (checkError && checkError.code !== "PGRST116") {
+      console.error("좋아요 상태 확인 오류:", checkError);
+      return {
+        success: false,
+        isLiked: false,
+        likeCount: 0,
+        error: "좋아요 상태 확인에 실패했습니다.",
+      };
+    }
+
+    const isCurrentlyLiked = !!existingLike;
+
+    if (isCurrentlyLiked) {
+      // 좋아요 취소
+      const { error: deleteError } = await supabase
+        .from("post_likes")
+        .delete()
+        .eq("post_id", postId)
+        .eq("user_id", userId);
+
+      if (deleteError) {
+        console.error("좋아요 취소 오류:", deleteError);
+        return {
+          success: false,
+          isLiked: true,
+          likeCount: 0,
+          error: "좋아요 취소에 실패했습니다.",
+        };
+      }
+    } else {
+      // 좋아요 추가
+      console.log("좋아요 추가 시도:", { postId, userId });
+      const { error: insertError } = await supabase.from("post_likes").insert({
+        post_id: postId,
+        user_id: userId,
+      });
+
+      if (insertError) {
+        console.error("좋아요 추가 오류:", insertError);
+        console.error("좋아요 추가 오류 상세:", {
+          message: insertError.message,
+          details: insertError.details,
+          hint: insertError.hint,
+          code: insertError.code,
+          fullError: insertError,
+        });
+        return {
+          success: false,
+          isLiked: false,
+          likeCount: 0,
+          error: "좋아요 추가에 실패했습니다.",
+        };
+      }
+    }
+
+    // 새로운 좋아요 개수 조회
+    const { data: likesData, error: countError } = await supabase
+      .from("post_likes")
+      .select("id")
+      .eq("post_id", postId);
+
+    if (countError) {
+      console.error("좋아요 개수 조회 오류:", countError);
+      return {
+        success: false,
+        isLiked: !isCurrentlyLiked,
+        likeCount: 0,
+        error: "좋아요 개수 조회에 실패했습니다.",
+      };
+    }
+
+    return {
+      success: true,
+      isLiked: !isCurrentlyLiked,
+      likeCount: likesData?.length || 0,
+    };
+  } catch (error) {
+    console.error("좋아요 토글 중 오류:", error);
+    return {
+      success: false,
+      isLiked: false,
+      likeCount: 0,
+      error: "좋아요 처리 중 오류가 발생했습니다.",
+    };
+  }
+};
+
+// 좋아요 상태 조회
+export const getLikeStatus = async (
+  postId: string,
+  userId: string
+): Promise<{ isLiked: boolean; likeCount: number }> => {
+  try {
+    console.log("getLikeStatus 호출:", { postId, userId });
+
+    // 사용자의 좋아요 상태 확인
+    const { data: userLike, error: userLikeError } = await supabase
+      .from("post_likes")
+      .select("id")
+      .eq("post_id", postId)
+      .eq("user_id", userId)
+      .single();
+
+    // 전체 좋아요 개수 조회
+    const { data: allLikes, error: allLikesError } = await supabase
+      .from("post_likes")
+      .select("id")
+      .eq("post_id", postId);
+
+    return {
+      isLiked: !!userLike && !userLikeError,
+      likeCount: allLikes?.length || 0,
+    };
+  } catch (error) {
+    console.error("좋아요 상태 조회 중 오류:", error);
+    return { isLiked: false, likeCount: 0 };
   }
 };
 

@@ -161,6 +161,14 @@ export default function EditPostPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    console.log("폼 제출 시작:", {
+      user: user?.id,
+      isAuthor,
+      title: formData.title,
+      content: formData.content,
+      category: formData.category,
+    });
+
     if (!user) {
       setError("로그인이 필요합니다.");
       return;
@@ -185,12 +193,15 @@ export default function EditPostPage() {
       setSaving(true);
       setError("");
 
+      console.log("updatePost 호출 시작");
       const result = await updatePost(
         postId,
         formData,
         attachedFiles,
         user?.id
       );
+
+      console.log("updatePost 결과:", result);
 
       if (result.success) {
         alert("게시글이 성공적으로 수정되었습니다!");
@@ -261,9 +272,6 @@ export default function EditPostPage() {
       <div className={styles.container}>
         {/* 헤더 */}
         <div className={styles.header}>
-          <button onClick={handleCancel} className={styles.backButton}>
-            <ArrowLeft className="w-6 h-6" />
-          </button>
           <h1 className={styles.title}>게시글 수정</h1>
           <div className={styles.headerButtons}>
             <button
@@ -275,7 +283,8 @@ export default function EditPostPage() {
               취소
             </button>
             <button
-              type="submit"
+              type="button"
+              onClick={handleSubmit}
               className={styles.submitButton}
               disabled={saving}
             >
@@ -285,10 +294,7 @@ export default function EditPostPage() {
                   저장 중...
                 </>
               ) : (
-                <>
-                  <Save className="w-4 h-4" />
-                  저장
-                </>
+                <>저장</>
               )}
             </button>
           </div>
@@ -346,26 +352,6 @@ export default function EditPostPage() {
               placeholder="내용을 입력하세요"
               className={styles.editorContainer}
             />
-          </div>
-
-          {/* 고정 여부 */}
-          <div className={styles.checkboxGroup}>
-            <input
-              type="checkbox"
-              id="is_pinned"
-              checked={formData.is_pinned}
-              onChange={(e) =>
-                setFormData((prev) => ({
-                  ...prev,
-                  is_pinned: e.target.checked,
-                }))
-              }
-              className={styles.checkbox}
-              disabled={saving}
-            />
-            <label htmlFor="is_pinned" className={styles.checkboxLabel}>
-              상단 고정
-            </label>
           </div>
 
           {/* 기존 첨부파일 표시 */}

@@ -780,11 +780,9 @@ export default function BulkUploadModal({
         setStep("preview");
       } catch (error) {
         console.error("CSV 파싱 오류:", error);
-        alert(
-          `CSV 파일 처리 중 오류가 발생했습니다: ${
-            error instanceof Error ? error.message : "알 수 없는 오류"
-          }`
-        );
+
+        // 모든 오류를 "일괄등록이 취소되었습니다"로 통일
+        alert("일괄등록이 취소되었습니다.");
       }
     };
 
@@ -877,126 +875,132 @@ export default function BulkUploadModal({
       return;
     }
 
-    setStep("processing");
-    setProcessingProgress({
-      current: 0,
-      total: uploadedData.length,
-      currentItem: "",
-    });
-
-    let successCount = 0;
-    let failedCount = 0;
-    const errors: string[] = [];
-
-    for (let i = 0; i < uploadedData.length; i++) {
-      const data = uploadedData[i];
-
-      // 진행률 업데이트
+    try {
+      setStep("processing");
       setProcessingProgress({
-        current: i + 1,
+        current: 0,
         total: uploadedData.length,
-        currentItem: data.customerName,
+        currentItem: "",
       });
-      try {
-        const paymentAmount =
-          parseInt(data.paymentAmount.replace(/,/g, "")) || 0;
 
-        // 수당 계산 (sales 페이지와 동일한 로직)
-        let commission = 0;
-        let commissionError: string | null = null;
-        const totalSubjects = Math.min(data.subjectCount || 0, 8);
+      let successCount = 0;
+      let failedCount = 0;
+      const errors: string[] = [];
 
-        // 데이터베이스에서 기관별 금액 규칙 검증
-        const validation = await validatePaymentAmount(
-          data.institution,
-          paymentAmount,
-          totalSubjects
-        );
+      for (let i = 0; i < uploadedData.length; i++) {
+        const data = uploadedData[i];
 
-        if (!validation.isValid) {
-          commissionError = validation.message || "금액 검증에 실패했습니다";
-        }
+        // 진행률 업데이트
+        setProcessingProgress({
+          current: i + 1,
+          total: uploadedData.length,
+          currentItem: data.customerName,
+        });
+        try {
+          const paymentAmount =
+            parseInt(data.paymentAmount.replace(/,/g, "")) || 0;
 
-        if (!commissionError && paymentAmount > 0 && totalSubjects > 0) {
-          // 새로운 수수료 계산 함수 사용
-          const commissionResult = await calculateCommission(
+          // 수당 계산 (sales 페이지와 동일한 로직)
+          let commission = 0;
+          let commissionError: string | null = null;
+          const totalSubjects = Math.min(data.subjectCount || 0, 8);
+
+          // 데이터베이스에서 기관별 금액 규칙 검증
+          const validation = await validatePaymentAmount(
             data.institution,
             paymentAmount,
             totalSubjects
           );
 
-          if (commissionResult.commission !== null) {
-            commission = commissionResult.commission;
-
-            // 수당이 0원이면 계산 실패로 간주
-            if (commission <= 0) {
-              commissionError = `${data.institution} 기관의 수수료가 0원으로 계산되었습니다.`;
-            }
-          } else {
-            commissionError =
-              commissionResult.message ||
-              `${data.institution} 기관의 수수료 계산 규칙을 찾을 수 없습니다.`;
+          if (!validation.isValid) {
+            commissionError = validation.message || "금액 검증에 실패했습니다";
           }
-        } else if (paymentAmount <= 0) {
-          commissionError = `결제금액을 확인해주세요: ${data.paymentAmount}원`;
-        } else if (totalSubjects <= 0) {
-          commissionError = `과목수를 확인해주세요: ${data.subjectCount}개`;
-        }
 
-        // 수당 계산 실패 시 등록 차단
-        if (commissionError) {
+          if (!commissionError && paymentAmount > 0 && totalSubjects > 0) {
+            // 새로운 수수료 계산 함수 사용
+            const commissionResult = await calculateCommission(
+              data.institution,
+              paymentAmount,
+              totalSubjects
+            );
+
+            if (commissionResult.commission !== null) {
+              commission = commissionResult.commission;
+
+              // 수당이 0원이면 계산 실패로 간주
+              if (commission <= 0) {
+                commissionError = `${data.institution} 기관의 수수료가 0원으로 계산되었습니다.`;
+              }
+            } else {
+              commissionError =
+                commissionResult.message ||
+                `${data.institution} 기관의 수수료 계산 규칙을 찾을 수 없습니다.`;
+            }
+          } else if (paymentAmount <= 0) {
+            commissionError = `결제금액을 확인해주세요: ${data.paymentAmount}원`;
+          } else if (totalSubjects <= 0) {
+            commissionError = `과목수를 확인해주세요: ${data.subjectCount}개`;
+          }
+
+          // 수당 계산 실패 시 등록 차단
+          if (commissionError) {
+            failedCount++;
+            errors.push(`${data.customerName}: ${commissionError}`);
+            continue;
+          }
+
+          const { error } = await supabase.from("customers").insert({
+            branch: user.branch || "",
+            team: user.team || "",
+            manager: user.name,
+            customer_type: "계약고객", // CRM에서는 계약고객만 등록
+            course_type: data.courseType?.trim() || "학점은행제",
+            detail_course: data.course?.trim() || "미지정",
+            institution: data.institution?.trim() || "미지정",
+            customer_name: data.customerName?.trim() || "미지정",
+            contact: data.contact?.trim() || "",
+            education: data.education?.trim() || "미지정",
+            region: data.region?.trim() || "미지정",
+            sub_region: data.subRegion?.trim() || null,
+            status: "등록완료",
+            payment_date: data.paymentDate || null,
+            class_start_date: data.classStartDate || null,
+            payment_amount: paymentAmount,
+            commission: commission,
+            subject_theory_count: totalSubjects,
+            subject_face_to_face_count: 0,
+            subject_practice_count: 0,
+            inflow_path: data.inflowPath?.trim() || "기타",
+            student_id: data.studentId?.trim() || null,
+          });
+
+          if (error) {
+            failedCount++;
+            errors.push(`${data.customerName}: ${error.message}`);
+          } else {
+            successCount++;
+          }
+        } catch {
           failedCount++;
-          errors.push(`${data.customerName}: ${commissionError}`);
-          continue;
+          errors.push(`${data.customerName}: 처리 중 오류 발생`);
         }
-
-        const { error } = await supabase.from("customers").insert({
-          branch: user.branch || "",
-          team: user.team || "",
-          manager: user.name,
-          customer_type: "계약고객", // CRM에서는 계약고객만 등록
-          course_type: data.courseType?.trim() || "학점은행제",
-          detail_course: data.course?.trim() || "미지정",
-          institution: data.institution?.trim() || "미지정",
-          customer_name: data.customerName?.trim() || "미지정",
-          contact: data.contact?.trim() || "",
-          education: data.education?.trim() || "미지정",
-          region: data.region?.trim() || "미지정",
-          sub_region: data.subRegion?.trim() || null,
-          status: "등록완료",
-          payment_date: data.paymentDate || null,
-          class_start_date: data.classStartDate || null,
-          payment_amount: paymentAmount,
-          commission: commission,
-          subject_theory_count: totalSubjects,
-          subject_face_to_face_count: 0,
-          subject_practice_count: 0,
-          inflow_path: data.inflowPath?.trim() || "기타",
-          student_id: data.studentId?.trim() || null,
-        });
-
-        if (error) {
-          failedCount++;
-          errors.push(`${data.customerName}: ${error.message}`);
-        } else {
-          successCount++;
-        }
-      } catch {
-        failedCount++;
-        errors.push(`${data.customerName}: 처리 중 오류 발생`);
       }
-    }
 
-    setProcessingResults({
-      success: successCount,
-      failed: failedCount,
-      errors,
-    });
-    setStep("result");
+      setProcessingResults({
+        success: successCount,
+        failed: failedCount,
+        errors,
+      });
+      setStep("result");
 
-    // 성공적으로 처리된 경우 부모 컴포넌트에 알림
-    if (successCount > 0) {
-      onSuccess();
+      // 성공적으로 처리된 경우 부모 컴포넌트에 알림
+      if (successCount > 0) {
+        onSuccess();
+      }
+    } catch (error) {
+      console.error("일괄등록 처리 오류:", error);
+      alert("일괄등록이 취소되었습니다.");
+      setStep("preview");
     }
   };
 

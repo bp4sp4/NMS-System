@@ -120,13 +120,13 @@ body {
 
 /* 계속 반복되는 애니메이션 */
 .animate-bounce-up-down {
-  animation: bounce-up-down 2s ease-in-out infinite;
+  animation: bounce-up-down 3s ease-in-out infinite;
 }
 
 .animate-bounce-down-up {
-  animation: bounce-down-up 2s ease-in-out infinite;
+  animation: bounce-down-up 3s ease-in-out infinite;
 }
 
 .animate-pulse-scale {
-  animation: pulse-scale 2s ease-in-out infinite;
+  animation: pulse-scale 3s ease-in-out infinite;
 }

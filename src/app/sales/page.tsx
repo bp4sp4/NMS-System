@@ -158,6 +158,72 @@ export default function CRMPage() {
   const [regionSelectedIndex, setRegionSelectedIndex] = useState(-1);
   const [subRegionSelectedIndex, setSubRegionSelectedIndex] = useState(-1);
 
+  // 스크롤 버튼 상태
+  const [showScrollUp, setShowScrollUp] = useState(false);
+  const [showScrollDown, setShowScrollDown] = useState(true);
+
+  // 매출등록 폼 스크롤 인디케이터 상태
+  const [showFormScrollIndicator, setShowFormScrollIndicator] = useState(false);
+
+  // 스크롤 이벤트 핸들러
+  const handleScroll = () => {
+    const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
+    const scrollHeight = document.documentElement.scrollHeight;
+    const clientHeight = document.documentElement.clientHeight;
+
+    setShowScrollUp(scrollTop > 100);
+    setShowScrollDown(scrollTop < scrollHeight - clientHeight - 100);
+  };
+
+  // 매출등록 폼 스크롤 체크 함수
+  const checkFormScroll = () => {
+    const formContainer = document.querySelector(".form-container");
+    if (formContainer) {
+      const hasScroll = formContainer.scrollHeight > formContainer.clientHeight;
+      setShowFormScrollIndicator(
+        hasScroll &&
+          formContainer.scrollTop <
+            formContainer.scrollHeight - formContainer.clientHeight - 50
+      );
+    }
+  };
+
+  // 스크롤 이벤트 리스너 등록
+  useEffect(() => {
+    window.addEventListener("scroll", handleScroll);
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
+
+  // 매출등록 폼 스크롤 체크
+  useEffect(() => {
+    checkFormScroll();
+    const interval = setInterval(checkFormScroll, 500);
+
+    const formContainer = document.querySelector(".form-container");
+    if (formContainer) {
+      formContainer.addEventListener("scroll", checkFormScroll);
+    }
+
+    return () => {
+      clearInterval(interval);
+      if (formContainer) {
+        formContainer.removeEventListener("scroll", checkFormScroll);
+      }
+    };
+  }, []);
+
+  // 스크롤 함수들
+  const scrollToTop = () => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const scrollToBottom = () => {
+    window.scrollTo({
+      top: document.documentElement.scrollHeight,
+      behavior: "smooth",
+    });
+  };
+
   // 필터링된 데이터 계산
   const filteredData = crmData.filter((item) => {
     // 검색 필터링
@@ -1329,9 +1395,9 @@ export default function CRMPage() {
 
       <div className="flex h-screen">
         {/* 왼쪽 패널 */}
-        <div className="w-1/4 bg-gray-50 p-6 overflow-y-auto">
+        <div className="w-1/4 bg-gray-50 p-6 overflow-y-auto relative form-container">
           {/* 고객 정보 입력 폼 */}
-          <div className="mb-6">
+          <div className="mb-6 relative">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-bold text-gray-900">매출 등록</h3>
               <button
@@ -1735,8 +1801,8 @@ export default function CRMPage() {
               </div>
 
               {/* 결제일자 */}
-              <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">
+              <div className="relative">
+                <label className="block text-xs font-medium text-gray-600 mb-1 relative">
                   결제일자 *
                 </label>
                 <input
@@ -2406,6 +2472,51 @@ export default function CRMPage() {
         onSuccess={fetchCRMData}
         user={user!}
       />
+
+      {/* 스크롤 버튼들 */}
+      {showScrollUp && (
+        <button
+          onClick={scrollToTop}
+          className="fixed right-6 top-1/2 transform -translate-y-1/2 bg-blue-600 hover:bg-blue-700 text-white p-3 rounded-full shadow-lg transition-all duration-200 z-50"
+          title="맨 위로"
+        >
+          <svg
+            className="w-6 h-6"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M5 10l7-7m0 0l7 7m-7-7v18"
+            />
+          </svg>
+        </button>
+      )}
+
+      {showScrollDown && (
+        <button
+          onClick={scrollToBottom}
+          className="fixed right-6 bottom-6 bg-blue-600 hover:bg-blue-700 text-white p-3 rounded-full shadow-lg transition-all duration-200 z-50"
+          title="맨 아래로"
+        >
+          <svg
+            className="w-6 h-6"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M19 14l-7 7m0 0l-7-7m7 7V3"
+            />
+          </svg>
+        </button>
+      )}
     </div>
   );
 }

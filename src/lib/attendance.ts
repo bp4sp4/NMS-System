@@ -487,6 +487,7 @@ export interface UserEducationSchedule {
   morning_check_out?: string; // TIME 형식 (HH:MM:SS)
   afternoon_check_in?: string; // TIME 형식 (HH:MM:SS)
   afternoon_check_out?: string; // TIME 형식 (HH:MM:SS)
+  is_late?: boolean; // 지각 여부
   date: string;
   created_at: string;
   updated_at: string;
@@ -578,15 +579,32 @@ export async function recordUserEducationCheckIn(
     const today = getTodayDateString();
     const dayOfWeek = new Date().getDay();
 
-    // 평일만 교육 일정에 기록 (월-금, 9시-19시)
+    // 평일만 교육 일정에 기록 (월-금)
     if (dayOfWeek >= 1 && dayOfWeek <= 5) {
       const hour = parseInt(checkInTime.split(":")[0]);
+      const minute = parseInt(checkInTime.split(":")[1]);
 
-      // 9시-19시 범위 내에서만 출석 처리
-      if (hour < 9 || hour >= 19) {
-        console.log("출석 시간이 교육 시간(9시-19시) 범위를 벗어났습니다.");
+      // 9시 이후에만 출석 처리
+      if (hour < 9) {
+        console.log("출석 시간이 교육 시작 시간(9시) 이전입니다.");
         return;
       }
+
+      // 하루에 한 번만 출석 가능 (오늘 이미 출석한 경우 체크)
+      const { data: todayAttendance } = await supabase
+        .from("attendance")
+        .select("id")
+        .eq("user_id", userId)
+        .eq("date", today)
+        .single();
+
+      if (todayAttendance) {
+        console.log("오늘 이미 출석했습니다. 하루에 한 번만 출석 가능합니다.");
+        return;
+      }
+
+      // 지각 여부 판단 (10시 1분 이후는 지각)
+      const isLate = hour > 10 || (hour === 10 && minute > 0);
 
       const isAfternoon = hour >= 14; // 14시(오후 2시)부터 오후로 구분
 
@@ -612,24 +630,50 @@ export async function recordUserEducationCheckIn(
         const maxSession1 = Math.max(
           ...session1Schedules.map((s) => s.session_number)
         );
+
+        console.log("출석 처리 - 현재 상태:", {
+          maxSession1,
+          session1Count: session1Schedules.length,
+          session2Count: session2Schedules.length,
+          session2Schedules: session2Schedules.map((s) => s.session_number),
+        });
+
         if (maxSession1 < 20) {
           // 1회차가 20회차 미만이면 1회차 계속
           targetCourseType = "1회차";
           targetSession = maxSession1 + 1;
+          console.log("1회차 계속:", { targetCourseType, targetSession });
         } else {
           // 1회차가 20회차 완료면 2회차로 넘어감
           if (session2Schedules.length > 0) {
             const maxSession2 = Math.max(
               ...session2Schedules.map((s) => s.session_number)
             );
+
+            // 2회차도 20회차 완료인지 체크
+            if (maxSession2 >= 20) {
+              console.log(
+                "모든 교육 과정이 완료되었습니다. (1회차 20회차 + 2회차 20회차)"
+              );
+              return; // 교육 완료로 출석 처리 중단
+            }
+
             targetCourseType = "2회차";
-            targetSession = Math.min(maxSession2 + 1, 20);
+            targetSession = maxSession2 + 1;
+            console.log("2회차 계속:", {
+              targetCourseType,
+              targetSession,
+              maxSession2,
+            });
           } else {
             // 2회차가 시작되지 않았으면 2회차 1회차부터 시작
             targetCourseType = "2회차";
             targetSession = 1;
+            console.log("2회차 시작:", { targetCourseType, targetSession });
           }
         }
+      } else {
+        console.log("첫 출석:", { targetCourseType, targetSession });
       }
 
       // 해당 회차의 교육 일정이 있는지 확인
@@ -644,9 +688,15 @@ export async function recordUserEducationCheckIn(
         const updateField = isAfternoon
           ? "afternoon_check_in"
           : "morning_check_in";
+        // 지각 여부도 함께 업데이트
+        const updateData: any = { [updateField]: checkInTime + ":00" };
+        if (!isAfternoon) {
+          updateData.is_late = isLate;
+        }
+
         await supabase
           .from("user_education_schedules")
-          .update({ [updateField]: checkInTime + ":00" }) // TIME 형식으로 변환
+          .update(updateData)
           .eq("id", existingSchedule.id);
       } else {
         // 새로운 일정 생성
@@ -657,6 +707,7 @@ export async function recordUserEducationCheckIn(
           date: today,
           morning_check_in: isAfternoon ? null : checkInTime + ":00", // TIME 형식으로 변환
           afternoon_check_in: isAfternoon ? checkInTime + ":00" : null, // TIME 형식으로 변환
+          is_late: !isAfternoon ? isLate : false, // 오전 출석만 지각 여부 저장
         };
         await supabase.from("user_education_schedules").insert(newSchedule);
       }
@@ -690,13 +741,13 @@ export async function recordUserEducationCheckOut(
     const today = getTodayDateString();
     const dayOfWeek = new Date().getDay();
 
-    // 평일만 교육 일정에 기록 (월-금, 10시 이후)
+    // 평일만 교육 일정에 기록 (월-금, 18시 이후)
     if (dayOfWeek >= 1 && dayOfWeek <= 5) {
       const hour = parseInt(checkOutTime.split(":")[0]);
 
-      // 10시 이후에만 퇴실 처리
-      if (hour < 10) {
-        console.log("퇴실 시간이 교육 시작 시간(10시) 이전입니다.");
+      // 18시 이후에만 퇴실 처리
+      if (hour < 18) {
+        console.log("퇴실 시간이 교육 종료 시간(18시) 이전입니다.");
         return;
       }
 

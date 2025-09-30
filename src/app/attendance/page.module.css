@@ -346,6 +346,15 @@
     font-weight: 500;
 }
 
+/* 지각 표시 스타일 */
+.lateIndicator {
+    background: #fef2f2 !important;
+    color: #dc2626 !important;
+    font-weight: 600 !important;
+    border: 1px solid #fecaca !important;
+    font-size: 10px !important;
+}
+
 /* 반응형 디자인 */
 @media (max-width: 1024px) {
     .timeFieldsSection {

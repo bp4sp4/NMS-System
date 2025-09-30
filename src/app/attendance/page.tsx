@@ -23,6 +23,7 @@ export default function AttendancePage() {
   const [schedule2, setSchedule2] = useState<UserEducationSchedule[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentTime, setCurrentTime] = useState(new Date());
+  const [isProcessing, setIsProcessing] = useState(false);
 
   // 인증 확인
   useEffect(() => {
@@ -68,8 +69,9 @@ export default function AttendancePage() {
 
   // 출석 처리
   const handleAttendance = async () => {
-    if (!user || !attendanceData) return;
+    if (!user || !attendanceData || isProcessing) return;
 
+    setIsProcessing(true);
     try {
       const result = await checkIn(user.id);
 
@@ -91,12 +93,14 @@ export default function AttendancePage() {
     } catch (error) {
       console.error("출석 처리 오류:", error);
       alert("출석 처리 중 오류가 발생했습니다.");
+    } finally {
+      setIsProcessing(false);
     }
   };
 
   // 퇴실 처리
   const handleExit = async () => {
-    if (!user || !attendanceData) return;
+    if (!user || !attendanceData || isProcessing) return;
 
     // 퇴실시간을 현재 시간으로 미리 설정
     const exitTimeString = new Date().toLocaleTimeString("ko-KR", {
@@ -116,6 +120,7 @@ export default function AttendancePage() {
       };
     });
 
+    setIsProcessing(true);
     try {
       const result = await checkOut(user.id);
 
@@ -163,6 +168,8 @@ export default function AttendancePage() {
           exitTime: undefined,
         };
       });
+    } finally {
+      setIsProcessing(false);
     }
   };
 
@@ -181,13 +188,25 @@ export default function AttendancePage() {
     return `${h}h ${m}m`;
   };
 
-  // 시간 데이터가 있으면 날짜 표시 (MM/DD 형식)
-  const formatTimeDisplay = (timeString?: string) => {
+  // 시간 데이터가 있으면 날짜 표시 (MM/DD 형식 또는 지각 표시)
+  const formatTimeDisplay = (timeString?: string, isLate?: boolean) => {
     if (!timeString) return "";
     // 시간 데이터가 있으면 오늘 날짜를 MM/DD 형식으로 표시
     const today = new Date();
     const month = String(today.getMonth() + 1).padStart(2, "0");
     const day = String(today.getDate()).padStart(2, "0");
+
+    // 지각인 경우 줄바꿈으로 분리
+    if (isLate) {
+      return (
+        <>
+          {month}/{day}
+          <br />
+          지각
+        </>
+      );
+    }
+
     return `${month}/${day}`;
   };
 
@@ -207,6 +226,19 @@ export default function AttendancePage() {
       minute: "2-digit",
       second: "2-digit",
     });
+  };
+
+  // 퇴실 버튼 활성화 여부 체크 (18시 이후)
+  const isCheckOutAllowed = () => {
+    const currentHour = currentTime.getHours();
+    return currentHour >= 18;
+  };
+
+  // 교육 완료 여부 체크
+  const isEducationCompleted = () => {
+    const session1Count = schedule1.length;
+    const session2Count = schedule2.length;
+    return session1Count >= 20 && session2Count >= 20;
   };
 
   // 교육 일정 테이블 렌더링 함수 (간소화: 오전 출석, 오후 퇴실만)
@@ -245,10 +277,10 @@ export default function AttendancePage() {
                   key={num}
                   className={`${styles.scheduleCell} ${
                     hasMorningCheckIn ? styles.hasTime : ""
-                  }`}
+                  } ${item?.is_late ? styles.lateIndicator : ""}`}
                 >
                   {hasMorningCheckIn
-                    ? formatTimeDisplay(item.morning_check_in)
+                    ? formatTimeDisplay(item.morning_check_in, item.is_late)
                     : ""}
                 </div>
               );
@@ -298,10 +330,10 @@ export default function AttendancePage() {
                   key={num}
                   className={`${styles.scheduleCell} ${
                     hasMorningCheckIn ? styles.hasTime : ""
-                  }`}
+                  } ${item?.is_late ? styles.lateIndicator : ""}`}
                 >
                   {hasMorningCheckIn
-                    ? formatTimeDisplay(item.morning_check_in)
+                    ? formatTimeDisplay(item.morning_check_in, item.is_late)
                     : ""}
                 </div>
               );
@@ -432,17 +464,38 @@ export default function AttendancePage() {
                 <button
                   className={styles.attendButton}
                   onClick={handleAttendance}
-                  disabled={false}
+                  disabled={
+                    isProcessing ||
+                    attendanceData.currentStatus === "present" ||
+                    attendanceData.currentStatus === "exit" ||
+                    isEducationCompleted()
+                  }
                 >
-                  출석
+                  {isProcessing
+                    ? "처리중..."
+                    : isEducationCompleted()
+                    ? "교육완료"
+                    : attendanceData.currentStatus === "present"
+                    ? "출석완료"
+                    : attendanceData.currentStatus === "exit"
+                    ? "퇴실완료"
+                    : "출석"}
                 </button>
                 <button
                   className={styles.exitButton}
                   onClick={handleExit}
-                  disabled={false}
+                  disabled={
+                    attendanceData.currentStatus === "exit" ||
+                    !isCheckOutAllowed() ||
+                    isProcessing
+                  }
                 >
                   {attendanceData.currentStatus === "exit"
                     ? "퇴실완료"
+                    : !isCheckOutAllowed()
+                    ? "18시 후 퇴실 가능"
+                    : isProcessing
+                    ? "처리중..."
                     : "퇴실"}
                 </button>
               </div>

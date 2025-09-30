@@ -44,6 +44,16 @@ export default function ProspectRegisterPage() {
     contact: "",
     education: "고등학교 졸업",
   });
+  const [editingItem, setEditingItem] = useState<ProspectData | null>(null);
+  const [isEditing, setIsEditing] = useState(false);
+
+  // 페이징 상태
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage] = useState(10);
+
+  // 선택 삭제 상태
+  const [selectedItems, setSelectedItems] = useState<Set<string>>(new Set());
+  const [isDeletingSelected, setIsDeletingSelected] = useState(false);
 
   // customer 테이블에서 연락처 번호들 가져오기
   const fetchCustomerContacts = async () => {
@@ -150,6 +160,25 @@ export default function ProspectRegisterPage() {
     return matchesYear && matchesMonth;
   });
 
+  // 페이징 계산
+  const totalPages = Math.ceil(filteredProspectData.length / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = startIndex + itemsPerPage;
+  const currentData = filteredProspectData.slice(startIndex, endIndex);
+
+  // 페이지 변경 시 스크롤 맨 위로
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+    setSelectedItems(new Set()); // 페이지 변경 시 선택 상태 초기화
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  // 필터 변경 시 첫 페이지로
+  useEffect(() => {
+    setCurrentPage(1);
+    setSelectedItems(new Set()); // 필터 변경 시 선택 상태 초기화
+  }, [filters]);
+
   const handleInputChange = (field: string, value: string) => {
     if (field === "contact") {
       const formatted = formatPhoneNumber(value);
@@ -167,42 +196,136 @@ export default function ProspectRegisterPage() {
     setMessage(null);
 
     try {
-      const { data, error } = await supabase
-        .from("prospects")
-        .insert({
-          user_id: user.id, // 현재 로그인한 사용자 ID 추가
-          course_type: formData.courseType,
-          course: formData.course,
-          institution: formData.institution,
-          customer_name: formData.customerName,
-          contact: unformatPhoneNumber(formData.contact),
-          education: formData.education,
-        })
-        .select()
-        .single();
+      if (isEditing && editingItem) {
+        // 수정
+        const { error } = await supabase
+          .from("prospects")
+          .update({
+            course_type: formData.courseType,
+            course: formData.course,
+            institution: formData.institution,
+            customer_name: formData.customerName,
+            contact: unformatPhoneNumber(formData.contact),
+            education: formData.education,
+          })
+          .eq("id", editingItem.id);
+
+        if (error) {
+          console.error("가망고객 수정 오류:", error);
+          setMessage({
+            type: "error",
+            text: "가망고객 수정에 실패했습니다. 다시 시도해주세요.",
+          });
+          return;
+        }
+
+        setMessage({
+          type: "success",
+          text: "가망고객이 성공적으로 수정되었습니다.",
+        });
+      } else {
+        // 등록
+        const { data, error } = await supabase
+          .from("prospects")
+          .insert({
+            user_id: user.id,
+            course_type: formData.courseType,
+            course: formData.course,
+            institution: formData.institution,
+            customer_name: formData.customerName,
+            contact: unformatPhoneNumber(formData.contact),
+            education: formData.education,
+          })
+          .select()
+          .single();
+
+        if (error) {
+          console.error("가망고객 등록 오류:", error);
+          setMessage({
+            type: "error",
+            text: "가망고객 등록에 실패했습니다. 다시 시도해주세요.",
+          });
+          return;
+        }
+
+        setMessage({
+          type: "success",
+          text: "가망고객이 성공적으로 등록되었습니다.",
+        });
+      }
+
+      // 폼 초기화
+      resetForm();
+
+      // 데이터 다시 가져오기
+      await fetchProspectData();
+
+      // 3초 후 메시지 제거
+      setTimeout(() => {
+        setMessage(null);
+      }, 3000);
+    } catch (error) {
+      console.error("가망고객 처리 오류:", error);
+      setMessage({
+        type: "error",
+        text: isEditing
+          ? "가망고객 수정 중 오류가 발생했습니다."
+          : "가망고객 등록 중 오류가 발생했습니다.",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // 폼 초기화 함수
+  const resetForm = () => {
+    setFormData({
+      courseType: "학점은행제",
+      course: "사회복지사2급",
+      institution: "한평생학점은행",
+      customerName: "",
+      contact: "",
+      education: "고등학교 졸업",
+    });
+    setEditingItem(null);
+    setIsEditing(false);
+  };
+
+  // 수정 함수
+  const handleEdit = (item: ProspectData) => {
+    setEditingItem(item);
+    setIsEditing(true);
+    setFormData({
+      courseType: item.courseType,
+      course: item.course,
+      institution: item.institution,
+      customerName: item.customerName,
+      contact: formatPhoneNumber(item.contact),
+      education: item.education,
+    });
+  };
+
+  // 삭제 함수
+  const handleDelete = async (id: string) => {
+    if (!confirm("정말로 이 가망고객을 삭제하시겠습니까?")) {
+      return;
+    }
+
+    try {
+      const { error } = await supabase.from("prospects").delete().eq("id", id);
 
       if (error) {
-        console.error("가망고객 등록 오류:", error);
+        console.error("가망고객 삭제 오류:", error);
         setMessage({
           type: "error",
-          text: "가망고객 등록에 실패했습니다. 다시 시도해주세요.",
+          text: "가망고객 삭제에 실패했습니다. 다시 시도해주세요.",
         });
         return;
       }
 
       setMessage({
         type: "success",
-        text: "가망고객이 성공적으로 등록되었습니다.",
-      });
-
-      // 폼 초기화
-      setFormData({
-        courseType: "학점은행제",
-        course: "사회복지사2급",
-        institution: "한평생학점은행",
-        customerName: "",
-        contact: "",
-        education: "고등학교 졸업",
+        text: "가망고객이 성공적으로 삭제되었습니다.",
       });
 
       // 데이터 다시 가져오기
@@ -213,13 +336,83 @@ export default function ProspectRegisterPage() {
         setMessage(null);
       }, 3000);
     } catch (error) {
-      console.error("가망고객 등록 오류:", error);
+      console.error("가망고객 삭제 오류:", error);
       setMessage({
         type: "error",
-        text: "가망고객 등록 중 오류가 발생했습니다.",
+        text: "가망고객 삭제 중 오류가 발생했습니다.",
+      });
+    }
+  };
+
+  // 선택 삭제 함수들
+  const handleSelectItem = (id: string) => {
+    setSelectedItems((prev) => {
+      const newSet = new Set(prev);
+      if (newSet.has(id)) {
+        newSet.delete(id);
+      } else {
+        newSet.add(id);
+      }
+      return newSet;
+    });
+  };
+
+  const handleSelectAll = () => {
+    if (selectedItems.size === currentData.length) {
+      setSelectedItems(new Set());
+    } else {
+      setSelectedItems(new Set(currentData.map((item) => item.id)));
+    }
+  };
+
+  const handleDeleteSelected = async () => {
+    if (selectedItems.size === 0) return;
+
+    if (
+      !confirm(`선택한 ${selectedItems.size}명의 가망고객을 삭제하시겠습니까?`)
+    ) {
+      return;
+    }
+
+    setIsDeletingSelected(true);
+    try {
+      const { error } = await supabase
+        .from("prospects")
+        .delete()
+        .in("id", Array.from(selectedItems));
+
+      if (error) {
+        console.error("선택 삭제 오류:", error);
+        setMessage({
+          type: "error",
+          text: "선택한 가망고객 삭제에 실패했습니다. 다시 시도해주세요.",
+        });
+        return;
+      }
+
+      setMessage({
+        type: "success",
+        text: `${selectedItems.size}명의 가망고객이 성공적으로 삭제되었습니다.`,
+      });
+
+      // 선택 상태 초기화
+      setSelectedItems(new Set());
+
+      // 데이터 다시 가져오기
+      await fetchProspectData();
+
+      // 3초 후 메시지 제거
+      setTimeout(() => {
+        setMessage(null);
+      }, 3000);
+    } catch (error) {
+      console.error("선택 삭제 오류:", error);
+      setMessage({
+        type: "error",
+        text: "선택한 가망고객 삭제 중 오류가 발생했습니다.",
       });
     } finally {
-      setIsSubmitting(false);
+      setIsDeletingSelected(false);
     }
   };
 
@@ -265,9 +458,20 @@ export default function ProspectRegisterPage() {
         {/* 왼쪽 패널 */}
         <div className="w-1/4 bg-gray-50 p-6 overflow-y-auto">
           <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">
-              가망고객 등록
-            </h3>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold text-gray-900">
+                {isEditing ? "가망고객 수정" : "가망고객 등록"}
+              </h3>
+              {isEditing && (
+                <button
+                  type="button"
+                  onClick={resetForm}
+                  className="text-sm text-gray-500 hover:text-gray-700"
+                >
+                  취소
+                </button>
+              )}
+            </div>
             <form onSubmit={handleSubmit} className="space-y-4">
               {/* 과정 유형 */}
               <div>
@@ -395,20 +599,17 @@ export default function ProspectRegisterPage() {
                   disabled={isSubmitting}
                   className="flex-1 bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-green-700 transition-colors text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {isSubmitting ? "등록 중..." : "가망고객 등록"}
+                  {isSubmitting
+                    ? isEditing
+                      ? "수정 중..."
+                      : "등록 중..."
+                    : isEditing
+                    ? "가망고객 수정"
+                    : "가망고객 등록"}
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    setFormData({
-                      courseType: "학점은행제",
-                      course: "사회복지사2급",
-                      institution: "한평생학점은행",
-                      customerName: "",
-                      contact: "",
-                      education: "고등학교 졸업",
-                    });
-                  }}
+                  onClick={resetForm}
                   className="flex-1 bg-gray-300 text-gray-700 py-2 px-4 rounded-lg hover:bg-gray-400 transition-colors text-sm font-medium"
                 >
                   초기화
@@ -431,42 +632,60 @@ export default function ProspectRegisterPage() {
 
             {/* 필터링 컨트롤 */}
             <div className="px-8 py-4 bg-gray-50 border-b border-gray-200">
-              <div className="flex gap-4 items-center">
-                <select
-                  className="bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
-                  value={filters.year}
-                  onChange={(e) =>
-                    setFilters({ ...filters, year: e.target.value })
-                  }
-                >
-                  <option value="2024">2024</option>
-                  <option value="2025">2025</option>
-                  <option value="2026">2026</option>
-                </select>
-                <select
-                  className="bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
-                  value={filters.month}
-                  onChange={(e) =>
-                    setFilters({ ...filters, month: e.target.value })
-                  }
-                >
-                  <option value="전체">전체</option>
-                  <option value="1월">1월</option>
-                  <option value="2월">2월</option>
-                  <option value="3월">3월</option>
-                  <option value="4월">4월</option>
-                  <option value="5월">5월</option>
-                  <option value="6월">6월</option>
-                  <option value="7월">7월</option>
-                  <option value="8월">8월</option>
-                  <option value="9월">9월</option>
-                  <option value="10월">10월</option>
-                  <option value="11월">11월</option>
-                  <option value="12월">12월</option>
-                </select>
-                <div className="text-sm text-gray-600">
-                  총 {filteredProspectData.length}명
+              <div className="flex gap-4 items-center justify-between">
+                <div className="flex gap-4 items-center">
+                  <select
+                    className="bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                    value={filters.year}
+                    onChange={(e) =>
+                      setFilters({ ...filters, year: e.target.value })
+                    }
+                  >
+                    <option value="2024">2024</option>
+                    <option value="2025">2025</option>
+                    <option value="2026">2026</option>
+                  </select>
+                  <select
+                    className="bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                    value={filters.month}
+                    onChange={(e) =>
+                      setFilters({ ...filters, month: e.target.value })
+                    }
+                  >
+                    <option value="전체">전체</option>
+                    <option value="1월">1월</option>
+                    <option value="2월">2월</option>
+                    <option value="3월">3월</option>
+                    <option value="4월">4월</option>
+                    <option value="5월">5월</option>
+                    <option value="6월">6월</option>
+                    <option value="7월">7월</option>
+                    <option value="8월">8월</option>
+                    <option value="9월">9월</option>
+                    <option value="10월">10월</option>
+                    <option value="11월">11월</option>
+                    <option value="12월">12월</option>
+                  </select>
+                  <div className="text-sm text-gray-600">
+                    총 {filteredProspectData.length}명
+                  </div>
                 </div>
+
+                {/* 선택 삭제 버튼 */}
+                {selectedItems.size > 0 && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm text-gray-600">
+                      {selectedItems.size}명 선택됨
+                    </span>
+                    <button
+                      onClick={handleDeleteSelected}
+                      disabled={isDeletingSelected}
+                      className="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition-colors text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {isDeletingSelected ? "삭제 중..." : "선택 삭제"}
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -492,6 +711,17 @@ export default function ProspectRegisterPage() {
                   <table className="w-full border-collapse">
                     <thead>
                       <tr className="bg-gray-50">
+                        <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider border-b w-12">
+                          <input
+                            type="checkbox"
+                            checked={
+                              selectedItems.size === currentData.length &&
+                              currentData.length > 0
+                            }
+                            onChange={handleSelectAll}
+                            className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                          />
+                        </th>
                         <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-b">
                           과정유형
                         </th>
@@ -513,11 +743,22 @@ export default function ProspectRegisterPage() {
                         <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-b">
                           등록일
                         </th>
+                        <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider border-b">
+                          액션
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="bg-white divide-y divide-gray-200">
-                      {filteredProspectData.map((item) => (
+                      {currentData.map((item) => (
                         <tr key={item.id} className="hover:bg-gray-50">
+                          <td className="px-4 py-4 whitespace-nowrap text-center">
+                            <input
+                              type="checkbox"
+                              checked={selectedItems.has(item.id)}
+                              onChange={() => handleSelectItem(item.id)}
+                              className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                            />
+                          </td>
                           <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-900">
                             {item.courseType}
                           </td>
@@ -550,6 +791,22 @@ export default function ProspectRegisterPage() {
                           <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-900">
                             {item.registrationDate}
                           </td>
+                          <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-900 text-center">
+                            <div className="flex space-x-2 justify-center">
+                              <button
+                                onClick={() => handleEdit(item)}
+                                className="text-blue-600 hover:text-blue-800 text-xs font-medium"
+                              >
+                                수정
+                              </button>
+                              <button
+                                onClick={() => handleDelete(item.id)}
+                                className="text-red-600 hover:text-red-800 text-xs font-medium"
+                              >
+                                삭제
+                              </button>
+                            </div>
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -557,6 +814,52 @@ export default function ProspectRegisterPage() {
                 </div>
               )}
             </div>
+
+            {/* 페이징 */}
+            {totalPages > 1 && (
+              <div className="px-8 py-4 bg-gray-50 border-t border-gray-200">
+                <div className="flex items-center justify-between">
+                  <div className="text-sm text-gray-600">
+                    {startIndex + 1}-
+                    {Math.min(endIndex, filteredProspectData.length)} /{" "}
+                    {filteredProspectData.length}명
+                  </div>
+                  <div className="flex space-x-2">
+                    <button
+                      onClick={() => handlePageChange(currentPage - 1)}
+                      disabled={currentPage === 1}
+                      className="px-3 py-1 text-sm border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      이전
+                    </button>
+
+                    {Array.from({ length: totalPages }, (_, i) => i + 1).map(
+                      (page) => (
+                        <button
+                          key={page}
+                          onClick={() => handlePageChange(page)}
+                          className={`px-3 py-1 text-sm border rounded ${
+                            currentPage === page
+                              ? "bg-blue-600 text-white border-blue-600"
+                              : "border-gray-300 hover:bg-gray-50"
+                          }`}
+                        >
+                          {page}
+                        </button>
+                      )
+                    )}
+
+                    <button
+                      onClick={() => handlePageChange(currentPage + 1)}
+                      disabled={currentPage === totalPages}
+                      className="px-3 py-1 text-sm border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      다음
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

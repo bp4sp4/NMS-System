@@ -190,17 +190,104 @@
   color: #ea580c;
 }
 
+/* 페이지네이션 스타일 */
+.paginationContainer {
+  margin-top: 1.5rem;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.paginationButtons {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 0 1rem;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.paginationButtons::-webkit-scrollbar {
+  height: 4px;
+}
+
+.paginationButtons::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.paginationButtons::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-radius: 2px;
+}
+
+.paginationButton {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #e5e7eb;
+  background-color: white;
+  color: #374151;
+  border-radius: 0.375rem;
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+  min-width: 2.5rem;
+  height: 2.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.paginationButton:hover:not(:disabled) {
+  background-color: #f3f4f6;
+  border-color: #d1d5db;
+}
+
+.paginationButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background-color: #f9fafb;
+}
+
+.paginationButton:global(.active) {
+  background-color: #2b7fff;
+  color: white;
+  border-color: #2b7fff;
+}
+
+.paginationButton:global(.active):hover {
+  background-color: #1e5bb8;
+  border-color: #1e5bb8;
+}
+
+.ellipsis {
+  padding: 0.5rem 0.25rem;
+  color: #9ca3af;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.pageInfo {
+  font-size: 0.875rem;
+  color: #6b7280;
+  white-space: nowrap;
+}
+
 /* 반응형 디자인 */
 @media (max-width: 1024px) {
   .layout {
     flex-direction: column;
   }
-  
+
   .leftPanel {
     width: 100%;
     height: auto;
   }
-  
+
   .mainContent {
     height: auto;
   }
@@ -212,16 +299,37 @@
     gap: 1rem;
     align-items: stretch;
   }
-  
+
   .filterControls {
     flex-wrap: wrap;
   }
-  
+
   .searchInput {
     width: 100%;
   }
-  
+
   .summaryGrid {
     grid-template-columns: 1fr;
+  }
+
+  .paginationContainer {
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .paginationButtons {
+    gap: 0.125rem;
+    padding: 0 0.5rem;
+  }
+
+  .paginationButton {
+    min-width: 2rem;
+    height: 2rem;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.75rem;
+  }
+
+  .pageInfo {
+    font-size: 0.75rem;
   }
 }

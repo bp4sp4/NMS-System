@@ -18,6 +18,7 @@ import {
   getAllInstitutions,
 } from "@/lib/commission";
 import * as XLSX from "xlsx";
+import styles from "./page.module.css";
 
 interface CRMData {
   id: string;
@@ -582,27 +583,27 @@ export default function CRMPage() {
 
       const { data, error } = await supabase.from("customers").insert([
         {
-          branch: user.branch,
-          team: user.team,
+          branch: user.branch || "",
+          team: user.team || "",
           manager: user.name,
           customer_type: "계약고객",
-          course_type: formData.courseType || "학점은행제",
-          detail_course: formData.course,
-          institution: formData.institution,
-          customer_name: formData.customerName,
-          contact: formData.contact,
-          education: formData.education,
-          region: formData.region,
-          sub_region: formData.subRegion,
-          payment_date: formData.paymentDate,
-          class_start_date: formData.classStartDate,
-          student_id: formData.studentId,
+          course_type: formData.courseType?.trim() || "학점은행제",
+          detail_course: formData.course?.trim() || "미지정",
+          institution: formData.institution?.trim() || "미지정",
+          customer_name: formData.customerName?.trim() || "미지정",
+          contact: formData.contact?.trim() || "",
+          education: formData.education?.trim() || "미지정",
+          region: formData.region?.trim() || "미지정",
+          sub_region: formData.subRegion?.trim() || null,
+          payment_date: formData.paymentDate || null,
+          class_start_date: formData.classStartDate || null,
+          student_id: formData.studentId?.trim() || null,
           payment_amount: paymentAmountNum,
           commission: calculatedCommission || 0,
           subject_theory_count: formData.subjectTheoryCount,
           subject_face_to_face_count: formData.subjectFaceToFaceCount,
           subject_practice_count: formData.subjectPracticeCount,
-          inflow_path: formData.inflowPath,
+          inflow_path: formData.inflowPath?.trim() || "기타",
         },
       ]);
 
@@ -667,23 +668,23 @@ export default function CRMPage() {
       const { error } = await supabase
         .from("customers")
         .update({
-          course_type: formData.courseType || "학점은행제",
-          detail_course: formData.course,
-          institution: formData.institution,
-          customer_name: formData.customerName,
-          contact: formData.contact,
-          education: formData.education,
-          region: formData.region,
-          sub_region: formData.subRegion,
-          payment_date: formData.paymentDate,
-          class_start_date: formData.classStartDate,
-          student_id: formData.studentId,
+          course_type: formData.courseType?.trim() || "학점은행제",
+          detail_course: formData.course?.trim() || "미지정",
+          institution: formData.institution?.trim() || "미지정",
+          customer_name: formData.customerName?.trim() || "미지정",
+          contact: formData.contact?.trim() || "",
+          education: formData.education?.trim() || "미지정",
+          region: formData.region?.trim() || "미지정",
+          sub_region: formData.subRegion?.trim() || null,
+          payment_date: formData.paymentDate || null,
+          class_start_date: formData.classStartDate || null,
+          student_id: formData.studentId?.trim() || null,
           payment_amount: paymentAmountNum,
           commission: calculatedCommission || 0,
           subject_theory_count: formData.subjectTheoryCount,
           subject_face_to_face_count: formData.subjectFaceToFaceCount,
           subject_practice_count: formData.subjectPracticeCount,
-          inflow_path: formData.inflowPath,
+          inflow_path: formData.inflowPath?.trim() || "기타",
         })
         .eq("id", itemId);
 
@@ -1416,7 +1417,7 @@ export default function CRMPage() {
               {/* 과정분류 */}
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">
-                  과정분류
+                  과정분류 *
                 </label>
                 <div className="relative">
                   <input
@@ -1447,7 +1448,8 @@ export default function CRMPage() {
                     }
                     onKeyDown={handleCourseTypeKeyDown}
                     placeholder="과정분류를 입력하세요"
-                    disabled={!formData.institution}
+                    disabled={false}
+                    required
                   />
                   {showCourseTypeDropdown &&
                     getFilteredCourseTypes().length > 0 && (
@@ -1483,7 +1485,7 @@ export default function CRMPage() {
               {/* 세부과정 */}
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">
-                  세부과정
+                  세부과정 *
                 </label>
                 <div className="relative">
                   <input
@@ -1513,7 +1515,7 @@ export default function CRMPage() {
                     onKeyDown={handleCourseKeyDown}
                     placeholder="세부과정명을 입력하세요"
                     required
-                    disabled={!formData.courseType}
+                    disabled={false}
                   />
                   {showCourseDropdown &&
                     formData.courseType &&
@@ -1548,7 +1550,7 @@ export default function CRMPage() {
               {/* 개강반 */}
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">
-                  개강반
+                  개강반 *
                 </label>
                 <input
                   type="date"
@@ -1560,6 +1562,7 @@ export default function CRMPage() {
                       classStartDate: e.target.value,
                     })
                   }
+                  required
                 />
               </div>
 
@@ -1734,7 +1737,7 @@ export default function CRMPage() {
               {/* 결제일자 */}
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">
-                  결제일자
+                  결제일자 *
                 </label>
                 <input
                   type="date"
@@ -1752,7 +1755,7 @@ export default function CRMPage() {
               {/* 결제금액 */}
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">
-                  결제금액
+                  결제금액 *
                 </label>
                 <input
                   type="text"
@@ -1858,7 +1861,7 @@ export default function CRMPage() {
                 formData.courseType === "문헌정보학") && (
                 <div>
                   <label className="block text-xs font-medium text-gray-600 mb-1">
-                    과목수
+                    과목수 *
                   </label>
                   <input
                     type="number"
@@ -2252,38 +2255,105 @@ export default function CRMPage() {
 
           {/* 페이지네이션 */}
           {filteredData.length > 0 && (
-            <div className="mt-6 flex justify-center">
-              <div className="flex items-center space-x-2">
+            <div className={styles.paginationContainer}>
+              <div className={styles.paginationButtons}>
+                {/* 첫 페이지로 */}
                 <button
                   onClick={() => setCurrentPage(1)}
                   disabled={currentPage === 1}
-                  className="px-3 py-2 text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className={styles.paginationButton}
                 >
-                  ◀
+                  ◀◀
                 </button>
+
+                {/* 이전 페이지 */}
                 <button
                   onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
                   disabled={currentPage === 1}
-                  className="px-3 py-2 text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className={styles.paginationButton}
                 >
-                  &lt;
+                  ◀
                 </button>
-                {Array.from(
-                  { length: Math.ceil(filteredData.length / itemsPerPage) },
-                  (_, i) => i + 1
-                ).map((page) => (
-                  <button
-                    key={page}
-                    onClick={() => setCurrentPage(page)}
-                    className={`px-3 py-2 text-sm font-medium rounded-md ${
-                      currentPage === page
-                        ? "bg-[#2b7fff] text-white"
-                        : "text-gray-500 bg-white border border-gray-300 hover:bg-gray-50"
-                    }`}
-                  >
-                    {page}
-                  </button>
-                ))}
+
+                {/* 페이지 번호들 - 스마트 페이지네이션 */}
+                {(() => {
+                  const totalPages = Math.ceil(
+                    filteredData.length / itemsPerPage
+                  );
+                  const pages: (number | string)[] = [];
+
+                  if (totalPages <= 7) {
+                    // 7페이지 이하면 모든 페이지 표시
+                    for (let i = 1; i <= totalPages; i++) {
+                      pages.push(i);
+                    }
+                  } else {
+                    // 첫 페이지
+                    pages.push(1);
+
+                    if (currentPage <= 4) {
+                      // 현재 페이지가 앞쪽에 있을 때 (1~4)
+                      for (let i = 2; i <= Math.min(5, totalPages - 1); i++) {
+                        pages.push(i);
+                      }
+                      if (totalPages > 5) {
+                        pages.push("...");
+                      }
+                    } else if (currentPage >= totalPages - 3) {
+                      // 현재 페이지가 뒤쪽에 있을 때
+                      if (totalPages > 5) {
+                        pages.push("...");
+                      }
+                      for (
+                        let i = Math.max(totalPages - 4, 2);
+                        i <= totalPages - 1;
+                        i++
+                      ) {
+                        pages.push(i);
+                      }
+                    } else {
+                      // 현재 페이지가 중간에 있을 때
+                      pages.push("...");
+                      for (let i = currentPage - 1; i <= currentPage + 1; i++) {
+                        pages.push(i);
+                      }
+                      pages.push("...");
+                    }
+
+                    // 마지막 페이지
+                    if (totalPages > 1) {
+                      pages.push(totalPages);
+                    }
+                  }
+
+                  return pages.map((page, index) => {
+                    if (page === "...") {
+                      return (
+                        <span
+                          key={`ellipsis-${index}`}
+                          className={styles.ellipsis}
+                        >
+                          ...
+                        </span>
+                      );
+                    }
+
+                    const pageNumber = page as number;
+                    return (
+                      <button
+                        key={pageNumber}
+                        onClick={() => setCurrentPage(pageNumber)}
+                        className={`${styles.paginationButton} ${
+                          currentPage === pageNumber ? styles.active : ""
+                        }`}
+                      >
+                        {pageNumber}
+                      </button>
+                    );
+                  });
+                })()}
+
+                {/* 다음 페이지 */}
                 <button
                   onClick={() =>
                     setCurrentPage(
@@ -2297,10 +2367,12 @@ export default function CRMPage() {
                     currentPage ===
                     Math.ceil(filteredData.length / itemsPerPage)
                   }
-                  className="px-3 py-2 text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className={styles.paginationButton}
                 >
-                  &gt;
+                  ▶
                 </button>
+
+                {/* 마지막 페이지로 */}
                 <button
                   onClick={() =>
                     setCurrentPage(
@@ -2311,10 +2383,16 @@ export default function CRMPage() {
                     currentPage ===
                     Math.ceil(filteredData.length / itemsPerPage)
                   }
-                  className="px-3 py-2 text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className={styles.paginationButton}
                 >
-                  ▶
+                  ▶▶
                 </button>
+              </div>
+
+              {/* 페이지 정보 */}
+              <div className={styles.pageInfo}>
+                {Math.ceil(filteredData.length / itemsPerPage)} 페이지 중{" "}
+                {currentPage} 페이지
               </div>
             </div>
           )}

@@ -395,7 +395,7 @@ export default function BulkUploadModal({
   user,
 }: BulkUploadModalProps) {
   const [step, setStep] = useState<
-    "upload" | "preview" | "processing" | "result"
+    "upload" | "validating" | "preview" | "processing" | "result"
   >("upload");
   const [institutionList, setInstitutionList] = useState<string[]>([]);
   const [uploadedData, setUploadedData] = useState<BulkUploadData[]>([]);
@@ -411,6 +411,17 @@ export default function BulkUploadModal({
     errors: string[];
   }>({ success: 0, failed: 0, errors: [] });
   const [isDragOver, setIsDragOver] = useState(false);
+  const [processingProgress, setProcessingProgress] = useState<{
+    current: number;
+    total: number;
+    currentItem: string;
+  }>({ current: 0, total: 0, currentItem: "" });
+
+  const [validationProgress, setValidationProgress] = useState<{
+    current: number;
+    total: number;
+    currentItem: string;
+  }>({ current: 0, total: 0, currentItem: "" });
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // 기관 목록 로드
@@ -529,7 +540,8 @@ export default function BulkUploadModal({
   // 데이터 검증
   const validateData = async (
     data: BulkUploadData[],
-    userId: string
+    userId: string,
+    onProgress?: (current: number, total: number, currentItem: string) => void
   ): Promise<{
     errors: ValidationError[];
     commissionResults: { [key: number]: number };
@@ -540,6 +552,11 @@ export default function BulkUploadModal({
     for (let index = 0; index < data.length; index++) {
       const row = data[index];
       const rowNum = index + 2; // 헤더 포함하여 +2
+
+      // 진행률 업데이트
+      if (onProgress) {
+        onProgress(index + 1, data.length, `행 ${rowNum} 검증 중...`);
+      }
 
       if (!row.customerName.trim()) {
         errors.push({
@@ -575,14 +592,46 @@ export default function BulkUploadModal({
         isValid: VALID_OPTIONS.institution.includes(row.institution),
       });
 
-      // 과정분류는 선택사항이므로 빈 값이 아닐 때만 검증
-      if (row.courseType && row.courseType.trim()) {
+      // 필수 필드 검증 (누락된 경우 경고 메시지 추가)
+      if (!row.courseType || !row.courseType.trim()) {
+        console.warn(
+          `행 ${rowNum}: 과정분류가 누락되어 기본값 '학점은행제'로 설정됩니다.`
+        );
+      } else {
         errors.push(...validateOption(row.courseType, "courseType", rowNum));
       }
-      errors.push(...validateOption(row.course, "course", rowNum));
-      errors.push(...validateOption(row.institution, "institution", rowNum));
-      errors.push(...validateOption(row.education, "education", rowNum));
-      errors.push(...validateOption(row.region, "region", rowNum));
+
+      if (!row.course || !row.course.trim()) {
+        console.warn(
+          `행 ${rowNum}: 세부과정이 누락되어 기본값 '미지정'으로 설정됩니다.`
+        );
+      } else {
+        errors.push(...validateOption(row.course, "course", rowNum));
+      }
+
+      if (!row.institution || !row.institution.trim()) {
+        console.warn(
+          `행 ${rowNum}: 기관이 누락되어 기본값 '미지정'으로 설정됩니다.`
+        );
+      } else {
+        errors.push(...validateOption(row.institution, "institution", rowNum));
+      }
+
+      if (!row.education || !row.education.trim()) {
+        console.warn(
+          `행 ${rowNum}: 학력이 누락되어 기본값 '미지정'으로 설정됩니다.`
+        );
+      } else {
+        errors.push(...validateOption(row.education, "education", rowNum));
+      }
+
+      if (!row.region || !row.region.trim()) {
+        console.warn(
+          `행 ${rowNum}: 지역이 누락되어 기본값 '미지정'으로 설정됩니다.`
+        );
+      } else {
+        errors.push(...validateOption(row.region, "region", rowNum));
+      }
 
       // 수당 계산 검증 추가
       const paymentAmount = parseInt(row.paymentAmount.replace(/,/g, "")) || 0;
@@ -701,9 +750,28 @@ export default function BulkUploadModal({
           );
         }
 
+        // 검증 단계로 이동
+        setStep("validating");
+        setValidationProgress({
+          current: 0,
+          total: parsedData.length,
+          currentItem: "",
+        });
+
+        // 실제 검증 진행률 콜백
+        const updateValidationProgress = (
+          current: number,
+          total: number,
+          currentItem: string
+        ) => {
+          setValidationProgress({ current, total, currentItem });
+        };
+
+        // 실제 검증 실행
         const { errors, commissionResults } = await validateData(
           parsedData,
-          user.id
+          user.id,
+          updateValidationProgress
         );
 
         setUploadedData(parsedData);
@@ -810,12 +878,25 @@ export default function BulkUploadModal({
     }
 
     setStep("processing");
+    setProcessingProgress({
+      current: 0,
+      total: uploadedData.length,
+      currentItem: "",
+    });
 
     let successCount = 0;
     let failedCount = 0;
     const errors: string[] = [];
 
-    for (const data of uploadedData) {
+    for (let i = 0; i < uploadedData.length; i++) {
+      const data = uploadedData[i];
+
+      // 진행률 업데이트
+      setProcessingProgress({
+        current: i + 1,
+        total: uploadedData.length,
+        currentItem: data.customerName,
+      });
       try {
         const paymentAmount =
           parseInt(data.paymentAmount.replace(/,/g, "")) || 0;
@@ -874,14 +955,14 @@ export default function BulkUploadModal({
           team: user.team || "",
           manager: user.name,
           customer_type: "계약고객", // CRM에서는 계약고객만 등록
-          course_type: data.courseType || "학점은행제",
-          detail_course: data.course,
-          institution: data.institution,
-          customer_name: data.customerName,
-          contact: data.contact,
-          education: data.education,
-          region: data.region,
-          sub_region: data.subRegion,
+          course_type: data.courseType?.trim() || "학점은행제",
+          detail_course: data.course?.trim() || "미지정",
+          institution: data.institution?.trim() || "미지정",
+          customer_name: data.customerName?.trim() || "미지정",
+          contact: data.contact?.trim() || "",
+          education: data.education?.trim() || "미지정",
+          region: data.region?.trim() || "미지정",
+          sub_region: data.subRegion?.trim() || null,
           status: "등록완료",
           payment_date: data.paymentDate || null,
           class_start_date: data.classStartDate || null,
@@ -890,8 +971,8 @@ export default function BulkUploadModal({
           subject_theory_count: totalSubjects,
           subject_face_to_face_count: 0,
           subject_practice_count: 0,
-          inflow_path: data.inflowPath,
-          student_id: data.studentId,
+          inflow_path: data.inflowPath?.trim() || "기타",
+          student_id: data.studentId?.trim() || null,
         });
 
         if (error) {
@@ -925,6 +1006,8 @@ export default function BulkUploadModal({
     setUploadedData([]);
     setValidationErrors([]);
     setProcessingResults({ success: 0, failed: 0, errors: [] });
+    setProcessingProgress({ current: 0, total: 0, currentItem: "" });
+    setValidationProgress({ current: 0, total: 0, currentItem: "" });
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
@@ -1110,10 +1193,6 @@ export default function BulkUploadModal({
                   </button>
                 </div>
                 <div className={styles.templateInfo}>
-                  <div className={styles.templateInfoItem}>
-                    <strong>csv 파일명 클릭이 안될때 :</strong> 파일 선택을
-                    껐다가 다시 파일선택을 눌러주세요!
-                  </div>
                   <div className={styles.templateInfoItem}>
                     <strong>필수 필드:</strong> 고객명, 연락처, 기관, 세부과정,
                     결제일자, 결제금액, 과목수
@@ -1312,11 +1391,89 @@ export default function BulkUploadModal({
             </div>
           )}
 
+          {step === "validating" && (
+            <div className={styles.processingStep}>
+              <div className={styles.validatingIcon}>🔍</div>
+              <h3>데이터 검증 중...</h3>
+              <p>CSV 파일의 데이터를 검증하고 있습니다. 잠시만 기다려주세요.</p>
+
+              {/* 검증 진행률 표시 */}
+              <div className={styles.progressContainer}>
+                <div className={styles.progressBar}>
+                  <div
+                    className={styles.progressFill}
+                    style={{
+                      width: `${
+                        (validationProgress.current /
+                          validationProgress.total) *
+                        100
+                      }%`,
+                    }}
+                  />
+                </div>
+                <div className={styles.progressText}>
+                  {validationProgress.current} / {validationProgress.total} 처리
+                  중 (
+                  {Math.round(
+                    (validationProgress.current / validationProgress.total) *
+                      100
+                  )}
+                  %)
+                </div>
+                {validationProgress.currentItem && (
+                  <div className={styles.currentItem}>
+                    현재 처리 중:{" "}
+                    <strong>{validationProgress.currentItem}</strong>
+                  </div>
+                )}
+              </div>
+
+              <p className={styles.processingNote}>
+                검증 과정에서 오류가 발견되면 수정 후 다시 업로드해주세요.
+              </p>
+            </div>
+          )}
+
           {step === "processing" && (
             <div className={styles.processingStep}>
               <div className={styles.processingIcon}>⏳</div>
-              <h3>데이터 처리 중...</h3>
+              <h3>데이터 업로드 중...</h3>
               <p>고객 정보를 등록하고 있습니다. 잠시만 기다려주세요.</p>
+
+              {/* 진행률 표시 */}
+              <div className={styles.progressContainer}>
+                <div className={styles.progressBar}>
+                  <div
+                    className={styles.progressFill}
+                    style={{
+                      width: `${
+                        (processingProgress.current /
+                          processingProgress.total) *
+                        100
+                      }%`,
+                    }}
+                  />
+                </div>
+                <div className={styles.progressText}>
+                  {processingProgress.current} / {processingProgress.total} 처리
+                  중 (
+                  {Math.round(
+                    (processingProgress.current / processingProgress.total) *
+                      100
+                  )}
+                  %)
+                </div>
+                {processingProgress.currentItem && (
+                  <div className={styles.currentItem}>
+                    현재 처리 중:{" "}
+                    <strong>{processingProgress.currentItem}</strong>
+                  </div>
+                )}
+              </div>
+
+              <p className={styles.processingNote}>
+                최대 1~5분 소요됩니다. (데이터가 많을수록 오래 걸립니다.)
+              </p>
             </div>
           )}
 

@@ -18,19 +18,7 @@ export interface InstitutionBaseAmounts {
  */
 export async function getCommissionRules(): Promise<CommissionRule[]> {
   try {
-    // 현재 인증 상태 확인
-    const {
-      data: { session },
-      error: sessionError,
-    } = await supabase.auth.getSession();
-
-    if (sessionError) {
-      console.warn("세션 확인 오류:", sessionError);
-    }
-
-    if (!session) {
-      console.warn("인증 세션이 없습니다. 익명 모드로 진행합니다.");
-    }
+    // commission_rules 테이블은 공개 읽기 권한이 있으므로 인증 체크 없이 접근 가능
 
     const { data, error } = await supabase
       .from("commission_rules")

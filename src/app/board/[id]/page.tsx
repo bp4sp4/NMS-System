@@ -41,7 +41,11 @@ export default function PostDetailPage() {
   // 마크다운을 HTML로 변환하는 함수
   const convertMarkdownToHtml = (markdown: string): string => {
     try {
-      const md = new MarkdownIt();
+      const md = new MarkdownIt({
+        html: true, // HTML 태그 허용
+        breaks: true, // 줄바꿈을 <br>로 변환
+        linkify: true, // URL을 자동으로 링크로 변환
+      });
       return md.render(markdown);
     } catch (error) {
       console.error("마크다운 변환 오류:", error);

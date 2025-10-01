@@ -3,12 +3,30 @@
 import { useAuth } from "@/components/AuthContext";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, Suspense } from "react";
+import dynamic from "next/dynamic";
 import Header from "@/components/Navigation";
 import { createPost, canWritePost } from "@/lib/board";
 import { ArrowLeft, Save, X } from "lucide-react";
-import ToastEditor from "@/components/ToastEditor";
 
 import styles from "./page.module.css";
+
+// ToastEditor를 dynamic import로 로드 (SSR 비활성화)
+const ToastEditor = dynamic(() => import("@/components/ToastEditor"), {
+  ssr: false,
+  loading: () => (
+    <div
+      style={{
+        height: "400px",
+        background: "#f5f5f5",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      에디터 로딩 중...
+    </div>
+  ),
+});
 
 function WritePostForm() {
   const { user, isLoading } = useAuth();

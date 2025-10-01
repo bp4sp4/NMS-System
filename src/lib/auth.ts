@@ -448,15 +448,51 @@ export const deleteUser = async (
       .eq("user_id", userId);
     if (passwordError) {
       console.error("사용자 비밀번호 삭제 오류:", passwordError);
-      console.error("오류 상세:", {
-        message: passwordError.message,
-        details: passwordError.details,
-        hint: passwordError.hint,
-        code: passwordError.code,
-      });
     }
 
-    console.log("8. 사용자 정보 삭제 중...");
+    console.log("8. 교육 일정 삭제 중...");
+    await supabase
+      .from("user_education_schedules")
+      .delete()
+      .eq("user_id", userId);
+
+    console.log("9. 수수료 계산 삭제 중...");
+    await supabase
+      .from("commission_calculations")
+      .delete()
+      .eq("user_id", userId);
+
+    console.log("10. 상담 기록 삭제 중...");
+    await supabase.from("consultations").delete().eq("user_id", userId);
+
+    console.log("11. 게시글 댓글 삭제 중...");
+    await supabase.from("post_comments").delete().eq("user_id", userId);
+
+    console.log("12. 게시글 좋아요 삭제 중...");
+    await supabase.from("post_likes").delete().eq("user_id", userId);
+
+    console.log("13. 가망고객 삭제 중...");
+    await supabase.from("prospects").delete().eq("user_id", userId);
+
+    console.log("14. 랭킹 애니메이션 삭제 중...");
+    await supabase.from("ranking_animations").delete().eq("user_id", userId);
+
+    console.log("15. 권한 로그 삭제 중...");
+    await supabase.from("permission_logs").delete().eq("user_id", userId);
+
+    console.log("16. 임시 권한 삭제 중...");
+    await supabase.from("temporary_permissions").delete().eq("user_id", userId);
+
+    console.log("17. 회의실 예약 삭제 중...");
+    await supabase.from("meeting_reservations").delete().eq("user_id", userId);
+
+    console.log("18. 게시글 작성자 null로 업데이트 중...");
+    await supabase
+      .from("posts")
+      .update({ author_id: null })
+      .eq("author_id", userId);
+
+    console.log("19. 사용자 정보 삭제 중...");
     const { error: userError } = await supabase
       .from("users")
       .delete()
@@ -464,6 +500,12 @@ export const deleteUser = async (
 
     if (userError) {
       console.error("사용자 정보 삭제 오류:", userError);
+      console.error("오류 상세:", {
+        message: userError.message,
+        details: userError.details,
+        hint: userError.hint,
+        code: userError.code,
+      });
       return {
         success: false,
         error: `사용자 정보 삭제에 실패했습니다: ${userError.message}`,

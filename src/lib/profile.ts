@@ -103,11 +103,23 @@ export const getUserBasicInfo = async (userId: string) => {
       console.log("position_id가 없습니다:", userData);
     }
 
-    // 3단계: 데이터 합치기
+    // 3단계: 프로필 정보 조회 (아바타)
+    let avatarUrl = null;
+    const { data: profileData } = await supabase
+      .from("user_profiles")
+      .select("avatar")
+      .eq("user_id", userId)
+      .single();
+
+    if (profileData?.avatar) {
+      avatarUrl = profileData.avatar;
+    }
+
+    // 4단계: 데이터 합치기
     const result = {
       ...userData,
       position: positionName,
-      avatar: null, // User 타입에 필요한 avatar 속성 추가
+      avatar: avatarUrl,
     };
 
     console.log("getUserBasicInfo 결과:", result);

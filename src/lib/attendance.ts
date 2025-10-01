@@ -510,7 +510,7 @@ export interface EducationSchedule {
   updated_at: string;
 }
 
-// 개인별 교육 일정 가져오기 (새로운 시스템)
+// 개인별 교육 일정 가져오기 (새로운 시스템) - 모든 날짜
 export async function getUserEducationSchedules(userId: string): Promise<{
   session1: UserEducationSchedule[];
   session2: UserEducationSchedule[];
@@ -531,13 +531,12 @@ export async function getUserEducationSchedules(userId: string): Promise<{
       console.warn("인증된 사용자가 없습니다. 익명 모드로 진행합니다.");
     }
 
-    const today = getTodayDateString();
-
+    // 날짜 필터 제거 - 모든 출석 기록 조회 (최신순)
     const { data: schedules, error } = await supabase
       .from("user_education_schedules")
       .select("*")
       .eq("user_id", userId)
-      .eq("date", today)
+      .order("date", { ascending: false })
       .order("session_number");
 
     if (error) {
@@ -545,8 +544,28 @@ export async function getUserEducationSchedules(userId: string): Promise<{
       return { session1: [], session2: [] };
     }
 
-    const session1 = schedules?.filter((s) => s.course_type === "1회차") || [];
-    const session2 = schedules?.filter((s) => s.course_type === "2회차") || [];
+    console.log("조회된 교육 일정:", schedules?.length, "개");
+
+    // 같은 session_number의 중복 제거 (가장 최근 날짜 것만 유지)
+    const uniqueSchedules =
+      schedules?.reduce((acc: UserEducationSchedule[], current) => {
+        const existing = acc.find(
+          (s) =>
+            s.session_number === current.session_number &&
+            s.course_type === current.course_type
+        );
+        if (!existing) {
+          acc.push(current);
+        }
+        return acc;
+      }, []) || [];
+
+    const session1 =
+      uniqueSchedules.filter((s) => s.course_type === "1회차") || [];
+    const session2 =
+      uniqueSchedules.filter((s) => s.course_type === "2회차") || [];
+
+    console.log("1회차:", session1.length, "개, 2회차:", session2.length, "개");
 
     return { session1, session2 };
   } catch (error) {
@@ -587,19 +606,6 @@ export async function recordUserEducationCheckIn(
       // 9시 이후에만 출석 처리
       if (hour < 9) {
         console.log("출석 시간이 교육 시작 시간(9시) 이전입니다.");
-        return;
-      }
-
-      // 하루에 한 번만 출석 가능 (오늘 이미 출석한 경우 체크)
-      const { data: todayAttendance } = await supabase
-        .from("attendance")
-        .select("id")
-        .eq("user_id", userId)
-        .eq("date", today)
-        .single();
-
-      if (todayAttendance) {
-        console.log("오늘 이미 출석했습니다. 하루에 한 번만 출석 가능합니다.");
         return;
       }
 
@@ -788,7 +794,7 @@ export async function recordUserEducationCheckOut(
 
           await supabase
             .from("user_education_schedules")
-            .update({ [updateField]: checkOutTime + ":00" }) 
+            .update({ [updateField]: checkOutTime + ":00" })
             .eq("id", latestSchedule.id);
         }
       }

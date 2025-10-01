@@ -16,7 +16,7 @@ export default function BoardPage() {
   const [notices, setNotices] = useState<Post[]>([]);
   const [regularPosts, setRegularPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedCategory, setSelectedCategory] = useState("전체");
+  const [selectedCategory, setSelectedCategory] = useState("전체"); // "메인" 탭의 실제 값
   const [canWrite, setCanWrite] = useState(false);
 
   // 페이징 및 검색 상태
@@ -26,7 +26,14 @@ export default function BoardPage() {
   const [searchType, setSearchType] = useState("전체");
   const [timeFilter, setTimeFilter] = useState("전체기간");
 
-  const categories = ["전체", "공지사항", "업무 공지", "회사 알림", "일반"];
+  const categories = ["전체", "공지사항", "업무공지", "회사 알림", "일반"];
+  const categoryMapping: { [key: string]: string } = {
+    전체: "전체",
+    공지사항: "공지사항",
+    업무공지: "업무 공지",
+    "회사 알림": "회사 알림",
+    일반: "일반",
+  };
 
   // 게시글 목록 조회
   const fetchPosts = useCallback(async () => {
@@ -86,8 +93,9 @@ export default function BoardPage() {
   }, [user, selectedCategory]);
 
   // 카테고리 변경
-  const handleCategoryChange = (category: string) => {
-    setSelectedCategory(category);
+  const handleCategoryChange = (displayCategory: string) => {
+    const actualCategory = categoryMapping[displayCategory] || displayCategory;
+    setSelectedCategory(actualCategory);
   };
 
   // 게시글 클릭
@@ -174,17 +182,21 @@ export default function BoardPage() {
         <div className={styles.headerActions}>
           {/* 카테고리 필터 */}
           <div className={styles.categoryFilter}>
-            {categories.map((category) => (
-              <button
-                key={category}
-                onClick={() => handleCategoryChange(category)}
-                className={`${styles.categoryButton} ${
-                  selectedCategory === category ? styles.active : ""
-                }`}
-              >
-                {category}
-              </button>
-            ))}
+            {categories.map((displayCategory) => {
+              const actualCategory =
+                categoryMapping[displayCategory] || displayCategory;
+              return (
+                <button
+                  key={displayCategory}
+                  onClick={() => handleCategoryChange(displayCategory)}
+                  className={`${styles.categoryButton} ${
+                    selectedCategory === actualCategory ? styles.active : ""
+                  }`}
+                >
+                  {displayCategory}
+                </button>
+              );
+            })}
           </div>
 
           {/* 글쓰기 버튼 */}

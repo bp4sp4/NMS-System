@@ -104,7 +104,7 @@ export default function ToastEditor({
           previewStyle: "vertical",
           height: "400px",
           initialEditType: "wysiwyg",
-          useCommandShortcut: true,
+          useCommandShortcut: false, // 테이블 네비게이션을 위해 false로 변경
           language: "ko-KR",
           hideModeSwitch: false,
           toolbarItems: [
@@ -124,6 +124,79 @@ export default function ToastEditor({
         editorRef.current = editor;
         isInitializedRef.current = true;
         console.log("ToastEditor 초기화 완료");
+
+        // 테이블에서 엔터 두 번으로 빠져나가기
+        let lastEnterTime = 0;
+        const doubleEnterDelay = 500; // 500ms 이내에 두 번 입력
+
+        setTimeout(() => {
+          const editorElement = containerRef.current?.querySelector(
+            ".toastui-editor .ProseMirror"
+          ) as HTMLElement;
+
+          if (editorElement) {
+            editorElement.addEventListener("keydown", (e: KeyboardEvent) => {
+              if (e.key === "Enter") {
+                const currentTime = Date.now();
+
+                // 테이블 안에 있는지 확인
+                const selection = window.getSelection();
+                if (selection && selection.anchorNode) {
+                  const tableCell = (
+                    selection.anchorNode as HTMLElement
+                  ).closest?.("td, th");
+
+                  if (tableCell) {
+                    // 테이블 안에서 Enter 키 감지
+                    if (currentTime - lastEnterTime < doubleEnterDelay) {
+                      // 두 번째 Enter: 테이블 밖으로 나가기
+                      e.preventDefault();
+
+                      // 테이블 요소 찾기
+                      const table = tableCell.closest("table");
+                      if (table) {
+                        // 새로운 paragraph 생성
+                        const newParagraph = document.createElement("p");
+                        newParagraph.innerHTML = "<br>";
+
+                        // 테이블 다음에 삽입
+                        if (table.nextSibling) {
+                          table.parentNode?.insertBefore(
+                            newParagraph,
+                            table.nextSibling
+                          );
+                        } else {
+                          table.parentNode?.appendChild(newParagraph);
+                        }
+
+                        // 새 paragraph로 포커스 이동
+                        const range = document.createRange();
+                        range.setStart(newParagraph, 0);
+                        range.collapse(true);
+                        selection.removeAllRanges();
+                        selection.addRange(range);
+
+                        // 에디터 내용 업데이트 트리거
+                        debouncedChangeHandler();
+                      }
+
+                      lastEnterTime = 0; // 리셋
+                    } else {
+                      // 첫 번째 Enter: 시간 기록
+                      lastEnterTime = currentTime;
+                    }
+                  } else {
+                    // 테이블 밖이면 리셋
+                    lastEnterTime = 0;
+                  }
+                }
+              } else {
+                // Enter가 아닌 다른 키면 리셋
+                lastEnterTime = 0;
+              }
+            });
+          }
+        }, 100);
 
         // 에디터 초기화 후 즉시 포커스 제거
         setTimeout(() => {

@@ -56,15 +56,15 @@ export default function HomePage() {
   const [currentTime, setCurrentTime] = useState(new Date());
   const [recentPosts, setRecentPosts] = useState<Post[]>([]);
   const [postsLoading, setPostsLoading] = useState(true);
-  const [selectedCategory, setSelectedCategory] = useState("전체");
+  const [selectedCategory, setSelectedCategory] = useState("공지사항");
   const [hasNewPosts, setHasNewPosts] = useState(false);
   const [newPostsByCategory, setNewPostsByCategory] = useState<{
     [key: string]: boolean;
   }>({
-    전체: false,
     공지사항: false,
     "업무 공지": false,
     "회사 알림": false,
+    일반: false,
   });
   const [recentMeetingReservations, setRecentMeetingReservations] = useState<
     MeetingReservation[]
@@ -227,7 +227,6 @@ export default function HomePage() {
           if (newPost && newPost.category) {
             setNewPostsByCategory((prev) => ({
               ...prev,
-              전체: true,
               [newPost.category]: true,
             }));
             setHasNewPosts(true);
@@ -260,10 +259,10 @@ export default function HomePage() {
       // 게시판 페이지에서 돌아왔을 때 알림 제거
       setHasNewPosts(false);
       setNewPostsByCategory({
-        전체: false,
         공지사항: false,
         "업무 공지": false,
         "회사 알림": false,
+        일반: false,
       });
     };
 
@@ -272,10 +271,10 @@ export default function HomePage() {
         // 페이지가 다시 보이게 되었을 때 알림 제거
         setHasNewPosts(false);
         setNewPostsByCategory({
-          전체: false,
           공지사항: false,
           "업무 공지": false,
           "회사 알림": false,
+          일반: false,
         });
       }
     };
@@ -337,28 +336,29 @@ export default function HomePage() {
           oneDayAgo.setDate(oneDayAgo.getDate() - 1);
 
           const newPostsByCategoryState = {
-            전체: false,
             공지사항: false,
             "업무 공지": false,
             "회사 알림": false,
+            일반: false,
           };
 
           result.posts.forEach((post) => {
             const isNew = new Date(post.created_at) > oneDayAgo;
             if (isNew) {
-              newPostsByCategoryState["전체"] = true;
               if (post.category === "공지사항") {
                 newPostsByCategoryState["공지사항"] = true;
               } else if (post.category === "업무 공지") {
                 newPostsByCategoryState["업무 공지"] = true;
               } else if (post.category === "회사 알림") {
                 newPostsByCategoryState["회사 알림"] = true;
+              } else if (post.category === "일반") {
+                newPostsByCategoryState["일반"] = true;
               }
             }
           });
 
           setNewPostsByCategory(newPostsByCategoryState);
-          setHasNewPosts(newPostsByCategoryState["전체"]);
+          setHasNewPosts(Object.values(newPostsByCategoryState).some(v => v));
         } else {
         }
       } catch (error) {
@@ -401,18 +401,7 @@ export default function HomePage() {
 
   // 카테고리별 게시글 필터링
   const filteredPosts = recentPosts.filter((post) => {
-    if (selectedCategory === "전체") return true;
-
-    switch (selectedCategory) {
-      case "공지사항":
-        return post.category === "공지사항";
-      case "업무 공지":
-        return post.category === "업무 공지";
-      case "회사 알림":
-        return post.category === "회사 알림";
-      default:
-        return true;
-    }
+    return post.category === selectedCategory;
   });
 
   const formatDate = (date: Date) => {
@@ -833,22 +822,25 @@ export default function HomePage() {
 
               {/* 탭 네비게이션 */}
               <div className="flex border-b border-gray-100">
-                {["전체", "공지사항", "업무 공지", "회사 알림"].map((tab) => (
-                  <button
-                    key={tab}
-                    onClick={() => handleCategoryChange(tab)}
-                    className={`flex-1 py-3 px-4 text-sm font-medium transition-colors relative ${
-                      selectedCategory === tab
-                        ? "text-blue-600 border-b-2 border-blue-600"
-                        : "text-gray-500 hover:text-gray-700"
-                    }`}
-                  >
-                    {tab}
-                    {newPostsByCategory[tab] && (
-                      <span className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full"></span>
-                    )}
-                  </button>
-                ))}
+                {["공지사항", "업무공지", "회사 알림", "일반"].map((displayTab) => {
+                  const actualTab = displayTab === "업무공지" ? "업무 공지" : displayTab;
+                  return (
+                    <button
+                      key={displayTab}
+                      onClick={() => handleCategoryChange(actualTab)}
+                      className={`flex-1 py-3 px-4 text-sm font-medium transition-colors relative ${
+                        selectedCategory === actualTab
+                          ? "text-blue-600 border-b-2 border-blue-600"
+                          : "text-gray-500 hover:text-gray-700"
+                      }`}
+                    >
+                      {displayTab}
+                      {newPostsByCategory[actualTab] && (
+                        <span className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full"></span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
 
               {/* 게시글 목록 */}
@@ -898,9 +890,7 @@ export default function HomePage() {
                   <div className="text-center py-8">
                     <FileText className="w-12 h-12 text-gray-300 mx-auto mb-3" />
                     <p className="text-gray-500 text-sm">
-                      {selectedCategory === "전체"
-                        ? "등록된 게시글이 없습니다."
-                        : `${selectedCategory} 카테고리의 게시글이 없습니다.`}
+                      {selectedCategory} 카테고리의 게시글이 없습니다.
                     </p>
                     <p className="text-gray-400 text-xs mt-1">
                       첫 번째 게시글을 작성해보세요!

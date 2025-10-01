@@ -119,11 +119,27 @@ export const canWritePost = async (
       console.log("팀별 권한 결과:", teamPermission, "에러:", teamError);
     }
 
-    // 4. 둘 중 하나라도 만족하면 작성 가능
-    const result = !!(positionPermission || teamPermission);
+    // 3-1. 지점별 권한 확인 (branch 기반 특별 권한)
+    let branchPermission = null;
+    if (userData.branch && userData.branch.trim() !== "") {
+      console.log("지점별 권한 확인:", { category, branch: userData.branch });
+      const { data, error: branchError } = await supabase
+        .from("post_category_permissions")
+        .select("*")
+        .eq("category", category)
+        .eq("team_name", userData.branch)
+        .eq("can_write", true)
+        .single();
+      branchPermission = data;
+      console.log("지점별 권한 결과:", branchPermission, "에러:", branchError);
+    }
+
+    // 4. 셋 중 하나라도 만족하면 작성 가능
+    const result = !!(positionPermission || teamPermission || branchPermission);
     console.log("최종 권한 결과:", {
       positionPermission: !!positionPermission,
       teamPermission: !!teamPermission,
+      branchPermission: !!branchPermission,
       finalResult: result,
     });
 
@@ -1087,6 +1103,13 @@ export const createComment = async (
       return { success: false, error: "사용자 정보를 찾을 수 없습니다." };
     }
 
+    // 사용자 프로필 정보 조회 (아바타)
+    const { data: profileData } = await supabase
+      .from("user_profiles")
+      .select("avatar")
+      .eq("user_id", actualUser.id)
+      .single();
+
     // 사용자 직급 정보 조회 (가장 높은 레벨의 직급 선택)
     const { data: userPositions, error: positionError } = await supabase
       .from("user_positions")
@@ -1213,6 +1236,7 @@ export const createComment = async (
       user_name: userData.name,
       user_position: positionName,
       user_team: userData.team,
+      user_avatar: profileData?.avatar || null,
     };
 
     return { success: true, comment: commentWithUser };
@@ -1248,6 +1272,19 @@ export const getComments = async (
       return { success: false, error: "댓글 조회에 실패했습니다." };
     }
 
+    // 사용자 ID 목록 추출
+    const userIds = [...new Set(comments.map((c) => c.user_id))];
+
+    // 프로필 정보 조회
+    const { data: profiles } = await supabase
+      .from("user_profiles")
+      .select("user_id, avatar")
+      .in("user_id", userIds);
+
+    const profileMap = new Map(
+      profiles?.map((p) => [p.user_id, p.avatar]) || []
+    );
+
     // 댓글 정보 정리
     const formattedComments = comments.map((comment) => ({
       id: comment.id,
@@ -1259,6 +1296,7 @@ export const getComments = async (
       user_name: comment.users?.name || "알 수 없음",
       user_position: comment.positions?.name || "직급 미설정",
       user_team: comment.users?.team || "팀 미설정",
+      user_avatar: profileMap.get(comment.user_id) || null,
     }));
 
     return { success: true, comments: formattedComments };

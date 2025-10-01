@@ -3,11 +3,29 @@
 import { useAuth } from "@/components/AuthContext";
 import { useRouter, useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import Header from "@/components/Navigation";
 import { getPostById, updatePost, deleteAttachment } from "@/lib/board";
 import { ArrowLeft, Save, X, Trash2 } from "lucide-react";
-import ToastEditor from "@/components/ToastEditor";
 import styles from "./page.module.css";
+
+// ToastEditor를 dynamic import로 로드 (SSR 비활성화)
+const ToastEditor = dynamic(() => import("@/components/ToastEditor"), {
+  ssr: false,
+  loading: () => (
+    <div
+      style={{
+        height: "400px",
+        background: "#f5f5f5",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      에디터 로딩 중...
+    </div>
+  ),
+});
 
 export default function EditPostPage() {
   const { user, isLoading } = useAuth();

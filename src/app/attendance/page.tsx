@@ -210,6 +210,13 @@ export default function AttendancePage() {
     return `${month}/${day}`;
   };
 
+  // 18시 이후 퇴실인지 확인하는 함수
+  const isAfter6PMExit = (timeString?: string) => {
+    if (!timeString) return false;
+    const hour = parseInt(timeString.split(":")[0]);
+    return hour >= 18; // 18시 이후
+  };
+
   // 현재 날짜/시간 포맷
   const formatCurrentDate = () => {
     return currentTime.toLocaleDateString("ko-KR", {
@@ -231,6 +238,12 @@ export default function AttendancePage() {
   // 퇴실 버튼 활성화 여부 체크 (18시 이후)
   const isCheckOutAllowed = () => {
     const currentHour = currentTime.getHours();
+    console.log(
+      "현재 시간:",
+      currentHour,
+      "18시 이후 여부:",
+      currentHour >= 18
+    );
     return currentHour >= 18;
   };
 
@@ -292,12 +305,13 @@ export default function AttendancePage() {
               const item = hasData
                 ? schedules.find((s) => s.session_number === num)
                 : null;
+              const isAfter6PM = isAfter6PMExit(item?.afternoon_check_out);
               return (
                 <div
                   key={num}
                   className={`${styles.scheduleCell} ${
                     item?.afternoon_check_out ? styles.hasTime : ""
-                  }`}
+                  } ${isAfter6PM ? styles.exitTimeIndicator : ""}`}
                 >
                   {formatTimeDisplay(item?.afternoon_check_out)}
                 </div>
@@ -345,12 +359,13 @@ export default function AttendancePage() {
               const item = hasData
                 ? schedules.find((s) => s.session_number === num)
                 : null;
+              const isAfter6PM = isAfter6PMExit(item?.afternoon_check_out);
               return (
                 <div
                   key={num}
                   className={`${styles.scheduleCell} ${
                     item?.afternoon_check_out ? styles.hasTime : ""
-                  }`}
+                  } ${isAfter6PM ? styles.exitTimeIndicator : ""}`}
                 >
                   {formatTimeDisplay(item?.afternoon_check_out)}
                 </div>
@@ -490,13 +505,22 @@ export default function AttendancePage() {
                     isProcessing
                   }
                 >
-                  {attendanceData.currentStatus === "exit"
-                    ? "퇴실완료"
-                    : !isCheckOutAllowed()
-                    ? "18시 후 퇴실 가능"
-                    : isProcessing
-                    ? "처리중..."
-                    : "퇴실"}
+                  {(() => {
+                    console.log("퇴실 버튼 상태:", {
+                      currentStatus: attendanceData.currentStatus,
+                      isCheckOutAllowed: isCheckOutAllowed(),
+                      isProcessing
+                    });
+                    if (attendanceData.currentStatus === "exit") {
+                      return "퇴실완료";
+                    } else if (!isCheckOutAllowed()) {
+                      return "18시 후 퇴실 가능";
+                    } else if (isProcessing) {
+                      return "처리중...";
+                    } else {
+                      return "퇴실";
+                    }
+                  })()}
                 </button>
               </div>
             </div>

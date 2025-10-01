@@ -788,7 +788,7 @@ export async function recordUserEducationCheckOut(
 
           await supabase
             .from("user_education_schedules")
-            .update({ [updateField]: checkOutTime + ":00" }) // TIME 형식으로 변환
+            .update({ [updateField]: checkOutTime + ":00" }) 
             .eq("id", latestSchedule.id);
         }
       }

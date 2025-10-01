@@ -630,6 +630,142 @@ export default function RankingPage() {
     }
   };
 
+  // 월별 랭킹 스냅샷 저장 함수
+  const saveRankingSnapshot = async (
+    year: number,
+    month: number,
+    individualData: RankingData[],
+    branchData: BranchRankingData[]
+  ) => {
+    try {
+      // 개인 랭킹 스냅샷 저장 (upsert 사용)
+      const individualSnapshots = individualData.map((item) => ({
+        year,
+        month,
+        manager_name: item.manager,
+        branch: item.branch,
+        team: item.team,
+        rank_position: item.rank,
+        total_payment_amount: item.totalPaymentAmount,
+        total_commission: item.totalCommission,
+        customer_count: item.customerCount,
+        manager_avatar: item.managerAvatar || null,
+      }));
+
+      // upsert: 있으면 업데이트, 없으면 삽입
+      const { error: individualError } = await supabase
+        .from("monthly_ranking_snapshots")
+        .upsert(individualSnapshots, {
+          onConflict: "year,month,manager_name",
+          ignoreDuplicates: false,
+        });
+
+      if (individualError) {
+        console.error("개인 랭킹 스냅샷 저장 오류:", individualError);
+      } else {
+        console.log(
+          `${year}년 ${month}월 개인 랭킹 스냅샷 저장 완료:`,
+          individualSnapshots.length,
+          "개"
+        );
+      }
+
+      // 지점 랭킹 스냅샷 저장 (upsert 사용)
+      const branchSnapshots = branchData.map((item) => ({
+        year,
+        month,
+        branch: item.branch,
+        rank_position: item.rank,
+        total_payment_amount: item.totalPaymentAmount,
+        total_commission: item.totalCommission,
+        customer_count: item.customerCount,
+      }));
+
+      // upsert: 있으면 업데이트, 없으면 삽입
+      const { error: branchError } = await supabase
+        .from("monthly_branch_ranking_snapshots")
+        .upsert(branchSnapshots, {
+          onConflict: "year,month,branch",
+          ignoreDuplicates: false,
+        });
+
+      if (branchError) {
+        console.error("지점 랭킹 스냅샷 저장 오류:", branchError);
+      } else {
+        console.log(
+          `${year}년 ${month}월 지점 랭킹 스냅샷 저장 완료:`,
+          branchSnapshots.length,
+          "개"
+        );
+      }
+    } catch (error) {
+      console.error("랭킹 스냅샷 저장 중 오류:", error);
+    }
+  };
+
+  // 스냅샷에서 랭킹 데이터 가져오기
+  const fetchRankingFromSnapshot = async (year: number, month: number) => {
+    try {
+      // 개인 랭킹 스냅샷 조회
+      const { data: individualData, error: individualError } = await supabase
+        .from("monthly_ranking_snapshots")
+        .select("*")
+        .eq("year", year)
+        .eq("month", month)
+        .order("rank_position", { ascending: true });
+
+      if (individualError) {
+        console.error("개인 랭킹 스냅샷 조회 오류:", individualError);
+        return null;
+      }
+
+      // 지점 랭킹 스냅샷 조회
+      const { data: branchData, error: branchError } = await supabase
+        .from("monthly_branch_ranking_snapshots")
+        .select("*")
+        .eq("year", year)
+        .eq("month", month)
+        .order("rank_position", { ascending: true });
+
+      if (branchError) {
+        console.error("지점 랭킹 스냅샷 조회 오류:", branchError);
+        return null;
+      }
+
+      if (!individualData || individualData.length === 0) {
+        return null; // 스냅샷이 없으면 null 반환
+      }
+
+      // 스냅샷 데이터를 RankingData 형식으로 변환
+      const sortedIndividualData: RankingData[] = individualData.map(
+        (item) => ({
+          rank: item.rank_position,
+          branch: item.branch,
+          team: item.team,
+          manager: item.manager_name,
+          managerAvatar: item.manager_avatar,
+          totalPaymentAmount: item.total_payment_amount,
+          totalCommission: item.total_commission,
+          customerCount: item.customer_count,
+        })
+      );
+
+      const sortedBranchData: BranchRankingData[] =
+        branchData?.map((item) => ({
+          rank: item.rank_position,
+          branch: item.branch,
+          totalPaymentAmount: item.total_payment_amount,
+          totalCommission: item.total_commission,
+          customerCount: item.customer_count,
+        })) || [];
+
+      return { sortedIndividualData, sortedBranchData };
+    } catch (error) {
+      console.error("스냅샷 조회 중 오류:", error);
+      return null;
+    }
+  };
+
   // CRM 데이터에서 순위 계산
   const fetchRankingData = async () => {
     setIsUpdating(true);
@@ -638,13 +774,53 @@ export default function RankingPage() {
       const year = parseInt(individualFilters.year);
       const month = parseInt(individualFilters.month);
 
-      // 해당 년월의 시작일과 종료일 계산
-      const startDate = new Date(year, month - 1, 1);
-      const endDate = new Date(year, month, 0, 23, 59, 59);
+      // 현재 년월 확인
+      const now = new Date();
+      const currentYear = now.getFullYear();
+      const currentMonth = now.getMonth() + 1;
+      const isCurrentMonth = year === currentYear && month === currentMonth;
 
       console.log("필터링 조건:", {
         year,
         month,
+        isCurrentMonth,
+        currentYear,
+        currentMonth,
+      });
+
+      // 과거 월이면 스냅샷 먼저 확인
+      if (!isCurrentMonth) {
+        console.log("과거 월 데이터 조회: 스냅샷 확인 중...");
+
+        // 과거 월은 애니메이션 상태 초기화
+        setAnimatingItems({});
+        setRankChanges({});
+        setPriceChanges({});
+        setBackgroundPulse(null);
+
+        const snapshotData = await fetchRankingFromSnapshot(year, month);
+
+        if (snapshotData) {
+          console.log(
+            "스냅샷에서 데이터 로드:",
+            snapshotData.sortedIndividualData.length,
+            "개"
+          );
+          setIndividualRankingData(snapshotData.sortedIndividualData);
+          setBranchRankingData(snapshotData.sortedBranchData);
+          setIsUpdating(false);
+          return;
+        }
+
+        console.log("스냅샷 없음: customers 테이블에서 계산하여 스냅샷 생성");
+      }
+
+      // 현재 월이거나 스냅샷이 없으면 실시간 계산
+      // 해당 년월의 시작일과 종료일 계산
+      const startDate = new Date(year, month - 1, 1);
+      const endDate = new Date(year, month, 0, 23, 59, 59);
+
+      console.log("실시간 계산:", {
         startDate: startDate.toISOString(),
         endDate: endDate.toISOString(),
       });
@@ -786,10 +962,16 @@ export default function RankingPage() {
           rank: index + 1,
         }));
 
-      // 순위 변동 감지
-      if (previousDataRef.current.length > 0) {
+      // 현재 월일 때만 순위 변동 감지 및 애니메이션 적용
+      if (isCurrentMonth && previousDataRef.current.length > 0) {
         detectRankChanges(sortedIndividualData);
         detectPriceChanges(sortedIndividualData);
+      } else if (!isCurrentMonth) {
+        // 과거 월은 애니메이션 초기화
+        setAnimatingItems({});
+        setRankChanges({});
+        setPriceChanges({});
+        setBackgroundPulse(null);
       }
 
       // 이전 데이터를 현재 데이터로 업데이트 (다음 비교를 위해)
@@ -812,6 +994,15 @@ export default function RankingPage() {
           console.error("로컬 스토리지 저장 오류:", error);
         }
       }
+
+      // 현재 월이든 과거 월이든 항상 스냅샷 저장 (덮어쓰기)
+      console.log(`${year}년 ${month}월 랭킹 스냅샷 저장 중...`);
+      await saveRankingSnapshot(
+        year,
+        month,
+        sortedIndividualData,
+        sortedBranchData
+      );
 
       // 데이터가 실제로 변경되었는지 확인 (순위나 금액 변화)
       const hasDataChanged =
@@ -853,13 +1044,25 @@ export default function RankingPage() {
 
   useEffect(() => {
     if (user) {
-      // 서버 애니메이션 상태를 먼저 로드하고 즉시 적용
-      fetchServerAnimations().then(() => {
-        // 서버 애니메이션 로드 후 약간의 지연을 두고 다시 한 번 로드
-        setTimeout(() => {
-          fetchServerAnimations();
-        }, 500);
-      });
+      // 현재 월 확인
+      const now = new Date();
+      const currentYear = now.getFullYear();
+      const currentMonth = now.getMonth() + 1;
+      const selectedYear = parseInt(individualFilters.year);
+      const selectedMonth = parseInt(individualFilters.month);
+      const isCurrentMonth =
+        selectedYear === currentYear && selectedMonth === currentMonth;
+
+      // 현재 월일 때만 서버 애니메이션 상태를 로드
+      if (isCurrentMonth) {
+        fetchServerAnimations().then(() => {
+          // 서버 애니메이션 로드 후 약간의 지연을 두고 다시 한 번 로드
+          setTimeout(() => {
+            fetchServerAnimations();
+          }, 500);
+        });
+      }
+
       fetchRankingData();
 
       // Supabase Realtime 연결 설정
@@ -885,8 +1088,18 @@ export default function RankingPage() {
             table: "ranking_animations",
           },
           (payload) => {
-            // 서버 애니메이션 상태 다시 로드
-            fetchServerAnimations();
+            // 현재 월일 때만 서버 애니메이션 상태 다시 로드
+            const now = new Date();
+            const currentYear = now.getFullYear();
+            const currentMonth = now.getMonth() + 1;
+            const selectedYear = parseInt(individualFilters.year);
+            const selectedMonth = parseInt(individualFilters.month);
+            const isCurrentMonth =
+              selectedYear === currentYear && selectedMonth === currentMonth;
+
+            if (isCurrentMonth) {
+              fetchServerAnimations();
+            }
           }
         )
         .subscribe((status) => {
@@ -910,7 +1123,14 @@ export default function RankingPage() {
         }
       };
     }
-  }, [user, fetchServerAnimations, saveAnimationToServer, resetAnimationTimer]);
+  }, [
+    user,
+    fetchServerAnimations,
+    saveAnimationToServer,
+    resetAnimationTimer,
+    individualFilters.year,
+    individualFilters.month,
+  ]);
 
   // 필터 변경 시 데이터 다시 가져오기
   useEffect(() => {
@@ -921,6 +1141,24 @@ export default function RankingPage() {
 
   // 서버 애니메이션 상태를 클라이언트 상태와 동기화
   useEffect(() => {
+    // 현재 월 확인
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonth = now.getMonth() + 1;
+    const selectedYear = parseInt(individualFilters.year);
+    const selectedMonth = parseInt(individualFilters.month);
+    const isCurrentMonth =
+      selectedYear === currentYear && selectedMonth === currentMonth;
+
+    // 과거 월이면 애니메이션 적용 안함
+    if (!isCurrentMonth) {
+      setAnimatingItems({});
+      setRankChanges({});
+      setPriceChanges({});
+      setBackgroundPulse(null);
+      return;
+    }
+
     const currentTime = new Date();
     const validAnimations: { [key: string]: "up" | "down" | "new" | null } = {};
     const validChanges: { [key: string]: "up" | "down" | "new" | "same" } = {};
@@ -979,7 +1217,7 @@ export default function RankingPage() {
     } else {
       setBackgroundPulse(null);
     }
-  }, [serverAnimations]);
+  }, [serverAnimations, individualFilters.year, individualFilters.month]);
 
   // 페이지 포커스 시 애니메이션 상태 새로고침 (사용자 로그인 시에만)
   useEffect(() => {
@@ -987,24 +1225,21 @@ export default function RankingPage() {
 
     const handleFocus = () => {
       console.log("페이지 포커스 감지 - 데이터 새로고침 시작");
+
+      // 현재 월 확인
+      const now = new Date();
+      const currentYear = now.getFullYear();
+      const currentMonth = now.getMonth() + 1;
+      const selectedYear = parseInt(individualFilters.year);
+      const selectedMonth = parseInt(individualFilters.month);
+      const isCurrentMonth =
+        selectedYear === currentYear && selectedMonth === currentMonth;
+
       // 페이지 포커스 시 데이터와 애니메이션 상태 모두 새로고침
       fetchRankingData(); // 랭킹 데이터 새로고침
-      setTimeout(() => {
-        fetchServerAnimations();
-      }, 100);
-      setTimeout(() => {
-        fetchServerAnimations();
-      }, 500);
-      setTimeout(() => {
-        fetchServerAnimations();
-      }, 1000);
-    };
 
-    const handleVisibilityChange = () => {
-      if (!document.hidden) {
-        console.log("페이지 가시성 변경 감지 - 데이터 새로고침 시작");
-        // 페이지 가시성 변경 시 데이터와 애니메이션 상태 모두 새로고침
-        fetchRankingData(); // 랭킹 데이터 새로고침
+      // 현재 월일 때만 애니메이션 새로고침
+      if (isCurrentMonth) {
         setTimeout(() => {
           fetchServerAnimations();
         }, 100);
@@ -1017,15 +1252,60 @@ export default function RankingPage() {
       }
     };
 
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        console.log("페이지 가시성 변경 감지 - 데이터 새로고침 시작");
+
+        // 현재 월 확인
+        const now = new Date();
+        const currentYear = now.getFullYear();
+        const currentMonth = now.getMonth() + 1;
+        const selectedYear = parseInt(individualFilters.year);
+        const selectedMonth = parseInt(individualFilters.month);
+        const isCurrentMonth =
+          selectedYear === currentYear && selectedMonth === currentMonth;
+
+        // 페이지 가시성 변경 시 데이터와 애니메이션 상태 모두 새로고침
+        fetchRankingData(); // 랭킹 데이터 새로고침
+
+        // 현재 월일 때만 애니메이션 새로고침
+        if (isCurrentMonth) {
+          setTimeout(() => {
+            fetchServerAnimations();
+          }, 100);
+          setTimeout(() => {
+            fetchServerAnimations();
+          }, 500);
+          setTimeout(() => {
+            fetchServerAnimations();
+          }, 1000);
+        }
+      }
+    };
+
     // 페이지 로드 완료 후에도 한 번 더 체크
     const handleLoad = () => {
       console.log("페이지 로드 완료 - 데이터 새로고침 시작");
-      setTimeout(() => {
-        fetchServerAnimations();
-      }, 300);
-      setTimeout(() => {
-        fetchServerAnimations();
-      }, 800);
+
+      // 현재 월 확인
+      const now = new Date();
+      const currentYear = now.getFullYear();
+      const currentMonth = now.getMonth() + 1;
+      const selectedYear = parseInt(individualFilters.year);
+      const selectedMonth = parseInt(individualFilters.month);
+      const isCurrentMonth =
+        selectedYear === currentYear && selectedMonth === currentMonth;
+
+      // 현재 월일 때만 애니메이션 새로고침
+      if (isCurrentMonth) {
+        setTimeout(() => {
+          fetchServerAnimations();
+        }, 300);
+        setTimeout(() => {
+          fetchServerAnimations();
+        }, 800);
+      }
+
       setTimeout(() => {
         fetchRankingData(); // 랭킹 데이터도 새로고침
       }, 1200);
@@ -1040,11 +1320,29 @@ export default function RankingPage() {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("load", handleLoad);
     };
-  }, [user, fetchServerAnimations, clearAllAnimations]);
+  }, [
+    user,
+    fetchServerAnimations,
+    clearAllAnimations,
+    individualFilters.year,
+    individualFilters.month,
+  ]);
 
-  // 주기적으로 서버 애니메이션 상태 체크 (30초마다, 사용자 로그인 시에만)
+  // 주기적으로 서버 애니메이션 상태 체크 (30초마다, 사용자 로그인 시에만, 현재 월만)
   useEffect(() => {
     if (!user) return;
+
+    // 현재 월 확인
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonth = now.getMonth() + 1;
+    const selectedYear = parseInt(individualFilters.year);
+    const selectedMonth = parseInt(individualFilters.month);
+    const isCurrentMonth =
+      selectedYear === currentYear && selectedMonth === currentMonth;
+
+    // 과거 월이면 체크 안함
+    if (!isCurrentMonth) return;
 
     const interval = setInterval(() => {
       console.log("주기적 애니메이션 상태 체크");
@@ -1052,7 +1350,12 @@ export default function RankingPage() {
     }, 30000); // 30초마다
 
     return () => clearInterval(interval);
-  }, [user, fetchServerAnimations]);
+  }, [
+    user,
+    fetchServerAnimations,
+    individualFilters.year,
+    individualFilters.month,
+  ]);
 
   // 필터링된 데이터 계산
   const filteredIndividualData = individualRankingData.filter((item) => {

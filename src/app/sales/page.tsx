@@ -87,8 +87,6 @@ export default function CRMPage() {
   });
 
   const [crmData, setCrmData] = useState<CRMData[]>([]);
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 10;
   const [calculatedCommission, setCalculatedCommission] = useState<
     number | null
   >(null);
@@ -158,22 +156,8 @@ export default function CRMPage() {
   const [regionSelectedIndex, setRegionSelectedIndex] = useState(-1);
   const [subRegionSelectedIndex, setSubRegionSelectedIndex] = useState(-1);
 
-  // 스크롤 버튼 상태
-  const [showScrollUp, setShowScrollUp] = useState(false);
-  const [showScrollDown, setShowScrollDown] = useState(true);
-
   // 매출등록 폼 스크롤 인디케이터 상태
   const [showFormScrollIndicator, setShowFormScrollIndicator] = useState(false);
-
-  // 스크롤 이벤트 핸들러
-  const handleScroll = () => {
-    const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
-    const scrollHeight = document.documentElement.scrollHeight;
-    const clientHeight = document.documentElement.clientHeight;
-
-    setShowScrollUp(scrollTop > 100);
-    setShowScrollDown(scrollTop < scrollHeight - clientHeight - 100);
-  };
 
   // 매출등록 폼 스크롤 체크 함수
   const checkFormScroll = () => {
@@ -187,12 +171,6 @@ export default function CRMPage() {
       );
     }
   };
-
-  // 스크롤 이벤트 리스너 등록
-  useEffect(() => {
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
 
   // 매출등록 폼 스크롤 체크
   useEffect(() => {
@@ -211,18 +189,6 @@ export default function CRMPage() {
       }
     };
   }, []);
-
-  // 스크롤 함수들
-  const scrollToTop = () => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
-  const scrollToBottom = () => {
-    window.scrollTo({
-      top: document.documentElement.scrollHeight,
-      behavior: "smooth",
-    });
-  };
 
   // 필터링된 데이터 계산
   const filteredData = crmData.filter((item) => {
@@ -271,16 +237,13 @@ export default function CRMPage() {
     };
   }, [filteredData]);
 
-  // 페이징된 데이터
-  const paginatedData = filteredData.slice(
-    (currentPage - 1) * itemsPerPage,
-    currentPage * itemsPerPage
-  );
+  // 모든 데이터 표시 (페이징 제거)
+  const displayData = filteredData;
 
   // 전체선택 기능
   const handleSelectAll = (checked: boolean) => {
     if (checked) {
-      setSelectedItems(paginatedData.map((item) => item.id));
+      setSelectedItems(displayData.map((item) => item.id));
       setSelectAll(true);
     } else {
       setSelectedItems([]);
@@ -298,9 +261,8 @@ export default function CRMPage() {
     }
   };
 
-  // 필터 변경 시 페이지 리셋
+  // 필터 변경 시 선택 초기화
   useEffect(() => {
-    setCurrentPage(1);
     setSelectedItems([]);
     setSelectAll(false);
   }, [searchTerm, filters.year, filters.month]);
@@ -2192,8 +2154,8 @@ export default function CRMPage() {
                         type="checkbox"
                         checked={
                           selectAll &&
-                          paginatedData.length > 0 &&
-                          selectedItems.length === paginatedData.length
+                          displayData.length > 0 &&
+                          selectedItems.length === displayData.length
                         }
                         onChange={(e) => handleSelectAll(e.target.checked)}
                         className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
@@ -2238,7 +2200,7 @@ export default function CRMPage() {
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-100">
-                  {paginatedData.map((item, index) => (
+                  {displayData.map((item, index) => (
                     <tr
                       key={item.id}
                       className={`transition-colors ${
@@ -2318,150 +2280,6 @@ export default function CRMPage() {
               </table>
             </div>
           </div>
-
-          {/* 페이지네이션 */}
-          {filteredData.length > 0 && (
-            <div className={styles.paginationContainer}>
-              <div className={styles.paginationButtons}>
-                {/* 첫 페이지로 */}
-                <button
-                  onClick={() => setCurrentPage(1)}
-                  disabled={currentPage === 1}
-                  className={styles.paginationButton}
-                >
-                  ◀◀
-                </button>
-
-                {/* 이전 페이지 */}
-                <button
-                  onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
-                  disabled={currentPage === 1}
-                  className={styles.paginationButton}
-                >
-                  ◀
-                </button>
-
-                {/* 페이지 번호들 - 스마트 페이지네이션 */}
-                {(() => {
-                  const totalPages = Math.ceil(
-                    filteredData.length / itemsPerPage
-                  );
-                  const pages: (number | string)[] = [];
-
-                  if (totalPages <= 7) {
-                    // 7페이지 이하면 모든 페이지 표시
-                    for (let i = 1; i <= totalPages; i++) {
-                      pages.push(i);
-                    }
-                  } else {
-                    // 첫 페이지
-                    pages.push(1);
-
-                    if (currentPage <= 4) {
-                      // 현재 페이지가 앞쪽에 있을 때 (1~4)
-                      for (let i = 2; i <= Math.min(5, totalPages - 1); i++) {
-                        pages.push(i);
-                      }
-                      if (totalPages > 5) {
-                        pages.push("...");
-                      }
-                    } else if (currentPage >= totalPages - 3) {
-                      // 현재 페이지가 뒤쪽에 있을 때
-                      if (totalPages > 5) {
-                        pages.push("...");
-                      }
-                      for (
-                        let i = Math.max(totalPages - 4, 2);
-                        i <= totalPages - 1;
-                        i++
-                      ) {
-                        pages.push(i);
-                      }
-                    } else {
-                      // 현재 페이지가 중간에 있을 때
-                      pages.push("...");
-                      for (let i = currentPage - 1; i <= currentPage + 1; i++) {
-                        pages.push(i);
-                      }
-                      pages.push("...");
-                    }
-
-                    // 마지막 페이지
-                    if (totalPages > 1) {
-                      pages.push(totalPages);
-                    }
-                  }
-
-                  return pages.map((page, index) => {
-                    if (page === "...") {
-                      return (
-                        <span
-                          key={`ellipsis-${index}`}
-                          className={styles.ellipsis}
-                        >
-                          ...
-                        </span>
-                      );
-                    }
-
-                    const pageNumber = page as number;
-                    return (
-                      <button
-                        key={pageNumber}
-                        onClick={() => setCurrentPage(pageNumber)}
-                        className={`${styles.paginationButton} ${
-                          currentPage === pageNumber ? styles.active : ""
-                        }`}
-                      >
-                        {pageNumber}
-                      </button>
-                    );
-                  });
-                })()}
-
-                {/* 다음 페이지 */}
-                <button
-                  onClick={() =>
-                    setCurrentPage(
-                      Math.min(
-                        Math.ceil(filteredData.length / itemsPerPage),
-                        currentPage + 1
-                      )
-                    )
-                  }
-                  disabled={
-                    currentPage ===
-                    Math.ceil(filteredData.length / itemsPerPage)
-                  }
-                  className={styles.paginationButton}
-                >
-                  ▶
-                </button>
-
-                {/* 마지막 페이지로 */}
-                <button
-                  onClick={() =>
-                    setCurrentPage(
-                      Math.ceil(filteredData.length / itemsPerPage)
-                    )
-                  }
-                  disabled={
-                    currentPage ===
-                    Math.ceil(filteredData.length / itemsPerPage)
-                  }
-                  className={styles.paginationButton}
-                >
-                  ▶▶
-                </button>
-              </div>
-
-              {/* 페이지 정보 */}
-              <div className={styles.pageInfo}>
-                {Math.ceil(filteredData.length / itemsPerPage)} 페이지 중{" "}
-                {currentPage} 페이지
-              </div>
-            </div>
-          )}
         </div>
       </div>
 
@@ -2472,51 +2290,6 @@ export default function CRMPage() {
         onSuccess={fetchCRMData}
         user={user!}
       />
-
-      {/* 스크롤 버튼들 */}
-      {showScrollUp && (
-        <button
-          onClick={scrollToTop}
-          className="fixed right-6 top-1/2 transform -translate-y-1/2 bg-blue-600 hover:bg-blue-700 text-white p-3 rounded-full shadow-lg transition-all duration-200 z-50"
-          title="맨 위로"
-        >
-          <svg
-            className="w-6 h-6"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M5 10l7-7m0 0l7 7m-7-7v18"
-            />
-          </svg>
-        </button>
-      )}
-
-      {showScrollDown && (
-        <button
-          onClick={scrollToBottom}
-          className="fixed right-6 bottom-6 bg-blue-600 hover:bg-blue-700 text-white p-3 rounded-full shadow-lg transition-all duration-200 z-50"
-          title="맨 아래로"
-        >
-          <svg
-            className="w-6 h-6"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M19 14l-7 7m0 0l-7-7m7 7V3"
-            />
-          </svg>
-        </button>
-      )}
     </div>
   );
 }

@@ -237,6 +237,16 @@
     transform: none;
 }
 
+/* 퇴실완료 상태일 때 파란색 스타일 */
+.exitButton.completed {
+    background: #3b82f6 !important;
+    color: white !important;
+}
+
+.exitButton.completed:hover {
+    background: #2563eb !important;
+}
+
 /* 교육 일정 */
 .scheduleTitle {
     font-size: 18px;
@@ -352,6 +362,15 @@
     color: #dc2626 !important;
     font-weight: 600 !important;
     border: 1px solid #fecaca !important;
+    font-size: 10px !important;
+}
+
+/* 18시 이후 퇴실 표시 스타일 */
+.exitTimeIndicator {
+    background: #dbeafe !important;
+    color: #1e40af !important;
+    font-weight: 600 !important;
+    border: 1px solid #93c5fd !important;
     font-size: 10px !important;
 }
 

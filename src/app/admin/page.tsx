@@ -193,9 +193,6 @@ export default function AdminDashboard() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
           <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
             <div className="flex items-center">
-              <div className="p-3 rounded-full bg-blue-100">
-                <span className="text-2xl">👥</span>
-              </div>
               <div className="ml-4">
                 <div className="text-2xl font-bold text-gray-900">
                   {stats.totalCustomers}
@@ -207,9 +204,6 @@ export default function AdminDashboard() {
 
           <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
             <div className="flex items-center">
-              <div className="p-3 rounded-full bg-green-100">
-                <span className="text-2xl">✅</span>
-              </div>
               <div className="ml-4">
                 <div className="text-2xl font-bold text-gray-900">
                   {stats.contractCustomers}
@@ -221,9 +215,6 @@ export default function AdminDashboard() {
 
           <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
             <div className="flex items-center">
-              <div className="p-3 rounded-full bg-orange-100">
-                <span className="text-2xl">👀</span>
-              </div>
               <div className="ml-4">
                 <div className="text-2xl font-bold text-gray-900">
                   {stats.prospectCustomers}
@@ -235,9 +226,6 @@ export default function AdminDashboard() {
 
           <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
             <div className="flex items-center">
-              <div className="p-3 rounded-full bg-purple-100">
-                <span className="text-2xl">💰</span>
-              </div>
               <div className="ml-4">
                 <div className="text-2xl font-bold text-gray-900">
                   {stats.totalPaymentAmount.toLocaleString()}
@@ -249,9 +237,6 @@ export default function AdminDashboard() {
 
           <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
             <div className="flex items-center">
-              <div className="p-3 rounded-full bg-red-100">
-                <span className="text-2xl">💸</span>
-              </div>
               <div className="ml-4">
                 <div className="text-2xl font-bold text-gray-900">
                   {stats.totalCommission.toLocaleString()}

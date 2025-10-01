@@ -770,40 +770,6 @@ export default function RankingPage() {
     }
   };
 
-  // 더미 데이터 생성 함수 (테스트용)
-  const generateDummyData = (count: number): RankingData[] => {
-    const branches = [
-      "서울본부",
-      "부산지점",
-      "대구지점",
-      "인천지점",
-      "광주지점",
-    ];
-    const teams = ["영업1팀", "영업2팀", "영업3팀", "마케팅팀"];
-    const names = [
-      "김철수",
-      "이영희",
-      "박민수",
-      "정수진",
-      "최동욱",
-      "강서연",
-      "윤재호",
-      "임지혜",
-      "한민규",
-      "송유진",
-    ];
-
-    return Array.from({ length: count }, (_, i) => ({
-      rank: i + 1,
-      branch: branches[i % branches.length],
-      team: teams[i % teams.length],
-      manager: `${names[i % names.length]}${i > 9 ? i : ""}`,
-      totalPaymentAmount: Math.floor(Math.random() * 50000000) + 10000000,
-      totalCommission: Math.floor(Math.random() * 5000000) + 1000000,
-      customerCount: Math.floor(Math.random() * 20) + 5,
-    }));
-  };
-
   // CRM 데이터에서 순위 계산
   const fetchRankingData = async () => {
     setIsUpdating(true);
@@ -1055,16 +1021,7 @@ export default function RankingPage() {
             );
           }));
 
-      // 더미 데이터 11개 추가 (테스트용)
-      const dummyData = generateDummyData(11);
-      const combinedData = [...sortedIndividualData, ...dummyData].map(
-        (item, index) => ({
-          ...item,
-          rank: index + 1,
-        })
-      );
-
-      setIndividualRankingData(combinedData);
+      setIndividualRankingData(sortedIndividualData);
       setBranchRankingData(sortedBranchData);
 
       // 데이터가 실제로 변경되었을 때만 시간 업데이트
@@ -1074,7 +1031,7 @@ export default function RankingPage() {
 
         // 각 담당자별 마지막 업데이트 시간 기록 (매출 변화 감지 시점)
         const newManagerUpdates: { [key: string]: Date } = {};
-        combinedData.forEach((item, index) => {
+        sortedIndividualData.forEach((item, index) => {
           // 각 담당자별로 다른 시간 생성 (인덱스 기반으로 분산)
           const minutesAgo = index * 3; // 0분, 3분, 6분, 9분, 12분 전
           const itemTime = new Date(now.getTime() - minutesAgo * 60 * 1000);
@@ -1823,7 +1780,7 @@ export default function RankingPage() {
           </div>
 
           {/* 페이지네이션 */}
-          {filteredIndividualData.length > 0 && totalPages > 1 && (
+          {filteredIndividualData.length > 0 && (
             <div className={styles.pagination}>
               <div className={styles.paginationContainer}>
                 <button

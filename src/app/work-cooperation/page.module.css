@@ -1,0 +1,853 @@
+/* 토스 스타일 업무협조요청 페이지 */
+
+.container {
+    min-height: 100vh;
+    background-color: #f8f9fa;
+}
+
+.contentWrapper {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem;
+}
+
+/* 헤더 */
+.header {
+    margin-bottom: 2rem;
+}
+
+.headerTop {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.5rem;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.titleSection {
+    flex: 1;
+}
+
+.title {
+    font-size: 2rem;
+    font-weight: 700;
+    color: #191f28;
+    margin: 0;
+    margin-bottom: 0.5rem;
+}
+
+.subtitle {
+    font-size: 1rem;
+    color: #6b7684;
+    margin: 0;
+}
+
+.createButton {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1.25rem;
+    background-color: #3182f6;
+    color: white;
+    border: none;
+    border-radius: 12px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    box-shadow: 0 2px 8px rgba(49, 130, 246, 0.25);
+}
+
+.createButton:hover {
+    background-color: #1b64da;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(49, 130, 246, 0.35);
+}
+
+/* 데드라인 알림 */
+.urgentAlert {
+    background: linear-gradient(135deg, #fff5eb 0%, #fff9f2 100%);
+    border: 1px solid #ffe4cc;
+    border-radius: 16px;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.alertHeader {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.alertTitle {
+    font-size: 1.125rem;
+    font-weight: 700;
+    color: #ff6f0f;
+    margin: 0;
+}
+
+.alertList {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.alertItem {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1rem;
+    background-color: white;
+    border: 1px solid #ffe4cc;
+    border-radius: 12px;
+    transition: all 0.2s;
+}
+
+.alertItem:hover {
+    transform: translateX(4px);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.alertItemLeft {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex: 1;
+}
+
+.alertItemTitle {
+    font-weight: 600;
+    color: #191f28;
+    margin: 0 0 0.25rem 0;
+}
+
+.alertItemMeta {
+    font-size: 0.875rem;
+    color: #6b7684;
+    margin: 0;
+}
+
+.alertItemDate {
+    font-size: 0.875rem;
+    color: #8b95a1;
+}
+
+.alertMore {
+    text-align: center;
+    margin-top: 0.5rem;
+    font-size: 0.875rem;
+    color: #ff6f0f;
+    font-weight: 600;
+}
+
+/* 필터 섹션 */
+.filterSection {
+    background-color: white;
+    border-radius: 16px;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.filterRow {
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.filterTabs {
+    display: flex;
+    gap: 0.5rem;
+    padding: 0.25rem;
+    background-color: #f2f4f6;
+    border-radius: 10px;
+}
+
+.filterTab {
+    padding: 0.5rem 1rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: #6b7684;
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.filterTab:hover {
+    color: #191f28;
+}
+
+.filterTabActive {
+    background-color: white;
+    color: #3182f6;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.filterSelects {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.filterSelect {
+    padding: 0.5rem 1rem;
+    font-size: 0.9375rem;
+    color: #191f28;
+    background-color: #f2f4f6;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-weight: 500;
+}
+
+.filterSelect:hover {
+    background-color: #e5e8eb;
+}
+
+.filterSelect:focus {
+    outline: none;
+    background-color: white;
+    box-shadow: 0 0 0 2px #3182f6;
+}
+
+.searchWrapper {
+    flex: 1;
+    min-width: 250px;
+    position: relative;
+}
+
+.searchInput {
+    width: 100%;
+    padding: 0.75rem 1rem 0.75rem 2.5rem;
+    font-size: 0.9375rem;
+    color: #191f28;
+    background-color: #f2f4f6;
+    border: none;
+    border-radius: 10px;
+    transition: all 0.2s;
+}
+
+.searchInput:focus {
+    outline: none;
+    background-color: white;
+    box-shadow: 0 0 0 2px #3182f6;
+}
+
+.searchInput::placeholder {
+    color: #8b95a1;
+}
+
+.searchIcon {
+    position: absolute;
+    left: 0.75rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #8b95a1;
+}
+
+/* 요청 목록 */
+.requestsCard {
+    background-color: white;
+    border-radius: 16px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    overflow: hidden;
+}
+
+.emptyState {
+    padding: 4rem 2rem;
+    text-align: center;
+}
+
+.emptyIcon {
+    width: 64px;
+    height: 64px;
+    margin: 0 auto 1rem;
+    color: #d1d6db;
+}
+
+.emptyTitle {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: #191f28;
+    margin: 0 0 0.5rem 0;
+}
+
+.emptyDescription {
+    font-size: 1rem;
+    color: #6b7684;
+    margin: 0;
+}
+
+.requestsList {
+    display: flex;
+    flex-direction: column;
+}
+
+.requestItem {
+    padding: 2rem 1.5rem;
+    transition: all 0.2s;
+    border-bottom: 1px solid #f2f4f6;
+}
+
+.requestItem:last-child {
+    border-bottom: none;
+}
+
+.requestItem:hover {
+    background-color: #f8f9fa;
+}
+
+.requestHeader {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1.5rem;
+}
+
+.requestMain {
+    flex: 1;
+    min-width: 0;
+}
+
+.requestTitleRow {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.requestTitle {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: #191f28;
+    margin: 0;
+    line-height: 1.4;
+}
+
+.requestDescription {
+    font-size: 1rem;
+    color: #4e5968;
+    margin: 0 0 1.25rem 0;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.requestMeta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.25rem;
+    font-size: 0.9375rem;
+    color: #8b95a1;
+}
+
+.metaItem {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.responseBox {
+    margin-top: 1.25rem;
+    padding: 1.25rem;
+    background: linear-gradient(135deg, #f8f9fa 0%, #f0f1f3 100%);
+    border-radius: 8px;
+}
+
+.responseText {
+    font-size: 0.9375rem;
+    color: #191f28;
+    margin: 0;
+    line-height: 1.6;
+}
+
+.requestActions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    flex-shrink: 0;
+}
+
+.actionButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    padding: 0.625rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    border: 1px solid #e5e8eb;
+    border-radius: 8px;
+    background-color: white;
+    color: #4e5968;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+    min-width: 80px;
+}
+
+.actionButton:hover {
+    border-color: #3182f6;
+    color: #3182f6;
+    transform: translateY(-1px);
+    box-shadow: 0 2px 8px rgba(49, 130, 246, 0.15);
+}
+
+.completeButton {
+    background-color: #ecfdf5;
+    border-color: #10b981;
+    color: #059669;
+}
+
+.completeButton:hover {
+    background-color: #d1fae5;
+    border-color: #059669;
+    transform: translateY(-1px);
+    box-shadow: 0 2px 8px rgba(16, 185, 129, 0.2);
+}
+
+.holdButton {
+    background-color: #f3f4f6;
+    border-color: #d1d6db;
+    color: #6b7684;
+}
+
+.holdButton:hover {
+    background-color: #e5e8eb;
+    border-color: #8b95a1;
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+/* 배지 */
+.statusBadge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.5rem 0.875rem;
+    border-radius: 8px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+}
+
+.statusPending {
+    background-color: #fff8e1;
+    color: #f57c00;
+    border: 1px solid #ffe0b2;
+}
+
+.statusApproved {
+    background-color: #e8f5e9;
+    color: #2e7d32;
+    border: 1px solid #c8e6c9;
+}
+
+.statusRejected {
+    background-color: #ffebee;
+    color: #c62828;
+    border: 1px solid #ffcdd2;
+}
+
+.statusOnHold {
+    background-color: #f5f5f5;
+    color: #616161;
+    border: 1px solid #e0e0e0;
+}
+
+.statusCompleted {
+    background-color: #e3f2fd;
+    color: #1565c0;
+    border: 1px solid #bbdefb;
+}
+
+.statusExtended {
+    background-color: #f3e5f5;
+    color: #7b1fa2;
+    border: 1px solid #e1bee7;
+}
+
+.deadlineBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.5rem 0.875rem;
+    border-radius: 8px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+}
+
+.deadlineOverdue {
+    background-color: #ffebee;
+    color: #c62828;
+    border: 1px solid #ffcdd2;
+}
+
+.deadlineToday {
+    background-color: #fff3e0;
+    color: #e65100;
+    border: 1px solid #ffe0b2;
+}
+
+.deadlineUrgent {
+    background-color: #fffde7;
+    color: #f57f17;
+    border: 1px solid #fff9c4;
+}
+
+.deadlineNormal {
+    background-color: #f5f5f5;
+    color: #757575;
+    border: 1px solid #e0e0e0;
+}
+
+/* 모달 */
+.modalOverlay {
+    position: fixed;
+    inset: 0;
+    background-color: rgba(0, 0, 0, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    padding: 1rem;
+}
+
+.modalContent {
+    background-color: white;
+    border-radius: 20px;
+    padding: 2rem;
+    width: 100%;
+    max-width: 480px;
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+}
+
+.modalHeader {
+    margin-bottom: 1.5rem;
+}
+
+.modalTitle {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #191f28;
+    margin: 0;
+}
+
+.modalForm {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+}
+
+.formGroup {
+    display: flex;
+    flex-direction: column;
+}
+
+.formLabel {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: #191f28;
+    margin-bottom: 0.5rem;
+}
+
+.formInput,
+.formSelect,
+.formTextarea {
+    padding: 0.875rem 1rem;
+    font-size: 1rem;
+    color: #191f28;
+    background-color: #f8f9fa;
+    border: 1px solid #e5e8eb;
+    border-radius: 10px;
+    transition: all 0.2s;
+}
+
+.formInput:focus,
+.formSelect:focus,
+.formTextarea:focus {
+    outline: none;
+    border-color: #3182f6;
+    background-color: white;
+    box-shadow: 0 0 0 3px rgba(49, 130, 246, 0.1);
+}
+
+.formTextarea {
+    resize: vertical;
+    min-height: 120px;
+}
+
+.formRow {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+}
+
+.modalActions {
+    display: flex;
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+}
+
+.modalButton {
+    flex: 1;
+    padding: 0.875rem;
+    font-size: 1rem;
+    font-weight: 600;
+    border-radius: 10px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.cancelButton {
+    background-color: #f2f4f6;
+    color: #4e5968;
+}
+
+.cancelButton:hover {
+    background-color: #e5e8eb;
+}
+
+.submitButton {
+    background-color: #3182f6;
+    color: white;
+    box-shadow: 0 2px 8px rgba(49, 130, 246, 0.25);
+}
+
+.submitButton:hover {
+    background-color: #1b64da;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(49, 130, 246, 0.35);
+}
+
+.submitButton:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* 로딩 */
+.loadingContainer {
+    padding: 3rem;
+    text-align: center;
+}
+
+.spinner {
+    width: 48px;
+    height: 48px;
+    margin: 0 auto 1rem;
+    border: 3px solid #f2f4f6;
+    border-top-color: #3182f6;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.loadingText {
+    font-size: 1rem;
+    color: #6b7684;
+}
+
+/* 페이지네이션 스타일 */
+.pagination {
+    margin-top: 1.5rem;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 1rem;
+}
+
+.paginationContainer {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.navButton {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: #6b7280;
+    background: transparent;
+    height: 36px;
+    min-width: 36px;
+    padding: 0 6px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.navButton:hover:not(:disabled) {
+    color: #4b5563;
+}
+
+.navButton:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.pageButton {
+    font-size: 17px;
+    font-weight: 500;
+    transition: all 0.2s ease;
+    height: 36px;
+    min-width: 36px;
+    padding: 0 6px;
+    cursor: pointer;
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.pageButtonActive {
+    color: #1f2937;
+    background-color: #e5e7eb;
+    border-radius: 50%;
+}
+
+.pageButtonInactive {
+    color: #6b7280;
+    background: transparent;
+}
+
+.pageButtonInactive:hover {
+    color: #4b5563;
+}
+
+.ellipsis {
+    padding: 0 8px;
+    color: #6b7280;
+    font-size: 17px;
+}
+
+.pageInfo {
+    font-size: 0.875rem;
+    color: #6b7280;
+}
+
+/* 반응형 */
+@media (max-width: 768px) {
+    .contentWrapper {
+        padding: 1.5rem 1rem;
+    }
+
+    .title {
+        font-size: 1.5rem;
+    }
+
+    .headerTop {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .createButton {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .filterRow {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .filterTabs {
+        width: 100%;
+    }
+
+    .filterTab {
+        flex: 1;
+        text-align: center;
+        padding: 0.625rem 0.75rem;
+        font-size: 0.875rem;
+    }
+
+    .filterSelects {
+        width: 100%;
+        flex-direction: column;
+    }
+
+    .filterSelect {
+        flex: 1;
+        width: 100%;
+    }
+
+    .searchWrapper {
+        width: 100%;
+    }
+
+    .requestItem {
+        padding: 1.5rem 1rem;
+    }
+
+    .requestHeader {
+        flex-direction: column;
+        gap: 1rem;
+    }
+
+    .requestTitle {
+        font-size: 1.125rem;
+    }
+
+    .requestDescription {
+        font-size: 0.9375rem;
+    }
+
+    .requestMeta {
+        flex-direction: column;
+        gap: 0.75rem;
+    }
+
+    .requestActions {
+        width: 100%;
+        flex-direction: row;
+    }
+
+    .actionButton {
+        flex: 1;
+        justify-content: center;
+        padding: 0.75rem 0.5rem;
+    }
+
+    .formRow {
+        grid-template-columns: 1fr;
+    }
+
+    .modalContent {
+        padding: 1.5rem;
+        max-width: 100%;
+        margin: 1rem;
+    }
+
+    .modalTitle {
+        font-size: 1.25rem;
+    }
+
+    .alertItem {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.75rem;
+    }
+
+    .alertItemLeft {
+        width: 100%;
+    }
+}

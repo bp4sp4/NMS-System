@@ -218,13 +218,13 @@
 .tossSearchInput:focus {
   outline: none;
   border-color: rgba(59, 130, 246, 0.6);
-  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.2);
-  transform: translateY(-2px);
+
+
 }
 
 .tossSearchInput:hover {
   border-color: rgba(59, 130, 246, 0.4);
-  transform: translateY(-1px);
+
 }
 
 .tossSearchInput::placeholder {
@@ -309,7 +309,6 @@
   grid-template-columns: 60px 1fr 120px 120px 80px;
   gap: 1rem;
   padding: 1rem 1.5rem;
-
   font-size: 0.875rem;
   font-weight: 600;
   color: #374151;

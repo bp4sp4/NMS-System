@@ -28,6 +28,7 @@ import {
   AlertTriangle,
   Timer,
 } from "lucide-react";
+import styles from "./page.module.css";
 
 export default function WorkCooperationPage() {
   const { user, isLoading } = useAuth();
@@ -42,6 +43,10 @@ export default function WorkCooperationPage() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [deadlineFilter, setDeadlineFilter] = useState<string>("all");
   const [searchTerm, setSearchTerm] = useState("");
+
+  // 페이지네이션 상태
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 5;
 
   // 새 요청 생성 상태
   const [newRequest, setNewRequest] = useState<
@@ -75,6 +80,11 @@ export default function WorkCooperationPage() {
 
     loadData();
   }, [user, isLoading, router]);
+
+  // 필터 변경 시 페이지를 1로 초기화
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filter, statusFilter, deadlineFilter, searchTerm]);
 
   const loadData = async () => {
     if (!user) return;
@@ -197,6 +207,49 @@ export default function WorkCooperationPage() {
     }
   };
 
+  // 날짜 포맷 함수
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString("ko-KR", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    });
+  };
+
+  // 데드라인 상태 계산
+  const getDeadlineStatus = (deadlineEnd: string) => {
+    const now = new Date();
+    const deadline = new Date(deadlineEnd);
+    const diffTime = deadline.getTime() - now.getTime();
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+    if (diffDays < 0) {
+      return {
+        status: "overdue",
+        days: Math.abs(diffDays),
+        className: styles.deadlineOverdue,
+      };
+    } else if (diffDays === 0) {
+      return {
+        status: "today",
+        days: 0,
+        className: styles.deadlineToday,
+      };
+    } else if (diffDays <= 3) {
+      return {
+        status: "urgent",
+        days: diffDays,
+        className: styles.deadlineUrgent,
+      };
+    } else {
+      return {
+        status: "normal",
+        days: diffDays,
+        className: styles.deadlineNormal,
+      };
+    }
+  };
+
   const filteredRequests = requests.filter((request) => {
     // 필터링
     if (filter === "sent" && request.requester_id !== user?.id) return false;
@@ -227,74 +280,37 @@ export default function WorkCooperationPage() {
     return true;
   });
 
+  // 페이지네이션 계산
+  const totalPages = Math.ceil(filteredRequests.length / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = startIndex + itemsPerPage;
+  const currentRequests = filteredRequests.slice(startIndex, endIndex);
+
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   const getStatusBadge = (status: string) => {
     const statusMap = {
-      pending: { label: "대기중", color: "bg-yellow-100 text-yellow-800" },
-      approved: { label: "승인됨", color: "bg-green-100 text-green-800" },
-      rejected: { label: "거절됨", color: "bg-red-100 text-red-800" },
-      on_hold: { label: "보류", color: "bg-gray-100 text-gray-800" },
-      completed: { label: "완료", color: "bg-blue-100 text-blue-800" },
-      extended: { label: "연장", color: "bg-purple-100 text-purple-800" },
+      pending: { label: "대기중", className: styles.statusPending },
+      approved: { label: "승인됨", className: styles.statusApproved },
+      rejected: { label: "거절됨", className: styles.statusRejected },
+      on_hold: { label: "보류", className: styles.statusOnHold },
+      completed: { label: "완료", className: styles.statusCompleted },
+      extended: { label: "연장", className: styles.statusExtended },
     };
 
     const statusInfo = statusMap[status as keyof typeof statusMap] || {
       label: status,
-      color: "bg-gray-100 text-gray-800",
+      className: styles.statusOnHold,
     };
 
     return (
-      <span
-        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${statusInfo.color}`}
-      >
+      <span className={`${styles.statusBadge} ${statusInfo.className}`}>
         {statusInfo.label}
       </span>
     );
-  };
-
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString("ko-KR", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
-  };
-
-  // 데드라인 상태 계산
-  const getDeadlineStatus = (deadlineEnd: string) => {
-    const now = new Date();
-    const deadline = new Date(deadlineEnd);
-    const diffTime = deadline.getTime() - now.getTime();
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
-    if (diffDays < 0) {
-      return {
-        status: "overdue",
-        days: Math.abs(diffDays),
-        color: "text-red-600",
-        bgColor: "bg-red-50",
-      };
-    } else if (diffDays === 0) {
-      return {
-        status: "today",
-        days: 0,
-        color: "text-orange-600",
-        bgColor: "bg-orange-50",
-      };
-    } else if (diffDays <= 3) {
-      return {
-        status: "urgent",
-        days: diffDays,
-        color: "text-yellow-600",
-        bgColor: "bg-yellow-50",
-      };
-    } else {
-      return {
-        status: "normal",
-        days: diffDays,
-        color: "text-gray-600",
-        bgColor: "bg-gray-50",
-      };
-    }
   };
 
   // 데드라인 배지 컴포넌트
@@ -305,39 +321,37 @@ export default function WorkCooperationPage() {
       switch (deadlineStatus.status) {
         case "overdue":
           return (
-            <div className="flex items-center gap-1">
-              <AlertTriangle className="w-3 h-3" />
+            <>
+              <AlertTriangle size={12} />
               <span>마감됨 ({deadlineStatus.days}일 전)</span>
-            </div>
+            </>
           );
         case "today":
           return (
-            <div className="flex items-center gap-1">
-              <Timer className="w-3 h-3" />
+            <>
+              <Timer size={12} />
               <span>오늘 마감</span>
-            </div>
+            </>
           );
         case "urgent":
           return (
-            <div className="flex items-center gap-1">
-              <Clock className="w-3 h-3" />
+            <>
+              <Clock size={12} />
               <span>{deadlineStatus.days}일 남음</span>
-            </div>
+            </>
           );
         default:
           return (
-            <div className="flex items-center gap-1">
-              <Calendar className="w-3 h-3" />
+            <>
+              <Calendar size={12} />
               <span>{deadlineStatus.days}일 남음</span>
-            </div>
+            </>
           );
       }
     };
 
     return (
-      <span
-        className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${deadlineStatus.color} ${deadlineStatus.bgColor}`}
-      >
+      <span className={`${styles.deadlineBadge} ${deadlineStatus.className}`}>
         {getBadgeContent()}
       </span>
     );
@@ -345,10 +359,10 @@ export default function WorkCooperationPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <p className="text-gray-600">로딩 중...</p>
+      <div className={styles.container}>
+        <div className={styles.loadingContainer}>
+          <div className={styles.spinner}></div>
+          <p className={styles.loadingText}>로딩 중...</p>
         </div>
       </div>
     );
@@ -359,24 +373,21 @@ export default function WorkCooperationPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className={styles.container}>
       <Header />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <div className={styles.contentWrapper}>
         {/* 헤더 */}
-        <div className="mb-8">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div>
-              <h1 className="text-3xl font-bold text-gray-900">업무협조요청</h1>
-              <p className="text-gray-600 mt-2">
-                팀원들과 업무협조요청을 주고받으세요.
-              </p>
+        <div className={styles.header}>
+          <div className={styles.headerTop}>
+            <div className={styles.titleSection}>
+              <h1 className={styles.title}>업무협조요청</h1>
             </div>
             <button
               onClick={() => setShowCreateModal(true)}
-              className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+              className={styles.createButton}
             >
-              <Plus className="w-4 h-4 mr-2" />새 요청하기
+              <Plus size={18} />새 요청하기
             </button>
           </div>
         </div>
@@ -398,30 +409,22 @@ export default function WorkCooperationPage() {
           if (urgentRequests.length === 0) return null;
 
           return (
-            <div className="bg-orange-50 border border-orange-200 rounded-lg p-4 mb-6">
-              <div className="flex items-center gap-2 mb-3">
-                <AlertTriangle className="w-5 h-5 text-orange-600" />
-                <h3 className="text-lg font-medium text-orange-900">
-                  데드라인 임박 알림
-                </h3>
+            <div className={styles.urgentAlert}>
+              <div className={styles.alertHeader}>
+                <AlertTriangle size={20} />
+                <h3 className={styles.alertTitle}>데드라인 임박 알림</h3>
               </div>
-              <div className="space-y-2">
+              <div className={styles.alertList}>
                 {urgentRequests.slice(0, 3).map((request) => {
-                  const deadlineStatus = getDeadlineStatus(
-                    request.deadline_end
-                  );
                   return (
-                    <div
-                      key={request.id}
-                      className="flex items-center justify-between p-3 bg-white rounded-md border border-orange-200"
-                    >
-                      <div className="flex items-center gap-3">
+                    <div key={request.id} className={styles.alertItem}>
+                      <div className={styles.alertItemLeft}>
                         <DeadlineBadge deadlineEnd={request.deadline_end} />
                         <div>
-                          <p className="font-medium text-gray-900">
+                          <p className={styles.alertItemTitle}>
                             {request.title}
                           </p>
-                          <p className="text-sm text-gray-600">
+                          <p className={styles.alertItemMeta}>
                             {request.requester_id === user?.id
                               ? "받는 사람"
                               : "보낸 사람"}
@@ -432,14 +435,14 @@ export default function WorkCooperationPage() {
                           </p>
                         </div>
                       </div>
-                      <div className="text-sm text-gray-500">
+                      <div className={styles.alertItemDate}>
                         마감: {formatDate(request.deadline_end)}
                       </div>
                     </div>
                   );
                 })}
                 {urgentRequests.length > 3 && (
-                  <p className="text-sm text-orange-700 text-center">
+                  <p className={styles.alertMore}>
                     외 {urgentRequests.length - 3}개의 요청이 더 있습니다.
                   </p>
                 )}
@@ -449,46 +452,40 @@ export default function WorkCooperationPage() {
         })()}
 
         {/* 필터 및 검색 */}
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
-          <div className="flex flex-col sm:flex-row gap-4">
-            <div className="flex gap-2">
+        <div className={styles.filterSection}>
+          <div className={styles.filterRow}>
+            <div className={styles.filterTabs}>
               <button
                 onClick={() => setFilter("all")}
-                className={`px-3 py-1 rounded-md text-sm font-medium ${
-                  filter === "all"
-                    ? "bg-blue-100 text-blue-700"
-                    : "text-gray-600 hover:text-gray-900"
+                className={`${styles.filterTab} ${
+                  filter === "all" ? styles.filterTabActive : ""
                 }`}
               >
                 전체
               </button>
               <button
                 onClick={() => setFilter("sent")}
-                className={`px-3 py-1 rounded-md text-sm font-medium ${
-                  filter === "sent"
-                    ? "bg-blue-100 text-blue-700"
-                    : "text-gray-600 hover:text-gray-900"
+                className={`${styles.filterTab} ${
+                  filter === "sent" ? styles.filterTabActive : ""
                 }`}
               >
                 보낸 요청
               </button>
               <button
                 onClick={() => setFilter("received")}
-                className={`px-3 py-1 rounded-md text-sm font-medium ${
-                  filter === "received"
-                    ? "bg-blue-100 text-blue-700"
-                    : "text-gray-600 hover:text-gray-900"
+                className={`${styles.filterTab} ${
+                  filter === "received" ? styles.filterTabActive : ""
                 }`}
               >
                 받은 요청
               </button>
             </div>
 
-            <div className="flex gap-2">
+            <div className={styles.filterSelects}>
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="border border-gray-300 rounded-md px-3 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className={styles.filterSelect}
               >
                 <option value="all">모든 상태</option>
                 <option value="pending">대기중</option>
@@ -502,7 +499,7 @@ export default function WorkCooperationPage() {
               <select
                 value={deadlineFilter}
                 onChange={(e) => setDeadlineFilter(e.target.value)}
-                className="border border-gray-300 rounded-md px-3 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className={styles.filterSelect}
               >
                 <option value="all">모든 데드라인</option>
                 <option value="overdue">마감됨</option>
@@ -512,35 +509,31 @@ export default function WorkCooperationPage() {
               </select>
             </div>
 
-            <div className="flex-1">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-                <input
-                  type="text"
-                  placeholder="요청 제목으로 검색..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
+            <div className={styles.searchWrapper}>
+              <Search className={styles.searchIcon} size={16} />
+              <input
+                type="text"
+                placeholder="요청 제목으로 검색..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className={styles.searchInput}
+              />
             </div>
           </div>
         </div>
 
         {/* 요청 목록 */}
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200">
+        <div className={styles.requestsCard}>
           {loading ? (
-            <div className="p-8 text-center">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto mb-4"></div>
-              <p className="text-gray-500">로딩 중...</p>
+            <div className={styles.loadingContainer}>
+              <div className={styles.spinner}></div>
+              <p className={styles.loadingText}>로딩 중...</p>
             </div>
           ) : filteredRequests.length === 0 ? (
-            <div className="p-8 text-center">
-              <MessageSquare className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-              <h3 className="text-lg font-medium text-gray-900 mb-2">
-                요청이 없습니다
-              </h3>
-              <p className="text-gray-500">
+            <div className={styles.emptyState}>
+              <MessageSquare className={styles.emptyIcon} size={64} />
+              <h3 className={styles.emptyTitle}>요청이 없습니다</h3>
+              <p className={styles.emptyDescription}>
                 {filter === "sent"
                   ? "보낸 요청이 없습니다."
                   : filter === "received"
@@ -549,26 +542,24 @@ export default function WorkCooperationPage() {
               </p>
             </div>
           ) : (
-            <div className="divide-y divide-gray-200">
-              {filteredRequests.map((request) => (
-                <div key={request.id} className="p-6 hover:bg-gray-50">
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-3 mb-2 flex-wrap">
-                        <h3 className="text-lg font-medium text-gray-900">
-                          {request.title}
-                        </h3>
+            <div className={styles.requestsList}>
+              {currentRequests.map((request) => (
+                <div key={request.id} className={styles.requestItem}>
+                  <div className={styles.requestHeader}>
+                    <div className={styles.requestMain}>
+                      <div className={styles.requestTitleRow}>
+                        <h3 className={styles.requestTitle}>{request.title}</h3>
                         {getStatusBadge(request.status)}
                         <DeadlineBadge deadlineEnd={request.deadline_end} />
                       </div>
 
-                      <p className="text-gray-600 mb-3">
+                      <p className={styles.requestDescription}>
                         {request.description}
                       </p>
 
-                      <div className="flex flex-wrap gap-4 text-sm text-gray-500">
-                        <div className="flex items-center gap-1">
-                          <User className="w-4 h-4" />
+                      <div className={styles.requestMeta}>
+                        <div className={styles.metaItem}>
+                          <User size={16} />
                           <span>
                             {request.requester_id === user.id
                               ? "받는 사람"
@@ -579,29 +570,29 @@ export default function WorkCooperationPage() {
                               : request.requester_name}
                           </span>
                         </div>
-                        <div className="flex items-center gap-1">
-                          <Calendar className="w-4 h-4" />
+                        <div className={styles.metaItem}>
+                          <Calendar size={16} />
                           <span>
                             기간: {formatDate(request.deadline_start)} ~{" "}
                             {formatDate(request.deadline_end)}
                           </span>
                         </div>
-                        <div className="flex items-center gap-1">
-                          <Clock className="w-4 h-4" />
+                        <div className={styles.metaItem}>
+                          <Clock size={16} />
                           <span>생성일: {formatDate(request.created_at)}</span>
                         </div>
                       </div>
 
                       {request.response_message && (
-                        <div className="mt-3 p-3 bg-gray-50 rounded-md">
-                          <p className="text-sm text-gray-700">
+                        <div className={styles.responseBox}>
+                          <p className={styles.responseText}>
                             <strong>응답:</strong> {request.response_message}
                           </p>
                         </div>
                       )}
                     </div>
 
-                    <div className="flex items-center gap-2 ml-4">
+                    <div className={styles.requestActions}>
                       {request.recipient_id === user.id &&
                         request.status === "pending" && (
                           <button
@@ -609,34 +600,34 @@ export default function WorkCooperationPage() {
                               setSelectedRequest(request);
                               setShowResponseModal(true);
                             }}
-                            className="inline-flex items-center px-3 py-1 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50"
+                            className={styles.actionButton}
                           >
-                            <MessageSquare className="w-4 h-4 mr-1" />
+                            <MessageSquare size={14} />
                             응답
                           </button>
                         )}
 
                       {request.status === "approved" && (
-                        <div className="flex gap-1">
+                        <>
                           <button
                             onClick={() =>
                               handleStatusUpdate(request.id, "completed")
                             }
-                            className="inline-flex items-center px-2 py-1 text-xs font-medium rounded text-green-700 bg-green-100 hover:bg-green-200"
+                            className={`${styles.actionButton} ${styles.completeButton}`}
                           >
-                            <CheckCircle className="w-3 h-3 mr-1" />
+                            <CheckCircle size={12} />
                             완료
                           </button>
                           <button
                             onClick={() =>
                               handleStatusUpdate(request.id, "on_hold")
                             }
-                            className="inline-flex items-center px-2 py-1 text-xs font-medium rounded text-gray-700 bg-gray-100 hover:bg-gray-200"
+                            className={`${styles.actionButton} ${styles.holdButton}`}
                           >
-                            <Pause className="w-3 h-3 mr-1" />
+                            <Pause size={12} />
                             보류
                           </button>
-                        </div>
+                        </>
                       )}
                     </div>
                   </div>
@@ -645,128 +636,209 @@ export default function WorkCooperationPage() {
             </div>
           )}
         </div>
+
+        {/* 페이지네이션 */}
+        {filteredRequests.length > 0 && totalPages > 1 && (
+          <div className={styles.pagination}>
+            <div className={styles.paginationContainer}>
+              <button
+                onClick={() => handlePageChange(currentPage - 1)}
+                disabled={currentPage === 1}
+                className={styles.navButton}
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  className="line-icon"
+                >
+                  <path
+                    d="M14.3 17.4c-.2 0-.5-.1-.6-.3l-4.5-4.5c-.4-.4-.4-.9 0-1.3l4.5-4.5c.4-.4.9-.4 1.3 0s.4.9 0 1.3L11 12l3.9 3.9c.4.4.4.9 0 1.3-.2.1-.4.2-.6.2z"
+                    fill="#a8b2bc"
+                  ></path>
+                </svg>
+              </button>
+
+              {/* 페이지 번호 (현재 페이지 기준 10개씩) */}
+              {(() => {
+                const startPage = Math.floor((currentPage - 1) / 10) * 10 + 1;
+                const endPage = Math.min(startPage + 9, totalPages);
+
+                return (
+                  <>
+                    {startPage > 1 && (
+                      <>
+                        <button
+                          onClick={() => handlePageChange(1)}
+                          className={`${styles.pageButton} ${styles.pageButtonInactive}`}
+                        >
+                          1
+                        </button>
+                        <span className={styles.ellipsis}>...</span>
+                      </>
+                    )}
+                    {Array.from(
+                      { length: endPage - startPage + 1 },
+                      (_, i) => startPage + i
+                    ).map((page) => (
+                      <button
+                        key={page}
+                        onClick={() => handlePageChange(page)}
+                        className={`${styles.pageButton} ${
+                          currentPage === page
+                            ? styles.pageButtonActive
+                            : styles.pageButtonInactive
+                        }`}
+                      >
+                        {page}
+                      </button>
+                    ))}
+                    {endPage < totalPages && (
+                      <>
+                        <span className={styles.ellipsis}>...</span>
+                        <button
+                          onClick={() => handlePageChange(totalPages)}
+                          className={`${styles.pageButton} ${styles.pageButtonInactive}`}
+                        >
+                          {totalPages}
+                        </button>
+                      </>
+                    )}
+                  </>
+                );
+              })()}
+
+              <button
+                onClick={() => handlePageChange(currentPage + 1)}
+                disabled={currentPage === totalPages}
+                className={styles.navButton}
+              >
+                <span
+                  className="icon p-icon"
+                  aria-hidden="false"
+                  role="presentation"
+                  style={{ height: "24px", width: "24px", minWidth: "24px" }}
+                >
+                  <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path
+                      d="m9.733 17.342c-.23 0-.46-.088-.636-.264-.352-.352-.352-.922 0-1.273l3.896-3.896-3.867-3.867c-.352-.351-.352-.921 0-1.272.352-.352.921-.352 1.272 0l4.504 4.503c.169.168.264.397.264.636s-.096.468-.264.636l-4.534 4.533c-.176.176-.406.264-.636.264z"
+                      fill="#b0b8c1"
+                    ></path>
+                  </svg>
+                </span>
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* 새 요청 생성 모달 */}
       {showCreateModal && (
-        <div className="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
-          <div className="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white">
-            <div className="mt-3">
-              <h3 className="text-lg font-medium text-gray-900 mb-4">
-                새 업무협조요청
-              </h3>
+        <div className={styles.modalOverlay}>
+          <div className={styles.modalContent}>
+            <div className={styles.modalHeader}>
+              <h3 className={styles.modalTitle}>새 업무협조요청</h3>
+            </div>
 
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    수신자
-                  </label>
-                  <select
-                    value={newRequest.recipient_id || ""}
-                    onChange={(e) =>
-                      setNewRequest({
-                        ...newRequest,
-                        recipient_id: e.target.value,
-                      })
-                    }
-                    className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    <option value="">수신자를 선택하세요</option>
-                    {users
-                      .filter((u) => u.id !== user?.id)
-                      .map((user) => (
-                        <option key={user.id} value={user.id}>
-                          {user.name} ({user.email})
-                        </option>
-                      ))}
-                  </select>
-                </div>
+            <div className={styles.modalForm}>
+              <div className={styles.formGroup}>
+                <label className={styles.formLabel}>수신자</label>
+                <select
+                  value={newRequest.recipient_id || ""}
+                  onChange={(e) =>
+                    setNewRequest({
+                      ...newRequest,
+                      recipient_id: e.target.value,
+                    })
+                  }
+                  className={styles.formSelect}
+                >
+                  <option value="">수신자를 선택하세요</option>
+                  {users
+                    .filter((u) => u.id !== user?.id)
+                    .map((user) => (
+                      <option key={user.id} value={user.id}>
+                        {user.name} ({user.email})
+                      </option>
+                    ))}
+                </select>
+              </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    제목
-                  </label>
+              <div className={styles.formGroup}>
+                <label className={styles.formLabel}>제목</label>
+                <input
+                  type="text"
+                  value={newRequest.title || ""}
+                  onChange={(e) =>
+                    setNewRequest({ ...newRequest, title: e.target.value })
+                  }
+                  className={styles.formInput}
+                  placeholder="요청 제목을 입력하세요"
+                />
+              </div>
+
+              <div className={styles.formGroup}>
+                <label className={styles.formLabel}>설명</label>
+                <textarea
+                  value={newRequest.description || ""}
+                  onChange={(e) =>
+                    setNewRequest({
+                      ...newRequest,
+                      description: e.target.value,
+                    })
+                  }
+                  rows={4}
+                  className={styles.formTextarea}
+                  placeholder="요청 내용을 상세히 입력하세요"
+                />
+              </div>
+
+              <div className={styles.formRow}>
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>시작일</label>
                   <input
-                    type="text"
-                    value={newRequest.title || ""}
-                    onChange={(e) =>
-                      setNewRequest({ ...newRequest, title: e.target.value })
-                    }
-                    className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="요청 제목을 입력하세요"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    설명
-                  </label>
-                  <textarea
-                    value={newRequest.description || ""}
+                    type="date"
+                    value={newRequest.deadline_start || ""}
                     onChange={(e) =>
                       setNewRequest({
                         ...newRequest,
-                        description: e.target.value,
+                        deadline_start: e.target.value,
                       })
                     }
-                    rows={4}
-                    className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="요청 내용을 상세히 입력하세요"
+                    className={styles.formInput}
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      시작일
-                    </label>
-                    <input
-                      type="date"
-                      value={newRequest.deadline_start || ""}
-                      onChange={(e) =>
-                        setNewRequest({
-                          ...newRequest,
-                          deadline_start: e.target.value,
-                        })
-                      }
-                      className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      마감일
-                    </label>
-                    <input
-                      type="date"
-                      value={newRequest.deadline_end || ""}
-                      onChange={(e) =>
-                        setNewRequest({
-                          ...newRequest,
-                          deadline_end: e.target.value,
-                        })
-                      }
-                      className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>마감일</label>
+                  <input
+                    type="date"
+                    value={newRequest.deadline_end || ""}
+                    onChange={(e) =>
+                      setNewRequest({
+                        ...newRequest,
+                        deadline_end: e.target.value,
+                      })
+                    }
+                    className={styles.formInput}
+                  />
                 </div>
               </div>
+            </div>
 
-              <div className="flex justify-end gap-3 mt-6">
-                <button
-                  onClick={() => setShowCreateModal(false)}
-                  className="px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50"
-                >
-                  취소
-                </button>
-                <button
-                  onClick={handleCreateRequest}
-                  disabled={creating}
-                  className="px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50"
-                >
-                  {creating ? "생성 중..." : "생성"}
-                </button>
-              </div>
+            <div className={styles.modalActions}>
+              <button
+                onClick={() => setShowCreateModal(false)}
+                className={`${styles.modalButton} ${styles.cancelButton}`}
+              >
+                취소
+              </button>
+              <button
+                onClick={handleCreateRequest}
+                disabled={creating}
+                className={`${styles.modalButton} ${styles.submitButton}`}
+              >
+                {creating ? "생성 중..." : "생성"}
+              </button>
             </div>
           </div>
         </div>
@@ -774,68 +846,62 @@ export default function WorkCooperationPage() {
 
       {/* 응답 모달 */}
       {showResponseModal && selectedRequest && (
-        <div className="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
-          <div className="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white">
-            <div className="mt-3">
-              <h3 className="text-lg font-medium text-gray-900 mb-4">
-                요청 응답
-              </h3>
+        <div className={styles.modalOverlay}>
+          <div className={styles.modalContent}>
+            <div className={styles.modalHeader}>
+              <h3 className={styles.modalTitle}>요청 응답</h3>
+            </div>
 
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    응답
-                  </label>
-                  <select
-                    value={responseData.status}
-                    onChange={(e) =>
-                      setResponseData({
-                        ...responseData,
-                        status: e.target.value as any,
-                      })
-                    }
-                    className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    <option value="approved">승인</option>
-                    <option value="rejected">거절</option>
-                    <option value="on_hold">보류</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    응답 메시지
-                  </label>
-                  <textarea
-                    value={responseData.response_message}
-                    onChange={(e) =>
-                      setResponseData({
-                        ...responseData,
-                        response_message: e.target.value,
-                      })
-                    }
-                    rows={4}
-                    className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="응답 메시지를 입력하세요"
-                  />
-                </div>
+            <div className={styles.modalForm}>
+              <div className={styles.formGroup}>
+                <label className={styles.formLabel}>응답</label>
+                <select
+                  value={responseData.status}
+                  onChange={(e) =>
+                    setResponseData({
+                      ...responseData,
+                      status: e.target.value as any,
+                    })
+                  }
+                  className={styles.formSelect}
+                >
+                  <option value="approved">승인</option>
+                  <option value="rejected">거절</option>
+                  <option value="on_hold">보류</option>
+                </select>
               </div>
 
-              <div className="flex justify-end gap-3 mt-6">
-                <button
-                  onClick={() => setShowResponseModal(false)}
-                  className="px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50"
-                >
-                  취소
-                </button>
-                <button
-                  onClick={handleRespond}
-                  disabled={responding}
-                  className="px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50"
-                >
-                  {responding ? "처리 중..." : "응답"}
-                </button>
+              <div className={styles.formGroup}>
+                <label className={styles.formLabel}>응답 메시지</label>
+                <textarea
+                  value={responseData.response_message}
+                  onChange={(e) =>
+                    setResponseData({
+                      ...responseData,
+                      response_message: e.target.value,
+                    })
+                  }
+                  rows={4}
+                  className={styles.formTextarea}
+                  placeholder="응답 메시지를 입력하세요"
+                />
               </div>
+            </div>
+
+            <div className={styles.modalActions}>
+              <button
+                onClick={() => setShowResponseModal(false)}
+                className={`${styles.modalButton} ${styles.cancelButton}`}
+              >
+                취소
+              </button>
+              <button
+                onClick={handleRespond}
+                disabled={responding}
+                className={`${styles.modalButton} ${styles.submitButton}`}
+              >
+                {responding ? "처리 중..." : "응답"}
+              </button>
             </div>
           </div>
         </div>

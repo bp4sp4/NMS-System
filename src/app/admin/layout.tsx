@@ -83,6 +83,12 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       description: "수당 관리",
       adminOnly: true,
     },
+    {
+      name: "실무교육 관리",
+      href: "/admin/practical-education",
+      description: "출석 현황 및 참가자 관리",
+      adminOnly: true,
+    },
   ];
 
   return (

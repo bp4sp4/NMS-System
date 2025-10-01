@@ -86,7 +86,7 @@ export default function CRMDBPage() {
 
   // 페이지네이션 상태
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 10;
+  const itemsPerPage = 15;
 
   // 데이터베이스에서 CRM 데이터 가져오기
   const fetchCRMData = useCallback(async () => {
@@ -665,52 +665,150 @@ export default function CRMDBPage() {
 
           {/* CRM 데이터 페이지네이션 */}
           {filteredCRMData.length > 0 && totalPages > 1 && (
-            <div className="mt-6 flex justify-center">
-              <div className="flex items-center space-x-2">
-                <button
-                  onClick={() => handlePageChange(1)}
-                  disabled={currentPage === 1}
-                  className="px-3 py-2 text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  |◀
-                </button>
+            <div className={styles.pagination}>
+              <div className={styles.paginationContainer}>
                 <button
                   onClick={() => handlePageChange(currentPage - 1)}
                   disabled={currentPage === 1}
-                  className="px-3 py-2 text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className={styles.navButton}
                 >
-                  &lt;
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    className="line-icon"
+                  >
+                    <path
+                      d="M14.3 17.4c-.2 0-.5-.1-.6-.3l-4.5-4.5c-.4-.4-.4-.9 0-1.3l4.5-4.5c.4-.4.9-.4 1.3 0s.4.9 0 1.3L11 12l3.9 3.9c.4.4.4.9 0 1.3-.2.1-.4.2-.6.2z"
+                      fill="#a8b2bc"
+                    ></path>
+                  </svg>
                 </button>
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map(
-                  (page) => (
-                    <button
-                      key={page}
-                      onClick={() => handlePageChange(page)}
-                      className={`px-3 py-2 text-sm font-medium rounded-md ${
-                        currentPage === page
-                          ? "bg-blue-600 text-white"
-                          : "text-gray-500 bg-white border border-gray-300 hover:bg-gray-50"
-                      }`}
-                    >
-                      {page}
-                    </button>
-                  )
-                )}
+
+                {/* 페이지 번호 (현재 페이지 기준 10개씩) */}
+                {(() => {
+                  const startPage = Math.floor((currentPage - 1) / 10) * 10 + 1;
+                  const endPage = Math.min(startPage + 9, totalPages);
+
+                  return (
+                    <>
+                      {startPage > 1 && (
+                        <>
+                          <button
+                            onClick={() => handlePageChange(1)}
+                            className={`${styles.pageButton} ${styles.pageButtonInactive}`}
+                          >
+                            1
+                          </button>
+                          <span
+                            className="icon p-icon"
+                            aria-hidden="false"
+                            role="presentation"
+                            style={{
+                              height: "24px",
+                              width: "24px",
+                              minWidth: "24px",
+                            }}
+                          >
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              viewBox="0 0 24 24"
+                              className="line-icon"
+                            >
+                              <defs>
+                                <path
+                                  id="icn-navigation-more-a"
+                                  d="M0 0h24v24H0z"
+                                ></path>
+                              </defs>
+                              <g fill="#333d4b">
+                                <path d="M4.8 10.4c.9 0 1.6.7 1.6 1.6 0 .4-.2.8-.5 1.1-.3.3-.7.5-1.1.5-.9 0-1.6-.7-1.6-1.6s.7-1.6 1.6-1.6z"></path>
+                                <circle cx="19.2" cy="12" r="1.6"></circle>
+                                <circle cx="12" cy="12" r="1.6"></circle>
+                              </g>
+                            </svg>
+                          </span>
+                        </>
+                      )}
+                      {Array.from(
+                        { length: endPage - startPage + 1 },
+                        (_, i) => startPage + i
+                      ).map((page) => (
+                        <button
+                          key={page}
+                          onClick={() => handlePageChange(page)}
+                          className={`${styles.pageButton} ${
+                            currentPage === page
+                              ? styles.pageButtonActive
+                              : styles.pageButtonInactive
+                          }`}
+                        >
+                          {page}
+                        </button>
+                      ))}
+                      {endPage < totalPages && (
+                        <>
+                          <span
+                            className="icon p-icon"
+                            aria-hidden="false"
+                            role="presentation"
+                            style={{
+                              height: "24px",
+                              width: "24px",
+                              minWidth: "24px",
+                            }}
+                          >
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              viewBox="0 0 24 24"
+                              className="line-icon"
+                            >
+                              <defs>
+                                <path
+                                  id="icn-navigation-more-a"
+                                  d="M0 0h24v24H0z"
+                                ></path>
+                              </defs>
+                              <g fill="#333d4b">
+                                <path d="M4.8 10.4c.9 0 1.6.7 1.6 1.6 0 .4-.2.8-.5 1.1-.3.3-.7.5-1.1.5-.9 0-1.6-.7-1.6-1.6s.7-1.6 1.6-1.6z"></path>
+                                <circle cx="19.2" cy="12" r="1.6"></circle>
+                                <circle cx="12" cy="12" r="1.6"></circle>
+                              </g>
+                            </svg>
+                          </span>
+                          <button
+                            onClick={() => handlePageChange(totalPages)}
+                            className={`${styles.pageButton} ${styles.pageButtonInactive}`}
+                          >
+                            {totalPages}
+                          </button>
+                        </>
+                      )}
+                    </>
+                  );
+                })()}
+
                 <button
                   onClick={() => handlePageChange(currentPage + 1)}
                   disabled={currentPage === totalPages}
-                  className="px-3 py-2 text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className={styles.navButton}
                 >
-                  &gt;
-                </button>
-                <button
-                  onClick={() => handlePageChange(totalPages)}
-                  disabled={currentPage === totalPages}
-                  className="px-3 py-2 text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  ▶|
+                  <span
+                    className="icon p-icon"
+                    aria-hidden="false"
+                    role="presentation"
+                    style={{ height: "24px", width: "24px", minWidth: "24px" }}
+                  >
+                    <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                      <path
+                        d="m9.733 17.342c-.23 0-.46-.088-.636-.264-.352-.352-.352-.922 0-1.273l3.896-3.896-3.867-3.867c-.352-.351-.352-.921 0-1.272.352-.352.921-.352 1.272 0l4.504 4.503c.169.168.264.397.264.636s-.096.468-.264.636l-4.534 4.533c-.176.176-.406.264-.636.264z"
+                        fill="#b0b8c1"
+                      ></path>
+                    </svg>
+                  </span>
                 </button>
               </div>
+
+              {/* 페이지 정보 표시 */}
             </div>
           )}
         </div>

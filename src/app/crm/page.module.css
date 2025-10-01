@@ -632,6 +632,87 @@
     font-size: 0.875rem;
 }
 
+/* 페이지네이션 스타일 */
+.pagination {
+    margin-top: 1.5rem;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 1rem;
+}
+
+.paginationContainer {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.navButton {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: #6b7280;
+    background: transparent;
+    height: 36px;
+    min-width: 36px;
+    padding: 0 6px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.navButton:hover:not(:disabled) {
+    color: #4b5563;
+}
+
+.navButton:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.pageButton {
+    font-size: 17px;
+    font-weight: 500;
+    transition: all 0.2s ease;
+    height: 36px;
+    min-width: 36px;
+    padding: 0 6px;
+    cursor: pointer;
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.pageButtonActive {
+    color: #1f2937;
+    background-color: #e5e7eb;
+    border-radius: 50%;
+}
+
+.pageButtonInactive {
+    color: #6b7280;
+    background: transparent;
+}
+
+.pageButtonInactive:hover {
+    color: #4b5563;
+}
+
+.ellipsis {
+    padding: 0 8px;
+    color: #6b7280;
+    font-size: 17px;
+
+}
+
+.pageInfo {
+    font-size: 0.875rem;
+    color: #6b7280;
+}
+
 /* 반응형 디자인 */
 @media (max-width: 1024px) {
     .layout {

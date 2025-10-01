@@ -115,6 +115,10 @@ export default function RankingPage() {
     [key: string]: Date;
   }>({});
   const animationTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  // 페이지네이션 상태
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
   const [serverAnimations, setServerAnimations] = useState<{
     [key: string]: {
       type: "rank_change" | "price_change";
@@ -766,6 +770,40 @@ export default function RankingPage() {
     }
   };
 
+  // 더미 데이터 생성 함수 (테스트용)
+  const generateDummyData = (count: number): RankingData[] => {
+    const branches = [
+      "서울본부",
+      "부산지점",
+      "대구지점",
+      "인천지점",
+      "광주지점",
+    ];
+    const teams = ["영업1팀", "영업2팀", "영업3팀", "마케팅팀"];
+    const names = [
+      "김철수",
+      "이영희",
+      "박민수",
+      "정수진",
+      "최동욱",
+      "강서연",
+      "윤재호",
+      "임지혜",
+      "한민규",
+      "송유진",
+    ];
+
+    return Array.from({ length: count }, (_, i) => ({
+      rank: i + 1,
+      branch: branches[i % branches.length],
+      team: teams[i % teams.length],
+      manager: `${names[i % names.length]}${i > 9 ? i : ""}`,
+      totalPaymentAmount: Math.floor(Math.random() * 50000000) + 10000000,
+      totalCommission: Math.floor(Math.random() * 5000000) + 1000000,
+      customerCount: Math.floor(Math.random() * 20) + 5,
+    }));
+  };
+
   // CRM 데이터에서 순위 계산
   const fetchRankingData = async () => {
     setIsUpdating(true);
@@ -1017,7 +1055,16 @@ export default function RankingPage() {
             );
           }));
 
-      setIndividualRankingData(sortedIndividualData);
+      // 더미 데이터 11개 추가 (테스트용)
+      const dummyData = generateDummyData(11);
+      const combinedData = [...sortedIndividualData, ...dummyData].map(
+        (item, index) => ({
+          ...item,
+          rank: index + 1,
+        })
+      );
+
+      setIndividualRankingData(combinedData);
       setBranchRankingData(sortedBranchData);
 
       // 데이터가 실제로 변경되었을 때만 시간 업데이트
@@ -1027,7 +1074,7 @@ export default function RankingPage() {
 
         // 각 담당자별 마지막 업데이트 시간 기록 (매출 변화 감지 시점)
         const newManagerUpdates: { [key: string]: Date } = {};
-        sortedIndividualData.forEach((item, index) => {
+        combinedData.forEach((item, index) => {
           // 각 담당자별로 다른 시간 생성 (인덱스 기반으로 분산)
           const minutesAgo = index * 3; // 0분, 3분, 6분, 9분, 12분 전
           const itemTime = new Date(now.getTime() - minutesAgo * 60 * 1000);
@@ -1138,6 +1185,17 @@ export default function RankingPage() {
       fetchRankingData();
     }
   }, [individualFilters.year, individualFilters.month, user]);
+
+  // 필터 변경 시 페이지를 1로 초기화
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [
+    individualFilters.year,
+    individualFilters.month,
+    individualFilters.branch,
+    individualFilters.team,
+    individualFilters.searchName,
+  ]);
 
   // 서버 애니메이션 상태를 클라이언트 상태와 동기화
   useEffect(() => {
@@ -1383,6 +1441,21 @@ export default function RankingPage() {
     return true;
   });
 
+  // 페이지네이션 계산
+  const totalPages = Math.ceil(filteredIndividualData.length / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = startIndex + itemsPerPage;
+  const currentIndividualData = filteredIndividualData.slice(
+    startIndex,
+    endIndex
+  );
+
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+    // 페이지 변경 시 상단으로 스크롤
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   const filteredBranchData = branchRankingData.filter((item) => {
     // 지점 필터
     if (
@@ -1596,7 +1669,7 @@ export default function RankingPage() {
             </div>
 
             <AnimatePresence mode="popLayout">
-              {filteredIndividualData.map((item, index) => {
+              {currentIndividualData.map((item, index) => {
                 const rankChange = rankChanges[item.manager];
                 const priceChange = priceChanges[item.manager];
                 const animatingItem = animatingItems[item.manager];
@@ -1749,20 +1822,98 @@ export default function RankingPage() {
             </AnimatePresence>
           </div>
 
-          {/* 페이징 */}
-          <div className={styles.pagination}>
-            <button className={styles.paginationButton}>←</button>
-            <button className={`${styles.paginationButton} ${styles.active}`}>
-              1
-            </button>
-            <button className={styles.paginationButton}>2</button>
-            <button className={styles.paginationButton}>3</button>
-            <button className={styles.paginationButton}>4</button>
-            <button className={styles.paginationButton}>5</button>
-            <span>...</span>
-            <button className={styles.paginationButton}>10</button>
-            <button className={styles.paginationButton}>→</button>
-          </div>
+          {/* 페이지네이션 */}
+          {filteredIndividualData.length > 0 && totalPages > 1 && (
+            <div className={styles.pagination}>
+              <div className={styles.paginationContainer}>
+                <button
+                  onClick={() => handlePageChange(currentPage - 1)}
+                  disabled={currentPage === 1}
+                  className={styles.navButton}
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    className="line-icon"
+                  >
+                    <path
+                      d="M14.3 17.4c-.2 0-.5-.1-.6-.3l-4.5-4.5c-.4-.4-.4-.9 0-1.3l4.5-4.5c.4-.4.9-.4 1.3 0s.4.9 0 1.3L11 12l3.9 3.9c.4.4.4.9 0 1.3-.2.1-.4.2-.6.2z"
+                      fill="#a8b2bc"
+                    ></path>
+                  </svg>
+                </button>
+
+                {/* 페이지 번호 (현재 페이지 기준 10개씩) */}
+                {(() => {
+                  const startPage = Math.floor((currentPage - 1) / 10) * 10 + 1;
+                  const endPage = Math.min(startPage + 9, totalPages);
+
+                  return (
+                    <>
+                      {startPage > 1 && (
+                        <>
+                          <button
+                            onClick={() => handlePageChange(1)}
+                            className={`${styles.pageButton} ${styles.pageButtonInactive}`}
+                          >
+                            1
+                          </button>
+                          <span className={styles.ellipsis}>...</span>
+                        </>
+                      )}
+                      {Array.from(
+                        { length: endPage - startPage + 1 },
+                        (_, i) => startPage + i
+                      ).map((page) => (
+                        <button
+                          key={page}
+                          onClick={() => handlePageChange(page)}
+                          className={`${styles.pageButton} ${
+                            currentPage === page
+                              ? styles.pageButtonActive
+                              : styles.pageButtonInactive
+                          }`}
+                        >
+                          {page}
+                        </button>
+                      ))}
+                      {endPage < totalPages && (
+                        <>
+                          <span className={styles.ellipsis}>...</span>
+                          <button
+                            onClick={() => handlePageChange(totalPages)}
+                            className={`${styles.pageButton} ${styles.pageButtonInactive}`}
+                          >
+                            {totalPages}
+                          </button>
+                        </>
+                      )}
+                    </>
+                  );
+                })()}
+
+                <button
+                  onClick={() => handlePageChange(currentPage + 1)}
+                  disabled={currentPage === totalPages}
+                  className={styles.navButton}
+                >
+                  <span
+                    className="icon p-icon"
+                    aria-hidden="false"
+                    role="presentation"
+                    style={{ height: "24px", width: "24px", minWidth: "24px" }}
+                  >
+                    <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                      <path
+                        d="m9.733 17.342c-.23 0-.46-.088-.636-.264-.352-.352-.352-.922 0-1.273l3.896-3.896-3.867-3.867c-.352-.351-.352-.921 0-1.272.352-.352.921-.352 1.272 0l4.504 4.503c.169.168.264.397.264.636s-.096.468-.264.636l-4.534 4.533c-.176.176-.406.264-.636.264z"
+                        fill="#b0b8c1"
+                      ></path>
+                    </svg>
+                  </span>
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* 오른쪽 패널 - 지점순위 */}

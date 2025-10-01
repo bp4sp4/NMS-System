@@ -8,6 +8,7 @@ import { getPostsWithPagination, canWritePost } from "@/lib/board";
 import { Post } from "@/types/board";
 import EditIcon from "@mui/icons-material/Edit";
 import styles from "./page.module.css";
+import { supabase } from "@/lib/supabase";
 
 export default function BoardPage() {
   const { user, isLoading } = useAuth();
@@ -41,28 +42,83 @@ export default function BoardPage() {
 
     try {
       setLoading(true);
-      const result = await getPostsWithPagination(
-        selectedCategory === "전체" ? undefined : selectedCategory,
-        currentPage,
-        10,
+
+      // 1. 공지사항은 항상 전체 조회 (페이징 없이)
+      const noticeResult = await getPostsWithPagination(
+        "공지사항",
+        1,
+        1000, // 공지사항 전체
         searchQuery,
         searchType,
         timeFilter
       );
+      setNotices(noticeResult.posts);
 
-      setPosts(result.posts);
-      setTotalPages(result.totalPages);
+      // 2. 선택된 카테고리가 공지사항이면 공지만 표시
+      if (selectedCategory === "공지사항") {
+        setPosts(noticeResult.posts);
+        setTotalPages(1); // 공지는 한 페이지에 모두
+        setRegularPosts([]);
+      } else {
+        // 3. 일반 게시글만 페이징 처리 (공지사항 제외)
+        // 공지사항을 제외한 게시글 개수 먼저 계산
+        let countQuery = supabase
+          .from("posts")
+          .select("*", { count: "exact", head: true })
+          .eq("status", "published")
+          .neq("category", "공지사항"); // 공지사항 제외
 
-      // 공지사항과 일반 게시글 분리
-      const noticePosts = result.posts.filter(
-        (post) => post.category === "공지사항"
-      );
-      const regularPostsData = result.posts.filter(
-        (post) => post.category !== "공지사항"
-      );
+        if (selectedCategory !== "전체") {
+          countQuery = countQuery.eq("category", selectedCategory);
+        }
 
-      setNotices(noticePosts);
-      setRegularPosts(regularPostsData);
+        if (searchQuery && searchQuery.trim()) {
+          if (searchType === "제목") {
+            countQuery = countQuery.ilike("title", `%${searchQuery}%`);
+          } else if (searchType === "내용") {
+            countQuery = countQuery.ilike("content", `%${searchQuery}%`);
+          }
+        }
+
+        const { count } = await countQuery;
+
+        // 일반 게시글 조회
+        const offset = (currentPage - 1) * 10;
+        let postsQuery = supabase
+          .from("posts")
+          .select("*")
+          .eq("status", "published")
+          .neq("category", "공지사항") // 공지사항 제외
+          .order("is_pinned", { ascending: false })
+          .order("created_at", { ascending: false })
+          .range(offset, offset + 9);
+
+        if (selectedCategory !== "전체") {
+          postsQuery = postsQuery.eq("category", selectedCategory);
+        }
+
+        if (searchQuery && searchQuery.trim()) {
+          if (searchType === "제목") {
+            postsQuery = postsQuery.ilike("title", `%${searchQuery}%`);
+          } else if (searchType === "내용") {
+            postsQuery = postsQuery.ilike("content", `%${searchQuery}%`);
+          }
+        }
+
+        const { data: postsData, error: postsError } = await postsQuery;
+
+        if (postsError) {
+          console.error("게시글 조회 오류:", postsError);
+          setPosts([]);
+          setRegularPosts([]);
+          setTotalPages(1);
+          return;
+        }
+
+        setPosts(postsData || []);
+        setRegularPosts(postsData || []);
+        setTotalPages(Math.ceil((count || 0) / 10));
+      }
     } catch (error) {
       console.error("게시글 조회 오류:", error);
     } finally {
@@ -374,44 +430,96 @@ export default function BoardPage() {
           </table>
         )}
 
-        {/* 페이징 */}
+        {/* 페이지네이션 */}
         {totalPages > 1 && (
           <div className={styles.pagination}>
-            {currentPage > 1 && (
+            <div className={styles.paginationContainer}>
               <button
                 onClick={() => handlePageChange(currentPage - 1)}
-                className={styles.paginationArrow}
+                disabled={currentPage === 1}
+                className={styles.navButton}
               >
-                ‹
-              </button>
-            )}
-
-            {Array.from({ length: Math.min(10, totalPages) }, (_, i) => {
-              const startPage = Math.max(1, currentPage - 5);
-              const page = startPage + i;
-              if (page > totalPages) return null;
-
-              return (
-                <button
-                  key={page}
-                  onClick={() => handlePageChange(page)}
-                  className={`${styles.paginationButton} ${
-                    currentPage === page ? styles.active : ""
-                  }`}
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  className="line-icon"
                 >
-                  {page}
-                </button>
-              );
-            })}
+                  <path
+                    d="M14.3 17.4c-.2 0-.5-.1-.6-.3l-4.5-4.5c-.4-.4-.4-.9 0-1.3l4.5-4.5c.4-.4.9-.4 1.3 0s.4.9 0 1.3L11 12l3.9 3.9c.4.4.4.9 0 1.3-.2.1-.4.2-.6.2z"
+                    fill="#a8b2bc"
+                  ></path>
+                </svg>
+              </button>
 
-            {currentPage < totalPages && (
+              {/* 페이지 번호 (현재 페이지 기준 10개씩) */}
+              {(() => {
+                const startPage = Math.floor((currentPage - 1) / 10) * 10 + 1;
+                const endPage = Math.min(startPage + 9, totalPages);
+
+                return (
+                  <>
+                    {startPage > 1 && (
+                      <>
+                        <button
+                          onClick={() => handlePageChange(1)}
+                          className={`${styles.pageButton} ${styles.pageButtonInactive}`}
+                        >
+                          1
+                        </button>
+                        <span className={styles.ellipsis}>...</span>
+                      </>
+                    )}
+                    {Array.from(
+                      { length: endPage - startPage + 1 },
+                      (_, i) => startPage + i
+                    ).map((page) => (
+                      <button
+                        key={page}
+                        onClick={() => handlePageChange(page)}
+                        className={`${styles.pageButton} ${
+                          currentPage === page
+                            ? styles.pageButtonActive
+                            : styles.pageButtonInactive
+                        }`}
+                      >
+                        {page}
+                      </button>
+                    ))}
+                    {endPage < totalPages && (
+                      <>
+                        <span className={styles.ellipsis}>...</span>
+                        <button
+                          onClick={() => handlePageChange(totalPages)}
+                          className={`${styles.pageButton} ${styles.pageButtonInactive}`}
+                        >
+                          {totalPages}
+                        </button>
+                      </>
+                    )}
+                  </>
+                );
+              })()}
+
               <button
                 onClick={() => handlePageChange(currentPage + 1)}
-                className={styles.paginationArrow}
+                disabled={currentPage === totalPages}
+                className={styles.navButton}
               >
-                ›
+                <span
+                  className="icon p-icon"
+                  aria-hidden="false"
+                  role="presentation"
+                  style={{ height: "24px", width: "24px", minWidth: "24px" }}
+                >
+                  <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path
+                      d="m9.733 17.342c-.23 0-.46-.088-.636-.264-.352-.352-.352-.922 0-1.273l3.896-3.896-3.867-3.867c-.352-.351-.352-.921 0-1.272.352-.352.921-.352 1.272 0l4.504 4.503c.169.168.264.397.264.636s-.096.468-.264.636l-4.534 4.533c-.176.176-.406.264-.636.264z"
+                      fill="#b0b8c1"
+                    ></path>
+                  </svg>
+                </span>
               </button>
-            )}
+            </div>
           </div>
         )}
       </div>

@@ -10,7 +10,7 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 1.5rem 0;
+    padding: 1rem 0;
 }
 
 .headerActions {
@@ -26,73 +26,84 @@
     color: #1e1e1e;
 }
 
-/* 페이징 */
+/* 페이지네이션 스타일 */
 .pagination {
+    margin: 1.5rem 0;
     display: flex;
     justify-content: center;
     align-items: center;
-    gap: 0.5rem;
-    margin: 2rem 0;
-    padding: 1rem 0;
-    font-family: arial, sans-serif;
+    gap: 1rem;
 }
 
-.paginationButton {
-    padding: 0 2px;
-    min-width: 24px;
-    height: 24px;
-    margin: 0 4px;
-    border: none;
-    background-color: transparent;
-    color: #000;
-    border-radius: 4px;
+.paginationContainer {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.navButton {
     font-size: 0.875rem;
-    cursor: pointer;
-    transition: all 0.2s;
-}
-
-.paginationButton:hover:not(:disabled) {
-    background-color: #e5e7eb;
-}
-
-.paginationButton:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-}
-
-.paginationButton.active {
-    background-color: #f3f4f6;
-    color: #000000;
-    border: 1px solid #d1d5db;
-    font-weight: 700;
-}
-
-.paginationArrow {
-    padding: 0 2px;
-    min-width: 24px;
-    height: 24px;
-    margin: 0 4px;
-    border: 1px solid #d1d5db;
-    background-color: #f3f4f6;
+    font-weight: 500;
     color: #6b7280;
-    border-radius: 4px;
-    font-size: 1rem;
+    background: transparent;
+    height: 36px;
+    min-width: 36px;
+    padding: 0 6px;
     cursor: pointer;
-    transition: all 0.2s;
-
+    transition: all 0.2s ease;
+    border: none;
     display: flex;
     align-items: center;
     justify-content: center;
 }
 
-.paginationArrow:hover:not(:disabled) {
-    background-color: #e5e7eb;
-    border-color: #9ca3af;
+.navButton:hover:not(:disabled) {
+    color: #4b5563;
 }
 
-.paginationArrow:disabled {
+.navButton:disabled {
     opacity: 0.5;
     cursor: not-allowed;
+}
+
+.pageButton {
+    font-size: 17px;
+    font-weight: 500;
+    transition: all 0.2s ease;
+    height: 36px;
+    min-width: 36px;
+    padding: 0 6px;
+    cursor: pointer;
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.pageButtonActive {
+    color: #1f2937;
+    background-color: #e5e7eb;
+    border-radius: 50%;
+}
+
+.pageButtonInactive {
+    color: #6b7280;
+    background: transparent;
+}
+
+.pageButtonInactive:hover {
+    color: #4b5563;
+}
+
+.ellipsis {
+    padding: 0 8px;
+    color: #6b7280;
+    font-size: 17px;
+}
+
+.pageInfo {
+    font-size: 0.875rem;
+    color: #6b7280;
 }
 
 .writeButtonContainer {

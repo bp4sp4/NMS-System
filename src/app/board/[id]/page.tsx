@@ -499,29 +499,8 @@ export default function PostDetailPage() {
                     minute: "2-digit",
                   })}
                 </span>
-                <span>조회 {post.view_count}</span>
               </div>
-              <div className={styles.postActions}>
-                <button
-                  onClick={handleToggleLike}
-                  disabled={!user || liking}
-                  className={`${styles.likeButton} ${
-                    isLiked ? styles.liked : ""
-                  }`}
-                >
-                  <Heart
-                    className={`w-4 h-4 ${isLiked ? "fill-current" : ""}`}
-                  />
-                  <span>{likeCount}</span>
-                </button>
-                <div className={styles.commentCount}>
-                  <span>💬</span>
-                  <span>댓글 {post.comments?.length || 0}</span>
-                </div>
-                <span className={styles.urlCopy} onClick={handleCopyUrl}>
-                  URL 복사
-                </span>
-              </div>
+              <span className={styles.postMeta}>조회 : {post.view_count}</span>
             </div>
           </div>
 
@@ -573,6 +552,36 @@ export default function PostDetailPage() {
                 <div className={styles.commentSort}>
                   <span className={styles.sortInactive}>등록순</span>
                   <span className={styles.sortActive}>최신순</span>
+                </div>
+                <div className={styles.postActions}>
+                  <button
+                    onClick={handleToggleLike}
+                    disabled={!user || liking}
+                    className={`${styles.likeButton} ${
+                      isLiked ? styles.liked : ""
+                    }`}
+                  >
+                    <Heart
+                      className={`w-4 h-4 ${isLiked ? "fill-current" : ""}`}
+                    />
+                    <span className={styles.likeCountNumber}>{likeCount}</span>
+                  </button>
+                  <div className={styles.commentCount}>
+                    <img
+                      src="/images/chat.png"
+                      alt="댓글"
+                      className={styles.commentIcon}
+                    />
+                    <span>
+                      댓글{" "}
+                      <span className={styles.commentCountNumber}>
+                        {post.comments?.length || 0}
+                      </span>
+                    </span>
+                  </div>
+                  <span className={styles.urlCopy} onClick={handleCopyUrl}>
+                    URL 복사
+                  </span>
                 </div>
               </div>
 

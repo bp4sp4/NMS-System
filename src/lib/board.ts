@@ -825,9 +825,10 @@ export const getPostById = async (postId: string): Promise<Post | null> => {
     }
 
     // 7단계: 조회수 증가
+    const newViewCount = (postData.view_count || 0) + 1;
     await supabase
       .from("posts")
-      .update({ view_count: (postData.view_count || 0) + 1 })
+      .update({ view_count: newViewCount })
       .eq("id", postId);
 
     // 8단계: 데이터 반환
@@ -844,8 +845,10 @@ export const getPostById = async (postId: string): Promise<Post | null> => {
       user_avatar: (userData?.user_profiles as any)?.avatar || null,
       user_position: positionName || "직급 미설정",
       user_team: userData?.team || "팀 미설정",
+      user_branch: userData?.branch || "지점 미설정",
       attachments: attachmentsData || [],
       comments: formattedComments,
+      view_count: newViewCount,
     } as Post;
   } catch (error) {
     console.error("게시글 상세 조회 중 오류:", error);

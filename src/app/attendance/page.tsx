@@ -189,12 +189,17 @@ export default function AttendancePage() {
   };
 
   // 시간 데이터가 있으면 날짜 표시 (MM/DD 형식 또는 지각 표시)
-  const formatTimeDisplay = (timeString?: string, isLate?: boolean) => {
+  const formatTimeDisplay = (
+    timeString?: string,
+    isLate?: boolean,
+    dateString?: string
+  ) => {
     if (!timeString) return "";
-    // 시간 데이터가 있으면 오늘 날짜를 MM/DD 형식으로 표시
-    const today = new Date();
-    const month = String(today.getMonth() + 1).padStart(2, "0");
-    const day = String(today.getDate()).padStart(2, "0");
+
+    // dateString이 있으면 그 날짜를 사용, 없으면 오늘 날짜
+    const targetDate = dateString ? new Date(dateString) : new Date();
+    const month = String(targetDate.getMonth() + 1).padStart(2, "0");
+    const day = String(targetDate.getDate()).padStart(2, "0");
 
     // 지각인 경우 줄바꿈으로 분리
     if (isLate) {
@@ -293,7 +298,11 @@ export default function AttendancePage() {
                   } ${item?.is_late ? styles.lateIndicator : ""}`}
                 >
                   {hasMorningCheckIn
-                    ? formatTimeDisplay(item.morning_check_in, item.is_late)
+                    ? formatTimeDisplay(
+                        item.morning_check_in,
+                        item.is_late,
+                        item.date
+                      )
                     : ""}
                 </div>
               );
@@ -313,7 +322,11 @@ export default function AttendancePage() {
                     item?.afternoon_check_out ? styles.hasTime : ""
                   } ${isAfter6PM ? styles.exitTimeIndicator : ""}`}
                 >
-                  {formatTimeDisplay(item?.afternoon_check_out)}
+                  {formatTimeDisplay(
+                    item?.afternoon_check_out,
+                    false,
+                    item?.date
+                  )}
                 </div>
               );
             })}
@@ -347,7 +360,11 @@ export default function AttendancePage() {
                   } ${item?.is_late ? styles.lateIndicator : ""}`}
                 >
                   {hasMorningCheckIn
-                    ? formatTimeDisplay(item.morning_check_in, item.is_late)
+                    ? formatTimeDisplay(
+                        item.morning_check_in,
+                        item.is_late,
+                        item.date
+                      )
                     : ""}
                 </div>
               );
@@ -367,7 +384,11 @@ export default function AttendancePage() {
                     item?.afternoon_check_out ? styles.hasTime : ""
                   } ${isAfter6PM ? styles.exitTimeIndicator : ""}`}
                 >
-                  {formatTimeDisplay(item?.afternoon_check_out)}
+                  {formatTimeDisplay(
+                    item?.afternoon_check_out,
+                    false,
+                    item?.date
+                  )}
                 </div>
               );
             })}
@@ -509,7 +530,7 @@ export default function AttendancePage() {
                     console.log("퇴실 버튼 상태:", {
                       currentStatus: attendanceData.currentStatus,
                       isCheckOutAllowed: isCheckOutAllowed(),
-                      isProcessing
+                      isProcessing,
                     });
                     if (attendanceData.currentStatus === "exit") {
                       return "퇴실완료";

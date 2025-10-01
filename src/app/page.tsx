@@ -235,7 +235,7 @@ export default function HomePage() {
           // 게시글 목록 새로고침
           const refetchPosts = async () => {
             try {
-              const result = await getRecentPosts(5);
+              const result = await getRecentPosts(20);
               if (result.success && result.posts) {
                 setRecentPosts(result.posts);
               }
@@ -326,7 +326,7 @@ export default function HomePage() {
       try {
         setPostsLoading(true);
 
-        const result = await getRecentPosts(5);
+        const result = await getRecentPosts(20);
 
         if (result.success && result.posts) {
           setRecentPosts(result.posts);
@@ -358,7 +358,7 @@ export default function HomePage() {
           });
 
           setNewPostsByCategory(newPostsByCategoryState);
-          setHasNewPosts(Object.values(newPostsByCategoryState).some(v => v));
+          setHasNewPosts(Object.values(newPostsByCategoryState).some((v) => v));
         } else {
         }
       } catch (error) {
@@ -399,10 +399,12 @@ export default function HomePage() {
     setSelectedCategory(category);
   };
 
-  // 카테고리별 게시글 필터링
-  const filteredPosts = recentPosts.filter((post) => {
-    return post.category === selectedCategory;
-  });
+  // 카테고리별 게시글 필터링 (최대 5개만 표시)
+  const filteredPosts = recentPosts
+    .filter((post) => {
+      return post.category === selectedCategory;
+    })
+    .slice(0, 5);
 
   const formatDate = (date: Date) => {
     const year = date.getFullYear();
@@ -822,25 +824,28 @@ export default function HomePage() {
 
               {/* 탭 네비게이션 */}
               <div className="flex border-b border-gray-100">
-                {["공지사항", "업무공지", "회사 알림", "일반"].map((displayTab) => {
-                  const actualTab = displayTab === "업무공지" ? "업무 공지" : displayTab;
-                  return (
-                    <button
-                      key={displayTab}
-                      onClick={() => handleCategoryChange(actualTab)}
-                      className={`flex-1 py-3 px-4 text-sm font-medium transition-colors relative ${
-                        selectedCategory === actualTab
-                          ? "text-blue-600 border-b-2 border-blue-600"
-                          : "text-gray-500 hover:text-gray-700"
-                      }`}
-                    >
-                      {displayTab}
-                      {newPostsByCategory[actualTab] && (
-                        <span className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full"></span>
-                      )}
-                    </button>
-                  );
-                })}
+                {["공지사항", "업무공지", "회사 알림", "일반"].map(
+                  (displayTab) => {
+                    const actualTab =
+                      displayTab === "업무공지" ? "업무 공지" : displayTab;
+                    return (
+                      <button
+                        key={displayTab}
+                        onClick={() => handleCategoryChange(actualTab)}
+                        className={`flex-1 py-3 px-4 text-sm font-medium transition-colors relative ${
+                          selectedCategory === actualTab
+                            ? "text-blue-600 border-b-2 border-blue-600"
+                            : "text-gray-500 hover:text-gray-700"
+                        }`}
+                      >
+                        {displayTab}
+                        {newPostsByCategory[actualTab] && (
+                          <span className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full"></span>
+                        )}
+                      </button>
+                    );
+                  }
+                )}
               </div>
 
               {/* 게시글 목록 */}
@@ -961,7 +966,7 @@ export default function HomePage() {
                   return (
                     <div
                       key={i}
-                      className={`aspect-square rounded-lg flex flex-col items-center justify-center text-xs font-medium cursor-pointer transition-colors relative ${
+                      className={`rounded-lg flex flex-col items-center justify-center text-xs font-medium cursor-pointer transition-colors relative ${
                         isSelected
                           ? "bg-gray-800 text-white"
                           : isToday
@@ -972,6 +977,7 @@ export default function HomePage() {
                           ? "text-gray-900 hover:bg-gray-100"
                           : "text-gray-400"
                       }`}
+                      style={{ aspectRatio: "9 / 6 auto" }}
                       title={
                         vacationCount > 0
                           ? vacations
@@ -1120,14 +1126,11 @@ export default function HomePage() {
                                   {leaveType}
                                 </span>
                               </div>
-                              <div className="text-xs text-gray-500 mt-1">
-                                {startDate} ~ {endDate}
-                              </div>
                             </div>
                           </div>
                           <div className="text-right">
-                            <div className="text-xs text-gray-500">
-                              {reason}
+                            <div className="text-xs text-gray-500 mt-1">
+                              {startDate} ~ {endDate}
                             </div>
                             {isCurrentVacation && (
                               <div className="text-xs text-blue-600 font-medium mt-1">

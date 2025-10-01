@@ -53,7 +53,7 @@
 }
 
 .postHeader {
-    padding: 20px;
+    padding: 15px;
     border-bottom: 1px solid #e5e7eb;
 }
 
@@ -82,6 +82,7 @@
     display: flex;
     align-items: center;
     gap: 0.75rem;
+    margin-bottom: 10px;
 }
 
 .avatar {
@@ -129,14 +130,30 @@
     gap: 0.5rem;
     color: #374151;
     font-size: 0.875rem;
+}
+
+.commentIcon {
+    width: 18px;
+    height: 18px;
+    object-fit: contain;
     font-weight: 500;
+}
+
+.likeCountNumber {
+    font-weight: 700;
+}
+
+.commentCountNumber {
+    color: #374151;
+    font-size: 0.875rem;
+    font-weight: 700;
 }
 
 .urlCopy {
     color: #6b7280;
     font-size: 0.875rem;
     cursor: pointer;
-    padding: 0.25rem 0.5rem;
+
     border-radius: 0.25rem;
     transition: all 0.2s;
 }
@@ -151,9 +168,9 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    padding: 0.5rem 0.75rem;
-    background-color: #f9fafb;
-    border: 1px solid #e5e7eb;
+
+
+
     border-radius: 0.5rem;
     color: #6b7280;
     font-size: 0.875rem;
@@ -163,8 +180,7 @@
 }
 
 .likeButton:hover:not(:disabled) {
-    background-color: #f3f4f6;
-    border-color: #d1d5db;
+
     color: #374151;
 }
 
@@ -174,15 +190,11 @@
 }
 
 .likeButton.liked {
-    background-color: #fef2f2;
-    border-color: #fecaca;
+
+
     color: #dc2626;
 }
 
-.likeButton.liked:hover:not(:disabled) {
-    background-color: #fee2e2;
-    border-color: #fca5a5;
-}
 
 .postContent {
     padding: 20px;

@@ -228,7 +228,7 @@
 
 .exitButton:hover:not(:disabled) {
     background: #4b5563;
-    transform: translateY(-1px);
+
 }
 
 .exitButton:disabled {
@@ -239,7 +239,7 @@
 
 /* 퇴실완료 상태일 때 파란색 스타일 */
 .exitButton.completed {
-    background: #3b82f6 !important;
+    background: #2563eb !important;
     color: white !important;
 }
 

@@ -368,12 +368,7 @@ export default function AttendancePage() {
   // 퇴실 버튼 활성화 여부 체크 (18시 이후)
   const isCheckOutAllowed = () => {
     const currentHour = currentTime.getHours();
-    logger.log(
-      "현재 시간:",
-      currentHour,
-      "18시 이후 여부:",
-      currentHour >= 18
-    );
+    logger.log("현재 시간:", currentHour, "18시 이후 여부:", currentHour >= 18);
     return currentHour >= 18;
   };
 
@@ -643,7 +638,13 @@ export default function AttendancePage() {
                     : "출석"}
                 </button>
                 <button
-                  className={styles.exitButton}
+                  className={`${styles.exitButton} ${
+                    attendanceData.currentStatus === "exit" ||
+                    (isCheckOutAllowed() &&
+                      attendanceData.currentStatus === "present")
+                      ? styles.completed
+                      : ""
+                  }`}
                   onClick={handleExit}
                   disabled={
                     attendanceData.currentStatus === "exit" ||

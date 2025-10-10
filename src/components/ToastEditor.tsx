@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback } from "react";
+import { logger } from "@/lib/logger";
 import dynamic from "next/dynamic";
 import "@toast-ui/editor/dist/toastui-editor.css";
 import styles from "./ToastEditor.module.css";
@@ -51,7 +52,7 @@ export default function ToastEditor({
 
   // debounce된 change 핸들러
   const debouncedChangeHandler = useCallback(() => {
-    console.log("ToastEditor change 이벤트 발생");
+    logger.log("ToastEditor change 이벤트 발생");
     if (debounceTimeoutRef.current) {
       clearTimeout(debounceTimeoutRef.current);
     }
@@ -60,10 +61,10 @@ export default function ToastEditor({
       if (onChange && editorRef.current) {
         try {
           const content = editorRef.current.getMarkdown();
-          console.log("ToastEditor 내용 변경:", content);
+          logger.log("ToastEditor 내용 변경:", content);
           onChange(content);
         } catch (error) {
-          console.error("ToastEditor change 이벤트 오류:", error);
+          logger.error("ToastEditor change 이벤트 오류:", error);
         }
       }
     }, 300); // 300ms debounce
@@ -91,7 +92,7 @@ export default function ToastEditor({
               editorRef.current.destroy();
             }
           } catch (error) {
-            console.warn("에디터 제거 중 오류 (무시됨):", error);
+            logger.warn("에디터 제거 중 오류 (무시됨):", error);
           } finally {
             editorRef.current = null;
           }
@@ -123,7 +124,7 @@ export default function ToastEditor({
 
         editorRef.current = editor;
         isInitializedRef.current = true;
-        console.log("ToastEditor 초기화 완료");
+        logger.log("ToastEditor 초기화 완료");
 
         // 테이블에서 엔터 두 번으로 빠져나가기
         let lastEnterTime = 0;
@@ -205,7 +206,7 @@ export default function ToastEditor({
               ".toastui-editor .ProseMirror"
             ) as HTMLElement;
             if (editorElement && editorElement.parentNode) {
-              console.log("에디터 포커스 강제 제거");
+              logger.log("에디터 포커스 강제 제거");
               editorElement.blur();
               // 포커스를 받지 않도록 설정
               editorElement.setAttribute("tabindex", "-1");
@@ -213,7 +214,7 @@ export default function ToastEditor({
           }
         }, 10);
       } catch (error) {
-        console.error("TOAST UI Editor 초기화 오류:", error);
+        logger.error("TOAST UI Editor 초기화 오류:", error);
       }
     };
 
@@ -234,7 +235,7 @@ export default function ToastEditor({
             editorRef.current.destroy();
           }
         } catch (error) {
-          console.warn("에디터 정리 중 오류 (무시됨):", error);
+          logger.warn("에디터 정리 중 오류 (무시됨):", error);
         } finally {
           editorRef.current = null;
         }

@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { logger } from "./logger";
 
 export interface AttendanceRecord {
   id: string;
@@ -54,7 +55,7 @@ export async function getUserInfo(userId: string): Promise<UserInfo | null> {
     .single();
 
   if (error) {
-    console.error("사용자 정보 조회 오류:", error);
+    logger.error("사용자 정보 조회 오류:", error);
     return null;
   }
 
@@ -143,7 +144,7 @@ export async function getTodayAttendance(
       exitTime,
     };
   } catch (error) {
-    console.error("오늘 출석 정보 조회 오류:", error);
+    logger.error("오늘 출석 정보 조회 오류:", error);
     return null;
   }
 }
@@ -208,7 +209,7 @@ async function recordEducationAttendance(userId: string, checkInTime: string) {
       }
     }
   } catch (error) {
-    console.error("교육 일정 기록 오류:", error);
+    logger.error("교육 일정 기록 오류:", error);
   }
 }
 
@@ -247,7 +248,7 @@ async function recordEducationCheckOut(userId: string, checkOutTime: string) {
       }
     }
   } catch (error) {
-    console.error("교육 일정 퇴실 기록 오류:", error);
+    logger.error("교육 일정 퇴실 기록 오류:", error);
   }
 }
 
@@ -325,7 +326,7 @@ export async function checkIn(
       time: timeString,
     };
   } catch (error) {
-    console.error("출석 처리 오류:", error);
+    logger.error("출석 처리 오류:", error);
     return {
       success: false,
       message: "출석 처리 중 오류가 발생했습니다.",
@@ -423,7 +424,7 @@ export async function checkOut(userId: string): Promise<{
       workHours,
     };
   } catch (error) {
-    console.error("퇴실 처리 오류:", error);
+    logger.error("퇴실 처리 오류:", error);
     return {
       success: false,
       message: "퇴실 처리 중 오류가 발생했습니다.",
@@ -466,7 +467,7 @@ export async function getMonthlyAttendanceStats(userId: string): Promise<{
       averageWorkHours: Math.round(averageWorkHours * 100) / 100,
     };
   } catch (error) {
-    console.error("월간 출석 통계 조회 오류:", error);
+    logger.error("월간 출석 통계 조회 오류:", error);
     return {
       totalDays: 0,
       presentDays: 0,
@@ -540,11 +541,11 @@ export async function getUserEducationSchedules(userId: string): Promise<{
       .order("session_number");
 
     if (error) {
-      console.error("개인별 교육 일정 조회 오류:", error);
+      logger.error("개인별 교육 일정 조회 오류:", error);
       return { session1: [], session2: [] };
     }
 
-    console.log("조회된 교육 일정:", schedules?.length, "개");
+    logger.log("조회된 교육 일정:", schedules?.length, "개");
 
     // 같은 session_number의 중복 제거 (가장 최근 날짜 것만 유지)
     const uniqueSchedules =
@@ -565,11 +566,11 @@ export async function getUserEducationSchedules(userId: string): Promise<{
     const session2 =
       uniqueSchedules.filter((s) => s.course_type === "2회차") || [];
 
-    console.log("1회차:", session1.length, "개, 2회차:", session2.length, "개");
+    logger.log("1회차:", session1.length, "개, 2회차:", session2.length, "개");
 
     return { session1, session2 };
   } catch (error) {
-    console.error("개인별 교육 일정 조회 오류:", error);
+    logger.error("개인별 교육 일정 조회 오류:", error);
     return { session1: [], session2: [] };
   }
 }
@@ -605,7 +606,7 @@ export async function recordUserEducationCheckIn(
 
       // 9시 이후에만 출석 처리
       if (hour < 9) {
-        console.log("출석 시간이 교육 시작 시간(9시) 이전입니다.");
+        logger.log("출석 시간이 교육 시작 시간(9시) 이전입니다.");
         return;
       }
 
@@ -675,7 +676,7 @@ export async function recordUserEducationCheckIn(
           ...session1Schedules.map((s) => s.session_number)
         );
 
-        console.log("출석 처리 - 현재 상태:", {
+        logger.log("출석 처리 - 현재 상태:", {
           maxSession1,
           session1Count: session1Schedules.length,
           session2Count: session2Schedules.length,
@@ -686,7 +687,7 @@ export async function recordUserEducationCheckIn(
           // 1회차가 20회차 미만이면 1회차 계속
           targetCourseType = "1회차";
           targetSession = maxSession1 + 1;
-          console.log("1회차 계속:", { targetCourseType, targetSession });
+          logger.log("1회차 계속:", { targetCourseType, targetSession });
         } else {
           // 1회차가 20회차 완료면 2회차로 넘어감
           if (session2Schedules.length > 0) {
@@ -696,7 +697,7 @@ export async function recordUserEducationCheckIn(
 
             // 2회차도 20회차 완료인지 체크
             if (maxSession2 >= 20) {
-              console.log(
+              logger.log(
                 "모든 교육 과정이 완료되었습니다. (1회차 20회차 + 2회차 20회차)"
               );
               return; // 교육 완료로 출석 처리 중단
@@ -704,7 +705,7 @@ export async function recordUserEducationCheckIn(
 
             targetCourseType = "2회차";
             targetSession = maxSession2 + 1;
-            console.log("2회차 계속:", {
+            logger.log("2회차 계속:", {
               targetCourseType,
               targetSession,
               maxSession2,
@@ -713,11 +714,11 @@ export async function recordUserEducationCheckIn(
             // 2회차가 시작되지 않았으면 2회차 1회차부터 시작
             targetCourseType = "2회차";
             targetSession = 1;
-            console.log("2회차 시작:", { targetCourseType, targetSession });
+            logger.log("2회차 시작:", { targetCourseType, targetSession });
           }
         }
       } else {
-        console.log("첫 출석:", { targetCourseType, targetSession });
+        logger.log("첫 출석:", { targetCourseType, targetSession });
       }
 
       // 해당 회차의 교육 일정이 있는지 확인
@@ -757,7 +758,7 @@ export async function recordUserEducationCheckIn(
       }
     }
   } catch (error) {
-    console.error("개인별 교육 일정 출석 기록 오류:", error);
+    logger.error("개인별 교육 일정 출석 기록 오류:", error);
   }
 }
 
@@ -791,7 +792,7 @@ export async function recordUserEducationCheckOut(
 
       // 18시 이후에만 퇴실 처리
       if (hour < 18) {
-        console.log("퇴실 시간이 교육 종료 시간(18시) 이전입니다.");
+        logger.log("퇴실 시간이 교육 종료 시간(18시) 이전입니다.");
         return;
       }
 
@@ -854,7 +855,7 @@ export async function recordUserEducationCheckOut(
       }
     }
   } catch (error) {
-    console.error("개인별 교육 일정 퇴실 기록 오류:", error);
+    logger.error("개인별 교육 일정 퇴실 기록 오류:", error);
   }
 }
 
@@ -871,8 +872,8 @@ export async function getEducationSchedules(userId: string): Promise<{
       .order("session");
 
     if (error) {
-      console.error("교육 일정 조회 오류:", error);
-      console.error("오류 상세:", JSON.stringify(error, null, 2));
+      logger.error("교육 일정 조회 오류:", error);
+      logger.error("오류 상세:", JSON.stringify(error, null, 2));
       // 오류 발생 시 기본 데이터 반환
       const defaultSchedules: EducationSchedule[] = [];
       for (let i = 1; i <= 20; i++) {
@@ -911,7 +912,7 @@ export async function getEducationSchedules(userId: string): Promise<{
 
     return { session1, session2 };
   } catch (error) {
-    console.error("교육 일정 조회 오류:", error);
+    logger.error("교육 일정 조회 오류:", error);
     return { session1: [], session2: [] };
   }
 }
@@ -950,13 +951,13 @@ export async function getMonthlyAttendance(
       .order("date", { ascending: true });
 
     if (error) {
-      console.error("월별 출근 기록 조회 오류:", error);
+      logger.error("월별 출근 기록 조회 오류:", error);
       return [];
     }
 
     return data || [];
   } catch (error) {
-    console.error("월별 출근 기록 조회 오류:", error);
+    logger.error("월별 출근 기록 조회 오류:", error);
     return [];
   }
 }
@@ -1001,7 +1002,7 @@ export async function getAttendanceStats(
       .not("work_hours", "is", null);
 
     if (error) {
-      console.error("월별 출근 통계 조회 오류:", error);
+      logger.error("월별 출근 통계 조회 오류:", error);
       return {
         totalWorkDays: 0,
         totalWorkHours: 0,
@@ -1031,7 +1032,7 @@ export async function getAttendanceStats(
       attendanceRate: Math.round(attendanceRate * 100) / 100,
     };
   } catch (error) {
-    console.error("월별 출근 통계 조회 오류:", error);
+    logger.error("월별 출근 통계 조회 오류:", error);
     return {
       totalWorkDays: 0,
       totalWorkHours: 0,

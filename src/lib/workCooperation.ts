@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { logger } from "./logger";
 
 export interface WorkCooperationRequest {
   id: string;
@@ -63,7 +64,7 @@ export async function createWorkCooperationRequest(
       .single();
 
     if (error) {
-      console.error("업무협조요청 생성 오류:", error);
+      logger.error("업무협조요청 생성 오류:", error);
       return {
         success: false,
         error: `업무협조요청 생성 중 오류가 발생했습니다: ${error.message}`,
@@ -77,7 +78,7 @@ export async function createWorkCooperationRequest(
       .in("id", [data.requester_id, data.recipient_id]);
 
     if (usersError) {
-      console.error("사용자 정보 조회 오류:", usersError);
+      logger.error("사용자 정보 조회 오류:", usersError);
     }
 
     const userMap = new Map(users?.map((user) => [user.id, user.name]) || []);
@@ -91,7 +92,7 @@ export async function createWorkCooperationRequest(
       },
     };
   } catch (error) {
-    console.error("업무협조요청 생성 오류:", error);
+    logger.error("업무협조요청 생성 오류:", error);
     return {
       success: false,
       error: "업무협조요청 생성 중 오류가 발생했습니다.",
@@ -113,7 +114,7 @@ export async function getWorkCooperationRequests(userId: string): Promise<{
       .order("created_at", { ascending: false });
 
     if (error) {
-      console.error("업무협조요청 조회 오류:", error);
+      logger.error("업무협조요청 조회 오류:", error);
       return {
         success: false,
         error: `업무협조요청 조회 중 오류가 발생했습니다: ${error.message}`,
@@ -132,7 +133,7 @@ export async function getWorkCooperationRequests(userId: string): Promise<{
       .in("id", userIds);
 
     if (usersError) {
-      console.error("사용자 정보 조회 오류:", usersError);
+      logger.error("사용자 정보 조회 오류:", usersError);
     }
 
     const userMap = new Map(users?.map((user) => [user.id, user.name]) || []);
@@ -148,7 +149,7 @@ export async function getWorkCooperationRequests(userId: string): Promise<{
       data: requests,
     };
   } catch (error) {
-    console.error("업무협조요청 조회 오류:", error);
+    logger.error("업무협조요청 조회 오류:", error);
     return {
       success: false,
       error: "업무협조요청 조회 중 오류가 발생했습니다.",
@@ -170,7 +171,7 @@ export async function getWorkCooperationRequest(requestId: string): Promise<{
       .single();
 
     if (error) {
-      console.error("업무협조요청 조회 오류:", error);
+      logger.error("업무협조요청 조회 오류:", error);
       return {
         success: false,
         error: `업무협조요청 조회 중 오류가 발생했습니다: ${error.message}`,
@@ -184,7 +185,7 @@ export async function getWorkCooperationRequest(requestId: string): Promise<{
       .in("id", [data.requester_id, data.recipient_id]);
 
     if (usersError) {
-      console.error("사용자 정보 조회 오류:", usersError);
+      logger.error("사용자 정보 조회 오류:", usersError);
     }
 
     const userMap = new Map(users?.map((user) => [user.id, user.name]) || []);
@@ -198,7 +199,7 @@ export async function getWorkCooperationRequest(requestId: string): Promise<{
       },
     };
   } catch (error) {
-    console.error("업무협조요청 조회 오류:", error);
+    logger.error("업무협조요청 조회 오류:", error);
     return {
       success: false,
       error: "업무협조요청 조회 중 오류가 발생했습니다.",
@@ -229,7 +230,7 @@ export async function respondToWorkCooperationRequest(
       .single();
 
     if (error) {
-      console.error("업무협조요청 응답 오류:", error);
+      logger.error("업무협조요청 응답 오류:", error);
       return {
         success: false,
         error: `업무협조요청 응답 중 오류가 발생했습니다: ${error.message}`,
@@ -245,7 +246,7 @@ export async function respondToWorkCooperationRequest(
       },
     };
   } catch (error) {
-    console.error("업무협조요청 응답 오류:", error);
+    logger.error("업무협조요청 응답 오류:", error);
     return {
       success: false,
       error: "업무협조요청 응답 중 오류가 발생했습니다.",
@@ -263,7 +264,7 @@ export async function updateWorkCooperationRequestStatus(
   data?: WorkCooperationRequest;
 }> {
   try {
-    console.log("updateWorkCooperationRequestStatus 호출됨:", {
+    logger.log("updateWorkCooperationRequestStatus 호출됨:", {
       requestId,
       statusUpdate,
     });
@@ -277,7 +278,7 @@ export async function updateWorkCooperationRequestStatus(
       updateData.completed_at = new Date().toISOString();
     }
 
-    console.log("업데이트할 데이터:", updateData);
+    logger.log("업데이트할 데이터:", updateData);
 
     const { data, error } = await supabase
       .from("work_cooperation_requests")
@@ -287,14 +288,14 @@ export async function updateWorkCooperationRequestStatus(
       .single();
 
     if (error) {
-      console.error("업무협조요청 상태 업데이트 오류:", error);
+      logger.error("업무협조요청 상태 업데이트 오류:", error);
       return {
         success: false,
         error: `업무협조요청 상태 업데이트 중 오류가 발생했습니다: ${error.message}`,
       };
     }
 
-    console.log("상태 업데이트 성공:", data);
+    logger.log("상태 업데이트 성공:", data);
 
     return {
       success: true,
@@ -305,7 +306,7 @@ export async function updateWorkCooperationRequestStatus(
       },
     };
   } catch (error) {
-    console.error("업무협조요청 상태 업데이트 오류:", error);
+    logger.error("업무협조요청 상태 업데이트 오류:", error);
     return {
       success: false,
       error: "업무협조요청 상태 업데이트 중 오류가 발생했습니다.",
@@ -326,7 +327,7 @@ export async function getUsers(): Promise<{
       .order("name");
 
     if (error) {
-      console.error("사용자 목록 조회 오류:", error);
+      logger.error("사용자 목록 조회 오류:", error);
       return {
         success: false,
         error: `사용자 목록 조회 중 오류가 발생했습니다: ${error.message}`,
@@ -338,7 +339,7 @@ export async function getUsers(): Promise<{
       data: data || [],
     };
   } catch (error) {
-    console.error("사용자 목록 조회 오류:", error);
+    logger.error("사용자 목록 조회 오류:", error);
     return {
       success: false,
       error: "사용자 목록 조회 중 오류가 발생했습니다.",
@@ -356,10 +357,10 @@ export async function getDeadlineAlerts(
   data?: WorkCooperationRequest[];
 }> {
   try {
-    console.log("getDeadlineAlerts 호출됨 - userId:", userId, "days:", days);
+    logger.log("getDeadlineAlerts 호출됨 - userId:", userId, "days:", days);
     const futureDate = new Date();
     futureDate.setDate(futureDate.getDate() + days);
-    console.log("조회 기간:", futureDate.toISOString());
+    logger.log("조회 기간:", futureDate.toISOString());
 
     const { data, error } = await supabase
       .from("work_cooperation_requests")
@@ -370,15 +371,15 @@ export async function getDeadlineAlerts(
       .order("deadline_end", { ascending: true });
 
     if (error) {
-      console.error("데드라인 알림 조회 오류:", error);
+      logger.error("데드라인 알림 조회 오류:", error);
       return {
         success: false,
         error: `데드라인 알림 조회 중 오류가 발생했습니다: ${error.message}`,
       };
     }
 
-    console.log("조회된 요청 수:", data?.length || 0);
-    console.log("조회된 요청들:", data);
+    logger.log("조회된 요청 수:", data?.length || 0);
+    logger.log("조회된 요청들:", data);
 
     // 사용자 이름을 별도로 조회
     const requests = await Promise.all(
@@ -410,7 +411,7 @@ export async function getDeadlineAlerts(
       data: requests,
     };
   } catch (error) {
-    console.error("데드라인 알림 조회 오류:", error);
+    logger.error("데드라인 알림 조회 오류:", error);
     return {
       success: false,
       error: "데드라인 알림 조회 중 오류가 발생했습니다.",
@@ -425,7 +426,7 @@ export async function getAllUserRequests(userId: string): Promise<{
   data?: WorkCooperationRequest[];
 }> {
   try {
-    console.log("getAllUserRequests 호출됨 - userId:", userId);
+    logger.log("getAllUserRequests 호출됨 - userId:", userId);
 
     const { data, error } = await supabase
       .from("work_cooperation_requests")
@@ -434,14 +435,14 @@ export async function getAllUserRequests(userId: string): Promise<{
       .order("created_at", { ascending: false });
 
     if (error) {
-      console.error("모든 요청 조회 오류:", error);
+      logger.error("모든 요청 조회 오류:", error);
       return {
         success: false,
         error: `모든 요청 조회 중 오류가 발생했습니다: ${error.message}`,
       };
     }
 
-    console.log("조회된 전체 요청 수:", data?.length || 0);
+    logger.log("조회된 전체 요청 수:", data?.length || 0);
 
     // 사용자 이름을 별도로 조회
     const requests = await Promise.all(
@@ -473,7 +474,7 @@ export async function getAllUserRequests(userId: string): Promise<{
       data: requests,
     };
   } catch (error) {
-    console.error("모든 요청 조회 오류:", error);
+    logger.error("모든 요청 조회 오류:", error);
     return {
       success: false,
       error: "모든 요청 조회 중 오류가 발생했습니다.",
@@ -488,7 +489,7 @@ export async function getRecipientRequests(userId: string): Promise<{
   data?: WorkCooperationRequest[];
 }> {
   try {
-    console.log("getRecipientRequests 호출됨 - userId:", userId);
+    logger.log("getRecipientRequests 호출됨 - userId:", userId);
 
     const { data, error } = await supabase
       .from("work_cooperation_requests")
@@ -497,14 +498,14 @@ export async function getRecipientRequests(userId: string): Promise<{
       .order("created_at", { ascending: false });
 
     if (error) {
-      console.error("수신자 요청 조회 오류:", error);
+      logger.error("수신자 요청 조회 오류:", error);
       return {
         success: false,
         error: `수신자 요청 조회 중 오류가 발생했습니다: ${error.message}`,
       };
     }
 
-    console.log("조회된 수신자 요청 수:", data?.length || 0);
+    logger.log("조회된 수신자 요청 수:", data?.length || 0);
 
     // 사용자 이름을 별도로 조회
     const requests = await Promise.all(
@@ -536,7 +537,7 @@ export async function getRecipientRequests(userId: string): Promise<{
       data: requests,
     };
   } catch (error) {
-    console.error("수신자 요청 조회 오류:", error);
+    logger.error("수신자 요청 조회 오류:", error);
     return {
       success: false,
       error: "수신자 요청 조회 중 오류가 발생했습니다.",

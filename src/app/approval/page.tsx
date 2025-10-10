@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, Suspense } from "react";
+import { logger } from "@/lib/logger";
 import { useAuth } from "@/components/AuthContext";
 import { useRouter, useSearchParams } from "next/navigation";
 import Header from "@/components/Navigation";
@@ -179,7 +180,7 @@ function ApprovalPageContent() {
         updateUser(userWithPositions);
       }
     } catch (error) {
-      console.error("사용자 정보 로드 실패:", error);
+      logger.error("사용자 정보 로드 실패:", error);
     }
   };
 
@@ -216,7 +217,7 @@ function ApprovalPageContent() {
       user?.name === "양병웅";
 
     // 임시 디버깅
-    console.log("결재하기 권한 체크:", {
+    logger.log("결재하기 권한 체크:", {
       user: user?.name,
       branch: userBranch,
       level: userLevel,
@@ -302,9 +303,9 @@ function ApprovalPageContent() {
             (doc) => doc.status === "rejected"
           );
 
-          console.log("결재완료 문서함 - 승인된 문서 수:", approvedDocs.length);
-          console.log("결재완료 문서함 - 반려된 문서 수:", rejectedDocs.length);
-          console.log(
+          logger.log("결재완료 문서함 - 승인된 문서 수:", approvedDocs.length);
+          logger.log("결재완료 문서함 - 반려된 문서 수:", rejectedDocs.length);
+          logger.log(
             "결재완료 문서함 - 반려된 문서 목록:",
             rejectedDocs.map((doc) => ({
               id: doc.id,
@@ -323,10 +324,10 @@ function ApprovalPageContent() {
             (doc) => doc.status === "rejected"
           );
 
-          console.log("참조/열람 대기 문서 - 제출됨:", submittedDocs.length);
-          console.log("참조/열람 대기 문서 - 승인대기:", pendingDocs.length);
-          console.log("참조/열람 대기 문서 - 반려됨:", rejectedDocs.length);
-          console.log(
+          logger.log("참조/열람 대기 문서 - 제출됨:", submittedDocs.length);
+          logger.log("참조/열람 대기 문서 - 승인대기:", pendingDocs.length);
+          logger.log("참조/열람 대기 문서 - 반려됨:", rejectedDocs.length);
+          logger.log(
             "참조/열람 대기 문서 - 반려된 문서 목록:",
             rejectedDocs.map((doc) => ({
               id: doc.id,
@@ -340,13 +341,13 @@ function ApprovalPageContent() {
         setTotalCount(totalCount);
         setTotalPages(totalPages);
       } else {
-        console.error("문서 로드 실패:", result.error);
+        logger.error("문서 로드 실패:", result.error);
         setDocuments([]);
         setTotalCount(0);
         setTotalPages(0);
       }
     } catch (error) {
-      console.error("문서 로드 오류:", error);
+      logger.error("문서 로드 오류:", error);
       setDocuments([]);
     } finally {
       setLoading(false);
@@ -654,7 +655,7 @@ function ApprovalPageContent() {
                     <div className={styles.cell}>
                       {(() => {
                         const attachments = (document as any).attachments || [];
-                        console.log(
+                        logger.log(
                           "문서 첨부파일:",
                           document.title,
                           attachments

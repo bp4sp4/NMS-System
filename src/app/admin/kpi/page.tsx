@@ -1,6 +1,7 @@
 "use client";
 
 import { useAuth } from "@/components/AuthContext";
+import { logger } from "@/lib/logger";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
@@ -47,7 +48,7 @@ export default function AdminKPIPage() {
         .not("payment_amount", "is", null);
 
       if (error) {
-        console.error("매출 데이터 조회 오류:", error);
+        logger.error("매출 데이터 조회 오류:", error);
         return null;
       }
 
@@ -77,7 +78,7 @@ export default function AdminKPIPage() {
         yearlyBranchSales,
       };
     } catch (error) {
-      console.error("매출 계산 오류:", error);
+      logger.error("매출 계산 오류:", error);
       return null;
     }
   };
@@ -98,7 +99,7 @@ export default function AdminKPIPage() {
         .order("name");
 
       if (error) {
-        console.error("KPI 데이터 조회 오류:", error);
+        logger.error("KPI 데이터 조회 오류:", error);
         // 테이블이 없을 경우 기본 데이터 생성
         const defaultData = await getDefaultKPIData(actualSales);
         setKpiData(defaultData);
@@ -106,7 +107,7 @@ export default function AdminKPIPage() {
       }
 
       if (data && data.length > 0) {
-        console.log("KPI 데이터 로드됨:", data);
+        logger.log("KPI 데이터 로드됨:", data);
         // 실제 연간 매출 데이터로 current_amount 업데이트
         const updatedData = data.map((item) => {
           if (actualSales) {
@@ -128,7 +129,7 @@ export default function AdminKPIPage() {
           }
           return item;
         });
-        console.log("업데이트된 KPI 데이터:", updatedData);
+        logger.log("업데이트된 KPI 데이터:", updatedData);
         setKpiData(updatedData);
       } else {
         // 데이터가 없을 경우 기본 데이터 생성
@@ -136,7 +137,7 @@ export default function AdminKPIPage() {
         setKpiData(defaultData);
       }
     } catch (error) {
-      console.error("KPI 데이터 로드 오류:", error);
+      logger.error("KPI 데이터 로드 오류:", error);
       const defaultData = await getDefaultKPIData(null);
       setKpiData(defaultData);
     } finally {
@@ -211,7 +212,7 @@ export default function AdminKPIPage() {
       );
 
       if (error) {
-        console.error("KPI 데이터 저장 오류:", error);
+        logger.error("KPI 데이터 저장 오류:", error);
         alert("KPI 데이터 저장에 실패했습니다.");
         return;
       }
@@ -221,7 +222,7 @@ export default function AdminKPIPage() {
       // 데이터 새로고침하여 실제 매출 반영
       fetchKPIData();
     } catch (error) {
-      console.error("KPI 데이터 저장 오류:", error);
+      logger.error("KPI 데이터 저장 오류:", error);
       alert("KPI 데이터 저장 중 오류가 발생했습니다.");
     } finally {
       setSaving(false);
@@ -260,7 +261,7 @@ export default function AdminKPIPage() {
       const { error } = await supabase.from("kpi_targets").insert(dataToCopy);
 
       if (error) {
-        console.error("연도 복사 오류:", error);
+        logger.error("연도 복사 오류:", error);
         alert("새 연도 생성에 실패했습니다.");
         return;
       }
@@ -268,7 +269,7 @@ export default function AdminKPIPage() {
       alert(`${targetYear}년 KPI 목표가 생성되었습니다.`);
       setSelectedYear(targetYear);
     } catch (error) {
-      console.error("연도 복사 오류:", error);
+      logger.error("연도 복사 오류:", error);
       alert("새 연도 생성 중 오류가 발생했습니다.");
     }
   };

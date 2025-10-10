@@ -1,6 +1,7 @@
 "use client";
 
 import { useAuth } from "@/components/AuthContext";
+import { logger } from "@/lib/logger";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
@@ -87,7 +88,7 @@ export default function SuperAdminUsersPage() {
         .order("level", { ascending: true });
 
       if (positionsError) {
-        console.error("직급 정보 조회 오류:", positionsError);
+        logger.error("직급 정보 조회 오류:", positionsError);
         return;
       }
 
@@ -97,7 +98,7 @@ export default function SuperAdminUsersPage() {
         positionMap[position.id] = position.name;
       });
 
-      console.log("직급 맵 생성:", positionMap);
+      logger.log("직급 맵 생성:", positionMap);
 
       // 기본 사용자 정보 가져오기
       const { data: usersData, error: usersError } = await supabase
@@ -106,7 +107,7 @@ export default function SuperAdminUsersPage() {
         .order("created_at", { ascending: false });
 
       if (usersError) {
-        console.error("사용자 데이터 가져오기 오류:", usersError);
+        logger.error("사용자 데이터 가져오기 오류:", usersError);
         return;
       }
 
@@ -123,7 +124,7 @@ export default function SuperAdminUsersPage() {
               .single();
 
             if (profileError) {
-              console.warn(
+              logger.warn(
                 `사용자 ${user.name}의 프로필 조회 오류:`,
                 profileError
               );
@@ -151,7 +152,7 @@ export default function SuperAdminUsersPage() {
               emergency_contact: profileData?.emergency_contact || "",
             };
           } catch (error) {
-            console.error(`사용자 ${user.name}의 프로필 처리 오류:`, error);
+            logger.error(`사용자 ${user.name}의 프로필 처리 오류:`, error);
             // 에러가 발생해도 기본 사용자 정보는 반환
             return {
               id: user.id,
@@ -180,7 +181,7 @@ export default function SuperAdminUsersPage() {
 
       setUsersData(usersWithProfiles);
     } catch (error) {
-      console.error("사용자 데이터 가져오기 오류:", error);
+      logger.error("사용자 데이터 가져오기 오류:", error);
     } finally {
       setIsLoadingData(false);
     }
@@ -310,7 +311,7 @@ export default function SuperAdminUsersPage() {
       // 데이터 새로고침
       await fetchUsersData();
     } catch (error) {
-      console.error("사용자 삭제 오류:", error);
+      logger.error("사용자 삭제 오류:", error);
       alert("사용자 삭제 중 오류가 발생했습니다.");
     } finally {
       setIsDeleting(false);
@@ -378,7 +379,7 @@ export default function SuperAdminUsersPage() {
 
       alert("엑셀 파일이 성공적으로 다운로드되었습니다.");
     } catch (error) {
-      console.error("엑셀 다운로드 오류:", error);
+      logger.error("엑셀 다운로드 오류:", error);
       alert("엑셀 파일 다운로드 중 오류가 발생했습니다.");
     }
   };

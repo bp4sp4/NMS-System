@@ -4,6 +4,7 @@ import { useAuth } from "@/components/AuthContext";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useRef } from "react";
 import { supabase } from "@/lib/supabase";
+import { logger } from "@/lib/logger";
 import Header from "@/components/Navigation";
 import { Upload, Save, Lock, User, MessageSquare } from "lucide-react";
 
@@ -64,7 +65,7 @@ export default function ProfilePage() {
     if (user) {
       const fetchProfileData = async () => {
         try {
-          console.log("Fetching data for user:", user.id);
+          logger.log("Fetching data for user:", user.id);
 
           const { data: userData, error: userError } = await supabase
             .from("users")
@@ -72,7 +73,7 @@ export default function ProfilePage() {
             .eq("id", user.id)
             .single();
 
-          console.log("User data:", userData, "User error:", userError);
+          logger.log("User data:", userData, "User error:", userError);
 
           const { data: initialProfileData, error: profileError } =
             await supabase
@@ -83,7 +84,7 @@ export default function ProfilePage() {
 
           let profileData = initialProfileData;
 
-          console.log(
+          logger.log(
             "Profile data:",
             profileData,
             "Profile error:",
@@ -96,7 +97,7 @@ export default function ProfilePage() {
             profileError &&
             profileError.code === "PGRST116"
           ) {
-            console.log("Creating new user profile...");
+            logger.log("Creating new user profile...");
             const { data: newProfile, error: insertError } = await supabase
               .from("user_profiles")
               .insert({
@@ -107,11 +108,11 @@ export default function ProfilePage() {
 
             if (!insertError) {
               profileData = newProfile;
-              console.log("User profile created successfully:", newProfile);
+              logger.log("User profile created successfully:", newProfile);
             } else {
               // 중복 키 오류인 경우 다시 조회 시도
               if (insertError.code === "23505") {
-                console.log(
+                logger.log(
                   "Profile already exists, fetching existing profile..."
                 );
                 const { data: existingProfile, error: fetchError } =
@@ -123,13 +124,13 @@ export default function ProfilePage() {
 
                 if (!fetchError && existingProfile) {
                   profileData = existingProfile;
-                  console.log("Retrieved existing profile:", existingProfile);
+                  logger.log("Retrieved existing profile:", existingProfile);
                 } else {
-                  console.error("Error fetching existing profile:", fetchError);
+                  logger.error("Error fetching existing profile:", fetchError);
                 }
               } else {
-                console.error("Error creating user profile:", insertError);
-                console.error("Insert error details:", {
+                logger.error("Error creating user profile:", insertError);
+                logger.error("Insert error details:", {
                   message: insertError.message,
                   details: insertError.details,
                   hint: insertError.hint,
@@ -138,14 +139,14 @@ export default function ProfilePage() {
               }
             }
           } else if (profileData) {
-            console.log("User profile already exists:", profileData);
+            logger.log("User profile already exists:", profileData);
           } else if (profileData && userError) {
             // profileData는 있는데 userError가 있는 경우
-            console.error("Error fetching user data:", userError);
+            logger.error("Error fetching user data:", userError);
             // profileData는 그대로 사용
           } else if (!profileData && userError) {
             // profileData도 없고 userError도 있는 경우
-            console.error("Error fetching user and profile data:", userError);
+            logger.error("Error fetching user and profile data:", userError);
             // profileData는 null로 유지
           }
 
@@ -175,7 +176,7 @@ export default function ProfilePage() {
             setAvatarUrl(null); // avatar가 없으면 null로 설정
           }
         } catch (error) {
-          console.error("Profile fetch error:", error);
+          logger.error("Profile fetch error:", error);
           setMessage({
             type: "error",
             text: "프로필 정보를 불러오는 데 실패했습니다.",
@@ -221,7 +222,7 @@ export default function ProfilePage() {
       const fileExt = file.name.split(".").pop();
       const fileName = `${user.id}-${Date.now()}.${fileExt}`;
 
-      console.log("업로드할 파일 정보:", {
+      logger.log("업로드할 파일 정보:", {
         fileName,
         fileType: file.type,
         normalizedMimeType,
@@ -229,7 +230,7 @@ export default function ProfilePage() {
       });
 
       // 모든 파일을 Blob으로 변환하여 MIME 타입을 확실히 설정
-      console.log(
+      logger.log(
         `원본 파일 타입: ${file.type}, 정규화된 타입: ${normalizedMimeType}`
       );
       const arrayBuffer = await file.arrayBuffer();
@@ -237,10 +238,10 @@ export default function ProfilePage() {
         type: normalizedMimeType,
       });
 
-      console.log(`변환된 Blob 타입: ${fileToUpload.type}`);
+      logger.log(`변환된 Blob 타입: ${fileToUpload.type}`);
 
       // 인증 상태 확인
-      console.log("사용자 ID:", user?.id);
+      logger.log("사용자 ID:", user?.id);
 
       if (!user) {
         throw new Error("로그인 세션이 없습니다. 다시 로그인해주세요.");
@@ -256,11 +257,11 @@ export default function ProfilePage() {
         });
 
       if (error) {
-        console.error("Storage 업로드 오류:", error);
+        logger.error("Storage 업로드 오류:", error);
         throw new Error(`파일 업로드 실패: ${error.message}`);
       }
 
-      console.log("Storage 업로드 성공:", data);
+      logger.log("Storage 업로드 성공:", data);
 
       // 공개 URL 가져오기
       const {
@@ -281,8 +282,8 @@ export default function ProfilePage() {
         );
 
       if (updateError) {
-        console.error("데이터베이스 업데이트 오류:", updateError);
-        console.error("Update error details:", {
+        logger.error("데이터베이스 업데이트 오류:", updateError);
+        logger.error("Update error details:", {
           message: updateError.message,
           details: updateError.details,
           hint: updateError.hint,
@@ -302,7 +303,7 @@ export default function ProfilePage() {
         setMessage({ type: "", text: "" });
       }, 3000);
     } catch (error) {
-      console.error("Avatar upload error:", error);
+      logger.error("Avatar upload error:", error);
       const errorMessage =
         error instanceof Error
           ? error.message
@@ -323,9 +324,9 @@ export default function ProfilePage() {
         data: { session },
         error: sessionError,
       } = await supabase.auth.getSession();
-      console.log("Current session:", session);
-      console.log("Session error:", sessionError);
-      console.log("User ID:", user.id);
+      logger.log("Current session:", session);
+      logger.log("Session error:", sessionError);
+      logger.log("User ID:", user.id);
 
       const { error: userError } = await supabase
         .from("users")
@@ -337,11 +338,11 @@ export default function ProfilePage() {
         .eq("id", user.id);
 
       if (userError) {
-        console.error("User update error:", userError);
+        logger.error("User update error:", userError);
         throw userError;
       }
 
-      console.log("Updating profile with data:", {
+      logger.log("Updating profile with data:", {
         user_id: user.id,
         hire_date: formData.hireDate || null,
         bank: formData.bank,
@@ -373,8 +374,8 @@ export default function ProfilePage() {
         );
 
       if (profileError) {
-        console.error("Profile update error:", profileError);
-        console.error("Profile error details:", {
+        logger.error("Profile update error:", profileError);
+        logger.error("Profile error details:", {
           message: profileError.message,
           details: profileError.details,
           hint: profileError.hint,
@@ -408,7 +409,7 @@ export default function ProfilePage() {
         setMessage({ type: "", text: "" });
       }, 3000);
     } catch (error) {
-      console.error("Profile update error:", error);
+      logger.error("Profile update error:", error);
       setMessage({ type: "error", text: "프로필 저장에 실패했습니다." });
     } finally {
       setIsSaving(false);
@@ -459,7 +460,7 @@ export default function ProfilePage() {
         setMessage({ type: "", text: "" });
       }, 3000);
     } catch (error) {
-      console.error("Password change error:", error);
+      logger.error("Password change error:", error);
       setMessage({
         type: "error",
         text: "비밀번호 변경에 실패했습니다. 다시 시도해주세요.",
@@ -555,7 +556,7 @@ export default function ProfilePage() {
                         alt="Profile"
                         className="w-full h-full object-cover"
                         onError={() => {
-                          console.error("이미지 로드 실패:", avatarUrl);
+                          logger.error("이미지 로드 실패:", avatarUrl);
                           setImageLoadError(true);
                           // 기본 아바타 URL 생성 (이름 기반)
                           const defaultAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(
@@ -564,7 +565,7 @@ export default function ProfilePage() {
                           setAvatarUrl(defaultAvatar);
                         }}
                         onLoad={() => {
-                          console.log("이미지 로드 성공:", avatarUrl);
+                          logger.log("이미지 로드 성공:", avatarUrl);
                           setImageLoadError(false);
                         }}
                       />

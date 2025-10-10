@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { logger } from "./logger";
 
 export interface KPIData {
   id?: string;
@@ -25,7 +26,7 @@ async function calculateActualSales() {
       .not("payment_amount", "is", null);
 
     if (error) {
-      console.error("매출 데이터 조회 오류:", error);
+      logger.error("매출 데이터 조회 오류:", error);
       return null;
     }
 
@@ -55,7 +56,7 @@ async function calculateActualSales() {
       yearlyBranchSales,
     };
   } catch (error) {
-    console.error("매출 계산 오류:", error);
+    logger.error("매출 계산 오류:", error);
     return null;
   }
 }
@@ -73,7 +74,7 @@ export async function getKPITargets(): Promise<KPIData[]> {
       .order("name");
 
     if (error) {
-      console.error("KPI 데이터 조회 오류:", error);
+      logger.error("KPI 데이터 조회 오류:", error);
       // 테이블이 없거나 오류가 있을 경우 기본 데이터 반환
       return getDefaultKPIData(actualSales);
     }
@@ -97,7 +98,7 @@ export async function getKPITargets(): Promise<KPIData[]> {
       return getDefaultKPIData(actualSales);
     }
   } catch (error) {
-    console.error("KPI 데이터 로드 오류:", error);
+    logger.error("KPI 데이터 로드 오류:", error);
     return getDefaultKPIData(null);
   }
 }

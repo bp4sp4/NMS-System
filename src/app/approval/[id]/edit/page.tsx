@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, Suspense } from "react";
+import { logger } from "@/lib/logger";
 import { useAuth } from "@/components/AuthContext";
 import { useRouter, useParams } from "next/navigation";
 import Header from "@/components/Navigation";
@@ -52,7 +53,7 @@ function EditApprovalContent() {
         setError(result.error || "문서를 불러오는데 실패했습니다.");
       }
     } catch (error) {
-      console.error("문서 로드 오류:", error);
+      logger.error("문서 로드 오류:", error);
       setError("문서를 불러오는데 실패했습니다.");
     } finally {
       setLoading(false);
@@ -76,7 +77,7 @@ function EditApprovalContent() {
         alert(result.error || "저장에 실패했습니다.");
       }
     } catch (error) {
-      console.error("저장 오류:", error);
+      logger.error("저장 오류:", error);
       alert("저장 중 오류가 발생했습니다.");
     } finally {
       setSaving(false);
@@ -101,7 +102,7 @@ function EditApprovalContent() {
         alert(result.error || "제출에 실패했습니다.");
       }
     } catch (error) {
-      console.error("제출 오류:", error);
+      logger.error("제출 오류:", error);
       alert("제출 중 오류가 발생했습니다.");
     } finally {
       setSaving(false);

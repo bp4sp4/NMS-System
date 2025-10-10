@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { logger } from "@/lib/logger";
 import {
   Calendar,
   Upload,
@@ -102,25 +103,25 @@ export default function ApprovalFormRenderer({
 
     fields.forEach((field) => {
       const fieldName = field.id || field.name;
-      console.log(
+      logger.log(
         `Validating field: ${fieldName}, type: ${field.type}, required: ${field.required}`
       );
-      console.log(`Field value:`, formData[fieldName]);
+      logger.log(`Field value:`, formData[fieldName]);
 
       // 특별한 타입들은 별도 유효성 검사에서 처리
       if (
         field.type === "participant_table" ||
         field.type === "expense_table"
       ) {
-        console.log(`Field ${fieldName} will be validated separately`);
+        logger.log(`Field ${fieldName} will be validated separately`);
       } else if (
         field.required &&
         (!formData[fieldName] || formData[fieldName] === "")
       ) {
-        console.log(`Field ${fieldName} failed validation - empty or missing`);
+        logger.log(`Field ${fieldName} failed validation - empty or missing`);
         newErrors[fieldName] = `${field.label}은(는) 필수 입력 항목입니다.`;
       } else {
-        console.log(`Field ${fieldName} passed basic validation`);
+        logger.log(`Field ${fieldName} passed basic validation`);
       }
 
       // 날짜 유효성 검사
@@ -133,13 +134,13 @@ export default function ApprovalFormRenderer({
 
       // participant_table 유효성 검사
       if (field.type === "participant_table" && field.required) {
-        console.log("Participant table validation for field:", fieldName);
+        logger.log("Participant table validation for field:", fieldName);
         const hasAnyParticipant =
           field.rows && field.rows > 0
             ? Array.from({ length: field.rows }, (_, index) => {
                 const participantValue =
                   formData[`${fieldName}_${index}_name_position`];
-                console.log(
+                logger.log(
                   `Checking ${fieldName}_${index}_name_position:`,
                   participantValue
                 );
@@ -147,7 +148,7 @@ export default function ApprovalFormRenderer({
               }).some(Boolean)
             : false;
 
-        console.log("Has any participant:", hasAnyParticipant);
+        logger.log("Has any participant:", hasAnyParticipant);
 
         if (!hasAnyParticipant) {
           newErrors[fieldName] = `${field.label}은(는) 필수 입력 항목입니다.`;
@@ -156,20 +157,20 @@ export default function ApprovalFormRenderer({
 
       // expense_table 유효성 검사
       if (field.type === "expense_table" && field.required) {
-        console.log("Expense table validation for field:", fieldName);
-        console.log("Field rows:", field.rows);
-        console.log(
+        logger.log("Expense table validation for field:", fieldName);
+        logger.log("Field rows:", field.rows);
+        logger.log(
           "FormData keys:",
           Object.keys(formData).filter((key) => key.includes(fieldName))
         );
 
         const hasAnyAmount = field.rows?.some((row: any, index: number) => {
           const amountValue = formData[`${fieldName}_${index}_amount`];
-          console.log(`Checking ${fieldName}_${index}_amount:`, amountValue);
+          logger.log(`Checking ${fieldName}_${index}_amount:`, amountValue);
           return amountValue && amountValue !== "" && amountValue !== "0";
         });
 
-        console.log("Has any amount:", hasAnyAmount);
+        logger.log("Has any amount:", hasAnyAmount);
 
         if (!hasAnyAmount) {
           newErrors[fieldName] = `${field.label}은(는) 필수 입력 항목입니다.`;
@@ -205,8 +206,8 @@ export default function ApprovalFormRenderer({
     });
 
     setErrors(newErrors);
-    console.log("Final validation errors:", newErrors);
-    console.log("Validation passed:", Object.keys(newErrors).length === 0);
+    logger.log("Final validation errors:", newErrors);
+    logger.log("Validation passed:", Object.keys(newErrors).length === 0);
     return Object.keys(newErrors).length === 0;
   };
 
@@ -232,8 +233,8 @@ export default function ApprovalFormRenderer({
         attachmentIds: attachmentIds, // 첨부파일 ID 배열 추가
       };
 
-      console.log("제출할 데이터:", formDataWithFiles);
-      console.log("선택된 긴급도:", formData.priority);
+      logger.log("제출할 데이터:", formDataWithFiles);
+      logger.log("선택된 긴급도:", formData.priority);
 
       if (action === "submit") {
         // 결재요청 - 바로 결재 프로세스 시작
@@ -243,7 +244,7 @@ export default function ApprovalFormRenderer({
         await onSave(formDataWithFiles);
       }
     } catch (error) {
-      console.error("양식 처리 오류:", error);
+      logger.error("양식 처리 오류:", error);
       alert("처리 중 오류가 발생했습니다. 다시 시도해주세요.");
     } finally {
       setIsSubmitting(false);
@@ -334,7 +335,7 @@ export default function ApprovalFormRenderer({
         }
 
         try {
-          console.log("파일 업로드 시작:", file.name);
+          logger.log("파일 업로드 시작:", file.name);
 
           // 파일 업로드
           const formData = new FormData();
@@ -348,17 +349,17 @@ export default function ApprovalFormRenderer({
             body: formData,
           });
 
-          console.log("업로드 응답 받음:", response.status);
+          logger.log("업로드 응답 받음:", response.status);
 
           if (!response.ok) {
             throw new Error(`HTTP error! status: ${response.status}`);
           }
 
           const result = await response.json();
-          console.log("업로드 결과:", result);
+          logger.log("업로드 결과:", result);
 
           if (result.success) {
-            console.log("업로드 성공:", file.name);
+            logger.log("업로드 성공:", file.name);
             // 업로드 성공 시 파일을 상태에 추가
             setAttachedFiles((prev) => [
               ...prev,
@@ -373,11 +374,11 @@ export default function ApprovalFormRenderer({
               setAttachmentIds((prev) => [...prev, result.data.id]);
             }
           } else {
-            console.log("업로드 실패:", file.name, result.error);
+            logger.log("업로드 실패:", file.name, result.error);
             alert(`${file.name} 업로드 실패: ${result.error}`);
           }
         } catch (error) {
-          console.error("파일 업로드 오류:", error);
+          logger.error("파일 업로드 오류:", error);
           alert(`${file.name} 업로드 중 오류가 발생했습니다.`);
         }
       }

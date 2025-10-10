@@ -1,6 +1,7 @@
 "use client";
 
 import { useAuth } from "@/components/AuthContext";
+import { logger } from "@/lib/logger";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, Suspense } from "react";
 import dynamic from "next/dynamic";
@@ -67,7 +68,7 @@ function WritePostForm() {
         const hasPermission = await canWritePost(user.id, formData.category);
         setCanWrite(hasPermission);
       } catch (error) {
-        console.error("권한 확인 오류:", error);
+        logger.error("권한 확인 오류:", error);
         setCanWrite(false);
       }
     };
@@ -84,7 +85,7 @@ function WritePostForm() {
         const hasPermission = await canWritePost(user.id, category);
         setCanWrite(hasPermission);
       } catch (error) {
-        console.error("권한 확인 오류:", error);
+        logger.error("권한 확인 오류:", error);
         setCanWrite(false);
       }
     }
@@ -93,7 +94,7 @@ function WritePostForm() {
   // 포커스 변경 디버깅
   useEffect(() => {
     const handleFocusChange = (event: FocusEvent) => {
-      console.log("포커스 변경:", {
+      logger.log("포커스 변경:", {
         from: event.relatedTarget,
         to: event.target,
         timestamp: new Date().toISOString(),
@@ -134,9 +135,9 @@ function WritePostForm() {
       setLoading(true);
       setError("");
 
-      console.log("게시글 작성 데이터:", formData);
-      console.log("제목:", formData.title);
-      console.log("내용:", formData.content);
+      logger.log("게시글 작성 데이터:", formData);
+      logger.log("제목:", formData.title);
+      logger.log("내용:", formData.content);
 
       const result = await createPost(user.id, formData, attachedFiles);
 
@@ -147,7 +148,7 @@ function WritePostForm() {
         setError(result.error || "게시글 작성에 실패했습니다.");
       }
     } catch (error) {
-      console.error("게시글 작성 오류:", error);
+      logger.error("게시글 작성 오류:", error);
       setError("게시글 작성 중 오류가 발생했습니다.");
     } finally {
       setLoading(false);
@@ -264,20 +265,20 @@ function WritePostForm() {
               type="text"
               value={formData.title}
               onChange={(e) => {
-                console.log("제목 입력 onChange:", e.target.value);
+                logger.log("제목 입력 onChange:", e.target.value);
                 setFormData((prev) => ({ ...prev, title: e.target.value }));
               }}
               onKeyDown={(e) => {
-                console.log("제목 입력 onKeyDown:", e.key);
+                logger.log("제목 입력 onKeyDown:", e.key);
                 if (e.key === "Enter") {
                   e.preventDefault();
                 }
               }}
               onFocus={(e) => {
-                console.log("제목 입력 onFocus");
+                logger.log("제목 입력 onFocus");
               }}
               onBlur={(e) => {
-                console.log(
+                logger.log(
                   "제목 입력 onBlur, 다음 포커스:",
                   document.activeElement
                 );
@@ -289,7 +290,7 @@ function WritePostForm() {
                 );
 
                 if (editorElement && activeElement === editorElement) {
-                  console.log("에디터로 포커스 이동 감지, 제목 필드로 복원");
+                  logger.log("에디터로 포커스 이동 감지, 제목 필드로 복원");
                   setTimeout(() => {
                     e.currentTarget.focus();
                   }, 10);
@@ -308,7 +309,7 @@ function WritePostForm() {
             <ToastEditor
               content={formData.content}
               onChange={(content) => {
-                console.log("ToastEditor onChange:", content);
+                logger.log("ToastEditor onChange:", content);
                 setFormData((prev) => ({ ...prev, content }));
               }}
               placeholder="내용을 입력하세요..."

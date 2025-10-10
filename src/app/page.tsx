@@ -1,6 +1,7 @@
 "use client";
 
 import { useAuth } from "@/components/AuthContext";
+import { logger } from "@/lib/logger";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import Header from "@/components/Navigation";
@@ -126,7 +127,7 @@ export default function HomePage() {
         const data = await getApprovedVacationRequests();
         setVacationRequests(data);
       } catch (error) {
-        console.error("휴가 신청 데이터 가져오기 오류:", error);
+        logger.error("휴가 신청 데이터 가져오기 오류:", error);
       } finally {
         setVacationLoading(false);
       }
@@ -149,7 +150,7 @@ export default function HomePage() {
           }));
         }
       } catch (error) {
-        console.error("결재 대기 문서 수 가져오기 오류:", error);
+        logger.error("결재 대기 문서 수 가져오기 오류:", error);
       }
     };
 
@@ -171,7 +172,7 @@ export default function HomePage() {
           }));
         }
       } catch (error) {
-        console.error("긴급 문서 수 가져오기 오류:", error);
+        logger.error("긴급 문서 수 가져오기 오류:", error);
       }
     };
 
@@ -197,7 +198,7 @@ export default function HomePage() {
               const data = await getApprovedVacationRequests();
               setVacationRequests(data);
             } catch (error) {
-              console.error("휴가 신청 데이터 다시 가져오기 오류:", error);
+              logger.error("휴가 신청 데이터 다시 가져오기 오류:", error);
             }
           };
           refetchVacationRequests();
@@ -224,7 +225,7 @@ export default function HomePage() {
           table: "posts",
         },
         (payload) => {
-          console.log("새 게시글 감지:", payload);
+          logger.log("새 게시글 감지:", payload);
 
           // 새 게시글의 카테고리 확인
           const newPost = payload.new;
@@ -244,7 +245,7 @@ export default function HomePage() {
                 setRecentPosts(result.posts);
               }
             } catch (error) {
-              console.error("게시글 새로고침 오류:", error);
+              logger.error("게시글 새로고침 오류:", error);
             }
           };
           refetchPosts();
@@ -305,7 +306,7 @@ export default function HomePage() {
           setWorkCooperationRequests(result.data.slice(0, 3));
         }
       } catch (error) {
-        console.error("업무협조요청 조회 오류:", error);
+        logger.error("업무협조요청 조회 오류:", error);
       } finally {
         setWorkCooperationLoading(false);
       }
@@ -324,7 +325,7 @@ export default function HomePage() {
         .not("payment_amount", "is", null);
 
       if (error) {
-        console.error("매출 계산 오류:", error);
+        logger.error("매출 계산 오류:", error);
         return null;
       }
 
@@ -351,7 +352,7 @@ export default function HomePage() {
         yearlyBranchSales,
       };
     } catch (error) {
-      console.error("매출 계산 오류:", error);
+      logger.error("매출 계산 오류:", error);
       return null;
     }
   };
@@ -376,7 +377,7 @@ export default function HomePage() {
           .order("name");
 
         if (error) {
-          console.error("KPI 데이터 조회 오류:", error);
+          logger.error("KPI 데이터 조회 오류:", error);
           // 테이블이 없을 경우 기본 데이터 생성
           const defaultData = await getDefaultKPIData(actualSales);
           setKpiData(defaultData);
@@ -411,7 +412,7 @@ export default function HomePage() {
           setKpiData(defaultData);
         }
       } catch (error) {
-        console.error("KPI 데이터 가져오기 오류:", error);
+        logger.error("KPI 데이터 가져오기 오류:", error);
       } finally {
         setKpiLoading(false);
       }
@@ -478,10 +479,10 @@ export default function HomePage() {
     };
 
     if (user) {
-      console.log("메인 페이지: 사용자 확인됨, 게시글 조회 시작");
+      logger.log("메인 페이지: 사용자 확인됨, 게시글 조회 시작");
       fetchRecentPosts();
     } else {
-      console.log("메인 페이지: 사용자 정보 없음");
+      logger.log("메인 페이지: 사용자 정보 없음");
     }
   }, [user]);
 
@@ -493,7 +494,7 @@ export default function HomePage() {
         const reservations = await getRecentMeetingReservations(3);
         setRecentMeetingReservations(reservations);
       } catch (error) {
-        console.error("메인 페이지: 회의실 예약 조회 중 오류:", error);
+        logger.error("메인 페이지: 회의실 예약 조회 중 오류:", error);
       } finally {
         setMeetingReservationsLoading(false);
       }

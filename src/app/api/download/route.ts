@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { logger } from "@/lib/logger";
 import { supabase } from "@/lib/supabase";
 
 export async function GET(request: NextRequest) {
@@ -14,7 +15,7 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    console.log("파일 다운로드 요청:", filePath);
+    logger.log("파일 다운로드 요청:", filePath);
 
     // Supabase Storage에서 파일 다운로드
     const { data, error } = await supabase.storage
@@ -22,7 +23,7 @@ export async function GET(request: NextRequest) {
       .download(filePath);
 
     if (error) {
-      console.error("파일 다운로드 오류:", error);
+      logger.error("파일 다운로드 오류:", error);
       return NextResponse.json({
         success: false,
         error: "파일을 찾을 수 없습니다.",
@@ -47,7 +48,7 @@ export async function GET(request: NextRequest) {
       },
     });
   } catch (error) {
-    console.error("파일 다운로드 오류:", error);
+    logger.error("파일 다운로드 오류:", error);
     return NextResponse.json({
       success: false,
       error: "파일 다운로드 중 오류가 발생했습니다.",

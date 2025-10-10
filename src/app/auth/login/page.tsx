@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { logger } from "@/lib/logger";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/components/AuthContext";
@@ -24,14 +25,14 @@ export default function LoginPage() {
 
       if (result.success) {
         // 로그인 성공 후 홈페이지로 이동
-        console.log("로그인 성공, 홈페이지로 이동");
+        logger.log("로그인 성공, 홈페이지로 이동");
         router.push("/");
       } else {
         setError(result.error || "이메일 또는 비밀번호가 올바르지 않습니다.");
       }
     } catch (error) {
       setError("로그인 중 오류가 발생했습니다.");
-      console.error("로그인 오류:", error);
+      logger.error("로그인 오류:", error);
     } finally {
       setIsLoading(false);
     }

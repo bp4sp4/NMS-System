@@ -1,6 +1,7 @@
 "use client";
 
 import { useAuth } from "@/components/AuthContext";
+import { logger } from "@/lib/logger";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
@@ -77,7 +78,7 @@ export default function AdminPracticalEducationPage() {
 
       setSchedules(formattedData || []);
     } catch (error) {
-      console.error("데이터 로드 오류:", error);
+      logger.error("데이터 로드 오류:", error);
       alert("데이터를 불러오는데 실패했습니다.");
     } finally {
       setLoading(false);
@@ -201,7 +202,7 @@ export default function AdminPracticalEducationPage() {
       setEditingSchedule(null);
       fetchSchedules();
     } catch (error) {
-      console.error("수정 오류:", error);
+      logger.error("수정 오류:", error);
       alert("수정에 실패했습니다.");
     }
   };
@@ -221,7 +222,7 @@ export default function AdminPracticalEducationPage() {
       alert("삭제되었습니다.");
       fetchSchedules();
     } catch (error) {
-      console.error("삭제 오류:", error);
+      logger.error("삭제 오류:", error);
       alert("삭제에 실패했습니다.");
     }
   };

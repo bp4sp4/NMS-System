@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { logger } from "@/lib/logger";
 import { useAuth } from "@/components/AuthContext";
 import { useRouter } from "next/navigation";
 import Header from "@/components/Navigation";
@@ -53,7 +54,7 @@ export default function ContractsPage() {
         setPendingContracts(pendingResult.data);
       }
     } catch (error) {
-      console.error("계약서 로드 오류:", error);
+      logger.error("계약서 로드 오류:", error);
       setError("계약서를 불러오는데 실패했습니다.");
     } finally {
       setLoading(false);

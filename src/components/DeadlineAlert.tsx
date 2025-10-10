@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { logger } from "@/lib/logger";
 import { getDeadlineAlerts, getRecipientRequests } from "@/lib/workCooperation";
 import type { WorkCooperationRequest } from "@/lib/workCooperation";
 import styles from "./DeadlineAlert.module.css";
@@ -40,9 +41,9 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
         try {
           const parsed = JSON.parse(stored);
           setNotifiedNewRequests(new Set(parsed));
-          console.log("저장된 새 요청 알림 기록 로드:", parsed.length, "개");
+          logger.log("저장된 새 요청 알림 기록 로드:", parsed.length, "개");
         } catch (error) {
-          console.error("새 요청 알림 기록 로드 오류:", error);
+          logger.error("새 요청 알림 기록 로드 오류:", error);
         }
       }
 
@@ -54,20 +55,20 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
         try {
           const parsed = JSON.parse(deadlineStored);
           setLastDeadlineNotification(parsed);
-          console.log(
+          logger.log(
             "저장된 마감임박 알림 기록 로드:",
             Object.keys(parsed).length,
             "개"
           );
         } catch (error) {
-          console.error("마감임박 알림 기록 로드 오류:", error);
+          logger.error("마감임박 알림 기록 로드 오류:", error);
         }
       }
 
       // 로컬 스토리지 기반 초기 알림 표시 여부 확인 (더 강력한 중복 방지)
       const initialNotificationKey = `initialNotificationsShown_${userId}`;
       const hasShownInitial = localStorage.getItem(initialNotificationKey);
-      console.log(
+      logger.log(
         "초기 알림 체크 - 키:",
         initialNotificationKey,
         "값:",
@@ -75,9 +76,9 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
       );
       if (hasShownInitial) {
         setHasShownInitialNotifications(true);
-        console.log("이미 초기 알림을 표시했습니다.");
+        logger.log("이미 초기 알림을 표시했습니다.");
       } else {
-        console.log("초기 알림을 아직 표시하지 않았습니다.");
+        logger.log("초기 알림을 아직 표시하지 않았습니다.");
       }
     }
   }, [userId]);
@@ -90,7 +91,7 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
         `notifiedNewRequests_${userId}`,
         JSON.stringify(array)
       );
-      console.log("새 요청 알림 기록 저장:", array.length, "개");
+      logger.log("새 요청 알림 기록 저장:", array.length, "개");
     }
   };
 
@@ -103,7 +104,7 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
         `lastDeadlineNotification_${userId}`,
         JSON.stringify(newRecord)
       );
-      console.log(
+      logger.log(
         "마감임박 알림 기록 저장:",
         requestId,
         new Date(timestamp).toLocaleString()
@@ -139,14 +140,14 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
   // 알림 권한 요청
   const requestNotificationPermission = async () => {
     if ("Notification" in window) {
-      console.log("현재 알림 권한:", Notification.permission);
+      logger.log("현재 알림 권한:", Notification.permission);
       const permission = await Notification.requestPermission();
-      console.log("알림 권한 요청 결과:", permission);
+      logger.log("알림 권한 요청 결과:", permission);
       setNotificationPermission(permission);
 
       // 권한이 허용되면 즉시 알림 테스트
       if (permission === "granted") {
-        console.log("알림 권한이 허용되었습니다. 테스트 알림을 표시합니다.");
+        logger.log("알림 권한이 허용되었습니다. 테스트 알림을 표시합니다.");
         const testAlert = {
           id: "permission-test",
           title: "알림 권한 테스트",
@@ -157,34 +158,34 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
         showBrowserNotification(testAlert, 1);
       }
     } else {
-      console.log("이 브라우저는 알림을 지원하지 않습니다.");
+      logger.log("이 브라우저는 알림을 지원하지 않습니다.");
     }
   };
 
   const loadDeadlineAlerts = async () => {
     try {
-      console.log("loadDeadlineAlerts 시작 - userId:", userId);
+      logger.log("loadDeadlineAlerts 시작 - userId:", userId);
       setLoading(true);
 
       // 새 요청 감지를 위해 수신자 요청만 가져오기
       const recipientRequestsResult = await getRecipientRequests(userId);
-      console.log("수신자 요청 조회 결과:", recipientRequestsResult);
+      logger.log("수신자 요청 조회 결과:", recipientRequestsResult);
       if (recipientRequestsResult.success && recipientRequestsResult.data) {
-        console.log("수신자 요청 수:", recipientRequestsResult.data.length);
+        logger.log("수신자 요청 수:", recipientRequestsResult.data.length);
         // 새 요청 감지
         checkForNewRequests(recipientRequestsResult.data);
       }
 
       // 데드라인 알림을 위해 3일 이내 요청 가져오기
       const result = await getDeadlineAlerts(userId, 3);
-      console.log("데드라인 알림 조회 결과:", result);
+      logger.log("데드라인 알림 조회 결과:", result);
       if (result.success && result.data) {
-        console.log("데드라인 알림 요청 수:", result.data.length);
+        logger.log("데드라인 알림 요청 수:", result.data.length);
         setAlerts(result.data);
         checkAndShowNotifications(result.data);
       }
     } catch (error) {
-      console.error("데드라인 알림 로드 오류:", error);
+      logger.error("데드라인 알림 로드 오류:", error);
     } finally {
       setLoading(false);
     }
@@ -192,38 +193,38 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
 
   // 새 요청 감지 함수
   const checkForNewRequests = (currentRequests: WorkCooperationRequest[]) => {
-    console.log(
+    logger.log(
       "checkForNewRequests 호출됨 - 요청 수:",
       currentRequests.length
     );
-    console.log("현재 알려진 요청 ID 수:", knownRequestIds.size);
+    logger.log("현재 알려진 요청 ID 수:", knownRequestIds.size);
 
     if (knownRequestIds.size === 0) {
       // 첫 로드 시에는 모든 요청을 알려진 요청으로 설정
       const currentIds = new Set(currentRequests.map((req) => req.id));
       setKnownRequestIds(currentIds);
-      console.log("첫 로드 - 알려진 요청 ID 설정 완료:", currentIds.size);
+      logger.log("첫 로드 - 알려진 요청 ID 설정 완료:", currentIds.size);
 
       // 로컬 스토리지에서 직접 확인 (상태 의존성 제거)
       const initialNotificationKey = `initialNotificationsShown_${userId}`;
       const hasShownInitial = localStorage.getItem(initialNotificationKey);
-      console.log("초기 알림 표시 체크 - 로컬스토리지 값:", hasShownInitial);
+      logger.log("초기 알림 표시 체크 - 로컬스토리지 값:", hasShownInitial);
 
       if (!hasShownInitial) {
         localStorage.setItem(initialNotificationKey, "true");
         setHasShownInitialNotifications(true);
-        console.log("초기 알림 표시 설정 완료 - 키:", initialNotificationKey);
+        logger.log("초기 알림 표시 설정 완료 - 키:", initialNotificationKey);
 
         // 로그인 시 수신자에게 온 모든 대기중인 요청 알림 표시 (이미 알림을 보낸 것은 제외)
         const pendingRequests = currentRequests.filter(
           (request) =>
             request.status === "pending" && !notifiedNewRequests.has(request.id)
         );
-        console.log("대기중인 요청 수:", pendingRequests.length);
-        console.log("이미 알림을 보낸 요청 수:", notifiedNewRequests.size);
+        logger.log("대기중인 요청 수:", pendingRequests.length);
+        logger.log("이미 알림을 보낸 요청 수:", notifiedNewRequests.size);
 
         pendingRequests.forEach((request) => {
-          console.log("로그인 시 대기중인 요청 발견:", request.title);
+          logger.log("로그인 시 대기중인 요청 발견:", request.title);
           showNewRequestNotification(request);
           // 알림을 보낸 요청 ID 저장
           setNotifiedNewRequests((prev) => {
@@ -233,7 +234,7 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
           });
         });
       } else {
-        console.log("이미 초기 알림을 표시했으므로 건너뜁니다.");
+        logger.log("이미 초기 알림을 표시했으므로 건너뜁니다.");
       }
 
       return;
@@ -249,7 +250,7 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
 
     // 새 요청이 있으면 알림 표시
     newRequests.forEach((request) => {
-      console.log("새 요청 감지:", request.title);
+      logger.log("새 요청 감지:", request.title);
       showNewRequestNotification(request);
       // 알림을 보낸 요청 ID 저장
       setNotifiedNewRequests((prev) => {
@@ -293,7 +294,7 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
 
           // 추가 중복 방지: 이미 알림을 보낸 요청인지 확인
           if (!notifiedRequests.has(notificationKey)) {
-            console.log(
+            logger.log(
               `${daysLeft}일 남은 요청 발견, 알림 표시:`,
               alert.title
             );
@@ -310,13 +311,13 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
             // 알림을 보낸 요청 ID를 기록
             setNotifiedRequests((prev) => new Set(prev).add(notificationKey));
           } else {
-            console.log("이미 알림을 보낸 요청:", alert.title, `${daysLeft}일`);
+            logger.log("이미 알림을 보낸 요청:", alert.title, `${daysLeft}일`);
           }
         } else {
           const remainingTime = Math.ceil(
             (oneHour - (now - lastNotificationTime)) / (1000 * 60)
           );
-          console.log(
+          logger.log(
             `마감임박 알림 대기 중: ${alert.title} (${remainingTime}분 후 알림 가능)`
           );
         }
@@ -329,7 +330,7 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
     daysLeft: number
   ) => {
     if ("Notification" in window && Notification.permission === "granted") {
-      console.log("브라우저 알림 생성 중:", alert.title, `${daysLeft}일 남음`);
+      logger.log("브라우저 알림 생성 중:", alert.title, `${daysLeft}일 남음`);
 
       try {
         // 날짜별로 다른 메시지와 이모지 설정
@@ -365,7 +366,7 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
         });
 
         notification.onclick = () => {
-          console.log("알림 클릭됨");
+          logger.log("알림 클릭됨");
           window.focus();
           notification.close();
           // 알림 클릭 시 해당 요청 상세 페이지로 이동하거나 모달 열기
@@ -373,13 +374,13 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
         };
 
         notification.onshow = () => {
-          console.log(
+          logger.log(
             `✅ 업무협조요청 알림이 표시되었습니다: ${alert.title} (${daysLeft}일 남음)`
           );
         };
 
         notification.onerror = (error) => {
-          console.error("❌ 업무협조요청 알림 오류:", error);
+          logger.error("❌ 업무협조요청 알림 오류:", error);
         };
 
         // 알림 지속 시간 설정 (긴급도에 따라) - macOS 호환성을 위해 더 길게
@@ -388,10 +389,10 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
           notification.close();
         }, duration);
       } catch (error) {
-        console.error("알림 생성 중 오류:", error);
+        logger.error("알림 생성 중 오류:", error);
       }
     } else {
-      console.log("알림을 표시할 수 없습니다. 권한:", Notification.permission);
+      logger.log("알림을 표시할 수 없습니다. 권한:", Notification.permission);
     }
   };
 
@@ -420,11 +421,11 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
         };
 
         notification.onshow = () => {
-          console.log("✅ 새 요청 알림이 표시되었습니다:", request.title);
+          logger.log("✅ 새 요청 알림이 표시되었습니다:", request.title);
         };
 
         notification.onerror = (error) => {
-          console.error("❌ 새 요청 알림 오류:", error);
+          logger.error("❌ 새 요청 알림 오류:", error);
         };
 
         // 45초 후 자동으로 닫기 (macOS 호환성)
@@ -432,7 +433,7 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
           notification.close();
         }, 45000);
       } catch (error) {
-        console.error("새 요청 알림 생성 중 오류:", error);
+        logger.error("새 요청 알림 생성 중 오류:", error);
       }
     }
   };
@@ -472,7 +473,7 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
           notification.close();
         }, 30000);
       } catch (error) {
-        console.error("상태 변경 알림 생성 중 오류:", error);
+        logger.error("상태 변경 알림 생성 중 오류:", error);
       }
     }
   };
@@ -481,7 +482,7 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
   useEffect(() => {
     (window as any).showStatusChangeNotification = showStatusChangeNotification;
     (window as any).testNotification = () => {
-      console.log("수동 테스트 알림 호출됨");
+      logger.log("수동 테스트 알림 호출됨");
       if ("Notification" in window && Notification.permission === "granted") {
         const notification = new Notification("🧪 수동 테스트 알림", {
           body: "알림 시스템이 정상적으로 작동합니다!",
@@ -492,12 +493,12 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
         });
 
         notification.onshow = () => {
-          console.log("✅ 수동 테스트 알림이 표시되었습니다!");
+          logger.log("✅ 수동 테스트 알림이 표시되었습니다!");
         };
 
         setTimeout(() => notification.close(), 5000);
       } else {
-        console.log("알림 권한이 없습니다:", Notification.permission);
+        logger.log("알림 권한이 없습니다:", Notification.permission);
       }
     };
   }, []);

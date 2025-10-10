@@ -1,6 +1,7 @@
 "use client";
 
 import { useAuth } from "@/components/AuthContext";
+import { logger } from "@/lib/logger";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import Header from "@/components/Navigation";
@@ -79,7 +80,7 @@ export default function AttendancePage() {
               );
             }
           } catch (error) {
-            console.error("교육 일정 데이터 새로고침 오류:", error);
+            logger.error("교육 일정 데이터 새로고침 오류:", error);
           }
         };
         refreshData();
@@ -127,7 +128,7 @@ export default function AttendancePage() {
           setAttendanceData(attendanceInfo);
         }
       } catch (error) {
-        console.error("데이터 로드 오류:", error);
+        logger.error("데이터 로드 오류:", error);
       } finally {
         setLoading(false);
       }
@@ -160,7 +161,7 @@ export default function AttendancePage() {
         // 인증 오류가 있어도 계속 진행 (RLS 비활성화로 해결됨)
       }
     } catch (error) {
-      console.error("출석 처리 오류:", error);
+      logger.error("출석 처리 오류:", error);
       alert("출석 처리 중 오류가 발생했습니다.");
     } finally {
       setIsProcessing(false);
@@ -181,7 +182,7 @@ export default function AttendancePage() {
     // 즉시 UI 업데이트 (퇴실시간 즉시 반영)
     setAttendanceData((prev) => {
       if (!prev) return null;
-      console.log("퇴실 처리 - 즉시 UI 업데이트:", exitTimeString);
+      logger.log("퇴실 처리 - 즉시 UI 업데이트:", exitTimeString);
       return {
         ...prev,
         currentStatus: "exit" as const,
@@ -197,7 +198,7 @@ export default function AttendancePage() {
         // 퇴실시간을 확실히 설정
         setAttendanceData((prev) => {
           if (!prev) return null;
-          console.log("퇴실 성공 - 최종 설정:", exitTimeString);
+          logger.log("퇴실 성공 - 최종 설정:", exitTimeString);
           return {
             ...prev,
             currentStatus: "exit" as const,
@@ -226,7 +227,7 @@ export default function AttendancePage() {
         });
       }
     } catch (error) {
-      console.error("퇴실 처리 오류:", error);
+      logger.error("퇴실 처리 오류:", error);
       alert("퇴실 처리 중 오류가 발생했습니다.");
       // 실패시 상태 되돌리기
       setAttendanceData((prev) => {
@@ -367,7 +368,7 @@ export default function AttendancePage() {
   // 퇴실 버튼 활성화 여부 체크 (18시 이후)
   const isCheckOutAllowed = () => {
     const currentHour = currentTime.getHours();
-    console.log(
+    logger.log(
       "현재 시간:",
       currentHour,
       "18시 이후 여부:",
@@ -651,7 +652,7 @@ export default function AttendancePage() {
                   }
                 >
                   {(() => {
-                    console.log("퇴실 버튼 상태:", {
+                    logger.log("퇴실 버튼 상태:", {
                       currentStatus: attendanceData.currentStatus,
                       isCheckOutAllowed: isCheckOutAllowed(),
                       isProcessing,

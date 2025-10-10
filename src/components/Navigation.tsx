@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { logger } from "@/lib/logger";
 import { useAuth } from "./AuthContext";
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
@@ -53,7 +54,7 @@ export default function Navigation() {
             setUserAvatar(data.avatar);
           }
         } catch (error) {
-          console.error("아바타 조회 오류:", error);
+          logger.error("아바타 조회 오류:", error);
         }
       };
 
@@ -69,7 +70,7 @@ export default function Navigation() {
     try {
       await signOut();
     } catch (error) {
-      console.error("로그아웃 오류:", error);
+      logger.error("로그아웃 오류:", error);
     }
   };
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useAuth } from "@/components/AuthContext";
+import { logger } from "@/lib/logger";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, use } from "react";
 import { supabase } from "@/lib/supabase";
@@ -64,7 +65,7 @@ export default function EditUserPage({
         .single();
 
       if (userError) {
-        console.error("사용자 정보 조회 오류:", userError);
+        logger.error("사용자 정보 조회 오류:", userError);
         setError("사용자 정보를 찾을 수 없습니다.");
         return;
       }
@@ -78,7 +79,7 @@ export default function EditUserPage({
         is_super_admin: userData.is_super_admin || false,
       });
     } catch (error) {
-      console.error("사용자 정보 조회 오류:", error);
+      logger.error("사용자 정보 조회 오류:", error);
       setError("사용자 정보를 가져오는 중 오류가 발생했습니다.");
     } finally {
       setLoading(false);
@@ -87,7 +88,7 @@ export default function EditUserPage({
 
   const fetchPositions = async () => {
     try {
-      console.log("직급 목록 조회 시작 (수정 페이지)");
+      logger.log("직급 목록 조회 시작 (수정 페이지)");
 
       const { data, error } = await supabase
         .from("positions")
@@ -95,24 +96,24 @@ export default function EditUserPage({
         .eq("is_active", true)
         .order("level", { ascending: true });
 
-      console.log("직급 조회 결과:", { data, error });
+      logger.log("직급 조회 결과:", { data, error });
 
       if (error) {
-        console.error("직급 목록 조회 오류:", error);
+        logger.error("직급 목록 조회 오류:", error);
         setError("직급 목록을 불러올 수 없습니다: " + error.message);
         return;
       }
 
       if (!data) {
-        console.error("직급 데이터가 null입니다");
+        logger.error("직급 데이터가 null입니다");
         setError("직급 데이터를 불러올 수 없습니다");
         return;
       }
 
-      console.log("직급 목록 조회 성공:", data);
+      logger.log("직급 목록 조회 성공:", data);
       setPositions(data);
     } catch (error) {
-      console.error("직급 목록 조회 오류:", error);
+      logger.error("직급 목록 조회 오류:", error);
       setError("직급 목록 조회 중 오류가 발생했습니다: " + error);
     }
   };
@@ -151,7 +152,7 @@ export default function EditUserPage({
         router.push("/admin/users");
       }, 2000);
     } catch (error) {
-      console.error("사용자 정보 업데이트 오류:", error);
+      logger.error("사용자 정보 업데이트 오류:", error);
       setError("사용자 정보 업데이트 중 오류가 발생했습니다.");
     } finally {
       setLoading(false);

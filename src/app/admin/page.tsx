@@ -1,6 +1,7 @@
 "use client";
 
 import { useAuth } from "@/components/AuthContext";
+import { logger } from "@/lib/logger";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import Link from "next/link";
@@ -50,7 +51,7 @@ export default function AdminDashboard() {
       const { data, error } = await supabase.from("customers").select("*");
 
       if (error) {
-        console.error("대시보드 데이터 가져오기 오류:", error);
+        logger.error("대시보드 데이터 가져오기 오류:", error);
         return;
       }
 
@@ -132,7 +133,7 @@ export default function AdminDashboard() {
         monthlyStats,
       });
     } catch (error) {
-      console.error("대시보드 데이터 가져오기 오류:", error);
+      logger.error("대시보드 데이터 가져오기 오류:", error);
     } finally {
       setIsLoading(false);
     }

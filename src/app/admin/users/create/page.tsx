@@ -1,6 +1,7 @@
 "use client";
 
 import { useAuth } from "@/components/AuthContext";
+import { logger } from "@/lib/logger";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
@@ -20,7 +21,7 @@ export default function CreateUserPage() {
 
   // positions 상태 변화 감지
   useEffect(() => {
-    console.log("positions 상태 변경:", positions);
+    logger.log("positions 상태 변경:", positions);
   }, [positions]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -48,22 +49,22 @@ export default function CreateUserPage() {
 
   // 직급 목록 가져오기
   useEffect(() => {
-    console.log("useEffect 실행:", {
+    logger.log("useEffect 실행:", {
       user,
       is_super_admin: user?.is_super_admin,
     });
     if (user && user.is_super_admin) {
-      console.log("fetchPositions 호출");
+      logger.log("fetchPositions 호출");
       fetchPositions();
     } else {
-      console.log("사용자 권한 없음 또는 로딩 중");
+      logger.log("사용자 권한 없음 또는 로딩 중");
     }
   }, [user]);
 
   const fetchPositions = async () => {
     try {
-      console.log("직급 목록 조회 시작");
-      console.log("Supabase 클라이언트:", supabase);
+      logger.log("직급 목록 조회 시작");
+      logger.log("Supabase 클라이언트:", supabase);
 
       const response = await supabase
         .from("positions")
@@ -71,29 +72,29 @@ export default function CreateUserPage() {
         .eq("is_active", true)
         .order("level", { ascending: true });
 
-      console.log("직급 조회 전체 응답:", response);
-      console.log("직급 조회 data:", response.data);
-      console.log("직급 조회 error:", response.error);
-      console.log("직급 조회 status:", response.status);
-      console.log("직급 조회 statusText:", response.statusText);
+      logger.log("직급 조회 전체 응답:", response);
+      logger.log("직급 조회 data:", response.data);
+      logger.log("직급 조회 error:", response.error);
+      logger.log("직급 조회 status:", response.status);
+      logger.log("직급 조회 statusText:", response.statusText);
 
       if (response.error) {
-        console.error("직급 목록 조회 오류:", response.error);
+        logger.error("직급 목록 조회 오류:", response.error);
         setError("직급 목록을 불러올 수 없습니다: " + response.error.message);
         return;
       }
 
       if (!response.data) {
-        console.error("직급 데이터가 null입니다");
+        logger.error("직급 데이터가 null입니다");
         setError("직급 데이터를 불러올 수 없습니다");
         return;
       }
 
-      console.log("직급 목록 조회 성공:", response.data);
-      console.log("직급 배열 길이:", response.data?.length);
+      logger.log("직급 목록 조회 성공:", response.data);
+      logger.log("직급 배열 길이:", response.data?.length);
       setPositions(response.data);
     } catch (error) {
-      console.error("직급 목록 조회 예외:", error);
+      logger.error("직급 목록 조회 예외:", error);
       setError("직급 목록 조회 중 오류가 발생했습니다: " + error);
     }
   };
@@ -150,7 +151,7 @@ export default function CreateUserPage() {
       }
     } catch (error) {
       setError("사용자 생성 중 오류가 발생했습니다.");
-      console.error("사용자 생성 오류:", error);
+      logger.error("사용자 생성 오류:", error);
     } finally {
       setLoading(false);
     }

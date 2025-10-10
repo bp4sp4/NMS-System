@@ -1,20 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
+import { logger } from "@/lib/logger";
 import { supabase } from "@/lib/supabase";
 
 export async function POST(request: NextRequest) {
   try {
-    console.log("파일 업로드 요청 시작");
+    logger.log("파일 업로드 요청 시작");
 
     const data = await request.formData();
     const file: File | null = data.get("file") as unknown as File;
     const documentId = data.get("documentId") as string;
 
     if (!file) {
-      console.log("파일이 없음");
+      logger.log("파일이 없음");
       return NextResponse.json({ success: false, error: "파일이 없습니다." });
     }
 
-    console.log("업로드할 파일:", file.name, "크기:", file.size);
+    logger.log("업로드할 파일:", file.name, "크기:", file.size);
 
     // 파일 크기 제한 (10MB)
     if (file.size > 10 * 1024 * 1024) {
@@ -69,7 +70,7 @@ export async function POST(request: NextRequest) {
     const safeFileName = file.name.replace(/[^a-zA-Z0-9가-힣._-]/g, "_");
     const fileName = `${timestamp}_${safeFileName}`;
 
-    console.log("Supabase Storage에 파일 업로드 중:", fileName);
+    logger.log("Supabase Storage에 파일 업로드 중:", fileName);
 
     // Supabase Storage에 파일 업로드
     const { data: uploadData, error: uploadError } = await supabase.storage
@@ -80,14 +81,14 @@ export async function POST(request: NextRequest) {
       });
 
     if (uploadError) {
-      console.error("Supabase Storage 업로드 오류:", uploadError);
+      logger.error("Supabase Storage 업로드 오류:", uploadError);
       return NextResponse.json({
         success: false,
         error: "파일 업로드 중 오류가 발생했습니다.",
       });
     }
 
-    console.log("Supabase Storage 업로드 완료:", uploadData.path);
+    logger.log("Supabase Storage 업로드 완료:", uploadData.path);
 
     // 데이터베이스에 파일 정보 저장 (documentId가 없어도 저장)
     const { data: attachmentData, error: attachmentError } = await supabase
@@ -105,10 +106,10 @@ export async function POST(request: NextRequest) {
 
     let attachmentId = null;
     if (attachmentError) {
-      console.error("데이터베이스 저장 오류:", attachmentError);
+      logger.error("데이터베이스 저장 오류:", attachmentError);
     } else {
       attachmentId = attachmentData.id;
-      console.log("데이터베이스 저장 완료:", attachmentId);
+      logger.log("데이터베이스 저장 완료:", attachmentId);
     }
 
     // Supabase Storage에서 공개 URL 생성
@@ -129,10 +130,10 @@ export async function POST(request: NextRequest) {
       },
     };
 
-    console.log("업로드 성공:", result);
+    logger.log("업로드 성공:", result);
     return NextResponse.json(result);
   } catch (error) {
-    console.error("파일 업로드 오류:", error);
+    logger.error("파일 업로드 오류:", error);
     return NextResponse.json({
       success: false,
       error: "파일 업로드 중 오류가 발생했습니다.",

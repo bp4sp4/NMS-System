@@ -1,6 +1,7 @@
 "use client";
 
 import { useAuth } from "@/components/AuthContext";
+import { logger } from "@/lib/logger";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import Header from "@/components/Navigation";
@@ -104,7 +105,7 @@ export default function WorkCooperationPage() {
         setUsers(usersResult.data || []);
       }
     } catch (error) {
-      console.error("데이터 로드 오류:", error);
+      logger.error("데이터 로드 오류:", error);
     } finally {
       setLoading(false);
     }
@@ -148,7 +149,7 @@ export default function WorkCooperationPage() {
         alert(result.error || "요청 생성 중 오류가 발생했습니다.");
       }
     } catch (error) {
-      console.error("요청 생성 오류:", error);
+      logger.error("요청 생성 오류:", error);
       alert("요청 생성 중 오류가 발생했습니다.");
     } finally {
       setCreating(false);
@@ -178,7 +179,7 @@ export default function WorkCooperationPage() {
         alert(result.error || "응답 처리 중 오류가 발생했습니다.");
       }
     } catch (error) {
-      console.error("응답 처리 오류:", error);
+      logger.error("응답 처리 오류:", error);
       alert("응답 처리 중 오류가 발생했습니다.");
     } finally {
       setResponding(false);
@@ -202,7 +203,7 @@ export default function WorkCooperationPage() {
         alert(result.error || "상태 업데이트 중 오류가 발생했습니다.");
       }
     } catch (error) {
-      console.error("상태 업데이트 오류:", error);
+      logger.error("상태 업데이트 오류:", error);
       alert("상태 업데이트 중 오류가 발생했습니다.");
     }
   };

@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { logger } from "./logger";
 import type {
   FormTemplate,
   ApprovalDocument,
@@ -40,7 +41,7 @@ export async function getFormTemplates(
 
     return { success: true, data: filteredData };
   } catch (error) {
-    console.error("양식 템플릿 조회 오류:", error);
+    logger.error("양식 템플릿 조회 오류:", error);
     return { success: false, error: "양식 템플릿을 불러오는데 실패했습니다." };
   }
 }
@@ -69,7 +70,7 @@ export async function getFormTemplate(
 
     return { success: true, data };
   } catch (error) {
-    console.error("양식 템플릿 조회 오류:", error);
+    logger.error("양식 템플릿 조회 오류:", error);
     return { success: false, error: "양식 템플릿을 불러오는데 실패했습니다." };
   }
 }
@@ -797,7 +798,7 @@ export async function getApprovalDocuments(
       .single();
 
     if (userError || !userData) {
-      console.error("사용자 정보 조회 오류:", userError);
+      logger.error("사용자 정보 조회 오류:", userError);
       return { success: false, error: "사용자 정보를 찾을 수 없습니다." };
     }
 
@@ -868,20 +869,20 @@ export async function getApprovalDocuments(
 
     if (error) throw error;
 
-    console.log("getApprovalDocuments 결과:", data);
+    logger.log("getApprovalDocuments 결과:", data);
 
     // 첨부파일 정보를 별도로 조회하여 추가
     if (data && data.length > 0) {
       const documentIds = data.map((doc) => doc.id);
-      console.log("조회할 문서 ID들:", documentIds);
+      logger.log("조회할 문서 ID들:", documentIds);
 
       const { data: attachmentsData, error: attachmentsError } = await supabase
         .from("approval_attachments")
         .select("*")
         .in("document_id", documentIds);
 
-      console.log("첨부파일 조회 결과:", attachmentsData);
-      console.log("첨부파일 조회 오류:", attachmentsError);
+      logger.log("첨부파일 조회 결과:", attachmentsData);
+      logger.log("첨부파일 조회 오류:", attachmentsError);
 
       if (!attachmentsError && attachmentsData) {
         // 각 문서에 첨부파일 정보 추가
@@ -892,14 +893,14 @@ export async function getApprovalDocuments(
           ),
         }));
 
-        console.log("첨부파일 포함된 문서들:", documentsWithAttachments);
+        logger.log("첨부파일 포함된 문서들:", documentsWithAttachments);
 
         // 첨부파일이 있는 문서들만 로그로 출력
         const documentsWithFiles = documentsWithAttachments.filter(
           (doc) => doc.attachments && doc.attachments.length > 0
         );
         if (documentsWithFiles.length > 0) {
-          console.log(
+          logger.log(
             "첨부파일이 있는 문서들:",
             documentsWithFiles.map((doc) => ({
               title: doc.title,
@@ -907,7 +908,7 @@ export async function getApprovalDocuments(
             }))
           );
         } else {
-          console.log("첨부파일이 있는 문서가 없습니다.");
+          logger.log("첨부파일이 있는 문서가 없습니다.");
         }
 
         return {
@@ -930,7 +931,7 @@ export async function getApprovalDocuments(
       },
     };
   } catch (error) {
-    console.error("결재 문서 조회 오류:", error);
+    logger.error("결재 문서 조회 오류:", error);
     return { success: false, error: "결재 문서를 불러오는데 실패했습니다." };
   }
 }
@@ -960,7 +961,7 @@ export async function getPendingApprovalDocuments(
       .single();
 
     if (userError || !userData) {
-      console.error("사용자 정보 조회 오류:", userError);
+      logger.error("사용자 정보 조회 오류:", userError);
       return { success: false, error: "사용자 정보를 찾을 수 없습니다." };
     }
 
@@ -978,7 +979,7 @@ export async function getPendingApprovalDocuments(
       }
     }
     const userBranch = userData.branch;
-    console.log(
+    logger.log(
       "getPendingApprovalDocuments - userLevel:",
       userLevel,
       "userBranch:",
@@ -1155,7 +1156,7 @@ export async function getPendingApprovalDocuments(
 
     const { count, error: countError } = await countQuery;
     if (countError) {
-      console.error("문서 개수 조회 오류:", countError);
+      logger.error("문서 개수 조회 오류:", countError);
       return {
         success: false,
         error: "문서 개수 조회 중 오류가 발생했습니다.",
@@ -1174,7 +1175,7 @@ export async function getPendingApprovalDocuments(
 
     if (error) throw error;
 
-    console.log("getPendingApprovalDocuments 결과:", data);
+    logger.log("getPendingApprovalDocuments 결과:", data);
 
     // 첨부파일 정보를 별도로 조회하여 추가
     if (data && data.length > 0) {
@@ -1193,7 +1194,7 @@ export async function getPendingApprovalDocuments(
           ),
         }));
 
-        console.log(
+        logger.log(
           "getPendingApprovalDocuments 첨부파일 포함된 문서들:",
           documentsWithAttachments
         );
@@ -1217,7 +1218,7 @@ export async function getPendingApprovalDocuments(
       },
     };
   } catch (error) {
-    console.error("결재 대기 문서 조회 오류:", error);
+    logger.error("결재 대기 문서 조회 오류:", error);
     return {
       success: false,
       error: "결재 대기 문서를 불러오는데 실패했습니다.",
@@ -1250,7 +1251,7 @@ export async function getReferenceDocuments(
       .single();
 
     if (userError || !userData) {
-      console.error("사용자 정보 조회 오류:", userError);
+      logger.error("사용자 정보 조회 오류:", userError);
       return { success: false, error: "사용자 정보를 찾을 수 없습니다." };
     }
 
@@ -1268,7 +1269,7 @@ export async function getReferenceDocuments(
       }
     }
     const userBranch = userData.branch;
-    console.log(
+    logger.log(
       "getReferenceDocuments - userLevel:",
       userLevel,
       "userBranch:",
@@ -1319,7 +1320,7 @@ export async function getReferenceDocuments(
 
     const { count, error: countError } = await countQuery;
     if (countError) {
-      console.error("문서 개수 조회 오류:", countError);
+      logger.error("문서 개수 조회 오류:", countError);
       return {
         success: false,
         error: "문서 개수 조회 중 오류가 발생했습니다.",
@@ -1337,14 +1338,14 @@ export async function getReferenceDocuments(
     const { data, error } = await query;
 
     if (error) {
-      console.error("참조/열람 대기 문서 조회 오류:", error);
+      logger.error("참조/열람 대기 문서 조회 오류:", error);
       return {
         success: false,
         error: "참조/열람 대기 문서를 불러오는데 실패했습니다.",
       };
     }
 
-    console.log("getReferenceDocuments 결과:", data);
+    logger.log("getReferenceDocuments 결과:", data);
 
     // 문서 상태별로 구분하여 로깅
     if (data) {
@@ -1352,10 +1353,10 @@ export async function getReferenceDocuments(
       const pendingDocs = data.filter((doc) => doc.status === "pending");
       const rejectedDocs = data.filter((doc) => doc.status === "rejected");
 
-      console.log("참조/열람 대기 문서 - 제출됨:", submittedDocs.length);
-      console.log("참조/열람 대기 문서 - 승인대기:", pendingDocs.length);
-      console.log("참조/열람 대기 문서 - 반려됨:", rejectedDocs.length);
-      console.log(
+      logger.log("참조/열람 대기 문서 - 제출됨:", submittedDocs.length);
+      logger.log("참조/열람 대기 문서 - 승인대기:", pendingDocs.length);
+      logger.log("참조/열람 대기 문서 - 반려됨:", rejectedDocs.length);
+      logger.log(
         "참조/열람 대기 문서 - 반려된 문서 목록:",
         rejectedDocs.map((doc) => ({
           id: doc.id,
@@ -1382,7 +1383,7 @@ export async function getReferenceDocuments(
           ),
         }));
 
-        console.log(
+        logger.log(
           "getReferenceDocuments 첨부파일 포함된 문서들:",
           documentsWithAttachments
         );
@@ -1406,7 +1407,7 @@ export async function getReferenceDocuments(
       },
     };
   } catch (error) {
-    console.error("참조/열람 대기 문서 조회 오류:", error);
+    logger.error("참조/열람 대기 문서 조회 오류:", error);
     return {
       success: false,
       error: "참조/열람 대기 문서를 불러오는데 실패했습니다.",
@@ -1439,7 +1440,7 @@ export async function getApprovedDocuments(
       .single();
 
     if (userError || !userData) {
-      console.error("사용자 정보 조회 오류:", userError);
+      logger.error("사용자 정보 조회 오류:", userError);
       return { success: false, error: "사용자 정보를 찾을 수 없습니다." };
     }
 
@@ -1551,7 +1552,7 @@ export async function getApprovedDocuments(
 
     // 모든 사용자는 자신이 승인한 문서만 조회
     // 먼저 승인 이력에서 해당 사용자가 승인한 문서 ID들을 가져옴
-    console.log("getApprovedDocuments - 사용자 정보:", {
+    logger.log("getApprovedDocuments - 사용자 정보:", {
       userId,
       userName: userData.name,
       userBranch,
@@ -1565,7 +1566,7 @@ export async function getApprovedDocuments(
       .eq("approver_id", userId)
       .eq("action", "approve");
 
-    console.log("getApprovedDocuments - 승인한 문서들:", approvedDocs);
+    logger.log("getApprovedDocuments - 승인한 문서들:", approvedDocs);
 
     if (approvedDocs && approvedDocs.length > 0) {
       const documentIds = approvedDocs.map((doc) => doc.document_id);
@@ -1628,7 +1629,7 @@ export async function getApprovedDocuments(
 
     if (error) throw error;
 
-    console.log("getApprovedDocuments 결과:", data);
+    logger.log("getApprovedDocuments 결과:", data);
 
     // 첨부파일 정보를 별도로 조회하여 추가
     if (data && data.length > 0) {
@@ -1647,7 +1648,7 @@ export async function getApprovedDocuments(
           ),
         }));
 
-        console.log(
+        logger.log(
           "getApprovedDocuments 첨부파일 포함된 문서들:",
           documentsWithAttachments
         );
@@ -1671,7 +1672,7 @@ export async function getApprovedDocuments(
       },
     };
   } catch (error) {
-    console.error("결재 완료 문서 조회 오류:", error);
+    logger.error("결재 완료 문서 조회 오류:", error);
     return {
       success: false,
       error: "결재 완료 문서를 불러오는데 실패했습니다.",
@@ -1694,7 +1695,7 @@ export async function linkAttachmentsToDocument(
 
     return { success: true };
   } catch (error) {
-    console.error("첨부파일 연결 오류:", error);
+    logger.error("첨부파일 연결 오류:", error);
     return { success: false, error: "첨부파일 연결에 실패했습니다." };
   }
 }
@@ -1719,7 +1720,7 @@ export async function getApprovalHistory(
 
     return { success: true, data: data || [] };
   } catch (error) {
-    console.error("승인 이력 조회 오류:", error);
+    logger.error("승인 이력 조회 오류:", error);
     return { success: false, error: "승인 이력을 불러오는데 실패했습니다." };
   }
 }
@@ -1753,7 +1754,7 @@ export async function getApprovalDocument(
         .single();
 
       if (userError || !userData) {
-        console.error("사용자 정보 조회 오류:", userError);
+        logger.error("사용자 정보 조회 오류:", userError);
         return { success: false, error: "사용자 정보를 찾을 수 없습니다." };
       }
 
@@ -1784,7 +1785,7 @@ export async function getApprovalDocument(
         data.applicant_id === userId || data.current_approver_id === userId;
 
       // 디버깅 로그
-      console.log("getApprovalDocument 권한 체크:", {
+      logger.log("getApprovalDocument 권한 체크:", {
         userName: userData.name,
         userBranch: userBranch,
         userLevel: userLevel,
@@ -1818,7 +1819,7 @@ export async function getApprovalDocument(
       .single();
 
     if (applicantError) {
-      console.error("신청자 정보 조회 오류:", applicantError);
+      logger.error("신청자 정보 조회 오류:", applicantError);
     }
 
     // 승인 이력 조회
@@ -1834,9 +1835,9 @@ export async function getApprovalDocument(
       .order("created_at", { ascending: true });
 
     if (historyError) {
-      console.error("승인 이력 조회 오류:", historyError);
+      logger.error("승인 이력 조회 오류:", historyError);
     } else {
-      console.log("승인 이력 조회 성공:", approvalHistoryData);
+      logger.log("승인 이력 조회 성공:", approvalHistoryData);
     }
 
     // 첨부파일 조회
@@ -1847,7 +1848,7 @@ export async function getApprovalDocument(
       .order("created_at", { ascending: true });
 
     if (attachmentsError) {
-      console.error("첨부파일 조회 오류:", attachmentsError);
+      logger.error("첨부파일 조회 오류:", attachmentsError);
     }
 
     const document = {
@@ -1858,7 +1859,7 @@ export async function getApprovalDocument(
       approval_history:
         approvalHistoryData?.map((history) => {
           const approverType = getApproverTypeFromName(history.approver?.name);
-          console.log("승인 이력 매핑:", {
+          logger.log("승인 이력 매핑:", {
             historyId: history.id,
             approverName: history.approver?.name,
             action: history.action,
@@ -1877,7 +1878,7 @@ export async function getApprovalDocument(
 
     return { success: true, data: document };
   } catch (error) {
-    console.error("결재 문서 조회 오류:", error);
+    logger.error("결재 문서 조회 오류:", error);
     return { success: false, error: "결재 문서를 불러오는데 실패했습니다." };
   }
 }
@@ -1921,33 +1922,33 @@ export async function createApprovalDocument(
         .single();
 
       if (templateError) {
-        console.error("템플릿 저장 오류:", templateError);
+        logger.error("템플릿 저장 오류:", templateError);
 
         // 오류 객체의 모든 속성을 로깅
         if (templateError && typeof templateError === "object") {
-          console.error("템플릿 오류 객체 속성들:", Object.keys(templateError));
-          console.error(
+          logger.error("템플릿 오류 객체 속성들:", Object.keys(templateError));
+          logger.error(
             "템플릿 오류 메시지:",
             (templateError as any).message || "메시지 없음"
           );
-          console.error(
+          logger.error(
             "템플릿 오류 코드:",
             (templateError as any).code || "코드 없음"
           );
-          console.error(
+          logger.error(
             "템플릿 오류 상세:",
             (templateError as any).details || "상세 없음"
           );
-          console.error(
+          logger.error(
             "템플릿 오류 힌트:",
             (templateError as any).hint || "힌트 없음"
           );
         } else {
-          console.error("템플릿 오류 타입:", typeof templateError);
-          console.error("템플릿 오류 값:", String(templateError));
+          logger.error("템플릿 오류 타입:", typeof templateError);
+          logger.error("템플릿 오류 값:", String(templateError));
         }
 
-        console.error("저장하려는 템플릿 데이터:", {
+        logger.error("저장하려는 템플릿 데이터:", {
           name: template.name,
           category: template.category,
           description: template.description,
@@ -1962,7 +1963,7 @@ export async function createApprovalDocument(
       }
 
       actualTemplateId = savedTemplate.id;
-      console.log("임시 템플릿이 데이터베이스에 저장됨:", actualTemplateId);
+      logger.log("임시 템플릿이 데이터베이스에 저장됨:", actualTemplateId);
     }
 
     // 승인자 결정 로직
@@ -1972,8 +1973,8 @@ export async function createApprovalDocument(
       request.form_data
     );
 
-    console.log("문서 생성 요청:", request);
-    console.log("긴급도:", request.priority);
+    logger.log("문서 생성 요청:", request);
+    logger.log("긴급도:", request.priority);
 
     const documentData = {
       template_id: actualTemplateId,
@@ -1986,7 +1987,7 @@ export async function createApprovalDocument(
       approval_flow: template.approval_flow,
     };
 
-    console.log("저장할 문서 데이터:", documentData);
+    logger.log("저장할 문서 데이터:", documentData);
 
     const { data, error } = await supabase
       .from("approval_documents")
@@ -2016,22 +2017,22 @@ export async function createApprovalDocument(
 
     return { success: true, data };
   } catch (error) {
-    console.error("결재 문서 생성 오류:", error);
+    logger.error("결재 문서 생성 오류:", error);
 
     // 오류 객체의 모든 속성을 로깅
     if (error && typeof error === "object") {
-      console.error("오류 객체 속성들:", Object.keys(error));
-      console.error("오류 메시지:", (error as any).message || "메시지 없음");
-      console.error("오류 코드:", (error as any).code || "코드 없음");
-      console.error("오류 상세:", (error as any).details || "상세 없음");
-      console.error("오류 힌트:", (error as any).hint || "힌트 없음");
+      logger.error("오류 객체 속성들:", Object.keys(error));
+      logger.error("오류 메시지:", (error as any).message || "메시지 없음");
+      logger.error("오류 코드:", (error as any).code || "코드 없음");
+      logger.error("오류 상세:", (error as any).details || "상세 없음");
+      logger.error("오류 힌트:", (error as any).hint || "힌트 없음");
     } else {
-      console.error("오류 타입:", typeof error);
-      console.error("오류 값:", String(error));
+      logger.error("오류 타입:", typeof error);
+      logger.error("오류 값:", String(error));
     }
 
-    console.error("요청 데이터:", request);
-    console.error("사용자 ID:", userId);
+    logger.error("요청 데이터:", request);
+    logger.error("사용자 ID:", userId);
 
     return { success: false, error: "결재 문서 생성에 실패했습니다." };
   }
@@ -2055,7 +2056,7 @@ export async function submitApprovalDocument(
 
     return { success: true, data };
   } catch (error) {
-    console.error("결재 문서 제출 오류:", error);
+    logger.error("결재 문서 제출 오류:", error);
     return { success: false, error: "결재 문서 제출에 실패했습니다." };
   }
 }
@@ -2076,7 +2077,7 @@ export async function updateApprovalDocument(
 
     return { success: true, data };
   } catch (error) {
-    console.error("결재 문서 수정 오류:", error);
+    logger.error("결재 문서 수정 오류:", error);
     return { success: false, error: "결재 문서 수정에 실패했습니다." };
   }
 }
@@ -2098,7 +2099,7 @@ async function determineApprover(
       return null;
     }
 
-    console.log("첫 번째 결재 단계:", firstStep);
+    logger.log("첫 번째 결재 단계:", firstStep);
 
     // 사용자 정보 조회
     const { data: userData, error: userError } = await supabase
@@ -2108,7 +2109,7 @@ async function determineApprover(
       .single();
 
     if (userError || !userData) {
-      console.error("사용자 정보 조회 실패:", userError);
+      logger.error("사용자 정보 조회 실패:", userError);
       return null;
     }
 
@@ -2119,7 +2120,7 @@ async function determineApprover(
       // 새로운 형식: approver_id 직접 사용
       approverName = firstStep.approver_id;
       approverDept = firstStep.approver_type || "specific_user";
-      console.log("직접 승인자 정보:", {
+      logger.log("직접 승인자 정보:", {
         name: approverName,
         type: approverDept,
       });
@@ -2128,18 +2129,18 @@ async function determineApprover(
       const approverInfo = getApproverInfo(firstStep.approverType);
       approverName = approverInfo.name;
       approverDept = approverInfo.dept;
-      console.log("승인자 타입:", firstStep.approverType);
-      console.log("승인자 정보:", approverInfo);
+      logger.log("승인자 타입:", firstStep.approverType);
+      logger.log("승인자 정보:", approverInfo);
     } else if (firstStep.name && firstStep.role) {
       // 기존 형식: name과 role 직접 사용
       approverName = firstStep.name;
       approverDept = firstStep.role;
-      console.log("직접 승인자 정보:", {
+      logger.log("직접 승인자 정보:", {
         name: approverName,
         dept: approverDept,
       });
     } else {
-      console.error("승인자 정보를 찾을 수 없습니다:", firstStep);
+      logger.error("승인자 정보를 찾을 수 없습니다:", firstStep);
       return null;
     }
 
@@ -2163,7 +2164,7 @@ async function determineApprover(
         .single();
 
       if (fallbackError || !fallbackData) {
-        console.error("승인자 조회 실패:", {
+        logger.error("승인자 조회 실패:", {
           approverError: approverError?.message || approverError,
           fallbackError: fallbackError?.message || fallbackError,
           approverName,
@@ -2179,14 +2180,14 @@ async function determineApprover(
         return adminData?.id || null;
       }
 
-      console.log("승인자 ID 찾기 성공 (이름만으로):", fallbackData.id);
+      logger.log("승인자 ID 찾기 성공 (이름만으로):", fallbackData.id);
       return fallbackData.id;
     }
 
-    console.log("승인자 ID 찾기 성공 (부서 일치):", approverData.id);
+    logger.log("승인자 ID 찾기 성공 (부서 일치):", approverData.id);
     return approverData.id;
   } catch (error) {
-    console.error("승인자 결정 오류:", error);
+    logger.error("승인자 결정 오류:", error);
     return null;
   }
 }
@@ -2209,7 +2210,7 @@ export async function processApproval(
       .single();
 
     if (userError || !userData) {
-      console.error("사용자 정보 조회 오류:", userError);
+      logger.error("사용자 정보 조회 오류:", userError);
       return { success: false, error: "사용자 정보를 찾을 수 없습니다." };
     }
 
@@ -2385,7 +2386,7 @@ export async function processApproval(
       currentStepOrder = maxStepOrder + 1;
     }
 
-    console.log("현재 승인자 정보:", {
+    logger.log("현재 승인자 정보:", {
       userName: userData.name,
       userBranch,
       userLevel,
@@ -2423,19 +2424,19 @@ export async function processApproval(
       .single();
 
     if (historyError) {
-      console.error("승인 이력 저장 오류:", historyError);
+      logger.error("승인 이력 저장 오류:", historyError);
       throw historyError;
     }
 
-    console.log("승인 이력 저장 완료:", historyData);
-    console.log("문서의 결재선:", approvalFlow);
+    logger.log("승인 이력 저장 완료:", historyData);
+    logger.log("문서의 결재선:", approvalFlow);
 
     // 다음 결재자 결정 및 문서 상태 업데이트
     let newStatus = "submitted";
     let nextApproverId: string | null = null;
 
     if (request.action === "approve") {
-      console.log("승인 처리 시작:", {
+      logger.log("승인 처리 시작:", {
         userName: userData.name,
         userBranch,
         userLevel,
@@ -2454,8 +2455,8 @@ export async function processApproval(
         nextStep = approvalFlow.steps[currentStepIndex + 1];
       }
 
-      console.log("현재 승인자 단계 인덱스:", currentStepIndex);
-      console.log("다음 단계:", nextStep);
+      logger.log("현재 승인자 단계 인덱스:", currentStepIndex);
+      logger.log("다음 단계:", nextStep);
 
       if (nextStep) {
         // 다음 단계가 있으면 다음 승인자로 넘어감
@@ -2475,7 +2476,7 @@ export async function processApproval(
           nextApproverName = nextApproverInfo.name;
         }
 
-        console.log("다음 승인자 이름:", nextApproverName);
+        logger.log("다음 승인자 이름:", nextApproverName);
 
         // 다음 승인자 ID 찾기
         const { data: nextApproverData } = await supabase
@@ -2487,20 +2488,20 @@ export async function processApproval(
         if (nextApproverData) {
           nextApproverId = nextApproverData.id;
           newStatus = "pending";
-          console.log("다음 결재자 설정:", nextApproverId, "상태:", newStatus);
+          logger.log("다음 결재자 설정:", nextApproverId, "상태:", newStatus);
         } else {
           newStatus = "approved";
-          console.log("다음 승인자 없음 - 문서 완료");
+          logger.log("다음 승인자 없음 - 문서 완료");
         }
       } else {
         // 다음 단계가 없으면 문서 완료
         newStatus = "approved";
-        console.log("마지막 단계 승인 - 문서 완료");
+        logger.log("마지막 단계 승인 - 문서 완료");
       }
     } else if (request.action === "reject") {
       // 유현모 실장이 반려하면 양병웅 대표이사도 자동 반려 처리
       if (userBranch === "경영지원본부" && userLevel >= 8) {
-        console.log("유현모 실장 반려 - 양병웅 대표이사도 자동 반려 처리");
+        logger.log("유현모 실장 반려 - 양병웅 대표이사도 자동 반려 처리");
 
         // 양병웅 대표이사에게도 반려 이력 추가
         const { data: ceoData } = await supabase
@@ -2522,10 +2523,10 @@ export async function processApproval(
       }
 
       newStatus = "rejected";
-      console.log("문서 반려 처리:", newStatus);
+      logger.log("문서 반려 처리:", newStatus);
     } else if (request.action === "return") {
       newStatus = "draft";
-      console.log("문서 반려 처리:", newStatus);
+      logger.log("문서 반려 처리:", newStatus);
     }
 
     const updateData: any = {
@@ -2538,7 +2539,7 @@ export async function processApproval(
       updateData.current_approver_id = nextApproverId;
     }
 
-    console.log("문서 상태 업데이트 데이터:", updateData);
+    logger.log("문서 상태 업데이트 데이터:", updateData);
 
     const { data, error } = await supabase
       .from("approval_documents")
@@ -2548,15 +2549,15 @@ export async function processApproval(
       .single();
 
     if (error) {
-      console.error("문서 상태 업데이트 오류:", error);
+      logger.error("문서 상태 업데이트 오류:", error);
       throw error;
     }
 
-    console.log("문서 상태 업데이트 완료:", data);
+    logger.log("문서 상태 업데이트 완료:", data);
 
     return { success: true, data };
   } catch (error) {
-    console.error("승인 처리 오류:", error);
+    logger.error("승인 처리 오류:", error);
     return { success: false, error: "승인 처리에 실패했습니다." };
   }
 }
@@ -2581,7 +2582,7 @@ export async function getFavoriteForms(
 
     return { success: true, data: data || [] };
   } catch (error) {
-    console.error("즐겨찾기 조회 오류:", error);
+    logger.error("즐겨찾기 조회 오류:", error);
     return { success: false, error: "즐겨찾기를 불러오는데 실패했습니다." };
   }
 }
@@ -2624,7 +2625,7 @@ export async function toggleFavoriteForm(
       return { success: true, data: true };
     }
   } catch (error) {
-    console.error("즐겨찾기 토글 오류:", error);
+    logger.error("즐겨찾기 토글 오류:", error);
     return { success: false, error: "즐겨찾기 처리에 실패했습니다." };
   }
 }
@@ -2648,7 +2649,7 @@ async function sendApprovalNotification(
       priority,
     });
   } catch (error) {
-    console.error("알림 전송 오류:", error);
+    logger.error("알림 전송 오류:", error);
   }
 }
 
@@ -2785,7 +2786,7 @@ export async function getMyRejectedDocuments(
 
     if (error) throw error;
 
-    console.log("getMyRejectedDocuments 결과:", data);
+    logger.log("getMyRejectedDocuments 결과:", data);
 
     // 첨부파일 정보를 별도로 조회하여 추가
     if (data && data.length > 0) {
@@ -2824,7 +2825,7 @@ export async function getMyRejectedDocuments(
       },
     };
   } catch (error) {
-    console.error("반려한 문서 조회 오류:", error);
+    logger.error("반려한 문서 조회 오류:", error);
     return { success: false, error: "반려한 문서 조회에 실패했습니다." };
   }
 }
@@ -2861,7 +2862,7 @@ export async function getMyCompletedDocuments(
       .in("status", ["approved", "rejected"]) // 승인 또는 반려 완료된 문서만
       .order("created_at", { ascending: false });
 
-    console.log("getMyCompletedDocuments 쿼리 실행:", {
+    logger.log("getMyCompletedDocuments 쿼리 실행:", {
       userId,
       statusFilter: ["approved", "rejected"],
     });
@@ -2888,16 +2889,16 @@ export async function getMyCompletedDocuments(
 
     if (error) throw error;
 
-    console.log("getMyCompletedDocuments 결과:", data);
+    logger.log("getMyCompletedDocuments 결과:", data);
 
     // 반려된 문서와 승인된 문서를 구분하여 로깅
     if (data) {
       const approvedDocs = data.filter((doc) => doc.status === "approved");
       const rejectedDocs = data.filter((doc) => doc.status === "rejected");
 
-      console.log("승인된 문서 수:", approvedDocs.length);
-      console.log("반려된 문서 수:", rejectedDocs.length);
-      console.log(
+      logger.log("승인된 문서 수:", approvedDocs.length);
+      logger.log("반려된 문서 수:", rejectedDocs.length);
+      logger.log(
         "반려된 문서 목록:",
         rejectedDocs.map((doc) => ({
           id: doc.id,
@@ -2924,7 +2925,7 @@ export async function getMyCompletedDocuments(
           ),
         }));
 
-        console.log(
+        logger.log(
           "getMyCompletedDocuments 첨부파일 포함된 문서들:",
           documentsWithAttachments
         );
@@ -2948,7 +2949,7 @@ export async function getMyCompletedDocuments(
       },
     };
   } catch (error) {
-    console.error("내 완료 문서 조회 오류:", error);
+    logger.error("내 완료 문서 조회 오류:", error);
     return {
       success: false,
       error: "완료된 문서를 불러오는데 실패했습니다.",
@@ -2973,7 +2974,7 @@ export async function getApprovalStats(
 
     return { success: true, data: stats };
   } catch (error) {
-    console.error("통계 조회 오류:", error);
+    logger.error("통계 조회 오류:", error);
     return { success: false, error: "통계를 불러오는데 실패했습니다." };
   }
 }
@@ -3021,7 +3022,7 @@ export async function getApprovedVacationRequests(): Promise<
       applicant_branch: doc.users?.branch || "",
     }));
   } catch (error) {
-    console.error("휴가 신청 데이터 조회 오류:", error);
+    logger.error("휴가 신청 데이터 조회 오류:", error);
     return [];
   }
 }

@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { logger } from "./logger";
 
 export interface CommissionRule {
   id: string;
@@ -29,9 +30,9 @@ export async function upsertCommissionRule(rule: {
   error?: string;
 }> {
   try {
-    console.log("upsertCommissionRule 호출됨:", rule);
+    logger.log("upsertCommissionRule 호출됨:", rule);
 
-    console.log("upsertCommissionRule: RLS 비활성화로 자유로운 접근 허용");
+    logger.log("upsertCommissionRule: RLS 비활성화로 자유로운 접근 허용");
 
     const upsertData: any = {
       institution_name: rule.institution_name,
@@ -44,12 +45,12 @@ export async function upsertCommissionRule(rule: {
     // id가 있고 빈 문자열이 아니면 업데이트, 없거나 빈 문자열이면 새로 생성
     if (rule.id && rule.id.trim() !== "") {
       upsertData.id = rule.id;
-      console.log("기존 규칙 업데이트 모드");
+      logger.log("기존 규칙 업데이트 모드");
     } else {
-      console.log("새 규칙 생성 모드");
+      logger.log("새 규칙 생성 모드");
     }
 
-    console.log("upsert 데이터:", upsertData);
+    logger.log("upsert 데이터:", upsertData);
 
     const { data, error } = await supabase
       .from("commission_rules")
@@ -63,20 +64,20 @@ export async function upsertCommissionRule(rule: {
       .single();
 
     if (error) {
-      console.error("Supabase upsert 오류:", error);
+      logger.error("Supabase upsert 오류:", error);
       return {
         success: false,
         error: error.message,
       };
     }
 
-    console.log("upsert 성공:", data);
+    logger.log("upsert 성공:", data);
     return {
       success: true,
       data: data as CommissionRule,
     };
   } catch (error) {
-    console.error("upsertCommissionRule 전체 오류:", error);
+    logger.error("upsertCommissionRule 전체 오류:", error);
     return {
       success: false,
       error:
@@ -104,13 +105,13 @@ export async function getCommissionRules(): Promise<CommissionRule[]> {
       .order("sales_amount");
 
     if (error) {
-      console.error("수수료 규칙 조회 오류:", error);
+      logger.error("수수료 규칙 조회 오류:", error);
       throw error;
     }
 
     return data || [];
   } catch (error) {
-    console.error("getCommissionRules 전체 오류:", error);
+    logger.error("getCommissionRules 전체 오류:", error);
     throw error;
   }
 }
@@ -392,7 +393,7 @@ export async function getAllInstitutions(): Promise<string[]> {
       .order("institution_name");
 
     if (error) {
-      console.error("기관 목록 조회 오류:", error);
+      logger.error("기관 목록 조회 오류:", error);
       return [];
     }
 
@@ -402,7 +403,7 @@ export async function getAllInstitutions(): Promise<string[]> {
     );
     return uniqueInstitutions;
   } catch (error) {
-    console.error("기관 목록 조회 오류:", error);
+    logger.error("기관 목록 조회 오류:", error);
     return [];
   }
 }
@@ -431,7 +432,7 @@ export async function getCommissionStatistics(): Promise<{
       averageCommissionRate: Math.round(averageCommissionRate * 100) / 100,
     };
   } catch (error) {
-    console.error("수수료 통계 조회 오류:", error);
+    logger.error("수수료 통계 조회 오류:", error);
     return {
       totalRules: 0,
       totalInstitutions: 0,

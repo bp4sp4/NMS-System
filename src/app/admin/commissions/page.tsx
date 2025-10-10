@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { logger } from "@/lib/logger";
 import { useAuth } from "@/components/AuthContext";
 import { useRouter } from "next/navigation";
 import {
@@ -62,7 +63,7 @@ export default function AdminCommissionsPage() {
     const loadData = async () => {
       setLoading(true);
       try {
-        console.log("수당관리 데이터 로딩 시작...");
+        logger.log("수당관리 데이터 로딩 시작...");
 
         const [rulesData, statsData, institutionsData] = await Promise.all([
           getCommissionRules(),
@@ -70,17 +71,17 @@ export default function AdminCommissionsPage() {
           getAllInstitutions(),
         ]);
 
-        console.log("수당 규칙 데이터:", rulesData);
-        console.log("통계 데이터:", statsData);
-        console.log("기관 목록:", institutionsData);
+        logger.log("수당 규칙 데이터:", rulesData);
+        logger.log("통계 데이터:", statsData);
+        logger.log("기관 목록:", institutionsData);
 
         setRules(rulesData);
         setStatistics(statsData);
         setInstitutions(institutionsData);
 
-        console.log("수당관리 데이터 로딩 완료");
+        logger.log("수당관리 데이터 로딩 완료");
       } catch (error) {
-        console.error("수당관리 데이터 로딩 오류:", error);
+        logger.error("수당관리 데이터 로딩 오류:", error);
         setMessage({
           type: "error",
           text: `데이터를 불러오는 중 오류가 발생했습니다: ${
@@ -148,13 +149,13 @@ export default function AdminCommissionsPage() {
       return;
     }
 
-    console.log("규칙 저장 시작:", editingRule);
-    console.log("새 규칙 추가 여부:", isAddingNew);
-    console.log("현재 사용자:", user.name, "RLS 비활성화로 자유로운 접근 허용");
+    logger.log("규칙 저장 시작:", editingRule);
+    logger.log("새 규칙 추가 여부:", isAddingNew);
+    logger.log("현재 사용자:", user.name, "RLS 비활성화로 자유로운 접근 허용");
 
     try {
       const result = await upsertCommissionRule(editingRule);
-      console.log("upsert 결과:", result);
+      logger.log("upsert 결과:", result);
 
       if (result.success) {
         setMessage({
@@ -168,16 +169,16 @@ export default function AdminCommissionsPage() {
         // 데이터 새로고침
         const updatedRules = await getCommissionRules();
         setRules(updatedRules);
-        console.log("규칙 저장 성공 및 데이터 새로고침 완료");
+        logger.log("규칙 저장 성공 및 데이터 새로고침 완료");
       } else {
-        console.error("규칙 저장 실패:", result.error);
+        logger.error("규칙 저장 실패:", result.error);
         setMessage({
           type: "error",
           text: result.error || "저장 중 오류가 발생했습니다.",
         });
       }
     } catch (error) {
-      console.error("규칙 저장 중 예외 발생:", error);
+      logger.error("규칙 저장 중 예외 발생:", error);
       setMessage({
         type: "error",
         text: `저장 중 오류가 발생했습니다: ${

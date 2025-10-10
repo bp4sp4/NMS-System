@@ -1,6 +1,7 @@
 "use client";
 
 import { useAuth } from "@/components/AuthContext";
+import { logger } from "@/lib/logger";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
@@ -67,7 +68,7 @@ export default function SuperAdminCustomersPage() {
           .eq("id", customerId);
 
         if (error) {
-          console.error("환불처리 오류:", error);
+          logger.error("환불처리 오류:", error);
           alert("환불처리 중 오류가 발생했습니다.");
           return;
         }
@@ -76,7 +77,7 @@ export default function SuperAdminCustomersPage() {
         // 데이터 새로고침
         fetchCustomersData();
       } catch (error) {
-        console.error("환불처리 오류:", error);
+        logger.error("환불처리 오류:", error);
         alert("환불처리 중 오류가 발생했습니다.");
       }
     }
@@ -109,7 +110,7 @@ export default function SuperAdminCustomersPage() {
           .in("id", selectedItems);
 
         if (error) {
-          console.error("일괄 환불처리 오류:", error);
+          logger.error("일괄 환불처리 오류:", error);
           alert("환불처리 중 오류가 발생했습니다.");
           return;
         }
@@ -121,7 +122,7 @@ export default function SuperAdminCustomersPage() {
         setSelectedItems([]);
         setSelectAll(false);
       } catch (error) {
-        console.error("일괄 환불처리 오류:", error);
+        logger.error("일괄 환불처리 오류:", error);
         alert("환불처리 중 오류가 발생했습니다.");
       }
     }
@@ -170,7 +171,7 @@ export default function SuperAdminCustomersPage() {
         .order("created_at", { ascending: false });
 
       if (error) {
-        console.error("고객 데이터 가져오기 오류:", error);
+        logger.error("고객 데이터 가져오기 오류:", error);
         return;
       }
 
@@ -224,7 +225,7 @@ export default function SuperAdminCustomersPage() {
         institutions,
       });
     } catch (error) {
-      console.error("고객 데이터 가져오기 오류:", error);
+      logger.error("고객 데이터 가져오기 오류:", error);
     } finally {
       setIsLoadingData(false);
     }
@@ -429,7 +430,7 @@ export default function SuperAdminCustomersPage() {
 
       alert("엑셀 파일이 성공적으로 다운로드되었습니다.");
     } catch (error) {
-      console.error("엑셀 다운로드 오류:", error);
+      logger.error("엑셀 다운로드 오류:", error);
       alert("엑셀 파일 다운로드 중 오류가 발생했습니다.");
     }
   };

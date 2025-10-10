@@ -1,6 +1,7 @@
 "use client";
 
 import { useAuth } from "@/components/AuthContext";
+import { logger } from "@/lib/logger";
 import { useRouter, useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import Header from "@/components/Navigation";
@@ -48,7 +49,7 @@ export default function PostDetailPage() {
       });
       return md.render(markdown);
     } catch (error) {
-      console.error("마크다운 변환 오류:", error);
+      logger.error("마크다운 변환 오류:", error);
       return markdown; // 변환 실패 시 원본 반환
     }
   };
@@ -104,7 +105,7 @@ export default function PostDetailPage() {
         alert(result.error || "첨부파일 삭제에 실패했습니다.");
       }
     } catch (error) {
-      console.error("첨부파일 삭제 오류:", error);
+      logger.error("첨부파일 삭제 오류:", error);
       alert("첨부파일 삭제 중 오류가 발생했습니다.");
     }
   };
@@ -124,7 +125,7 @@ export default function PostDetailPage() {
 
     // 사용자 ID 상세 정보 출력
     if (actualUser && actualUser.id) {
-      // console.log("사용자 ID 상세:", {
+      // logger.log("사용자 ID 상세:", {
       //   id: actualUser.id,
       //   type: typeof actualUser.id,
       //   length: actualUser.id.length,
@@ -154,7 +155,7 @@ export default function PostDetailPage() {
       });
 
       if (result.success && result.comment) {
-        // console.log("댓글 작성 성공:", result.comment);
+        // logger.log("댓글 작성 성공:", result.comment);
 
         // 댓글 목록에 새 댓글 추가
         setPost((prev: any) =>
@@ -171,15 +172,15 @@ export default function PostDetailPage() {
         alert("댓글이 작성되었습니다.");
 
         // 작성 후 댓글 목록 상태 확인
-        // console.log("댓글 작성 후 post 상태:", {
+        // logger.log("댓글 작성 후 post 상태:", {
         //   comments: [...(post?.comments || []), result.comment],
         // });
       } else {
-        // console.error("댓글 작성 실패:", result.error);
+        // logger.error("댓글 작성 실패:", result.error);
         alert(result.error || "댓글 작성에 실패했습니다.");
       }
     } catch (error) {
-      console.error("댓글 작성 오류:", error);
+      logger.error("댓글 작성 오류:", error);
       alert("댓글 작성 중 오류가 발생했습니다.");
     } finally {
       setSubmittingComment(false);
@@ -237,7 +238,7 @@ export default function PostDetailPage() {
         alert(result.error || "댓글 수정에 실패했습니다.");
       }
     } catch (error) {
-      console.error("댓글 수정 오류:", error);
+      logger.error("댓글 수정 오류:", error);
       alert("댓글 수정 중 오류가 발생했습니다.");
     }
   };
@@ -270,7 +271,7 @@ export default function PostDetailPage() {
         alert(result.error || "댓글 삭제에 실패했습니다.");
       }
     } catch (error) {
-      console.error("댓글 삭제 오류:", error);
+      logger.error("댓글 삭제 오류:", error);
       alert("댓글 삭제 중 오류가 발생했습니다.");
     }
   };
@@ -285,11 +286,11 @@ export default function PostDetailPage() {
         const postData = await getPostById(postId);
 
         if (postData) {
-          console.log("게시글 데이터:", postData);
-          console.log("제목:", postData.title);
-          console.log("내용:", postData.content);
-          console.log("작성자 아바타:", (postData as any).user_avatar);
-          console.log("댓글 데이터:", postData.comments);
+          logger.log("게시글 데이터:", postData);
+          logger.log("제목:", postData.title);
+          logger.log("내용:", postData.content);
+          logger.log("작성자 아바타:", (postData as any).user_avatar);
+          logger.log("댓글 데이터:", postData.comments);
           setPost(postData);
           // 작성자 여부 확인
           setIsAuthor(user?.id === postData.user_id);
@@ -305,7 +306,7 @@ export default function PostDetailPage() {
           router.push("/board");
         }
       } catch (error) {
-        console.error("게시글 조회 오류:", error);
+        logger.error("게시글 조회 오류:", error);
         alert("게시글을 불러오는 중 오류가 발생했습니다.");
         router.push("/board");
       } finally {
@@ -324,7 +325,7 @@ export default function PostDetailPage() {
     const sessionData = localStorage.getItem("nms-user-session");
     const localUser = sessionData ? JSON.parse(sessionData) : null;
 
-    // console.log("로그인 상태:", {
+    // logger.log("로그인 상태:", {
     //   user: user ? { id: user.id, email: user.email } : null,
     //   isLoading,
     //   userExists: !!user,
@@ -359,7 +360,7 @@ export default function PostDetailPage() {
         alert(result.error || "게시글 삭제에 실패했습니다.");
       }
     } catch (error) {
-      console.error("게시글 삭제 오류:", error);
+      logger.error("게시글 삭제 오류:", error);
       alert("게시글 삭제 중 오류가 발생했습니다.");
     } finally {
       setDeleting(false);
@@ -378,7 +379,7 @@ export default function PostDetailPage() {
       await navigator.clipboard.writeText(currentUrl);
       alert("URL이 클립보드에 복사되었습니다.");
     } catch (error) {
-      console.error("URL 복사 실패:", error);
+      logger.error("URL 복사 실패:", error);
       alert("URL 복사에 실패했습니다.");
     }
   };
@@ -387,7 +388,7 @@ export default function PostDetailPage() {
   const handleToggleLike = async () => {
     if (!user?.id || liking) return;
 
-    console.log("좋아요 버튼 클릭:", { userId: user.id, postId, liking });
+    logger.log("좋아요 버튼 클릭:", { userId: user.id, postId, liking });
     setLiking(true);
     try {
       const result = await toggleLike(postId, user.id);
@@ -395,11 +396,11 @@ export default function PostDetailPage() {
         setIsLiked(result.isLiked);
         setLikeCount(result.likeCount);
       } else {
-        console.error("좋아요 처리 실패:", result.error);
+        logger.error("좋아요 처리 실패:", result.error);
         alert(result.error || "좋아요 처리에 실패했습니다.");
       }
     } catch (error) {
-      console.error("좋아요 토글 중 오류:", error);
+      logger.error("좋아요 토글 중 오류:", error);
       alert("좋아요 처리 중 오류가 발생했습니다.");
     } finally {
       setLiking(false);

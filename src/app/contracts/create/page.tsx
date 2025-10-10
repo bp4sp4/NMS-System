@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { logger } from "@/lib/logger";
 import { useAuth } from "@/components/AuthContext";
 import { useRouter } from "next/navigation";
 import Header from "@/components/Navigation";
@@ -64,7 +65,7 @@ export default function CreateContractPage() {
         setCustomers(customersResult.data);
       }
     } catch (error) {
-      console.error("데이터 로드 오류:", error);
+      logger.error("데이터 로드 오류:", error);
       setError("데이터를 불러오는데 실패했습니다.");
     } finally {
       setLoading(false);
@@ -154,7 +155,7 @@ export default function CreateContractPage() {
         setError(result.error || "계약서 저장에 실패했습니다.");
       }
     } catch (error) {
-      console.error("계약서 저장 오류:", error);
+      logger.error("계약서 저장 오류:", error);
       setError("계약서 저장 중 오류가 발생했습니다.");
     } finally {
       setSaving(false);
@@ -192,7 +193,7 @@ export default function CreateContractPage() {
         setError(result.error || "계약서 제출에 실패했습니다.");
       }
     } catch (error) {
-      console.error("계약서 제출 오류:", error);
+      logger.error("계약서 제출 오류:", error);
       setError("계약서 제출 중 오류가 발생했습니다.");
     } finally {
       setSubmitting(false);

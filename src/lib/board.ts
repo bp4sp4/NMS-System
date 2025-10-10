@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { logger } from "./logger";
 import { Post, CreatePostData, CreateCommentData } from "@/types/board";
 
 // 파일명에서 MIME 타입을 추론하는 함수
@@ -67,7 +68,7 @@ export const canWritePost = async (
   category: string
 ): Promise<boolean> => {
   try {
-    console.log("권한 확인 시작:", { userId, category });
+    logger.log("권한 확인 시작:", { userId, category });
 
     // 1. 사용자의 직급과 팀 정보 조회
     const { data: userData, error: userError } = await supabase
@@ -76,20 +77,20 @@ export const canWritePost = async (
       .eq("id", userId)
       .single();
 
-    console.log("사용자 데이터:", userData, "에러:", userError);
+    logger.log("사용자 데이터:", userData, "에러:", userError);
 
     if (userError) {
-      console.error("사용자 정보 조회 실패:", userError);
+      logger.error("사용자 정보 조회 실패:", userError);
       return false;
     }
 
     if (!userData) {
-      console.error("사용자 데이터가 없습니다.");
+      logger.error("사용자 데이터가 없습니다.");
       return false;
     }
 
     // 2. 해당 카테고리의 직급별 권한 확인
-    console.log("직급별 권한 쿼리:", {
+    logger.log("직급별 권한 쿼리:", {
       category,
       position_id: userData.position_id,
     });
@@ -102,12 +103,12 @@ export const canWritePost = async (
       .eq("can_write", true)
       .single();
 
-    console.log("직급별 권한:", positionPermission, "에러:", positionError);
+    logger.log("직급별 권한:", positionPermission, "에러:", positionError);
 
     // 3. 해당 카테고리의 팀별 권한 확인 (특별 권한)
     let teamPermission = null;
     if (userData.team && userData.team.trim() !== "") {
-      console.log("팀별 권한 확인:", { category, team: userData.team });
+      logger.log("팀별 권한 확인:", { category, team: userData.team });
       const { data, error: teamError } = await supabase
         .from("post_category_permissions")
         .select("*")
@@ -116,13 +117,13 @@ export const canWritePost = async (
         .eq("can_write", true)
         .single();
       teamPermission = data;
-      console.log("팀별 권한 결과:", teamPermission, "에러:", teamError);
+      logger.log("팀별 권한 결과:", teamPermission, "에러:", teamError);
     }
 
     // 3-1. 지점별 권한 확인 (branch 기반 특별 권한)
     let branchPermission = null;
     if (userData.branch && userData.branch.trim() !== "") {
-      console.log("지점별 권한 확인:", { category, branch: userData.branch });
+      logger.log("지점별 권한 확인:", { category, branch: userData.branch });
       const { data, error: branchError } = await supabase
         .from("post_category_permissions")
         .select("*")
@@ -131,12 +132,12 @@ export const canWritePost = async (
         .eq("can_write", true)
         .single();
       branchPermission = data;
-      console.log("지점별 권한 결과:", branchPermission, "에러:", branchError);
+      logger.log("지점별 권한 결과:", branchPermission, "에러:", branchError);
     }
 
     // 4. 셋 중 하나라도 만족하면 작성 가능
     const result = !!(positionPermission || teamPermission || branchPermission);
-    console.log("최종 권한 결과:", {
+    logger.log("최종 권한 결과:", {
       positionPermission: !!positionPermission,
       teamPermission: !!teamPermission,
       branchPermission: !!branchPermission,
@@ -145,13 +146,13 @@ export const canWritePost = async (
 
     // 임시: 실장 이상은 모든 카테고리에서 작성 가능하도록 설정
     if (userData.position_id >= 5) {
-      console.log("실장 이상 권한으로 모든 카테고리 작성 허용");
+      logger.log("실장 이상 권한으로 모든 카테고리 작성 허용");
       return true;
     }
 
     return result;
   } catch (error) {
-    console.error("권한 확인 오류:", error);
+    logger.error("권한 확인 오류:", error);
     return false;
   }
 };
@@ -170,7 +171,7 @@ export const getReadableCategories = async (
 
     return [...new Set(data.map((item) => item.category))];
   } catch (error) {
-    console.error("읽기 가능 카테고리 조회 오류:", error);
+    logger.error("읽기 가능 카테고리 조회 오류:", error);
     return [];
   }
 };
@@ -261,7 +262,7 @@ export const getPostsWithPagination = async (
     const { data: postsData, error: postsError, count } = await query;
 
     if (postsError) {
-      console.error("게시글 조회 오류:", postsError);
+      logger.error("게시글 조회 오류:", postsError);
       return { posts: [], totalCount: 0, totalPages: 0 };
     }
 
@@ -277,7 +278,7 @@ export const getPostsWithPagination = async (
       .in("id", authorIds);
 
     if (usersError) {
-      console.error("사용자 정보 조회 오류:", usersError);
+      logger.error("사용자 정보 조회 오류:", usersError);
     }
 
     // 3단계: 직급 마스터 정보 조회
@@ -289,7 +290,7 @@ export const getPostsWithPagination = async (
       .in("id", positionIds);
 
     if (masterError) {
-      console.error("직급 정보 조회 오류:", masterError);
+      logger.error("직급 정보 조회 오류:", masterError);
     }
 
     // 4단계: 댓글 수 조회
@@ -300,7 +301,7 @@ export const getPostsWithPagination = async (
       .in("post_id", postIds);
 
     if (commentsError) {
-      console.error("댓글 수 조회 오류:", commentsError);
+      logger.error("댓글 수 조회 오류:", commentsError);
     }
 
     // 5단계: 좋아요 수 조회
@@ -310,7 +311,7 @@ export const getPostsWithPagination = async (
       .in("post_id", postIds);
 
     if (likesError) {
-      console.error("좋아요 수 조회 오류:", likesError);
+      logger.error("좋아요 수 조회 오류:", likesError);
     }
 
     // 6단계: 조회수 조회 (post_views 테이블이 없으므로 posts 테이블의 view_count 컬럼 사용)
@@ -320,7 +321,7 @@ export const getPostsWithPagination = async (
     //   .in("post_id", postIds);
 
     // if (viewsError) {
-    //   console.error("조회수 조회 오류:", viewsError);
+    //   logger.error("조회수 조회 오류:", viewsError);
     // }
 
     // 7단계: 데이터 조합
@@ -373,7 +374,7 @@ export const getPostsWithPagination = async (
 
     return { posts, totalCount, totalPages };
   } catch (error) {
-    console.error("게시글 조회 중 오류:", error);
+    logger.error("게시글 조회 중 오류:", error);
     return { posts: [], totalCount: 0, totalPages: 0 };
   }
 };
@@ -400,7 +401,7 @@ export const getPosts = async (
     const { data: postsData, error: postsError } = await query;
 
     if (postsError) {
-      console.error("게시글 조회 오류:", postsError);
+      logger.error("게시글 조회 오류:", postsError);
       return [];
     }
 
@@ -416,7 +417,7 @@ export const getPosts = async (
       .in("id", authorIds);
 
     if (usersError) {
-      console.error("사용자 정보 조회 오류:", usersError);
+      logger.error("사용자 정보 조회 오류:", usersError);
     }
 
     // 3단계: 직급 마스터 정보 조회
@@ -428,7 +429,7 @@ export const getPosts = async (
       .in("id", positionIds);
 
     if (masterError) {
-      console.error("직급 마스터 조회 오류:", masterError);
+      logger.error("직급 마스터 조회 오류:", masterError);
     }
 
     // 5단계: 첨부파일 정보 조회
@@ -440,7 +441,7 @@ export const getPosts = async (
       .in("post_id", postIds);
 
     if (attachmentsError) {
-      console.error("첨부파일 조회 오류:", attachmentsError);
+      logger.error("첨부파일 조회 오류:", attachmentsError);
     }
 
     // 6단계: 댓글 개수 조회
@@ -450,7 +451,7 @@ export const getPosts = async (
       .in("post_id", postIds);
 
     if (commentsError) {
-      console.error("댓글 조회 오류:", commentsError);
+      logger.error("댓글 조회 오류:", commentsError);
     }
 
     // 7단계: 좋아요 개수 조회
@@ -460,7 +461,7 @@ export const getPosts = async (
       .in("post_id", postIds);
 
     if (likesError) {
-      console.error("좋아요 조회 오류:", likesError);
+      logger.error("좋아요 조회 오류:", likesError);
     }
 
     // 8단계: 데이터 매칭 및 변환
@@ -524,7 +525,7 @@ export const getPosts = async (
       } as Post;
     });
   } catch (error) {
-    console.error("게시글 조회 중 오류:", error);
+    logger.error("게시글 조회 중 오류:", error);
     return [];
   }
 };
@@ -559,7 +560,7 @@ export const createPost = async (
       .single();
 
     if (error) {
-      console.error("게시글 작성 오류:", error);
+      logger.error("게시글 작성 오류:", error);
       return { success: false, error: "게시글 작성에 실패했습니다." };
     }
 
@@ -569,7 +570,7 @@ export const createPost = async (
       const {
         data: { user: currentUser },
       } = await supabase.auth.getUser();
-      console.log("현재 인증된 사용자:", currentUser?.id);
+      logger.log("현재 인증된 사용자:", currentUser?.id);
 
       try {
         const attachmentData: Array<{
@@ -596,7 +597,7 @@ export const createPost = async (
               .upload(fileName, file);
 
           if (uploadError) {
-            console.error("파일 업로드 오류:", uploadError);
+            logger.error("파일 업로드 오류:", uploadError);
             continue; // 이 파일은 건너뛰고 다음 파일 처리
           }
 
@@ -625,7 +626,7 @@ export const createPost = async (
               .select();
 
           if (attachmentError) {
-            console.error("첨부파일 저장 오류 상세:", {
+            logger.error("첨부파일 저장 오류 상세:", {
               message: attachmentError.message,
               details: attachmentError.details,
               hint: attachmentError.hint,
@@ -633,20 +634,20 @@ export const createPost = async (
               fullError: attachmentError,
             });
             // 첨부파일 저장 실패해도 게시글은 성공으로 처리
-            console.warn("첨부파일 저장에 실패했지만 게시글은 작성되었습니다.");
+            logger.warn("첨부파일 저장에 실패했지만 게시글은 작성되었습니다.");
           } else {
-            console.log("첨부파일 저장 성공:", attachmentData.length, "개");
+            logger.log("첨부파일 저장 성공:", attachmentData.length, "개");
           }
         }
       } catch (error) {
-        console.error("첨부파일 저장 중 예외 발생:", error);
-        console.warn("첨부파일 저장에 실패했지만 게시글은 작성되었습니다.");
+        logger.error("첨부파일 저장 중 예외 발생:", error);
+        logger.warn("첨부파일 저장에 실패했지만 게시글은 작성되었습니다.");
       }
     }
 
     return { success: true, postId: data.id };
   } catch (error) {
-    console.error("게시글 작성 중 오류:", error);
+    logger.error("게시글 작성 중 오류:", error);
     return { success: false, error: "게시글 작성 중 오류가 발생했습니다." };
   }
 };
@@ -663,7 +664,7 @@ export const getPostById = async (postId: string): Promise<Post | null> => {
       .single();
 
     if (postError) {
-      console.error("게시글 상세 조회 오류:", postError);
+      logger.error("게시글 상세 조회 오류:", postError);
       return null;
     }
 
@@ -680,20 +681,20 @@ export const getPostById = async (postId: string): Promise<Post | null> => {
       .single();
 
     if (userError) {
-      console.error("사용자 정보 조회 오류:", userError);
+      logger.error("사용자 정보 조회 오류:", userError);
     } else {
-      console.log("게시글 작성자 정보:", userData);
-      console.log("게시글 작성자 user_profiles:", userData?.user_profiles);
-      console.log(
+      logger.log("게시글 작성자 정보:", userData);
+      logger.log("게시글 작성자 user_profiles:", userData?.user_profiles);
+      logger.log(
         "게시글 작성자 user_profiles 타입:",
         typeof userData?.user_profiles
       );
-      console.log(
+      logger.log(
         "게시글 작성자 user_profiles 길이:",
         userData?.user_profiles?.length
       );
-      console.log("게시글 작성자 user_profiles 객체:", userData?.user_profiles);
-      console.log(
+      logger.log("게시글 작성자 user_profiles 객체:", userData?.user_profiles);
+      logger.log(
         "게시글 작성자 avatar:",
         (userData?.user_profiles as any)?.avatar
       );
@@ -709,7 +710,7 @@ export const getPostById = async (postId: string): Promise<Post | null> => {
         .single();
 
       if (masterError) {
-        console.error("직급 마스터 조회 오류:", masterError);
+        logger.error("직급 마스터 조회 오류:", masterError);
       } else {
         positionName = masterData?.name;
       }
@@ -723,7 +724,7 @@ export const getPostById = async (postId: string): Promise<Post | null> => {
       .eq("post_id", postId);
 
     if (attachmentsError) {
-      console.error("첨부파일 조회 오류:", attachmentsError);
+      logger.error("첨부파일 조회 오류:", attachmentsError);
     } else {
     }
 
@@ -736,7 +737,7 @@ export const getPostById = async (postId: string): Promise<Post | null> => {
       .order("created_at", { ascending: true });
 
     if (commentsError) {
-      console.error("댓글 조회 오류:", commentsError);
+      logger.error("댓글 조회 오류:", commentsError);
     } else {
       // 전체 댓글 테이블 확인
       const { data: allComments, error: allCommentsError } = await supabase
@@ -745,7 +746,7 @@ export const getPostById = async (postId: string): Promise<Post | null> => {
         .limit(5);
 
       if (allCommentsError) {
-        console.error("전체 댓글 조회 오류:", allCommentsError);
+        logger.error("전체 댓글 조회 오류:", allCommentsError);
       } else {
       }
     }
@@ -768,26 +769,26 @@ export const getPostById = async (postId: string): Promise<Post | null> => {
             .single();
 
           if (userError) {
-            console.warn(
+            logger.warn(
               `사용자 정보 조회 실패 (${comment.user_id}):`,
               userError
             );
           } else {
-            console.log(`댓글 작성자 정보 (${comment.user_id}):`, userData);
-            console.log(`댓글 작성자 user_profiles:`, userData?.user_profiles);
-            console.log(
+            logger.log(`댓글 작성자 정보 (${comment.user_id}):`, userData);
+            logger.log(`댓글 작성자 user_profiles:`, userData?.user_profiles);
+            logger.log(
               `댓글 작성자 user_profiles 타입:`,
               typeof userData?.user_profiles
             );
-            console.log(
+            logger.log(
               `댓글 작성자 user_profiles 길이:`,
               userData?.user_profiles?.length
             );
-            console.log(
+            logger.log(
               `댓글 작성자 user_profiles 객체:`,
               userData?.user_profiles
             );
-            console.log(
+            logger.log(
               `댓글 작성자 avatar:`,
               (userData?.user_profiles as any)?.avatar
             );
@@ -806,7 +807,7 @@ export const getPostById = async (postId: string): Promise<Post | null> => {
             user_team: userData?.team || "팀 미설정",
           });
         } catch (error) {
-          console.warn(`댓글 ${comment.id} 처리 중 오류:`, error);
+          logger.warn(`댓글 ${comment.id} 처리 중 오류:`, error);
           // 오류가 발생해도 기본 정보는 포함
           formattedComments.push({
             id: comment.id,
@@ -851,7 +852,7 @@ export const getPostById = async (postId: string): Promise<Post | null> => {
       view_count: newViewCount,
     } as Post;
   } catch (error) {
-    console.error("게시글 상세 조회 중 오류:", error);
+    logger.error("게시글 상세 조회 중 오류:", error);
     return null;
   }
 };
@@ -877,20 +878,20 @@ export const updatePost = async (
       .eq("id", postId);
 
     if (error) {
-      console.error("게시글 수정 오류:", error);
+      logger.error("게시글 수정 오류:", error);
       return { success: false, error: "게시글 수정에 실패했습니다." };
     }
 
     // 2단계: 새로운 첨부파일 추가 (있는 경우)
     if (newAttachments && newAttachments.length > 0) {
-      console.log("사용자 ID:", userId);
-      console.log("첨부파일 개수:", newAttachments.length);
+      logger.log("사용자 ID:", userId);
+      logger.log("첨부파일 개수:", newAttachments.length);
 
       // 현재 인증된 사용자 확인
       const {
         data: { user: currentUser },
       } = await supabase.auth.getUser();
-      console.log("현재 인증된 사용자:", currentUser?.id);
+      logger.log("현재 인증된 사용자:", currentUser?.id);
 
       try {
         const attachmentData: Array<{
@@ -903,7 +904,7 @@ export const updatePost = async (
         }> = [];
 
         for (const file of newAttachments) {
-          console.log("파일 처리 시작:", file.name, "크기:", file.size);
+          logger.log("파일 처리 시작:", file.name, "크기:", file.size);
 
           // 파일명을 안전하게 처리 (한글 제거, 특수문자 제거)
           const safeFileName = file.name
@@ -913,7 +914,7 @@ export const updatePost = async (
             .toLowerCase();
 
           const fileName = `${Date.now()}-${safeFileName}`;
-          console.log("안전한 파일명:", fileName);
+          logger.log("안전한 파일명:", fileName);
 
           const { data: uploadData, error: uploadError } =
             await supabase.storage
@@ -921,18 +922,18 @@ export const updatePost = async (
               .upload(fileName, file);
 
           if (uploadError) {
-            console.error("파일 업로드 오류:", uploadError);
+            logger.error("파일 업로드 오류:", uploadError);
             continue; // 이 파일은 건너뛰고 다음 파일 처리
           }
 
-          console.log("파일 업로드 성공:", fileName);
+          logger.log("파일 업로드 성공:", fileName);
 
           // 공개 URL 생성
           const {
             data: { publicUrl },
           } = supabase.storage.from("post-attachments").getPublicUrl(fileName);
 
-          console.log("공개 URL:", publicUrl);
+          logger.log("공개 URL:", publicUrl);
 
           // uploaded_by 필드를 완전히 제거하고 테스트
           const attachmentRecord = {
@@ -945,19 +946,19 @@ export const updatePost = async (
 
           attachmentData.push(attachmentRecord);
 
-          console.log(
+          logger.log(
             "첨부파일 데이터 추가됨:",
             attachmentData[attachmentData.length - 1]
           );
         }
 
         if (attachmentData.length > 0) {
-          console.log("첨부파일 데이터:", attachmentData);
-          console.log("첨부파일 개수:", attachmentData.length);
+          logger.log("첨부파일 데이터:", attachmentData);
+          logger.log("첨부파일 개수:", attachmentData.length);
 
           // 각 첨부파일 데이터의 uploaded_by 확인
           attachmentData.forEach((data, index) => {
-            console.log(`첨부파일 ${index + 1} uploaded_by:`, data.uploaded_by);
+            logger.log(`첨부파일 ${index + 1} uploaded_by:`, data.uploaded_by);
           });
 
           const { error: attachmentError } = await supabase
@@ -965,31 +966,31 @@ export const updatePost = async (
             .insert(attachmentData);
 
           if (attachmentError) {
-            console.error("새 첨부파일 추가 오류 상세:", {
+            logger.error("새 첨부파일 추가 오류 상세:", {
               message: attachmentError.message,
               details: attachmentError.details,
               hint: attachmentError.hint,
               code: attachmentError.code,
               fullError: attachmentError,
             });
-            console.warn(
+            logger.warn(
               "새 첨부파일 추가에 실패했지만 게시글은 수정되었습니다."
             );
           } else {
-            console.log("새 첨부파일 추가 성공:", attachmentData.length, "개");
+            logger.log("새 첨부파일 추가 성공:", attachmentData.length, "개");
           }
         } else {
-          console.log("첨부파일 데이터가 없습니다.");
+          logger.log("첨부파일 데이터가 없습니다.");
         }
       } catch (error) {
-        console.error("첨부파일 처리 중 오류:", error);
-        console.warn("첨부파일 처리에 실패했지만 게시글은 수정되었습니다.");
+        logger.error("첨부파일 처리 중 오류:", error);
+        logger.warn("첨부파일 처리에 실패했지만 게시글은 수정되었습니다.");
       }
     }
 
     return { success: true };
   } catch (error) {
-    console.error("게시글 수정 중 오류:", error);
+    logger.error("게시글 수정 중 오류:", error);
     return { success: false, error: "게시글 수정 중 오류가 발생했습니다." };
   }
 };
@@ -1005,13 +1006,13 @@ export const deleteAttachment = async (
       .eq("id", attachmentId);
 
     if (error) {
-      console.error("첨부파일 삭제 오류:", error);
+      logger.error("첨부파일 삭제 오류:", error);
       return { success: false, error: "첨부파일 삭제에 실패했습니다." };
     }
 
     return { success: true };
   } catch (error) {
-    console.error("첨부파일 삭제 중 오류:", error);
+    logger.error("첨부파일 삭제 중 오류:", error);
     return { success: false, error: "첨부파일 삭제 중 오류가 발생했습니다." };
   }
 };
@@ -1028,20 +1029,20 @@ export const deletePost = async (
       .eq("post_id", postId);
 
     if (attachmentError) {
-      console.error("첨부파일 삭제 오류:", attachmentError);
+      logger.error("첨부파일 삭제 오류:", attachmentError);
     }
 
     // 게시글 삭제
     const { error } = await supabase.from("posts").delete().eq("id", postId);
 
     if (error) {
-      console.error("게시글 삭제 오류:", error);
+      logger.error("게시글 삭제 오류:", error);
       return { success: false, error: "게시글 삭제에 실패했습니다." };
     }
 
     return { success: true };
   } catch (error) {
-    console.error("게시글 삭제 중 오류:", error);
+    logger.error("게시글 삭제 중 오류:", error);
     return { success: false, error: "게시글 삭제 중 오류가 발생했습니다." };
   }
 };
@@ -1074,7 +1075,7 @@ export const createComment = async (
               actualUser = localUser;
             }
           } catch (parseError) {
-            console.error("로컬 세션 파싱 오류:", parseError);
+            logger.error("로컬 세션 파싱 오류:", parseError);
           }
         }
       }
@@ -1090,7 +1091,7 @@ export const createComment = async (
       typeof actualUser.id !== "string" ||
       actualUser.id.length < 10
     ) {
-      console.error("잘못된 사용자 ID 형식:", actualUser.id);
+      logger.error("잘못된 사용자 ID 형식:", actualUser.id);
       return { success: false, error: "사용자 ID 형식이 올바르지 않습니다." };
     }
 
@@ -1102,7 +1103,7 @@ export const createComment = async (
       .single();
 
     if (userError) {
-      console.error("사용자 정보 조회 오류:", userError);
+      logger.error("사용자 정보 조회 오류:", userError);
       return { success: false, error: "사용자 정보를 찾을 수 없습니다." };
     }
 
@@ -1136,8 +1137,8 @@ export const createComment = async (
         positionName = positions.name;
       }
     } else if (positionError) {
-      console.error("직급 정보 조회 오류:", positionError);
-      console.warn("직급 정보 없음, 기본값 사용");
+      logger.error("직급 정보 조회 오류:", positionError);
+      logger.warn("직급 정보 없음, 기본값 사용");
     }
 
     // 댓글 생성 시작
@@ -1192,8 +1193,8 @@ export const createComment = async (
       .single();
 
     if (commentError) {
-      console.error("댓글 생성 오류:", commentError);
-      console.error("오류 객체 상세:", {
+      logger.error("댓글 생성 오류:", commentError);
+      logger.error("오류 객체 상세:", {
         error: commentError,
         errorType: typeof commentError,
         errorKeys: Object.keys(commentError),
@@ -1207,21 +1208,21 @@ export const createComment = async (
       // 오류 코드가 있는 경우
       if (commentError.code) {
         if (commentError.code === "42501") {
-          console.error("RLS 정책 위반 - 다음을 확인하세요:");
-          console.error(
+          logger.error("RLS 정책 위반 - 다음을 확인하세요:");
+          logger.error(
             "1. post_comments 테이블에 RLS 정책이 올바르게 설정되었는지"
           );
-          console.error("2. auth.uid()가 올바르게 설정되었는지");
-          console.error("3. 사용자 ID가 users 테이블에 존재하는지");
+          logger.error("2. auth.uid()가 올바르게 설정되었는지");
+          logger.error("3. 사용자 ID가 users 테이블에 존재하는지");
           return {
             success: false,
             error:
               "권한 문제로 댓글 작성에 실패했습니다. 관리자에게 문의하세요.",
           };
         } else if (commentError.code === "23503") {
-          console.error("외래키 제약조건 위반 - 다음을 확인하세요:");
-          console.error("1. 사용자 ID가 users 테이블에 존재하는지");
-          console.error("2. post_id가 posts 테이블에 존재하는지");
+          logger.error("외래키 제약조건 위반 - 다음을 확인하세요:");
+          logger.error("1. 사용자 ID가 users 테이블에 존재하는지");
+          logger.error("2. post_id가 posts 테이블에 존재하는지");
           return {
             success: false,
             error:
@@ -1345,7 +1346,7 @@ export const updateComment = async (
       .single();
 
     if (error) {
-      console.error("댓글 수정 오류:", error);
+      logger.error("댓글 수정 오류:", error);
       return { success: false, error: "댓글 수정에 실패했습니다." };
     }
 
@@ -1357,7 +1358,7 @@ export const updateComment = async (
       .single();
 
     if (userError) {
-      console.error("사용자 정보 조회 오류:", userError);
+      logger.error("사용자 정보 조회 오류:", userError);
     }
 
     // 직급 정보 조회
@@ -1397,7 +1398,7 @@ export const updateComment = async (
 
     return { success: true, comment: commentWithUser };
   } catch (error) {
-    console.error("댓글 수정 중 오류:", error);
+    logger.error("댓글 수정 중 오류:", error);
     return { success: false, error: "댓글 수정 중 오류가 발생했습니다." };
   }
 };
@@ -1428,7 +1429,7 @@ export const getRecentPosts = async (
       .limit(limit);
 
     if (error) {
-      console.error("posts 조회 오류:", error);
+      logger.error("posts 조회 오류:", error);
       return { success: false, error: `게시글 조회 실패: ${error.message}` };
     }
 
@@ -1446,7 +1447,7 @@ export const getRecentPosts = async (
             post.author_id || post.user_id || post.author || post.user;
 
           if (!authorId) {
-            console.warn("작성자 ID를 찾을 수 없습니다:", post);
+            logger.warn("작성자 ID를 찾을 수 없습니다:", post);
             return {
               id: post.id,
               title: post.title,
@@ -1468,7 +1469,7 @@ export const getRecentPosts = async (
             .single();
 
           if (userError) {
-            console.warn("사용자 정보 조회 실패:", userError);
+            logger.warn("사용자 정보 조회 실패:", userError);
           }
 
           // 사용자 직급 정보 조회
@@ -1516,7 +1517,7 @@ export const getRecentPosts = async (
 
     return { success: true, posts: postsWithUserInfo };
   } catch (error) {
-    console.error("getRecentPosts 전체 오류:", error);
+    logger.error("getRecentPosts 전체 오류:", error);
     return {
       success: false,
       error: `최근 게시글 조회 중 오류가 발생했습니다: ${
@@ -1537,7 +1538,7 @@ export const toggleLike = async (
   error?: string;
 }> => {
   try {
-    console.log("toggleLike 호출:", { postId, userId });
+    logger.log("toggleLike 호출:", { postId, userId });
 
     // 먼저 현재 좋아요 상태 확인
     const { data: existingLike, error: checkError } = await supabase
@@ -1548,7 +1549,7 @@ export const toggleLike = async (
       .single();
 
     if (checkError && checkError.code !== "PGRST116") {
-      console.error("좋아요 상태 확인 오류:", checkError);
+      logger.error("좋아요 상태 확인 오류:", checkError);
       return {
         success: false,
         isLiked: false,
@@ -1568,7 +1569,7 @@ export const toggleLike = async (
         .eq("user_id", userId);
 
       if (deleteError) {
-        console.error("좋아요 취소 오류:", deleteError);
+        logger.error("좋아요 취소 오류:", deleteError);
         return {
           success: false,
           isLiked: true,
@@ -1578,15 +1579,15 @@ export const toggleLike = async (
       }
     } else {
       // 좋아요 추가
-      console.log("좋아요 추가 시도:", { postId, userId });
+      logger.log("좋아요 추가 시도:", { postId, userId });
       const { error: insertError } = await supabase.from("post_likes").insert({
         post_id: postId,
         user_id: userId,
       });
 
       if (insertError) {
-        console.error("좋아요 추가 오류:", insertError);
-        console.error("좋아요 추가 오류 상세:", {
+        logger.error("좋아요 추가 오류:", insertError);
+        logger.error("좋아요 추가 오류 상세:", {
           message: insertError.message,
           details: insertError.details,
           hint: insertError.hint,
@@ -1609,7 +1610,7 @@ export const toggleLike = async (
       .eq("post_id", postId);
 
     if (countError) {
-      console.error("좋아요 개수 조회 오류:", countError);
+      logger.error("좋아요 개수 조회 오류:", countError);
       return {
         success: false,
         isLiked: !isCurrentlyLiked,
@@ -1624,7 +1625,7 @@ export const toggleLike = async (
       likeCount: likesData?.length || 0,
     };
   } catch (error) {
-    console.error("좋아요 토글 중 오류:", error);
+    logger.error("좋아요 토글 중 오류:", error);
     return {
       success: false,
       isLiked: false,
@@ -1640,7 +1641,7 @@ export const getLikeStatus = async (
   userId: string
 ): Promise<{ isLiked: boolean; likeCount: number }> => {
   try {
-    console.log("getLikeStatus 호출:", { postId, userId });
+    logger.log("getLikeStatus 호출:", { postId, userId });
 
     // 사용자의 좋아요 상태 확인
     const { data: userLike, error: userLikeError } = await supabase
@@ -1661,7 +1662,7 @@ export const getLikeStatus = async (
       likeCount: allLikes?.length || 0,
     };
   } catch (error) {
-    console.error("좋아요 상태 조회 중 오류:", error);
+    logger.error("좋아요 상태 조회 중 오류:", error);
     return { isLiked: false, likeCount: 0 };
   }
 };
@@ -1694,13 +1695,13 @@ export const createTestPost = async (): Promise<{
     });
 
     if (insertError) {
-      console.error("테스트 게시글 생성 오류:", insertError);
+      logger.error("테스트 게시글 생성 오류:", insertError);
       return { success: false, error: "테스트 게시글 생성에 실패했습니다." };
     }
 
     return { success: true };
   } catch (error) {
-    console.error("테스트 게시글 생성 중 오류:", error);
+    logger.error("테스트 게시글 생성 중 오류:", error);
     return {
       success: false,
       error: "테스트 게시글 생성 중 오류가 발생했습니다.",

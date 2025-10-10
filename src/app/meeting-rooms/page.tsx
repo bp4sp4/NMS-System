@@ -1,6 +1,7 @@
 "use client";
 
 import { useAuth } from "@/components/AuthContext";
+import { logger } from "@/lib/logger";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import Header from "@/components/Navigation";
@@ -95,7 +96,7 @@ export default function MeetingRoomsPage() {
       // 과거 예약 정리 후 데이터 로드
       cleanupExpiredReservations().then((result) => {
         if (result.success && result.deletedCount && result.deletedCount > 0) {
-          console.log(`${result.deletedCount}개의 과거 예약이 정리되었습니다.`);
+          logger.log(`${result.deletedCount}개의 과거 예약이 정리되었습니다.`);
         }
       });
       loadMeetingRooms();
@@ -117,7 +118,7 @@ export default function MeetingRoomsPage() {
       if (error) throw error;
       setMeetingRooms(data || []);
     } catch (error) {
-      console.error("회의실 목록 로드 오류:", error);
+      logger.error("회의실 목록 로드 오류:", error);
     }
   };
 
@@ -150,7 +151,7 @@ export default function MeetingRoomsPage() {
       if (error) throw error;
       setReservations(data || []);
     } catch (error) {
-      console.error("예약 목록 로드 오류:", error);
+      logger.error("예약 목록 로드 오류:", error);
     }
   };
 
@@ -651,7 +652,7 @@ export default function MeetingRoomsPage() {
                                                   // 예약 목록 새로고침
                                                   loadReservations();
                                                 } catch (error) {
-                                                  console.error(
+                                                  logger.error(
                                                     "예약 삭제 오류:",
                                                     error
                                                   );
@@ -807,7 +808,7 @@ export default function MeetingRoomsPage() {
                                                         // 예약 목록 새로고침
                                                         loadReservations();
                                                       } catch (error) {
-                                                        console.error(
+                                                        logger.error(
                                                           "예약 삭제 오류:",
                                                           error
                                                         );
@@ -897,7 +898,7 @@ export default function MeetingRoomsPage() {
                                                         // 예약 목록 새로고침
                                                         loadReservations();
                                                       } catch (error) {
-                                                        console.error(
+                                                        logger.error(
                                                           "예약 삭제 오류:",
                                                           error
                                                         );
@@ -1022,7 +1023,7 @@ export default function MeetingRoomsPage() {
                             setIsReservationModalOpen(false);
                             setSelectedReservation(null);
                           } catch (error) {
-                            console.error("예약 삭제 오류:", error);
+                            logger.error("예약 삭제 오류:", error);
                             alert("예약 삭제 중 오류가 발생했습니다.");
                           }
                         }
@@ -1219,7 +1220,7 @@ export default function MeetingRoomsPage() {
                                       )
                                     );
                                   } catch (error) {
-                                    console.error("예약 삭제 오류:", error);
+                                    logger.error("예약 삭제 오류:", error);
                                     alert("예약 삭제 중 오류가 발생했습니다.");
                                   }
                                 }

@@ -4,6 +4,7 @@ import { useAuth } from "@/components/AuthContext";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
+import { logger } from "@/lib/logger";
 import Header from "@/components/Navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import styles from "./page.module.css";
@@ -92,14 +93,14 @@ export default function RankingPage() {
           const parsedData = JSON.parse(savedData);
           previousDataRef.current = parsedData;
           setPreviousData(parsedData);
-          console.log(
+          logger.log(
             "로컬 스토리지에서 이전 데이터 복원:",
             parsedData.length,
             "개"
           );
         }
       } catch (error) {
-        console.error("로컬 스토리지 데이터 복원 오류:", error);
+        logger.error("로컬 스토리지 데이터 복원 오류:", error);
       }
     }
   }, []);
@@ -364,11 +365,11 @@ export default function RankingPage() {
         });
 
         if (error) {
-          console.error("애니메이션 상태 저장 오류:", error);
-          console.error("오류 상세:", JSON.stringify(error, null, 2));
+          logger.error("애니메이션 상태 저장 오류:", error);
+          logger.error("오류 상세:", JSON.stringify(error, null, 2));
         } else {
           // 저장 성공 시 즉시 클라이언트 상태 업데이트
-          console.log("애니메이션 저장 성공:", {
+          logger.log("애니메이션 저장 성공:", {
             managerName,
             type,
             direction,
@@ -390,7 +391,7 @@ export default function RankingPage() {
               ...prev,
               [managerName]: direction as "up" | "down" | "same",
             }));
-            console.log("가격 변동 설정:", { managerName, direction, type });
+            logger.log("가격 변동 설정:", { managerName, direction, type });
           }
 
           // 배경 펄스 효과 설정
@@ -403,7 +404,7 @@ export default function RankingPage() {
           }
         }
       } catch (error) {
-        console.error("애니메이션 상태 저장 중 오류:", error);
+        logger.error("애니메이션 상태 저장 중 오류:", error);
       }
     },
     []
@@ -425,7 +426,7 @@ export default function RankingPage() {
         .order("created_at", { ascending: false });
 
       if (error) {
-        console.error("서버 애니메이션 상태 가져오기 오류:", error);
+        logger.error("서버 애니메이션 상태 가져오기 오류:", error);
         return;
       }
 
@@ -447,7 +448,7 @@ export default function RankingPage() {
 
       setServerAnimations(animations);
     } catch (error) {
-      console.error("서버 애니메이션 상태 가져오기 중 오류:", error);
+      logger.error("서버 애니메이션 상태 가져오기 중 오류:", error);
     }
   }, []);
 
@@ -465,7 +466,7 @@ export default function RankingPage() {
     let hasDownChange = false;
     let hasNewEntry = false;
 
-    console.log("순위 변동 감지 시작:", {
+    logger.log("순위 변동 감지 시작:", {
       newDataLength: newData.length,
       previousDataLength: previousDataRef.current.length,
       timestamp: new Date().toISOString(),
@@ -480,12 +481,12 @@ export default function RankingPage() {
         changes[newItem.manager] = "new";
         animations[newItem.manager] = "new";
         hasNewEntry = true;
-        console.log("새로운 담당자 감지:", newItem.manager);
+        logger.log("새로운 담당자 감지:", newItem.manager);
       } else if (newItem.rank < oldItem.rank) {
         changes[newItem.manager] = "up";
         animations[newItem.manager] = "up";
         hasUpChange = true;
-        console.log("순위 상승 감지:", {
+        logger.log("순위 상승 감지:", {
           manager: newItem.manager,
           oldRank: oldItem.rank,
           newRank: newItem.rank,
@@ -495,7 +496,7 @@ export default function RankingPage() {
         changes[newItem.manager] = "down";
         animations[newItem.manager] = "down";
         hasDownChange = true;
-        console.log("순위 하락 감지:", {
+        logger.log("순위 하락 감지:", {
           manager: newItem.manager,
           oldRank: oldItem.rank,
           newRank: newItem.rank,
@@ -514,13 +515,13 @@ export default function RankingPage() {
         ([_, change]) => change !== "same"
       );
 
-      console.log("순위 변동된 담당자들:", changedManagers);
+      logger.log("순위 변동된 담당자들:", changedManagers);
 
       // 가장 큰 순위 변동이 있는 담당자만 애니메이션 적용
       if (changedManagers.length > 0) {
         // 모든 순위 변동된 담당자에게 애니메이션 적용
         changedManagers.forEach(([managerName, direction]) => {
-          console.log("서버에 애니메이션 저장:", {
+          logger.log("서버에 애니메이션 저장:", {
             managerName,
             direction,
             type: "rank_change",
@@ -531,7 +532,7 @@ export default function RankingPage() {
 
       resetAnimationTimer();
     } else {
-      console.log("순위 변동 없음");
+      logger.log("순위 변동 없음");
     }
   };
 
@@ -541,7 +542,7 @@ export default function RankingPage() {
     const animations: { [key: string]: "up" | "down" | "new" | null } = {};
     let hasPriceChange = false;
 
-    console.log("가격 변동 감지 시작:", {
+    logger.log("가격 변동 감지 시작:", {
       newDataLength: newData.length,
       previousDataLength: previousDataRef.current.length,
       timestamp: new Date().toISOString(),
@@ -551,7 +552,7 @@ export default function RankingPage() {
     if (newData.length > 0 && previousDataRef.current.length > 0) {
       const firstNew = newData[0];
       const firstOld = previousDataRef.current[0];
-      console.log("첫 번째 항목 비교:", {
+      logger.log("첫 번째 항목 비교:", {
         manager: firstNew.manager,
         newAmount: firstNew.totalPaymentAmount,
         oldAmount: firstOld.totalPaymentAmount,
@@ -565,7 +566,7 @@ export default function RankingPage() {
       );
 
       if (oldItem) {
-        console.log("담당자별 가격 비교:", {
+        logger.log("담당자별 가격 비교:", {
           manager: newItem.manager,
           oldAmount: oldItem.totalPaymentAmount,
           newAmount: newItem.totalPaymentAmount,
@@ -577,7 +578,7 @@ export default function RankingPage() {
           changes[newItem.manager] = "up";
           animations[newItem.manager] = "up";
           hasPriceChange = true;
-          console.log("가격 상승 감지:", {
+          logger.log("가격 상승 감지:", {
             manager: newItem.manager,
             oldAmount: oldItem.totalPaymentAmount,
             newAmount: newItem.totalPaymentAmount,
@@ -587,7 +588,7 @@ export default function RankingPage() {
           changes[newItem.manager] = "down";
           animations[newItem.manager] = "down";
           hasPriceChange = true;
-          console.log("가격 하락 감지:", {
+          logger.log("가격 하락 감지:", {
             manager: newItem.manager,
             oldAmount: oldItem.totalPaymentAmount,
             newAmount: newItem.totalPaymentAmount,
@@ -598,7 +599,7 @@ export default function RankingPage() {
           animations[newItem.manager] = null;
         }
       } else {
-        console.log("새로운 담당자 (가격 비교 불가):", newItem.manager);
+        logger.log("새로운 담당자 (가격 비교 불가):", newItem.manager);
       }
     });
 
@@ -613,13 +614,13 @@ export default function RankingPage() {
         ([_, change]) => change !== "same"
       );
 
-      console.log("가격 변동된 담당자들:", changedManagers);
+      logger.log("가격 변동된 담당자들:", changedManagers);
 
       // 가장 큰 가격 변동이 있는 담당자만 애니메이션 적용
       if (changedManagers.length > 0) {
         // 모든 가격 변동된 담당자에게 애니메이션 적용
         changedManagers.forEach(([managerName, direction]) => {
-          console.log("서버에 애니메이션 저장:", {
+          logger.log("서버에 애니메이션 저장:", {
             managerName,
             direction,
             type: "price_change",
@@ -630,7 +631,7 @@ export default function RankingPage() {
 
       resetAnimationTimer();
     } else {
-      console.log("가격 변동 없음");
+      logger.log("가격 변동 없음");
     }
   };
 
@@ -665,9 +666,9 @@ export default function RankingPage() {
         });
 
       if (individualError) {
-        console.error("개인 랭킹 스냅샷 저장 오류:", individualError);
+        logger.error("개인 랭킹 스냅샷 저장 오류:", individualError);
       } else {
-        console.log(
+        logger.log(
           `${year}년 ${month}월 개인 랭킹 스냅샷 저장 완료:`,
           individualSnapshots.length,
           "개"
@@ -694,16 +695,16 @@ export default function RankingPage() {
         });
 
       if (branchError) {
-        console.error("지점 랭킹 스냅샷 저장 오류:", branchError);
+        logger.error("지점 랭킹 스냅샷 저장 오류:", branchError);
       } else {
-        console.log(
+        logger.log(
           `${year}년 ${month}월 지점 랭킹 스냅샷 저장 완료:`,
           branchSnapshots.length,
           "개"
         );
       }
     } catch (error) {
-      console.error("랭킹 스냅샷 저장 중 오류:", error);
+      logger.error("랭킹 스냅샷 저장 중 오류:", error);
     }
   };
 
@@ -719,7 +720,7 @@ export default function RankingPage() {
         .order("rank_position", { ascending: true });
 
       if (individualError) {
-        console.error("개인 랭킹 스냅샷 조회 오류:", individualError);
+        logger.error("개인 랭킹 스냅샷 조회 오류:", individualError);
         return null;
       }
 
@@ -732,7 +733,7 @@ export default function RankingPage() {
         .order("rank_position", { ascending: true });
 
       if (branchError) {
-        console.error("지점 랭킹 스냅샷 조회 오류:", branchError);
+        logger.error("지점 랭킹 스냅샷 조회 오류:", branchError);
         return null;
       }
 
@@ -765,7 +766,7 @@ export default function RankingPage() {
 
       return { sortedIndividualData, sortedBranchData };
     } catch (error) {
-      console.error("스냅샷 조회 중 오류:", error);
+      logger.error("스냅샷 조회 중 오류:", error);
       return null;
     }
   };
@@ -784,7 +785,7 @@ export default function RankingPage() {
       const currentMonth = now.getMonth() + 1;
       const isCurrentMonth = year === currentYear && month === currentMonth;
 
-      console.log("필터링 조건:", {
+      logger.log("필터링 조건:", {
         year,
         month,
         isCurrentMonth,
@@ -794,7 +795,7 @@ export default function RankingPage() {
 
       // 과거 월이면 스냅샷 먼저 확인
       if (!isCurrentMonth) {
-        console.log("과거 월 데이터 조회: 스냅샷 확인 중...");
+        logger.log("과거 월 데이터 조회: 스냅샷 확인 중...");
 
         // 과거 월은 애니메이션 상태 초기화
         setAnimatingItems({});
@@ -805,7 +806,7 @@ export default function RankingPage() {
         const snapshotData = await fetchRankingFromSnapshot(year, month);
 
         if (snapshotData) {
-          console.log(
+          logger.log(
             "스냅샷에서 데이터 로드:",
             snapshotData.sortedIndividualData.length,
             "개"
@@ -816,7 +817,7 @@ export default function RankingPage() {
           return;
         }
 
-        console.log("스냅샷 없음: customers 테이블에서 계산하여 스냅샷 생성");
+        logger.log("스냅샷 없음: customers 테이블에서 계산하여 스냅샷 생성");
       }
 
       // 현재 월이거나 스냅샷이 없으면 실시간 계산
@@ -824,7 +825,7 @@ export default function RankingPage() {
       const startDate = new Date(year, month - 1, 1);
       const endDate = new Date(year, month, 0, 23, 59, 59);
 
-      console.log("실시간 계산:", {
+      logger.log("실시간 계산:", {
         startDate: startDate.toISOString(),
         endDate: endDate.toISOString(),
       });
@@ -837,11 +838,11 @@ export default function RankingPage() {
         .order("created_at", { ascending: false });
 
       if (error) {
-        console.error("순위 데이터 가져오기 오류:", error);
+        logger.error("순위 데이터 가져오기 오류:", error);
         return;
       }
 
-      console.log("필터링된 데이터 개수:", data?.length || 0);
+      logger.log("필터링된 데이터 개수:", data?.length || 0);
 
       // 담당자별로 데이터 그룹화
       const managerStats = new Map<
@@ -907,7 +908,7 @@ export default function RankingPage() {
         .in("name", Array.from(managerStats.keys()));
 
       if (usersError) {
-        console.error("사용자 정보 가져오기 오류:", usersError);
+        logger.error("사용자 정보 가져오기 오류:", usersError);
       }
 
       // 사용자 ID 목록 추출
@@ -920,7 +921,7 @@ export default function RankingPage() {
         .in("user_id", userIds);
 
       if (profilesError) {
-        console.error("사용자 아바타 정보 가져오기 오류:", profilesError);
+        logger.error("사용자 아바타 정보 가져오기 오류:", profilesError);
       }
 
       // 아바타 정보를 담당자별로 매핑
@@ -989,18 +990,18 @@ export default function RankingPage() {
             "ranking_previous_data",
             JSON.stringify(sortedIndividualData)
           );
-          console.log(
+          logger.log(
             "로컬 스토리지에 이전 데이터 저장:",
             sortedIndividualData.length,
             "개"
           );
         } catch (error) {
-          console.error("로컬 스토리지 저장 오류:", error);
+          logger.error("로컬 스토리지 저장 오류:", error);
         }
       }
 
       // 현재 월이든 과거 월이든 항상 스냅샷 저장 (덮어쓰기)
-      console.log(`${year}년 ${month}월 랭킹 스냅샷 저장 중...`);
+      logger.log(`${year}년 ${month}월 랭킹 스냅샷 저장 중...`);
       await saveRankingSnapshot(
         year,
         month,
@@ -1040,7 +1041,7 @@ export default function RankingPage() {
         setManagerLastUpdate(newManagerUpdates);
       }
     } catch (error) {
-      console.error("순위 데이터 가져오기 오류:", error);
+      logger.error("순위 데이터 가져오기 오류:", error);
     } finally {
       setIsUpdating(false);
     }
@@ -1239,7 +1240,7 @@ export default function RankingPage() {
     if (!user) return;
 
     const handleFocus = () => {
-      console.log("페이지 포커스 감지 - 데이터 새로고침 시작");
+      logger.log("페이지 포커스 감지 - 데이터 새로고침 시작");
 
       // 현재 월 확인
       const now = new Date();
@@ -1269,7 +1270,7 @@ export default function RankingPage() {
 
     const handleVisibilityChange = () => {
       if (!document.hidden) {
-        console.log("페이지 가시성 변경 감지 - 데이터 새로고침 시작");
+        logger.log("페이지 가시성 변경 감지 - 데이터 새로고침 시작");
 
         // 현재 월 확인
         const now = new Date();
@@ -1300,7 +1301,7 @@ export default function RankingPage() {
 
     // 페이지 로드 완료 후에도 한 번 더 체크
     const handleLoad = () => {
-      console.log("페이지 로드 완료 - 데이터 새로고침 시작");
+      logger.log("페이지 로드 완료 - 데이터 새로고침 시작");
 
       // 현재 월 확인
       const now = new Date();
@@ -1360,7 +1361,7 @@ export default function RankingPage() {
     if (!isCurrentMonth) return;
 
     const interval = setInterval(() => {
-      console.log("주기적 애니메이션 상태 체크");
+      logger.log("주기적 애니메이션 상태 체크");
       fetchServerAnimations();
     }, 30000); // 30초마다
 
@@ -1633,7 +1634,7 @@ export default function RankingPage() {
 
                 // 디버깅 로그
                 if (rankChange || priceChange || animatingItem) {
-                  console.log("렌더링 애니메이션 상태:", {
+                  logger.log("렌더링 애니메이션 상태:", {
                     manager: item.manager,
                     rankChange,
                     priceChange,

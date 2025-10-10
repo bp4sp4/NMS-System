@@ -1,6 +1,7 @@
 "use client";
 
 import { useAuth } from "@/components/AuthContext";
+import { logger } from "@/lib/logger";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useCallback } from "react";
 import Header from "@/components/Navigation";
@@ -107,7 +108,7 @@ export default function CRMDBPage() {
       const { data, error } = await query;
 
       if (error) {
-        console.error("CRM 데이터 가져오기 오류:", error);
+        logger.error("CRM 데이터 가져오기 오류:", error);
         return;
       }
 
@@ -145,7 +146,7 @@ export default function CRMDBPage() {
 
       setCrmData(mappedData);
     } catch (error) {
-      console.error("CRM 데이터 가져오기 오류:", error);
+      logger.error("CRM 데이터 가져오기 오류:", error);
     } finally {
       setIsLoadingData(false);
     }
@@ -248,7 +249,7 @@ export default function CRMDBPage() {
     setSelectedUpsellingCourse(course);
     setIsUpsellingOpen(false);
     // 업셀링 로직 구현
-    console.log("업셀링:", course, selectedItems);
+    logger.log("업셀링:", course, selectedItems);
   };
 
   // 삭제 처리
@@ -262,7 +263,7 @@ export default function CRMDBPage() {
         .in("id", selectedItems);
 
       if (error) {
-        console.error("삭제 오류:", error);
+        logger.error("삭제 오류:", error);
         alert("삭제에 실패했습니다.");
         return;
       }
@@ -272,7 +273,7 @@ export default function CRMDBPage() {
       setSelectAll(false);
       fetchCRMData();
     } catch (error) {
-      console.error("삭제 오류:", error);
+      logger.error("삭제 오류:", error);
       alert("삭제 중 오류가 발생했습니다.");
     }
   };
@@ -354,7 +355,7 @@ export default function CRMDBPage() {
 
       alert("엑셀 파일이 성공적으로 다운로드되었습니다.");
     } catch (error) {
-      console.error("엑셀 다운로드 오류:", error);
+      logger.error("엑셀 다운로드 오류:", error);
       alert("엑셀 파일 다운로드 중 오류가 발생했습니다.");
     }
   };

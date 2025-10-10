@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { logger } from "@/lib/logger";
 import { Calendar, X, Save, ChevronLeft, ChevronRight } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 
@@ -137,7 +138,7 @@ export default function MeetingRoomBookingModal({
           if (error) {
             // 예약이 존재하지 않는 경우 (과거 예약이 삭제된 경우)
             if (error.code === "PGRST116") {
-              console.warn(
+              logger.warn(
                 "수정하려는 예약이 존재하지 않습니다. 모달을 닫습니다."
               );
               setErrors({
@@ -159,7 +160,7 @@ export default function MeetingRoomBookingModal({
             const reservationEndTime = new Date(data.end_time);
 
             if (reservationEndTime < now) {
-              console.warn(
+              logger.warn(
                 "수정하려는 예약이 이미 만료되었습니다. 모달을 닫습니다."
               );
               setErrors({
@@ -187,7 +188,7 @@ export default function MeetingRoomBookingModal({
             });
           }
         } catch (error) {
-          console.error("기존 예약 데이터 로드 오류:", error);
+          logger.error("기존 예약 데이터 로드 오류:", error);
           setErrors({
             general: "예약 데이터를 불러오는 중 오류가 발생했습니다.",
           });
@@ -431,7 +432,7 @@ export default function MeetingRoomBookingModal({
 
       onSuccess();
     } catch (error) {
-      console.error("예약 생성 오류:", error);
+      logger.error("예약 생성 오류:", error);
       setErrors({ general: "예약 생성 중 오류가 발생했습니다." });
     } finally {
       setLoading(false);

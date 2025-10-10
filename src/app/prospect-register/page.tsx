@@ -1,6 +1,7 @@
 "use client";
 
 import { useAuth } from "@/components/AuthContext";
+import { logger } from "@/lib/logger";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import Header from "@/components/Navigation";
@@ -63,7 +64,7 @@ export default function ProspectRegisterPage() {
         .select("contact");
 
       if (error) {
-        console.error("고객 연락처 데이터 가져오기 오류:", error);
+        logger.error("고객 연락처 데이터 가져오기 오류:", error);
         return;
       }
 
@@ -72,10 +73,10 @@ export default function ProspectRegisterPage() {
           ?.map((item) => unformatPhoneNumber(item.contact || ""))
           .filter(Boolean) || []
       );
-      console.log("Customer contacts loaded:", Array.from(contacts));
+      logger.log("Customer contacts loaded:", Array.from(contacts));
       setCustomerContacts(contacts);
     } catch (error) {
-      console.error("고객 연락처 데이터 가져오기 오류:", error);
+      logger.error("고객 연락처 데이터 가져오기 오류:", error);
     }
   };
 
@@ -92,7 +93,7 @@ export default function ProspectRegisterPage() {
         .order("created_at", { ascending: false });
 
       if (error) {
-        console.error("가망고객 데이터 가져오기 오류:", error);
+        logger.error("가망고객 데이터 가져오기 오류:", error);
         return;
       }
 
@@ -108,13 +109,13 @@ export default function ProspectRegisterPage() {
           registrationDate: item.created_at?.split("T")[0] || "",
         })) || [];
 
-      console.log(
+      logger.log(
         "Prospect contacts:",
         mappedData.map((item) => item.contact)
       );
       setProspectData(mappedData);
     } catch (error) {
-      console.error("가망고객 데이터 가져오기 오류:", error);
+      logger.error("가망고객 데이터 가져오기 오류:", error);
     } finally {
       setIsLoadingData(false);
     }
@@ -211,7 +212,7 @@ export default function ProspectRegisterPage() {
           .eq("id", editingItem.id);
 
         if (error) {
-          console.error("가망고객 수정 오류:", error);
+          logger.error("가망고객 수정 오류:", error);
           setMessage({
             type: "error",
             text: "가망고객 수정에 실패했습니다. 다시 시도해주세요.",
@@ -240,7 +241,7 @@ export default function ProspectRegisterPage() {
           .single();
 
         if (error) {
-          console.error("가망고객 등록 오류:", error);
+          logger.error("가망고객 등록 오류:", error);
           setMessage({
             type: "error",
             text: "가망고객 등록에 실패했습니다. 다시 시도해주세요.",
@@ -265,7 +266,7 @@ export default function ProspectRegisterPage() {
         setMessage(null);
       }, 3000);
     } catch (error) {
-      console.error("가망고객 처리 오류:", error);
+      logger.error("가망고객 처리 오류:", error);
       setMessage({
         type: "error",
         text: isEditing
@@ -315,7 +316,7 @@ export default function ProspectRegisterPage() {
       const { error } = await supabase.from("prospects").delete().eq("id", id);
 
       if (error) {
-        console.error("가망고객 삭제 오류:", error);
+        logger.error("가망고객 삭제 오류:", error);
         setMessage({
           type: "error",
           text: "가망고객 삭제에 실패했습니다. 다시 시도해주세요.",
@@ -336,7 +337,7 @@ export default function ProspectRegisterPage() {
         setMessage(null);
       }, 3000);
     } catch (error) {
-      console.error("가망고객 삭제 오류:", error);
+      logger.error("가망고객 삭제 오류:", error);
       setMessage({
         type: "error",
         text: "가망고객 삭제 중 오류가 발생했습니다.",
@@ -382,7 +383,7 @@ export default function ProspectRegisterPage() {
         .in("id", Array.from(selectedItems));
 
       if (error) {
-        console.error("선택 삭제 오류:", error);
+        logger.error("선택 삭제 오류:", error);
         setMessage({
           type: "error",
           text: "선택한 가망고객 삭제에 실패했습니다. 다시 시도해주세요.",
@@ -406,7 +407,7 @@ export default function ProspectRegisterPage() {
         setMessage(null);
       }, 3000);
     } catch (error) {
-      console.error("선택 삭제 오류:", error);
+      logger.error("선택 삭제 오류:", error);
       setMessage({
         type: "error",
         text: "선택한 가망고객 삭제 중 오류가 발생했습니다.",

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, Suspense } from "react";
+import { logger } from "@/lib/logger";
 import { useAuth } from "@/components/AuthContext";
 import { useRouter, useParams } from "next/navigation";
 import Header from "@/components/Navigation";
@@ -80,7 +81,7 @@ function ContractDetailContent() {
         setError(result.error || "계약서를 불러오는데 실패했습니다.");
       }
     } catch (error) {
-      console.error("계약서 로드 오류:", error);
+      logger.error("계약서 로드 오류:", error);
       setError("계약서를 불러오는데 실패했습니다.");
     } finally {
       setLoading(false);
@@ -107,7 +108,7 @@ function ContractDetailContent() {
         alert(result.error || "처리에 실패했습니다.");
       }
     } catch (error) {
-      console.error("승인 처리 오류:", error);
+      logger.error("승인 처리 오류:", error);
       alert("처리 중 오류가 발생했습니다.");
     } finally {
       setProcessing(false);

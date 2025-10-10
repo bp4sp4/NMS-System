@@ -3,6 +3,7 @@
 import { useState, useEffect, Suspense } from "react";
 import { useAuth } from "@/components/AuthContext";
 import { useRouter, useParams } from "next/navigation";
+import { logger } from "@/lib/logger";
 import Header from "@/components/Navigation";
 import ApprovalFormRenderer from "@/components/ApprovalFormRenderer";
 import {
@@ -65,10 +66,10 @@ function ApprovalDetailContent() {
           return;
         }
 
-        console.log("Document loaded:", document);
-        console.log("Applicant name:", document.applicant_name);
-        console.log("Applicant branch:", document.applicant_branch);
-        console.log("Approval history:", document.approval_history);
+        logger.log("Document loaded:", document);
+        logger.log("Applicant name:", document.applicant_name);
+        logger.log("Applicant branch:", document.applicant_branch);
+        logger.log("Approval history:", document.approval_history);
         setDocument(document);
 
         // 승인 이력은 이미 document에 포함되어 있음
@@ -79,7 +80,7 @@ function ApprovalDetailContent() {
         setError(result.error || "문서를 불러오는데 실패했습니다.");
       }
     } catch (error) {
-      console.error("문서 로드 오류:", error);
+      logger.error("문서 로드 오류:", error);
       setError("문서를 불러오는데 실패했습니다.");
     } finally {
       setLoading(false);
@@ -122,7 +123,7 @@ function ApprovalDetailContent() {
         alert(result.error || "처리에 실패했습니다.");
       }
     } catch (error) {
-      console.error("승인 처리 오류:", error);
+      logger.error("승인 처리 오류:", error);
       alert("처리 중 오류가 발생했습니다.");
     } finally {
       setProcessing(false);
@@ -190,14 +191,14 @@ function ApprovalDetailContent() {
     const userLevel = user?.positions?.level ?? 0;
 
     // 디버깅 로그
-    console.log("canApprove 디버깅:");
-    console.log("- userName:", user?.name);
-    console.log("- userBranch:", user?.branch);
-    console.log("- userLevel:", userLevel);
-    console.log("- documentTemplate:", document.template?.name);
-    console.log("- currentApproverId:", document.current_approver_id);
-    console.log("- userId:", user?.id);
-    console.log(
+    logger.log("canApprove 디버깅:");
+    logger.log("- userName:", user?.name);
+    logger.log("- userBranch:", user?.branch);
+    logger.log("- userLevel:", userLevel);
+    logger.log("- documentTemplate:", document.template?.name);
+    logger.log("- currentApproverId:", document.current_approver_id);
+    logger.log("- userId:", user?.id);
+    logger.log(
       "- isCurrentApprover:",
       document.current_approver_id === user?.id
     );
@@ -265,21 +266,18 @@ function ApprovalDetailContent() {
       (document.current_approver_id === null && hasGeneralApprovalPermission);
 
     // 디버깅 로그
-    console.log("권한 체크 결과:");
-    console.log("- isCurrentApprover:", isCurrentApprover);
-    console.log("- isCEO:", isCEO);
-    console.log("- isCEOApprovalLine:", isCEOApprovalLine);
-    console.log(
-      "- hasGeneralApprovalPermission:",
-      hasGeneralApprovalPermission
-    );
-    console.log(
+    logger.log("권한 체크 결과:");
+    logger.log("- isCurrentApprover:", isCurrentApprover);
+    logger.log("- isCEO:", isCEO);
+    logger.log("- isCEOApprovalLine:", isCEOApprovalLine);
+    logger.log("- hasGeneralApprovalPermission:", hasGeneralApprovalPermission);
+    logger.log(
       "- hasChaerimAccountingPermission:",
       hasChaerimAccountingPermission
     );
-    console.log("- isAccountingDocument:", isAccountingDocument);
-    console.log("- isApprover:", isApprover);
-    console.log("- documentStatus:", document.status);
+    logger.log("- isAccountingDocument:", isAccountingDocument);
+    logger.log("- isApprover:", isApprover);
+    logger.log("- documentStatus:", document.status);
 
     return (
       isApprover &&
@@ -403,7 +401,7 @@ function ApprovalDetailContent() {
           <h2 className={styles.sectionTitle}>양식 내용</h2>
           {document.template && (
             <>
-              {console.log("Passing documentInfo:", {
+              {logger.log("Passing documentInfo:", {
                 applicant_name: document.applicant_name,
                 applicant_branch: document.applicant_branch,
               })}

@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { logger } from "./logger";
 import type { User } from "@/types/user";
 
 // 사용자 프로필 조회 함수
@@ -11,7 +12,7 @@ export const getUserProfile = async (userId: string): Promise<User | null> => {
       .single();
 
     if (error) {
-      console.error("Error fetching user profile:", error);
+      logger.error("Error fetching user profile:", error);
       return null;
     }
 
@@ -38,7 +39,7 @@ export const getUserProfile = async (userId: string): Promise<User | null> => {
 
     return user;
   } catch (error) {
-    console.error("getUserProfile 오류:", error);
+    logger.error("getUserProfile 오류:", error);
     return null;
   }
 };
@@ -53,13 +54,13 @@ export const getUserAvatar = async (userId: string): Promise<string | null> => {
       .single();
 
     if (error) {
-      console.error("Error fetching user avatar:", error);
+      logger.error("Error fetching user avatar:", error);
       return null;
     }
 
     return data?.avatar || null;
   } catch (error) {
-    console.error("getUserAvatar 오류:", error);
+    logger.error("getUserAvatar 오류:", error);
     return null;
   }
 };
@@ -77,30 +78,30 @@ export const getUserBasicInfo = async (userId: string) => {
       .single();
 
     if (userError) {
-      console.error("사용자 정보 조회 오류:", userError);
+      logger.error("사용자 정보 조회 오류:", userError);
       return null;
     }
 
     // 2단계: 직급 정보 조회 (사용자 테이블의 position_id 사용)
     let positionName = null;
     if (userData.position_id) {
-      console.log("조회할 position_id:", userData.position_id);
+      logger.log("조회할 position_id:", userData.position_id);
       const { data: positionData, error: positionError } = await supabase
         .from("positions")
         .select("name")
         .eq("id", userData.position_id)
         .single();
 
-      console.log("직급 조회 결과:", { positionData, positionError });
+      logger.log("직급 조회 결과:", { positionData, positionError });
 
       if (positionError) {
-        console.error("직급 정보 조회 오류:", positionError);
+        logger.error("직급 정보 조회 오류:", positionError);
       } else if (positionData) {
         positionName = positionData.name;
-        console.log("직급 정보:", positionName);
+        logger.log("직급 정보:", positionName);
       }
     } else {
-      console.log("position_id가 없습니다:", userData);
+      logger.log("position_id가 없습니다:", userData);
     }
 
     // 3단계: 프로필 정보 조회 (아바타)
@@ -122,10 +123,10 @@ export const getUserBasicInfo = async (userId: string) => {
       avatar: avatarUrl,
     };
 
-    console.log("getUserBasicInfo 결과:", result);
+    logger.log("getUserBasicInfo 결과:", result);
     return result;
   } catch (error) {
-    console.error("사용자 정보 조회 중 오류:", error);
+    logger.error("사용자 정보 조회 중 오류:", error);
     return null;
   }
 };
@@ -151,7 +152,7 @@ export const updateUserBasicInfo = async (
 
     return { success: true };
   } catch (error) {
-    console.error("사용자 정보 업데이트 오류:", error);
+    logger.error("사용자 정보 업데이트 오류:", error);
     return { success: false, error };
   }
 };
@@ -181,7 +182,7 @@ export const updateUserProfile = async (
 
     return { success: true };
   } catch (error) {
-    console.error("개인정보 업데이트 오류:", error);
+    logger.error("개인정보 업데이트 오류:", error);
     return { success: false, error };
   }
 };
@@ -217,7 +218,7 @@ export const getFullUserProfile = async (userId: string) => {
       ...profileData,
     };
   } catch (error) {
-    console.error("전체 프로필 조회 오류:", error);
+    logger.error("전체 프로필 조회 오류:", error);
     return null;
   }
 };

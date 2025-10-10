@@ -1,6 +1,7 @@
 "use client";
 
 import { useAuth } from "@/components/AuthContext";
+import { logger } from "@/lib/logger";
 import { useRouter, useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
@@ -114,7 +115,7 @@ export default function EditPostPage() {
         alert(result.error || "첨부파일 삭제에 실패했습니다.");
       }
     } catch (error) {
-      console.error("첨부파일 삭제 오류:", error);
+      logger.error("첨부파일 삭제 오류:", error);
       alert("첨부파일 삭제 중 오류가 발생했습니다.");
     }
   };
@@ -131,15 +132,15 @@ export default function EditPostPage() {
         const postData = await getPostById(postId);
 
         if (postData) {
-          console.log("=== 게시글 수정 권한 디버깅 ===");
-          console.log("현재 사용자 ID:", user?.id);
-          console.log("게시글 작성자 ID:", postData.user_id);
-          console.log("게시글 데이터:", postData);
-          console.log("================================");
+          logger.log("=== 게시글 수정 권한 디버깅 ===");
+          logger.log("현재 사용자 ID:", user?.id);
+          logger.log("게시글 작성자 ID:", postData.user_id);
+          logger.log("게시글 데이터:", postData);
+          logger.log("================================");
 
           // 작성자 여부 확인 (user_id 필드 사용)
           if (user?.id !== postData.user_id) {
-            console.error("권한 확인 실패:", {
+            logger.error("권한 확인 실패:", {
               currentUser: user?.id,
               postAuthor: postData.user_id,
               isEqual: user?.id === postData.user_id,
@@ -162,7 +163,7 @@ export default function EditPostPage() {
           router.push("/board");
         }
       } catch (error) {
-        console.error("게시글 조회 오류:", error);
+        logger.error("게시글 조회 오류:", error);
         alert("게시글을 불러오는 중 오류가 발생했습니다.");
         router.push("/board");
       } finally {
@@ -179,7 +180,7 @@ export default function EditPostPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    console.log("폼 제출 시작:", {
+    logger.log("폼 제출 시작:", {
       user: user?.id,
       isAuthor,
       title: formData.title,
@@ -211,7 +212,7 @@ export default function EditPostPage() {
       setSaving(true);
       setError("");
 
-      console.log("updatePost 호출 시작");
+      logger.log("updatePost 호출 시작");
       const result = await updatePost(
         postId,
         formData,
@@ -219,7 +220,7 @@ export default function EditPostPage() {
         user?.id
       );
 
-      console.log("updatePost 결과:", result);
+      logger.log("updatePost 결과:", result);
 
       if (result.success) {
         alert("게시글이 성공적으로 수정되었습니다!");
@@ -228,7 +229,7 @@ export default function EditPostPage() {
         setError(result.error || "게시글 수정에 실패했습니다.");
       }
     } catch (error) {
-      console.error("게시글 수정 오류:", error);
+      logger.error("게시글 수정 오류:", error);
       setError("게시글 수정 중 오류가 발생했습니다.");
     } finally {
       setSaving(false);

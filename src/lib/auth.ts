@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { logger } from "./logger";
 import type { User } from "@/types/user";
 
 // 사용자 프로필 조회 함수
@@ -320,7 +321,7 @@ export const deleteUser = async (
   userId: string
 ): Promise<{ success: boolean; error?: string }> => {
   try {
-    console.log("사용자 삭제 시작:", userId);
+    logger.log("사용자 삭제 시작:", userId);
 
     // 1. 사용자 이메일 먼저 가져오기
     const { data: userData, error: userSelectError } = await supabase
@@ -330,21 +331,21 @@ export const deleteUser = async (
       .single();
 
     if (userSelectError) {
-      console.error("사용자 조회 오류:", userSelectError);
+      logger.error("사용자 조회 오류:", userSelectError);
       return { success: false, error: "사용자를 찾을 수 없습니다." };
     }
 
-    console.log("삭제할 사용자 이메일:", userData.email);
+    logger.log("삭제할 사용자 이메일:", userData.email);
 
     // 2. 관련된 모든 데이터들을 단계별로 삭제
-    console.log("1. 승인 알림 삭제 중...");
+    logger.log("1. 승인 알림 삭제 중...");
     const { error: notifError } = await supabase
       .from("approval_notifications")
       .delete()
       .eq("user_id", userId);
     if (notifError) {
-      console.error("승인 알림 삭제 오류:", notifError);
-      console.error("오류 상세:", {
+      logger.error("승인 알림 삭제 오류:", notifError);
+      logger.error("오류 상세:", {
         message: notifError.message,
         details: notifError.details,
         hint: notifError.hint,
@@ -352,14 +353,14 @@ export const deleteUser = async (
       });
     }
 
-    console.log("2. 승인 히스토리 삭제 중...");
+    logger.log("2. 승인 히스토리 삭제 중...");
     const { error: historyError } = await supabase
       .from("approval_history")
       .delete()
       .eq("approver_id", userId);
     if (historyError) {
-      console.error("승인 히스토리 삭제 오류:", historyError);
-      console.error("오류 상세:", {
+      logger.error("승인 히스토리 삭제 오류:", historyError);
+      logger.error("오류 상세:", {
         message: historyError.message,
         details: historyError.details,
         hint: historyError.hint,
@@ -367,14 +368,14 @@ export const deleteUser = async (
       });
     }
 
-    console.log("3. 즐겨찾기 양식 삭제 중...");
+    logger.log("3. 즐겨찾기 양식 삭제 중...");
     const { error: favError } = await supabase
       .from("user_favorite_forms")
       .delete()
       .eq("user_id", userId);
     if (favError) {
-      console.error("즐겨찾기 양식 삭제 오류:", favError);
-      console.error("오류 상세:", {
+      logger.error("즐겨찾기 양식 삭제 오류:", favError);
+      logger.error("오류 상세:", {
         message: favError.message,
         details: favError.details,
         hint: favError.hint,
@@ -382,14 +383,14 @@ export const deleteUser = async (
       });
     }
 
-    console.log("4. 로그인 시도 기록 삭제 중...");
+    logger.log("4. 로그인 시도 기록 삭제 중...");
     const { error: loginError } = await supabase
       .from("login_attempts")
       .delete()
       .eq("email", userData.email);
     if (loginError) {
-      console.error("로그인 시도 기록 삭제 오류:", loginError);
-      console.error("오류 상세:", {
+      logger.error("로그인 시도 기록 삭제 오류:", loginError);
+      logger.error("오류 상세:", {
         message: loginError.message,
         details: loginError.details,
         hint: loginError.hint,
@@ -397,14 +398,14 @@ export const deleteUser = async (
       });
     }
 
-    console.log("5. 승인 문서 참조 업데이트 중...");
+    logger.log("5. 승인 문서 참조 업데이트 중...");
     const { error: doc1Error } = await supabase
       .from("approval_documents")
       .update({ applicant_id: null })
       .eq("applicant_id", userId);
     if (doc1Error) {
-      console.error("승인 문서 applicant_id 업데이트 오류:", doc1Error);
-      console.error("오류 상세:", {
+      logger.error("승인 문서 applicant_id 업데이트 오류:", doc1Error);
+      logger.error("오류 상세:", {
         message: doc1Error.message,
         details: doc1Error.details,
         hint: doc1Error.hint,
@@ -417,8 +418,8 @@ export const deleteUser = async (
       .update({ current_approver_id: null })
       .eq("current_approver_id", userId);
     if (doc2Error) {
-      console.error("승인 문서 current_approver_id 업데이트 오류:", doc2Error);
-      console.error("오류 상세:", {
+      logger.error("승인 문서 current_approver_id 업데이트 오류:", doc2Error);
+      logger.error("오류 상세:", {
         message: doc2Error.message,
         details: doc2Error.details,
         hint: doc2Error.hint,
@@ -426,14 +427,14 @@ export const deleteUser = async (
       });
     }
 
-    console.log("6. 사용자 프로필 삭제 중...");
+    logger.log("6. 사용자 프로필 삭제 중...");
     const { error: profileError } = await supabase
       .from("user_profiles")
       .delete()
       .eq("user_id", userId);
     if (profileError) {
-      console.error("사용자 프로필 삭제 오류:", profileError);
-      console.error("오류 상세:", {
+      logger.error("사용자 프로필 삭제 오류:", profileError);
+      logger.error("오류 상세:", {
         message: profileError.message,
         details: profileError.details,
         hint: profileError.hint,
@@ -441,66 +442,66 @@ export const deleteUser = async (
       });
     }
 
-    console.log("7. 사용자 비밀번호 삭제 중...");
+    logger.log("7. 사용자 비밀번호 삭제 중...");
     const { error: passwordError } = await supabase
       .from("user_passwords")
       .delete()
       .eq("user_id", userId);
     if (passwordError) {
-      console.error("사용자 비밀번호 삭제 오류:", passwordError);
+      logger.error("사용자 비밀번호 삭제 오류:", passwordError);
     }
 
-    console.log("8. 교육 일정 삭제 중...");
+    logger.log("8. 교육 일정 삭제 중...");
     await supabase
       .from("user_education_schedules")
       .delete()
       .eq("user_id", userId);
 
-    console.log("9. 수수료 계산 삭제 중...");
+    logger.log("9. 수수료 계산 삭제 중...");
     await supabase
       .from("commission_calculations")
       .delete()
       .eq("user_id", userId);
 
-    console.log("10. 상담 기록 삭제 중...");
+    logger.log("10. 상담 기록 삭제 중...");
     await supabase.from("consultations").delete().eq("user_id", userId);
 
-    console.log("11. 게시글 댓글 삭제 중...");
+    logger.log("11. 게시글 댓글 삭제 중...");
     await supabase.from("post_comments").delete().eq("user_id", userId);
 
-    console.log("12. 게시글 좋아요 삭제 중...");
+    logger.log("12. 게시글 좋아요 삭제 중...");
     await supabase.from("post_likes").delete().eq("user_id", userId);
 
-    console.log("13. 가망고객 삭제 중...");
+    logger.log("13. 가망고객 삭제 중...");
     await supabase.from("prospects").delete().eq("user_id", userId);
 
-    console.log("14. 랭킹 애니메이션 삭제 중...");
+    logger.log("14. 랭킹 애니메이션 삭제 중...");
     await supabase.from("ranking_animations").delete().eq("user_id", userId);
 
-    console.log("15. 권한 로그 삭제 중...");
+    logger.log("15. 권한 로그 삭제 중...");
     await supabase.from("permission_logs").delete().eq("user_id", userId);
 
-    console.log("16. 임시 권한 삭제 중...");
+    logger.log("16. 임시 권한 삭제 중...");
     await supabase.from("temporary_permissions").delete().eq("user_id", userId);
 
-    console.log("17. 회의실 예약 삭제 중...");
+    logger.log("17. 회의실 예약 삭제 중...");
     await supabase.from("meeting_reservations").delete().eq("user_id", userId);
 
-    console.log("18. 게시글 작성자 null로 업데이트 중...");
+    logger.log("18. 게시글 작성자 null로 업데이트 중...");
     await supabase
       .from("posts")
       .update({ author_id: null })
       .eq("author_id", userId);
 
-    console.log("19. 사용자 정보 삭제 중...");
+    logger.log("19. 사용자 정보 삭제 중...");
     const { error: userError } = await supabase
       .from("users")
       .delete()
       .eq("id", userId);
 
     if (userError) {
-      console.error("사용자 정보 삭제 오류:", userError);
-      console.error("오류 상세:", {
+      logger.error("사용자 정보 삭제 오류:", userError);
+      logger.error("오류 상세:", {
         message: userError.message,
         details: userError.details,
         hint: userError.hint,
@@ -512,10 +513,10 @@ export const deleteUser = async (
       };
     }
 
-    console.log("사용자 삭제 완료:", userId);
+    logger.log("사용자 삭제 완료:", userId);
     return { success: true };
   } catch (error) {
-    console.error("사용자 삭제 중 예외 발생:", error);
+    logger.error("사용자 삭제 중 예외 발생:", error);
     return {
       success: false,
       error: `사용자 삭제 중 오류가 발생했습니다: ${

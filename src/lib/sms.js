@@ -1,5 +1,6 @@
 // src/lib/sms.js
 import axios from "axios";
+import { logger } from "@/lib/logger";
 import crypto from "crypto";
 
 export async function sendSMS(phoneNumber, message) {
@@ -44,11 +45,11 @@ export async function sendSMS(phoneNumber, message) {
 
     return { success: true, data: response.data };
   } catch (error) {
-    console.error("SMS 전송 실패:", error);
+    logger.error("SMS 전송 실패:", error);
 
     // 더 자세한 오류 정보 제공
     if (error.response) {
-      console.error("응답 데이터:", error.response.data);
+      logger.error("응답 데이터:", error.response.data);
       return {
         success: false,
         error: `API 오류 (${error.response.status}): ${JSON.stringify(

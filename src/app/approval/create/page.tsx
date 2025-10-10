@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, Suspense } from "react";
+import { logger } from "@/lib/logger";
 import { useAuth } from "@/components/AuthContext";
 import { useRouter, useSearchParams } from "next/navigation";
 import Header from "@/components/Navigation";
@@ -48,7 +49,7 @@ function CreateApprovalContent() {
         setError(result.error || "양식 템플릿을 불러오는데 실패했습니다.");
       }
     } catch (error) {
-      console.error("템플릿 로드 오류:", error);
+      logger.error("템플릿 로드 오류:", error);
       setError("양식 템플릿을 불러오는데 실패했습니다.");
     } finally {
       setLoading(false);
@@ -97,7 +98,7 @@ function CreateApprovalContent() {
         alert(result.error || "결재 문서 생성에 실패했습니다.");
       }
     } catch (error) {
-      console.error("문서 제출 오류:", error);
+      logger.error("문서 제출 오류:", error);
       alert("결재 문서 제출 중 오류가 발생했습니다.");
     }
   };
@@ -133,7 +134,7 @@ function CreateApprovalContent() {
         alert(result.error || "임시저장에 실패했습니다.");
       }
     } catch (error) {
-      console.error("임시저장 오류:", error);
+      logger.error("임시저장 오류:", error);
       alert("임시저장 중 오류가 발생했습니다.");
     }
   };

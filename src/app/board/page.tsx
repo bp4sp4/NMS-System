@@ -1,6 +1,7 @@
 "use client";
 
 import { useAuth } from "@/components/AuthContext";
+import { logger } from "@/lib/logger";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useCallback } from "react";
 import Header from "@/components/Navigation";
@@ -108,7 +109,7 @@ export default function BoardPage() {
         const { data: postsData, error: postsError } = await postsQuery;
 
         if (postsError) {
-          console.error("게시글 조회 오류:", postsError);
+          logger.error("게시글 조회 오류:", postsError);
           setPosts([]);
           setRegularPosts([]);
           setTotalPages(1);
@@ -120,7 +121,7 @@ export default function BoardPage() {
         setTotalPages(Math.ceil((count || 0) / 10));
       }
     } catch (error) {
-      console.error("게시글 조회 오류:", error);
+      logger.error("게시글 조회 오류:", error);
     } finally {
       setLoading(false);
     }
@@ -144,7 +145,7 @@ export default function BoardPage() {
       );
       setCanWrite(hasPermission);
     } catch (error) {
-      console.error("권한 확인 오류:", error);
+      logger.error("권한 확인 오류:", error);
     }
   }, [user, selectedCategory]);
 

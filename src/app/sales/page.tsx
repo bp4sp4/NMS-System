@@ -1,6 +1,7 @@
 "use client";
 
 import { useAuth } from "@/components/AuthContext";
+import { logger } from "@/lib/logger";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useCallback, useMemo } from "react";
 import Header from "@/components/Navigation";
@@ -529,7 +530,7 @@ export default function CRMPage() {
       const { data, error } = await query;
 
       if (error) {
-        console.error("CRM 데이터 가져오기 오류:", error);
+        logger.error("CRM 데이터 가져오기 오류:", error);
         return;
       }
 
@@ -569,7 +570,7 @@ export default function CRMPage() {
 
       setCrmData(convertedData);
     } catch (error) {
-      console.error("CRM 데이터 가져오기 오류:", error);
+      logger.error("CRM 데이터 가져오기 오류:", error);
     }
   }, [user?.name]);
 
@@ -636,8 +637,8 @@ export default function CRMPage() {
       ]);
 
       if (error) {
-        console.error("등록 오류:", error);
-        console.error("오류 상세:", JSON.stringify(error, null, 2));
+        logger.error("등록 오류:", error);
+        logger.error("오류 상세:", JSON.stringify(error, null, 2));
         alert(`등록 중 오류가 발생했습니다: ${error.message}`);
         return;
       }
@@ -680,7 +681,7 @@ export default function CRMPage() {
       // 데이터 새로고침
       fetchCRMData();
     } catch (error) {
-      console.error("등록 오류:", error);
+      logger.error("등록 오류:", error);
       alert("등록 중 오류가 발생했습니다.");
     }
   };
@@ -717,7 +718,7 @@ export default function CRMPage() {
         .eq("id", itemId);
 
       if (error) {
-        console.error("수정 오류:", error);
+        logger.error("수정 오류:", error);
         alert("수정 중 오류가 발생했습니다.");
         return;
       }
@@ -760,7 +761,7 @@ export default function CRMPage() {
       fetchCRMData();
       setEditingItem(null);
     } catch (error) {
-      console.error("수정 오류:", error);
+      logger.error("수정 오류:", error);
       alert("수정 중 오류가 발생했습니다.");
     }
   };
@@ -794,7 +795,7 @@ export default function CRMPage() {
 
         // 진행 상황 표시 (대량 삭제 시)
         if (itemIds.length > 100 && i > 0) {
-          console.log(`삭제 진행 중: ${totalDeleted}/${itemIds.length}`);
+          logger.log(`삭제 진행 중: ${totalDeleted}/${itemIds.length}`);
         }
 
         const { error } = await supabase
@@ -803,7 +804,7 @@ export default function CRMPage() {
           .in("id", batch);
 
         if (error) {
-          console.error("삭제 오류:", error);
+          logger.error("삭제 오류:", error);
           alert(
             `${totalDeleted}건 삭제 후 오류가 발생했습니다.\n\n오류: ${error.message}\n\n삭제된 데이터는 복구되지 않습니다.`
           );
@@ -821,7 +822,7 @@ export default function CRMPage() {
       setSelectAll(false);
       fetchCRMData();
     } catch (error) {
-      console.error("삭제 오류:", error);
+      logger.error("삭제 오류:", error);
       alert("삭제 중 오류가 발생했습니다.\n\n" + (error as Error).message);
     }
   };
@@ -899,7 +900,7 @@ export default function CRMPage() {
           );
         }
       } catch (error) {
-        console.error("수당 계산 오류:", error);
+        logger.error("수당 계산 오류:", error);
         setCalculatedCommission(0);
       }
     };
@@ -946,7 +947,7 @@ export default function CRMPage() {
       const institutions = await getAllInstitutions();
       setInstitutionList(institutions);
     } catch (error) {
-      console.error("기관 목록 로드 오류:", error);
+      logger.error("기관 목록 로드 오류:", error);
       // 오류 시 기본 목록 사용
       setInstitutionList([
         "서사평",

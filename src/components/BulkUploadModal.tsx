@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef } from "react";
+import { logger } from "@/lib/logger";
 import { supabase } from "@/lib/supabase";
 import { unformatPhoneNumber } from "@/lib/utils";
 import {
@@ -428,12 +429,12 @@ export default function BulkUploadModal({
   const loadInstitutions = async () => {
     try {
       const institutions = await getAllInstitutions();
-      console.log("로드된 기관 목록:", institutions);
+      logger.log("로드된 기관 목록:", institutions);
       setInstitutionList(institutions);
       // VALID_OPTIONS도 업데이트
       VALID_OPTIONS.institution = institutions;
     } catch (error) {
-      console.error("기관 목록 로드 오류:", error);
+      logger.error("기관 목록 로드 오류:", error);
       // 오류 시 기본 목록 사용 (데이터베이스와 일치하도록 수정)
       const fallbackInstitutions = [
         "뉴엠경찰",
@@ -457,7 +458,7 @@ export default function BulkUploadModal({
         "케이스터디",
         "해밀",
       ];
-      console.log("Fallback 기관 목록 사용:", fallbackInstitutions);
+      logger.log("Fallback 기관 목록 사용:", fallbackInstitutions);
       setInstitutionList(fallbackInstitutions);
       VALID_OPTIONS.institution = fallbackInstitutions;
     }
@@ -529,7 +530,7 @@ export default function BulkUploadModal({
           inflowPath: "기타",
         });
       } catch (error) {
-        console.warn(`행 ${i + 1} 파싱 오류:`, error);
+        logger.warn(`행 ${i + 1} 파싱 오류:`, error);
         // 오류가 있는 행은 건너뛰고 계속 진행
       }
     }
@@ -586,7 +587,7 @@ export default function BulkUploadModal({
       }
 
       // 옵션 검증 추가
-      console.log(`행 ${rowNum} 검증 중:`, {
+      logger.log(`행 ${rowNum} 검증 중:`, {
         institution: row.institution,
         validInstitutions: VALID_OPTIONS.institution,
         isValid: VALID_OPTIONS.institution.includes(row.institution),
@@ -594,7 +595,7 @@ export default function BulkUploadModal({
 
       // 필수 필드 검증 (누락된 경우 경고 메시지 추가)
       if (!row.courseType || !row.courseType.trim()) {
-        console.warn(
+        logger.warn(
           `행 ${rowNum}: 과정분류가 누락되어 기본값 '학점은행제'로 설정됩니다.`
         );
       } else {
@@ -602,7 +603,7 @@ export default function BulkUploadModal({
       }
 
       if (!row.course || !row.course.trim()) {
-        console.warn(
+        logger.warn(
           `행 ${rowNum}: 세부과정이 누락되어 기본값 '미지정'으로 설정됩니다.`
         );
       } else {
@@ -610,7 +611,7 @@ export default function BulkUploadModal({
       }
 
       if (!row.institution || !row.institution.trim()) {
-        console.warn(
+        logger.warn(
           `행 ${rowNum}: 기관이 누락되어 기본값 '미지정'으로 설정됩니다.`
         );
       } else {
@@ -618,7 +619,7 @@ export default function BulkUploadModal({
       }
 
       if (!row.education || !row.education.trim()) {
-        console.warn(
+        logger.warn(
           `행 ${rowNum}: 학력이 누락되어 기본값 '미지정'으로 설정됩니다.`
         );
       } else {
@@ -626,7 +627,7 @@ export default function BulkUploadModal({
       }
 
       if (!row.region || !row.region.trim()) {
-        console.warn(
+        logger.warn(
           `행 ${rowNum}: 지역이 누락되어 기본값 '미지정'으로 설정됩니다.`
         );
       } else {
@@ -779,7 +780,7 @@ export default function BulkUploadModal({
         setCommissionResults(commissionResults);
         setStep("preview");
       } catch (error) {
-        console.error("CSV 파싱 오류:", error);
+        logger.error("CSV 파싱 오류:", error);
 
         // 모든 오류를 "일괄등록이 취소되었습니다"로 통일
         alert("일괄등록이 취소되었습니다.");
@@ -844,7 +845,7 @@ export default function BulkUploadModal({
       const bytes = encoder.encode(csvText);
       csvText = decoder.decode(bytes);
     } catch (error) {
-      console.warn("UTF-8 인코딩 처리 중 오류:", error);
+      logger.warn("UTF-8 인코딩 처리 중 오류:", error);
     }
 
     // 줄바꿈 정규화
@@ -998,7 +999,7 @@ export default function BulkUploadModal({
         onSuccess();
       }
     } catch (error) {
-      console.error("일괄등록 처리 오류:", error);
+      logger.error("일괄등록 처리 오류:", error);
       alert("일괄등록이 취소되었습니다.");
       setStep("preview");
     }
@@ -1134,9 +1135,9 @@ export default function BulkUploadModal({
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
 
-      console.log("CSV 템플릿 다운로드 완료:", csvContent);
+      logger.log("CSV 템플릿 다운로드 완료:", csvContent);
     } catch (error) {
-      console.error("CSV 다운로드 오류:", error);
+      logger.error("CSV 다운로드 오류:", error);
       alert("CSV 파일 다운로드 중 오류가 발생했습니다. 다시 시도해주세요.");
     }
   };

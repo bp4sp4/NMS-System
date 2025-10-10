@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { logger } from "./logger";
 import type {
   Contract,
   ContractSignature,
@@ -31,7 +32,7 @@ export async function getContractTemplates(): Promise<
 
     return { success: true, data: data || [] };
   } catch (error) {
-    console.error("계약서 템플릿 조회 오류:", error);
+    logger.error("계약서 템플릿 조회 오류:", error);
     return {
       success: false,
       error: "계약서 템플릿을 불러오는데 실패했습니다.",
@@ -55,7 +56,7 @@ export async function getContractTemplate(
 
     return { success: true, data };
   } catch (error) {
-    console.error("계약서 템플릿 조회 오류:", error);
+    logger.error("계약서 템플릿 조회 오류:", error);
     return {
       success: false,
       error: "계약서 템플릿을 불러오는데 실패했습니다.",
@@ -105,7 +106,7 @@ export async function getContracts(
 
     return { success: true, data: contractsWithNames };
   } catch (error) {
-    console.error("계약서 조회 오류:", error);
+    logger.error("계약서 조회 오류:", error);
     return { success: false, error: "계약서를 불러오는데 실패했습니다." };
   }
 }
@@ -175,7 +176,7 @@ export async function getPendingContracts(
 
     return { success: true, data: contractsWithNames };
   } catch (error) {
-    console.error("승인 대기 계약서 조회 오류:", error);
+    logger.error("승인 대기 계약서 조회 오류:", error);
     return {
       success: false,
       error: "승인 대기 계약서를 불러오는데 실패했습니다.",
@@ -223,7 +224,7 @@ export async function getContract(
 
     return { success: true, data: contractWithNames };
   } catch (error) {
-    console.error("계약서 조회 오류:", error);
+    logger.error("계약서 조회 오류:", error);
     return { success: false, error: "계약서를 불러오는데 실패했습니다." };
   }
 }
@@ -282,7 +283,7 @@ export async function createContract(
 
     return { success: true, data };
   } catch (error) {
-    console.error("계약서 생성 오류:", error);
+    logger.error("계약서 생성 오류:", error);
     return { success: false, error: "계약서 생성에 실패했습니다." };
   }
 }
@@ -305,7 +306,7 @@ export async function submitContract(
 
     return { success: true, data };
   } catch (error) {
-    console.error("계약서 제출 오류:", error);
+    logger.error("계약서 제출 오류:", error);
     return { success: false, error: "계약서 제출에 실패했습니다." };
   }
 }
@@ -326,7 +327,7 @@ export async function updateContract(
 
     return { success: true, data };
   } catch (error) {
-    console.error("계약서 수정 오류:", error);
+    logger.error("계약서 수정 오류:", error);
     return { success: false, error: "계약서 수정에 실패했습니다." };
   }
 }
@@ -412,7 +413,7 @@ export async function processContractApproval(
 
     return { success: true, data };
   } catch (error) {
-    console.error("계약서 승인 처리 오류:", error);
+    logger.error("계약서 승인 처리 오류:", error);
     return { success: false, error: "계약서 승인 처리에 실패했습니다." };
   }
 }
@@ -472,7 +473,7 @@ export async function signContract(
 
     return { success: true, data };
   } catch (error) {
-    console.error("계약서 서명 오류:", error);
+    logger.error("계약서 서명 오류:", error);
     return { success: false, error: "계약서 서명에 실패했습니다." };
   }
 }
@@ -496,7 +497,7 @@ async function determineContractApprover(
       .single();
 
     if (userError || !userData) {
-      console.error("사용자 정보 조회 실패:", userError);
+      logger.error("사용자 정보 조회 실패:", userError);
       return null;
     }
 
@@ -515,13 +516,13 @@ async function determineContractApprover(
       .single();
 
     if (approverError || !approverData) {
-      console.error("승인자 조회 실패:", approverError);
+      logger.error("승인자 조회 실패:", approverError);
       return null;
     }
 
     return approverData.id;
   } catch (error) {
-    console.error("승인자 결정 오류:", error);
+    logger.error("승인자 결정 오류:", error);
     return null;
   }
 }
@@ -569,7 +570,7 @@ export async function getContractApprovalHistory(
 
     return { success: true, data: historyWithNames };
   } catch (error) {
-    console.error("계약서 승인 이력 조회 오류:", error);
+    logger.error("계약서 승인 이력 조회 오류:", error);
     return {
       success: false,
       error: "계약서 승인 이력을 불러오는데 실패했습니다.",
@@ -592,7 +593,7 @@ export async function getContractSignatures(
 
     return { success: true, data: data || [] };
   } catch (error) {
-    console.error("계약서 서명 이력 조회 오류:", error);
+    logger.error("계약서 서명 이력 조회 오류:", error);
     return {
       success: false,
       error: "계약서 서명 이력을 불러오는데 실패했습니다.",
@@ -614,7 +615,7 @@ export async function getCustomersForContract(): Promise<
 
     return { success: true, data: data || [] };
   } catch (error) {
-    console.error("고객 정보 조회 오류:", error);
+    logger.error("고객 정보 조회 오류:", error);
     return { success: false, error: "고객 정보를 불러오는데 실패했습니다." };
   }
 }
@@ -637,7 +638,7 @@ export async function getContractStats(
 
     return { success: true, data: stats };
   } catch (error) {
-    console.error("계약서 통계 조회 오류:", error);
+    logger.error("계약서 통계 조회 오류:", error);
     return { success: false, error: "계약서 통계를 불러오는데 실패했습니다." };
   }
 }

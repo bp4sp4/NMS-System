@@ -1,6 +1,7 @@
 "use client";
 
 import { useAuth } from "@/components/AuthContext";
+import { logger } from "@/lib/logger";
 import { useRouter, usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -18,12 +19,12 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
 
   // 슈퍼 어드민 권한 체크
   useEffect(() => {
-    console.log("Admin Layout - User:", user);
-    console.log("Admin Layout - is_super_admin:", user?.is_super_admin);
-    console.log("Admin Layout - is_admin:", user?.is_admin);
+    logger.log("Admin Layout - User:", user);
+    logger.log("Admin Layout - is_super_admin:", user?.is_super_admin);
+    logger.log("Admin Layout - is_admin:", user?.is_admin);
 
     if (!isLoading && (!user || !user.is_super_admin)) {
-      console.log("Admin Layout - 권한 없음, 리다이렉트");
+      logger.log("Admin Layout - 권한 없음, 리다이렉트");
       router.push("/");
     }
   }, [user, isLoading, router]);

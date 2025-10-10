@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { logger } from "./logger";
 
 export interface MeetingReservation {
   id: string;
@@ -54,7 +55,7 @@ export async function getRecentMeetingReservations(
       .limit(limit * 2); // 더 많이 가져와서 정렬 후 필터링
 
     if (error) {
-      console.error("회의실 예약 조회 오류:", error);
+      logger.error("회의실 예약 조회 오류:", error);
       return [];
     }
 
@@ -69,7 +70,7 @@ export async function getRecentMeetingReservations(
 
     return sortedReservations.slice(0, limit);
   } catch (error) {
-    console.error("회의실 예약 조회 오류:", error);
+    logger.error("회의실 예약 조회 오류:", error);
     return [];
   }
 }
@@ -97,13 +98,13 @@ export async function getUserMeetingReservations(
       .order("start_time", { ascending: true });
 
     if (error) {
-      console.error("사용자 회의실 예약 조회 오류:", error);
+      logger.error("사용자 회의실 예약 조회 오류:", error);
       return [];
     }
 
     return data || [];
   } catch (error) {
-    console.error("사용자 회의실 예약 조회 오류:", error);
+    logger.error("사용자 회의실 예약 조회 오류:", error);
     return [];
   }
 }
@@ -123,13 +124,13 @@ export async function cleanupExpiredReservations(): Promise<{
       .select("id");
 
     if (error) {
-      console.error("과거 예약 정리 오류:", error);
+      logger.error("과거 예약 정리 오류:", error);
       return { success: false, error: error.message };
     }
 
     return { success: true, deletedCount: data?.length || 0 };
   } catch (error) {
-    console.error("과거 예약 정리 오류:", error);
+    logger.error("과거 예약 정리 오류:", error);
     return {
       success: false,
       error: "과거 예약 정리 중 오류가 발생했습니다.",
@@ -165,13 +166,13 @@ export async function createMeetingReservation(reservationData: {
       .single();
 
     if (error) {
-      console.error("회의실 예약 생성 오류:", error);
+      logger.error("회의실 예약 생성 오류:", error);
       return { success: false, error: error.message };
     }
 
     return { success: true, data };
   } catch (error) {
-    console.error("회의실 예약 생성 오류:", error);
+    logger.error("회의실 예약 생성 오류:", error);
     return {
       success: false,
       error: "회의실 예약 생성 중 오류가 발생했습니다.",

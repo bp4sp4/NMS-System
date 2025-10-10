@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { logger } from "@/lib/logger";
 import { supabase } from "@/lib/supabase";
 import { X, Search, Folder, FileText, Star, Plus } from "lucide-react";
 import styles from "./ApprovalFormSelectModal.module.css";
@@ -66,8 +67,8 @@ export default function ApprovalFormSelectModal({
   const loadTemplates = async () => {
     setLoading(true);
     try {
-      console.log("양식 로드 시작...");
-      console.log("Supabase 인스턴스:", supabase);
+      logger.log("양식 로드 시작...");
+      logger.log("Supabase 인스턴스:", supabase);
 
       // 임시 데이터를 먼저 설정 (항상 표시되도록)
       const tempData: FormTemplate[] = [
@@ -754,7 +755,7 @@ export default function ApprovalFormSelectModal({
           .order("sort_order", { ascending: true });
 
         if (!supabaseError && supabaseData && supabaseData.length > 0) {
-          console.log("Supabase 데이터 로드 성공:", supabaseData);
+          logger.log("Supabase 데이터 로드 성공:", supabaseData);
           // Supabase 데이터가 있으면 사용
           setTemplates(supabaseData);
           setFilteredTemplates(supabaseData);
@@ -763,16 +764,16 @@ export default function ApprovalFormSelectModal({
           );
           setExpandedCategories(supabaseCategories);
         } else {
-          console.log("Supabase 데이터 없음, 임시 데이터 사용:", supabaseError);
+          logger.log("Supabase 데이터 없음, 임시 데이터 사용:", supabaseError);
         }
       } catch (supabaseError) {
-        console.log("Supabase 연결 실패, 임시 데이터 사용:", supabaseError);
+        logger.log("Supabase 연결 실패, 임시 데이터 사용:", supabaseError);
       }
 
       return;
     } catch (error) {
-      console.error("양식 템플릿 로드 오류:", error);
-      console.error("에러 상세:", error);
+      logger.error("양식 템플릿 로드 오류:", error);
+      logger.error("에러 상세:", error);
 
       // 에러 발생 시에도 임시 데이터 사용
       const tempData: FormTemplate[] = [
@@ -889,7 +890,7 @@ export default function ApprovalFormSelectModal({
       const favoriteIds = new Set(data?.map((item) => item.template_id) || []);
       setFavoriteForms(favoriteIds);
     } catch (error) {
-      console.error("즐겨찾기 로드 오류:", error);
+      logger.error("즐겨찾기 로드 오류:", error);
     }
   };
 
@@ -936,7 +937,7 @@ export default function ApprovalFormSelectModal({
         setFavoriteForms(newFavorites);
       }
     } catch (error) {
-      console.error("즐겨찾기 토글 오류:", error);
+      logger.error("즐겨찾기 토글 오류:", error);
     }
   };
 

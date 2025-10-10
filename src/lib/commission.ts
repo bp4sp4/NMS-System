@@ -208,7 +208,7 @@ export async function validatePaymentAmount(
 
   // 과목 수와 금액이 일치하는지 확인
   let isValidSubjectCount = false;
-  let expectedSubjectCount = 0;
+  const expectedSubjectCounts: number[] = [];
 
   baseAmounts.forEach((baseAmount) => {
     for (let i = 1; i <= 8; i++) {
@@ -216,16 +216,26 @@ export async function validatePaymentAmount(
         if (subjectCount === i) {
           isValidSubjectCount = true;
         }
-        expectedSubjectCount = i;
+        if (!expectedSubjectCounts.includes(i)) {
+          expectedSubjectCounts.push(i);
+        }
       }
     }
   });
 
-  if (!isValidSubjectCount && expectedSubjectCount > 0) {
+  if (!isValidSubjectCount && expectedSubjectCounts.length > 0) {
+    // 숫자 오름차순 정렬
+    expectedSubjectCounts.sort((a, b) => a - b);
+
+    const expectedCountsStr =
+      expectedSubjectCounts.length > 1
+        ? expectedSubjectCounts.join("개 또는 ") + "개"
+        : expectedSubjectCounts[0] + "개";
+
     return {
       isValid: false,
-      message: `${paymentAmount.toLocaleString()}원은 과목수 ${expectedSubjectCount}개와 일치해야 합니다 (현재: ${subjectCount}개)`,
-      expectedSubjectCount,
+      message: `${paymentAmount.toLocaleString()}원은 과목수 ${expectedCountsStr}와 일치해야 합니다 (현재: ${subjectCount}개)`,
+      expectedSubjectCount: expectedSubjectCounts[0],
     };
   }
 

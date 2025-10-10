@@ -452,7 +452,7 @@ export default function SuperAdminUsersPage() {
                   setFilters({ ...filters, branch: e.target.value })
                 }
               >
-                <option value="전체">전체 지점</option>
+                <option value="전체">전체</option>
                 <option value="브랜드마케팅본부">브랜드마케팅본부</option>
                 <option value="경영지원본부">경영지원본부</option>
                 <option value="AIO지점">AIO지점</option>

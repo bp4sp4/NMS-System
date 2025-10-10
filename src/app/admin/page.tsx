@@ -187,7 +187,6 @@ export default function AdminDashboard() {
           <h1 className="text-3xl font-bold text-gray-900 mb-2">
             관리자 대시보드
           </h1>
-          <p className="text-gray-600">전체 시스템 현황을 한눈에 확인하세요.</p>
         </div>
         {/* 주요 통계 카드 */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">

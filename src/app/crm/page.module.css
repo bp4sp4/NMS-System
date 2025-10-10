@@ -687,13 +687,13 @@
 }
 
 .pageButtonActive {
-    color: #1f2937;
-    background-color: #e5e7eb;
+    color: #333d4b;
+    background-color: rgba(0, 27, 55, 0.1);
     border-radius: 50%;
 }
 
 .pageButtonInactive {
-    color: #6b7280;
+    color: #6b7684;
     background: transparent;
 }
 

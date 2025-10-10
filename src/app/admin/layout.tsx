@@ -89,6 +89,12 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       description: "출석 현황 및 참가자 관리",
       adminOnly: true,
     },
+    {
+      name: "KPI 목표 관리",
+      href: "/admin/kpi",
+      description: "매출 목표 및 KPI 설정",
+      adminOnly: true,
+    },
   ];
 
   return (
@@ -132,7 +138,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
                     href={item.href}
                     className={`flex items-center px-4 py-3 text-sm font-medium rounded-lg transition-colors ${
                       pathname === item.href
-                        ? "bg-blue-100 text-blue-700 border-r-2 border-blue-700"
+                        ? "bg-blue-100 text-blue-700"
                         : "text-gray-700 hover:bg-gray-100"
                     }`}
                   >
@@ -147,21 +153,6 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
               ))}
             </ul>
           </nav>
-
-          {/* 사이드바 하단 정보 */}
-          <div className="absolute bottom-0 left-0 right-0 p-4 border-t border-gray-200 bg-gray-50">
-            <div className="flex items-center">
-              <div className="flex-shrink-0">
-                <div className="h-8 w-8 rounded-full bg-blue-500 flex items-center justify-center">
-                  <span className="text-sm font-medium text-white">SA</span>
-                </div>
-              </div>
-              <div className="ml-3">
-                <p className="text-sm font-medium text-gray-700">{user.name}</p>
-                <p className="text-xs text-gray-500">슈퍼 어드민</p>
-              </div>
-            </div>
-          </div>
         </div>
 
         {/* 오버레이 (모바일) */}

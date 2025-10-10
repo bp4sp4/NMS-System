@@ -35,7 +35,12 @@ export default function AdminPracticalEducationPage() {
   const [editingSchedule, setEditingSchedule] =
     useState<UserEducationSchedule | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  // 당일을 기본으로 설정
+  const today = new Date();
+  const todayStr = `${today.getFullYear()}-${String(
+    today.getMonth() + 1
+  ).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  const [selectedDate, setSelectedDate] = useState<string | null>(todayStr);
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
@@ -304,11 +309,23 @@ export default function AdminPracticalEducationPage() {
                       );
                     }
 
-                    const dateStr = date.toISOString().split("T")[0];
+                    // 시간대 변환 없이 로컬 날짜 문자열 생성
+                    const dateStr = `${date.getFullYear()}-${String(
+                      date.getMonth() + 1
+                    ).padStart(2, "0")}-${String(date.getDate()).padStart(
+                      2,
+                      "0"
+                    )}`;
                     const hasData = groupedByDate[dateStr];
                     const isSelected = selectedDate === dateStr;
-                    const isToday =
-                      new Date().toISOString().split("T")[0] === dateStr;
+                    const today = new Date();
+                    const todayStr = `${today.getFullYear()}-${String(
+                      today.getMonth() + 1
+                    ).padStart(2, "0")}-${String(today.getDate()).padStart(
+                      2,
+                      "0"
+                    )}`;
+                    const isToday = todayStr === dateStr;
 
                     return (
                       <div

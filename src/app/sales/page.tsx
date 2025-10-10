@@ -765,29 +765,64 @@ export default function CRMPage() {
     }
   };
 
-  // 삭제 처리
+  // 삭제 처리 (배치 처리로 대량 삭제 지원)
   const handleDelete = async (itemIds: string[]) => {
     if (!user?.name) return;
 
-    try {
-      const { error } = await supabase
-        .from("customers")
-        .delete()
-        .in("id", itemIds);
+    // 삭제할 개수가 많을 경우 경고
+    if (itemIds.length > 50) {
+      const confirmDelete = confirm(
+        `${itemIds.length}건의 데이터를 삭제하시겠습니까?\n\n⚠️ 대량 삭제는 시간이 걸릴 수 있습니다.\n이 작업은 되돌릴 수 없습니다.`
+      );
+      if (!confirmDelete) return;
+    }
 
-      if (error) {
-        console.error("삭제 오류:", error);
-        alert("삭제 중 오류가 발생했습니다.");
-        return;
+    try {
+      // 배치 크기 (한 번에 100개씩 삭제)
+      const batchSize = 100;
+      const batches: string[][] = [];
+
+      // itemIds를 배치로 나누기
+      for (let i = 0; i < itemIds.length; i += batchSize) {
+        batches.push(itemIds.slice(i, i + batchSize));
       }
 
-      alert(`${itemIds.length}건의 고객 정보가 성공적으로 삭제되었습니다.`);
+      // 각 배치를 순차적으로 삭제
+      let totalDeleted = 0;
+      for (let i = 0; i < batches.length; i++) {
+        const batch = batches[i];
+
+        // 진행 상황 표시 (대량 삭제 시)
+        if (itemIds.length > 100 && i > 0) {
+          console.log(`삭제 진행 중: ${totalDeleted}/${itemIds.length}`);
+        }
+
+        const { error } = await supabase
+          .from("customers")
+          .delete()
+          .in("id", batch);
+
+        if (error) {
+          console.error("삭제 오류:", error);
+          alert(
+            `${totalDeleted}건 삭제 후 오류가 발생했습니다.\n\n오류: ${error.message}\n\n삭제된 데이터는 복구되지 않습니다.`
+          );
+          setSelectedItems([]);
+          setSelectAll(false);
+          fetchCRMData();
+          return;
+        }
+
+        totalDeleted += batch.length;
+      }
+
+      alert(`✅ ${totalDeleted}건의 고객 정보가 성공적으로 삭제되었습니다.`);
       setSelectedItems([]);
       setSelectAll(false);
       fetchCRMData();
     } catch (error) {
       console.error("삭제 오류:", error);
-      alert("삭제 중 오류가 발생했습니다.");
+      alert("삭제 중 오류가 발생했습니다.\n\n" + (error as Error).message);
     }
   };
 

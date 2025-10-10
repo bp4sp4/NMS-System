@@ -173,16 +173,71 @@ export default function AttendancePage() {
     }
   };
 
-  // 진행률 계산
+  // 진행률 계산 (실시간 업데이트)
   const getProgressPercentage = () => {
     if (!attendanceData) return 0;
-    return (
-      (attendanceData.totalWorkHours / attendanceData.targetWorkHours) * 100
-    );
+
+    if (
+      attendanceData.currentStatus === "present" &&
+      attendanceData.attendanceTime
+    ) {
+      const now = new Date();
+      const attendanceTime = new Date();
+
+      // 출석 시간 파싱 (HH:MM 형식)
+      const [hours, minutes] = attendanceData.attendanceTime
+        .split(":")
+        .map(Number);
+      attendanceTime.setHours(hours, minutes, 0, 0);
+
+      // 경과 시간 계산 (시간 단위)
+      const elapsedMs = now.getTime() - attendanceTime.getTime();
+      const elapsedHours = elapsedMs / (1000 * 60 * 60); // 밀리초를 시간으로 변환
+
+      // 이번 달 총 근무 시간 + 오늘 경과 시간
+      const currentTotalHours =
+        attendanceData.totalWorkHours + Math.max(0, elapsedHours);
+
+      // 7시간을 초과하지 않도록 제한
+      const finalHours = Math.min(currentTotalHours, 7);
+
+      return (finalHours / 7) * 100;
+    }
+
+    // 기본 계산 (월별 총 근무 시간 기준)
+    return Math.min((attendanceData.totalWorkHours / 7) * 100, 100);
   };
 
-  // 시간 표시 포맷
+  // 시간 표시 포맷 (실시간 업데이트)
   const formatHours = (hours: number) => {
+    // 현재 시간이 출석 시간 이후이고 퇴실하지 않은 경우 실시간 계산
+    if (
+      attendanceData?.currentStatus === "present" &&
+      attendanceData?.attendanceTime
+    ) {
+      const now = new Date();
+      const attendanceTime = new Date();
+
+      // 출석 시간 파싱 (HH:MM 형식)
+      const [hours, minutes] = attendanceData.attendanceTime
+        .split(":")
+        .map(Number);
+      attendanceTime.setHours(hours, minutes, 0, 0);
+
+      // 경과 시간 계산 (시간 단위)
+      const elapsedMs = now.getTime() - attendanceTime.getTime();
+      const elapsedHours = elapsedMs / (1000 * 60 * 60);
+
+      // 이번 달 총 근무 시간 + 오늘 경과 시간
+      const currentTotalHours =
+        attendanceData.totalWorkHours + Math.max(0, elapsedHours);
+
+      const h = Math.floor(currentTotalHours);
+      const m = Math.floor((currentTotalHours - h) * 60);
+      return `${h}h ${m}m`;
+    }
+
+    // 기본 계산 (월별 총 근무 시간 기준)
     const h = Math.floor(hours);
     const m = Math.floor((hours - h) * 60);
     return `${h}h ${m}m`;

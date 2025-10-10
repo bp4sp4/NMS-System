@@ -15,6 +15,7 @@ import {
 } from "@/lib/approval";
 import { getWorkCooperationRequests } from "@/lib/workCooperation";
 import { supabase } from "@/lib/supabase";
+import { getKPITargets, type KPIData } from "@/lib/kpi";
 import type { MeetingReservation } from "@/lib/meetingRooms";
 import type { ApprovalDocument } from "@/types/approval";
 import type { WorkCooperationRequest } from "@/lib/workCooperation";
@@ -84,6 +85,9 @@ export default function HomePage() {
     text: string;
   } | null>(null);
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
+  const [calendarDate, setCalendarDate] = useState(new Date()); // 캘린더 표시용 날짜
+  const [kpiData, setKpiData] = useState<KPIData[]>([]);
+  const [kpiLoading, setKpiLoading] = useState(true);
 
   // 프리랜서 여부 확인
   const isFreelancer = user?.position === "프리랜서";
@@ -310,6 +314,23 @@ export default function HomePage() {
     fetchWorkCooperationRequests();
   }, [user]);
 
+  // KPI 데이터 가져오기
+  useEffect(() => {
+    const fetchKPIData = async () => {
+      try {
+        setKpiLoading(true);
+        const data = await getKPITargets();
+        setKpiData(data);
+      } catch (error) {
+        console.error("KPI 데이터 가져오기 오류:", error);
+      } finally {
+        setKpiLoading(false);
+      }
+    };
+
+    fetchKPIData();
+  }, []);
+
   // 메시지 자동 제거
   useEffect(() => {
     if (message) {
@@ -473,9 +494,8 @@ export default function HomePage() {
 
   // 현재 달력의 날짜들 생성
   const getCurrentMonthDates = (): Date[] => {
-    const today = new Date();
-    const year = today.getFullYear();
-    const month = today.getMonth();
+    const year = calendarDate.getFullYear();
+    const month = calendarDate.getMonth();
     const firstDay = new Date(year, month, 1);
     const lastDay = new Date(year, month + 1, 0);
     const startDate = new Date(firstDay);
@@ -488,6 +508,20 @@ export default function HomePage() {
       dates.push(date);
     }
     return dates;
+  };
+
+  // 이전 달로 이동
+  const handlePrevMonth = () => {
+    setCalendarDate(
+      new Date(calendarDate.getFullYear(), calendarDate.getMonth() - 1, 1)
+    );
+  };
+
+  // 다음 달로 이동
+  const handleNextMonth = () => {
+    setCalendarDate(
+      new Date(calendarDate.getFullYear(), calendarDate.getMonth() + 1, 1)
+    );
   };
 
   return (
@@ -922,15 +956,21 @@ export default function HomePage() {
                 <h3 className="text-lg font-semibold text-gray-900 flex items-center space-x-2">
                   <Calendar className="w-5 h-5" />
                   <span>
-                    {currentTime.getFullYear()}.
-                    {(currentTime.getMonth() + 1).toString().padStart(2, "0")}
+                    {calendarDate.getFullYear()}.
+                    {(calendarDate.getMonth() + 1).toString().padStart(2, "0")}
                   </span>
                 </h3>
                 <div className="flex space-x-1">
-                  <button className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center">
+                  <button
+                    onClick={handlePrevMonth}
+                    className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center transition-colors"
+                  >
                     ‹
                   </button>
-                  <button className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center">
+                  <button
+                    onClick={handleNextMonth}
+                    className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center transition-colors"
+                  >
                     ›
                   </button>
                 </div>
@@ -952,9 +992,9 @@ export default function HomePage() {
               <div className="grid grid-cols-7 gap-1">
                 {getCurrentMonthDates().map((date, i) => {
                   const isCurrentMonth =
-                    date.getMonth() === currentTime.getMonth();
+                    date.getMonth() === calendarDate.getMonth();
                   const isToday =
-                    date.toDateString() === currentTime.toDateString();
+                    date.toDateString() === new Date().toDateString();
                   const vacations = getVacationByDate(date);
                   const vacationCount = vacations.length;
                   const isPastDate =
@@ -994,7 +1034,7 @@ export default function HomePage() {
                     >
                       <span>{date.getDate()}</span>
                       {vacationCount > 0 && (
-                        <div className="absolute bottom-1 right-1 text-xs font-bold text-white bg-gray-500 rounded-full w-4 h-4 flex items-center justify-center">
+                        <div className="absolute top-1 right-1 text-xs font-bold text-white bg-gray-500 rounded-full w-4 h-4 flex items-center justify-center">
                           {vacationCount}
                         </div>
                       )}
@@ -1060,87 +1100,119 @@ export default function HomePage() {
                     <span>전체 휴가 일정</span>
                   </h4>
                   <div className="space-y-2 max-h-40 overflow-y-auto">
-                    {vacationRequests.map((vacation, index) => {
-                      const startDate =
-                        vacation.form_data?.startDate ||
-                        vacation.form_data?.start_date ||
-                        vacation.form_data?.leavePeriod_start;
-                      const endDate =
-                        vacation.form_data?.endDate ||
-                        vacation.form_data?.end_date ||
-                        vacation.form_data?.leavePeriod_end;
-                      const reason = vacation.form_data?.reason || "휴가";
-                      const leaveType = vacation.form_data?.leaveType || "연차";
+                    {vacationRequests
+                      .filter((vacation) => {
+                        // 당일, 하루 전, 하루 후만 표시
+                        const startDate =
+                          vacation.form_data?.startDate ||
+                          vacation.form_data?.start_date ||
+                          vacation.form_data?.leavePeriod_start;
+                        const endDate =
+                          vacation.form_data?.endDate ||
+                          vacation.form_data?.end_date ||
+                          vacation.form_data?.leavePeriod_end;
 
-                      const isPastVacation =
-                        endDate &&
-                        new Date(endDate) <
-                          new Date(new Date().setHours(0, 0, 0, 0));
-                      const isCurrentVacation =
-                        startDate &&
-                        endDate &&
-                        new Date(startDate) <= new Date() &&
-                        new Date(endDate) >= new Date();
+                        if (!startDate || !endDate) return false;
 
-                      return (
-                        <div
-                          key={index}
-                          className={`flex items-center justify-between p-3 rounded-lg border ${
-                            isCurrentVacation
-                              ? "bg-blue-50 border-blue-200"
-                              : isPastVacation
-                              ? "bg-gray-50 border-gray-200"
-                              : "bg-green-50 border-green-200"
-                          }`}
-                        >
-                          <div className="flex items-center space-x-3">
-                            <div
-                              className={`w-3 h-3 rounded-full ${
-                                isCurrentVacation
-                                  ? "bg-blue-500"
-                                  : isPastVacation
-                                  ? "bg-gray-400"
-                                  : "bg-green-500"
-                              }`}
-                            ></div>
-                            <div>
-                              <div className="flex items-center space-x-2">
-                                <span
-                                  className={`text-sm font-medium ${
-                                    isPastVacation
-                                      ? "text-gray-500"
-                                      : "text-gray-900"
-                                  }`}
-                                >
-                                  {vacation.applicant_name}
-                                </span>
-                                <span
-                                  className={`text-xs px-2 py-1 rounded ${
-                                    isCurrentVacation
-                                      ? "bg-blue-100 text-blue-700"
-                                      : isPastVacation
-                                      ? "bg-gray-100 text-gray-600"
-                                      : "bg-green-100 text-green-700"
-                                  }`}
-                                >
-                                  {leaveType}
-                                </span>
+                        const today = new Date();
+                        today.setHours(0, 0, 0, 0);
+                        const yesterday = new Date(today);
+                        yesterday.setDate(yesterday.getDate() - 1);
+                        const tomorrow = new Date(today);
+                        tomorrow.setDate(tomorrow.getDate() + 1);
+
+                        const vacationStart = new Date(startDate);
+                        const vacationEnd = new Date(endDate);
+                        vacationStart.setHours(0, 0, 0, 0);
+                        vacationEnd.setHours(0, 0, 0, 0);
+
+                        // 휴가가 어제, 오늘, 내일 중 하나와 겹치는지 확인
+                        return (
+                          vacationEnd >= yesterday && vacationStart <= tomorrow
+                        );
+                      })
+                      .map((vacation, index) => {
+                        const startDate =
+                          vacation.form_data?.startDate ||
+                          vacation.form_data?.start_date ||
+                          vacation.form_data?.leavePeriod_start;
+                        const endDate =
+                          vacation.form_data?.endDate ||
+                          vacation.form_data?.end_date ||
+                          vacation.form_data?.leavePeriod_end;
+                        const reason = vacation.form_data?.reason || "휴가";
+                        const leaveType =
+                          vacation.form_data?.leaveType || "연차";
+
+                        const isPastVacation =
+                          endDate &&
+                          new Date(endDate) <
+                            new Date(new Date().setHours(0, 0, 0, 0));
+                        const isCurrentVacation =
+                          startDate &&
+                          endDate &&
+                          new Date(startDate) <= new Date() &&
+                          new Date(endDate) >= new Date();
+
+                        return (
+                          <div
+                            key={index}
+                            className={`flex items-center justify-between p-3 rounded-lg border ${
+                              isCurrentVacation
+                                ? "bg-blue-50 border-blue-200"
+                                : isPastVacation
+                                ? "bg-gray-50 border-gray-200"
+                                : "bg-green-50 border-green-200"
+                            }`}
+                          >
+                            <div className="flex items-center space-x-3">
+                              <div
+                                className={`w-3 h-3 rounded-full ${
+                                  isCurrentVacation
+                                    ? "bg-blue-500"
+                                    : isPastVacation
+                                    ? "bg-gray-400"
+                                    : "bg-green-500"
+                                }`}
+                              ></div>
+                              <div>
+                                <div className="flex items-center space-x-2">
+                                  <span
+                                    className={`text-sm font-medium ${
+                                      isPastVacation
+                                        ? "text-gray-500"
+                                        : "text-gray-900"
+                                    }`}
+                                  >
+                                    {vacation.applicant_name}
+                                  </span>
+                                  <span
+                                    className={`text-xs px-2 py-1 rounded ${
+                                      isCurrentVacation
+                                        ? "bg-blue-100 text-blue-700"
+                                        : isPastVacation
+                                        ? "bg-gray-100 text-gray-600"
+                                        : "bg-green-100 text-green-700"
+                                    }`}
+                                  >
+                                    {leaveType}
+                                  </span>
+                                </div>
                               </div>
                             </div>
-                          </div>
-                          <div className="text-right">
-                            <div className="text-xs text-gray-500 mt-1">
-                              {startDate} ~ {endDate}
-                            </div>
-                            {isCurrentVacation && (
-                              <div className="text-xs text-blue-600 font-medium mt-1">
-                                진행중
+                            <div className="text-right">
+                              <div className="text-xs text-gray-500 mt-1">
+                                {startDate} ~ {endDate}
                               </div>
-                            )}
+                              {isCurrentVacation && (
+                                <div className="text-xs text-blue-600 font-medium mt-1">
+                                  진행중
+                                </div>
+                              )}
+                            </div>
                           </div>
-                        </div>
-                      );
-                    })}
+                        );
+                      })}
                   </div>
                 </div>
               )}
@@ -1158,7 +1230,7 @@ export default function HomePage() {
                   </h3>
                   <div className="flex items-center space-x-2">
                     <Target className="w-4 h-4 text-blue-600" />
-                    <span className="text-sm text-gray-600">2025년 목표</span>
+                    <span className="text-sm text-gray-600">{new Date().getFullYear()}년 연 목표</span>
                   </div>
                 </div>
               </div>
@@ -1174,20 +1246,57 @@ export default function HomePage() {
                   </div>
                   <div className="space-y-2">
                     <div className="flex justify-between text-sm">
-                      <span className="text-gray-600">월 목표</span>
+                      <span className="text-gray-600">연 목표</span>
                       <span className="font-semibold text-gray-900">
-                        500,000,000원
+                        {kpiLoading ? (
+                          <div className="animate-pulse bg-gray-200 h-4 w-24 rounded"></div>
+                        ) : (
+                          `${
+                            kpiData[0]?.target_amount.toLocaleString("ko-KR") ||
+                            0
+                          }원`
+                        )}
                       </span>
                     </div>
                     <div className="w-full bg-gray-200 rounded-full h-2">
                       <div
-                        className="bg-green-500 h-2 rounded-full"
-                        style={{ width: "68%" }}
+                        className="bg-green-500 h-2 rounded-full transition-all duration-300"
+                        style={{
+                          width: kpiLoading
+                            ? "0%"
+                            : `${Math.min(
+                                ((kpiData[0]?.current_amount || 0) /
+                                  (kpiData[0]?.target_amount || 1)) *
+                                  100,
+                                100
+                              )}%`,
+                        }}
                       ></div>
                     </div>
                     <div className="flex justify-between text-xs text-gray-500">
-                      <span>340,000,000원</span>
-                      <span>68%</span>
+                      <span>
+                        {kpiLoading ? (
+                          <div className="animate-pulse bg-gray-200 h-3 w-20 rounded"></div>
+                        ) : (
+                          `${
+                            kpiData[0]?.current_amount.toLocaleString(
+                              "ko-KR"
+                            ) || 0
+                          }원`
+                        )}
+                      </span>
+                      <span>
+                        {kpiLoading ? (
+                          <div className="animate-pulse bg-gray-200 h-3 w-8 rounded"></div>
+                        ) : (
+                          `${Math.min(
+                            ((kpiData[0]?.current_amount || 0) /
+                              (kpiData[0]?.target_amount || 1)) *
+                              100,
+                            100
+                          ).toFixed(0)}%`
+                        )}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -1199,59 +1308,92 @@ export default function HomePage() {
                     <span>지점별 매출</span>
                   </h4>
                   <div className="space-y-4">
-                    {/* AIO지점 */}
-                    <div className="p-4 border border-gray-200 rounded-xl">
-                      <div className="flex items-center justify-between mb-3">
-                        <h5 className="font-medium text-gray-900">AIO지점</h5>
-                        <span className="text-sm text-gray-500">2팀</span>
-                      </div>
-                      <div className="space-y-2">
-                        <div className="flex justify-between text-sm">
-                          <span className="text-gray-600">매출 목표</span>
-                          <span className="font-semibold text-gray-900">
-                            50,000,000원
-                          </span>
+                    {kpiLoading ? (
+                      // 로딩 상태
+                      <>
+                        <div className="p-4 border border-gray-200 rounded-xl">
+                          <div className="animate-pulse space-y-3">
+                            <div className="flex items-center justify-between">
+                              <div className="h-4 bg-gray-200 rounded w-16"></div>
+                              <div className="h-3 bg-gray-200 rounded w-8"></div>
+                            </div>
+                            <div className="h-3 bg-gray-200 rounded w-full"></div>
+                            <div className="h-2 bg-gray-200 rounded w-full"></div>
+                            <div className="flex justify-between">
+                              <div className="h-3 bg-gray-200 rounded w-20"></div>
+                              <div className="h-3 bg-gray-200 rounded w-8"></div>
+                            </div>
+                          </div>
                         </div>
-                        <div className="w-full bg-gray-200 rounded-full h-2">
-                          <div
-                            className="bg-green-500 h-2 rounded-full"
-                            style={{ width: "75%" }}
-                          ></div>
+                        <div className="p-4 border border-gray-200 rounded-xl">
+                          <div className="animate-pulse space-y-3">
+                            <div className="flex items-center justify-between">
+                              <div className="h-4 bg-gray-200 rounded w-20"></div>
+                              <div className="h-3 bg-gray-200 rounded w-8"></div>
+                            </div>
+                            <div className="h-3 bg-gray-200 rounded w-full"></div>
+                            <div className="h-2 bg-gray-200 rounded w-full"></div>
+                            <div className="flex justify-between">
+                              <div className="h-3 bg-gray-200 rounded w-20"></div>
+                              <div className="h-3 bg-gray-200 rounded w-8"></div>
+                            </div>
+                          </div>
                         </div>
-                        <div className="flex justify-between text-xs text-gray-500">
-                          <span>37,500,000원</span>
-                          <span>75%</span>
+                      </>
+                    ) : (
+                      // 실제 데이터
+                      kpiData.slice(1).map((branch, index) => (
+                        <div
+                          key={index}
+                          className="p-4 border border-gray-200 rounded-xl"
+                        >
+                          <div className="flex items-center justify-between mb-3">
+                            <h5 className="font-medium text-gray-900">
+                              {branch.name}
+                            </h5>
+                            <span className="text-sm text-gray-500">
+                              {branch.name === "AIO지점" ? "2팀" : "3-1팀"}
+                            </span>
+                          </div>
+                          <div className="space-y-2">
+                            <div className="flex justify-between text-sm">
+                              <span className="text-gray-600">매출 목표</span>
+                              <span className="font-semibold text-gray-900">
+                                {branch.target_amount.toLocaleString("ko-KR")}원
+                              </span>
+                            </div>
+                            <div className="w-full bg-gray-200 rounded-full h-2">
+                              <div
+                                className="bg-green-500 h-2 rounded-full transition-all duration-300"
+                                style={{
+                                  width: `${Math.min(
+                                    (branch.current_amount /
+                                      branch.target_amount) *
+                                      100,
+                                    100
+                                  )}%`,
+                                }}
+                              ></div>
+                            </div>
+                            <div className="flex justify-between text-xs text-gray-500">
+                              <span>
+                                {branch.current_amount.toLocaleString("ko-KR")}
+                                원
+                              </span>
+                              <span>
+                                {Math.min(
+                                  (branch.current_amount /
+                                    branch.target_amount) *
+                                    100,
+                                  100
+                                ).toFixed(0)}
+                                %
+                              </span>
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                    </div>
-
-                    {/* 위드미지점 */}
-                    <div className="p-4 border border-gray-200 rounded-xl">
-                      <div className="flex items-center justify-between mb-3">
-                        <h5 className="font-medium text-gray-900">
-                          위드미지점
-                        </h5>
-                        <span className="text-sm text-gray-500">3-1팀</span>
-                      </div>
-                      <div className="space-y-2">
-                        <div className="flex justify-between text-sm">
-                          <span className="text-gray-600">매출 목표</span>
-                          <span className="font-semibold text-gray-900">
-                            80,000,000원
-                          </span>
-                        </div>
-                        <div className="w-full bg-gray-200 rounded-full h-2">
-                          <div
-                            className="bg-green-500 h-2 rounded-full"
-                            style={{ width: "85%" }}
-                          ></div>
-                        </div>
-                        <div className="flex justify-between text-xs text-gray-500">
-                          <span>68,000,000원</span>
-                          <span>85%</span>
-                        </div>
-                      </div>
-                    </div>
+                      ))
+                    )}
                   </div>
                 </div>
 
@@ -1260,18 +1402,27 @@ export default function HomePage() {
                   <div className="flex items-center justify-between">
                     <div>
                       <h4 className="text-sm font-semibold text-gray-900">
-                        전체 목표 달성률
+                        연간 목표 달성률
                       </h4>
                       <p className="text-xs text-gray-600 mt-1">
-                        2025년 9월 기준
+                        {new Date().getFullYear()}년 1월 ~ {new Date().getMonth() + 1}월 누적
                       </p>
                     </div>
                     <div className="text-right">
                       <div className="text-2xl font-bold text-blue-600">
-                        68%
+                        {kpiLoading ? (
+                          <div className="animate-pulse bg-gray-200 h-8 w-12 rounded"></div>
+                        ) : (
+                          `${Math.min(
+                            ((kpiData[0]?.current_amount || 0) /
+                              (kpiData[0]?.target_amount || 1)) *
+                              100,
+                            100
+                          ).toFixed(0)}%`
+                        )}
                       </div>
                       <div className="text-xs text-gray-500">
-                        전체 목표 대비 달성률
+                        연간 목표 대비 달성률
                       </div>
                     </div>
                   </div>

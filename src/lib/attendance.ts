@@ -614,8 +614,8 @@ export async function recordUserEducationCheckIn(
 
       const isAfternoon = hour >= 14; // 14시(오후 2시)부터 오후로 구분
 
-      // 오늘의 기존 교육 일정 확인 (1회차와 2회차 모두)
-      const { data: existingSchedules } = await supabase
+      // 당일 교육 일정 우선 확인, 없으면 전체 교육 일정에서 진행 상황 파악
+      const { data: todaySchedules } = await supabase
         .from("user_education_schedules")
         .select("*")
         .eq("user_id", userId)
@@ -623,11 +623,49 @@ export async function recordUserEducationCheckIn(
         .order("course_type")
         .order("session_number");
 
-      // 1회차와 2회차 각각의 진행 상황 확인
-      const session1Schedules =
-        existingSchedules?.filter((s) => s.course_type === "1회차") || [];
-      const session2Schedules =
-        existingSchedules?.filter((s) => s.course_type === "2회차") || [];
+      let existingSchedules = todaySchedules;
+
+      // 당일 교육 일정이 없으면 전체 교육 일정에서 진행 상황 파악 (월별 초기화 방지)
+      if (!todaySchedules || todaySchedules.length === 0) {
+        const { data: allSchedules } = await supabase
+          .from("user_education_schedules")
+          .select("*")
+          .eq("user_id", userId)
+          .order("course_type")
+          .order("session_number");
+
+        existingSchedules = allSchedules;
+      }
+
+      // 1회차와 2회차 각각의 진행 상황 확인 (중복 제거하여 최신 상태만 유지)
+      const uniqueSession1 =
+        existingSchedules
+          ?.filter((s) => s.course_type === "1회차")
+          ?.reduce((acc: UserEducationSchedule[], current) => {
+            const existing = acc.find(
+              (s) => s.session_number === current.session_number
+            );
+            if (!existing) {
+              acc.push(current);
+            }
+            return acc;
+          }, []) || [];
+
+      const uniqueSession2 =
+        existingSchedules
+          ?.filter((s) => s.course_type === "2회차")
+          ?.reduce((acc: UserEducationSchedule[], current) => {
+            const existing = acc.find(
+              (s) => s.session_number === current.session_number
+            );
+            if (!existing) {
+              acc.push(current);
+            }
+            return acc;
+          }, []) || [];
+
+      const session1Schedules = uniqueSession1;
+      const session2Schedules = uniqueSession2;
 
       let targetCourseType: "1회차" | "2회차" = "1회차";
       let targetSession = 1;
@@ -758,14 +796,30 @@ export async function recordUserEducationCheckOut(
       }
 
       const isAfternoon = hour >= 14; // 14시(오후 2시)부터 오후로 구분
-      // 오늘의 최신 교육 일정 찾기 (1회차와 2회차 모두 고려)
-      const { data: existingSchedules } = await supabase
+
+      // 당일 교육 일정 우선 확인, 없으면 전체 교육 일정에서 최신 일정 찾기
+      const { data: todaySchedules } = await supabase
         .from("user_education_schedules")
         .select("*")
         .eq("user_id", userId)
         .eq("date", today)
         .order("course_type")
         .order("session_number", { ascending: false });
+
+      let existingSchedules = todaySchedules;
+
+      // 당일 교육 일정이 없으면 전체 교육 일정에서 최신 일정 찾기 (월별 초기화 방지)
+      if (!todaySchedules || todaySchedules.length === 0) {
+        const { data: allSchedules } = await supabase
+          .from("user_education_schedules")
+          .select("*")
+          .eq("user_id", userId)
+          .order("course_type")
+          .order("session_number", { ascending: false })
+          .order("date", { ascending: false });
+
+        existingSchedules = allSchedules;
+      }
 
       if (existingSchedules && existingSchedules.length > 0) {
         // 가장 최신 교육 일정 찾기 (2회차 우선, 그 다음 1회차)

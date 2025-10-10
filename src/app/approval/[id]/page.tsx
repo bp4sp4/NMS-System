@@ -202,11 +202,6 @@ function ApprovalDetailContent() {
       document.current_approver_id === user?.id
     );
 
-    // 경영지원본부 사원 레벨(level 2)은 참조자 역할이므로 승인 권한 없음
-    if (user?.branch === "경영지원본부" && userLevel === 2) {
-      return false;
-    }
-
     // 정채림의 경우 회계 관련 문서에 대해서만 승인 권한 부여
     const isAccountingDocument =
       document.template?.name &&
@@ -220,6 +215,16 @@ function ApprovalDetailContent() {
 
     const hasChaerimAccountingPermission =
       user?.name === "정채림" && isAccountingDocument;
+
+    // 경영지원본부 사원 레벨(level 2)은 참조자 역할이므로 승인 권한 없음
+    // 단, 회계 담당자(정채림)는 예외
+    if (
+      user?.branch === "경영지원본부" &&
+      userLevel === 2 &&
+      !hasChaerimAccountingPermission
+    ) {
+      return false;
+    }
 
     // 현재 결재자인지 확인
     const isCurrentApprover = document.current_approver_id === user?.id;

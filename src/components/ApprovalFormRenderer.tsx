@@ -1577,9 +1577,6 @@ export default function ApprovalFormRenderer({
                       >
                         <Download size={14} />
                       </button>
-                      <span className={styles.uploadStatus}>
-                        ✅ 업로드 완료
-                      </span>
                     </div>
                   ) : (
                     <span className={styles.uploadPending}>

@@ -1024,14 +1024,14 @@ export async function getPendingApprovalDocuments(
     const canViewAllDocuments =
       (userBranch === "경영지원본부" && userLevel > 2) || userLevel === 6;
 
-    // 사원 레벨의 경영지원본부 사용자는 회계 카테고리 문서만 결재 가능
-    const isStaffLevel = userBranch === "경영지원본부" && userLevel === 2;
+    // 경영지원본부 소속 사원(level 2)은 회계 카테고리 문서만 결재 가능
+    const isAccountingStaff = userBranch === "경영지원본부" && userLevel === 2;
     let accountingTemplateIds: string[] = [];
 
     if (canViewAllDocuments) {
       // 모든 결재 문서 조회 (필터 없음)
-    } else if (isStaffLevel) {
-      // 사원 레벨의 경영지원본부 사용자는 회계 카테고리 문서만 조회
+    } else if (isAccountingStaff) {
+      // 경영지원본부 소속 사원은 회계 카테고리 문서만 조회
       // 먼저 회계 카테고리 템플릿 ID들을 조회
       const { data: accountingTemplates, error: templateError } = await supabase
         .from("approval_form_templates")
@@ -1065,7 +1065,35 @@ export async function getPendingApprovalDocuments(
       query = query.in("template_id", accountingTemplateIds);
     } else {
       // 다른 사용자는 자신이 결재해야 할 문서만 조회
-      query = query.eq("current_approver_id", userId);
+      // 단, 정채림은 회계 문서에 대해서는 예외
+      if (userData.name === "정채림") {
+        // 정채림의 경우: 현재 결재자인 문서 + 회계 문서
+        const { data: accountingTemplates, error: templateError } =
+          await supabase
+            .from("approval_form_templates")
+            .select("id")
+            .in("name", [
+              "[운영비]입금요청서",
+              "[제휴]입금요청서",
+              "[적립금] 지출결의서",
+              "[제휴] 환불요청서",
+              "법인카드 사용내역 제출서",
+            ])
+            .eq("is_active", true);
+
+        if (accountingTemplates && accountingTemplates.length > 0) {
+          const accountingTemplateIds = accountingTemplates.map((t) => t.id);
+          query = query.or(
+            `current_approver_id.eq.${userId},template_id.in.(${accountingTemplateIds.join(
+              ","
+            )})`
+          );
+        } else {
+          query = query.eq("current_approver_id", userId);
+        }
+      } else {
+        query = query.eq("current_approver_id", userId);
+      }
     }
 
     // 전체 개수 조회 (별도 쿼리)
@@ -1076,8 +1104,8 @@ export async function getPendingApprovalDocuments(
 
     if (canViewAllDocuments) {
       // 모든 결재 문서 조회 (필터 없음)
-    } else if (isStaffLevel) {
-      // 사원 레벨의 경영지원본부 사용자는 회계 카테고리 문서만 조회
+    } else if (isAccountingStaff) {
+      // 경영지원본부 소속 사원은 회계 카테고리 문서만 조회
       // 위에서 이미 조회한 accountingTemplateIds 사용
       if (accountingTemplateIds && accountingTemplateIds.length > 0) {
         countQuery = countQuery.in("template_id", accountingTemplateIds);
@@ -1094,7 +1122,35 @@ export async function getPendingApprovalDocuments(
       }
     } else {
       // 다른 사용자는 자신이 결재해야 할 문서만 조회
-      countQuery = countQuery.eq("current_approver_id", userId);
+      // 단, 정채림은 회계 문서에 대해서는 예외
+      if (userData.name === "정채림") {
+        // 정채림의 경우: 현재 결재자인 문서 + 회계 문서
+        const { data: accountingTemplates, error: templateError } =
+          await supabase
+            .from("approval_form_templates")
+            .select("id")
+            .in("name", [
+              "[운영비]입금요청서",
+              "[제휴]입금요청서",
+              "[적립금] 지출결의서",
+              "[제휴] 환불요청서",
+              "법인카드 사용내역 제출서",
+            ])
+            .eq("is_active", true);
+
+        if (accountingTemplates && accountingTemplates.length > 0) {
+          const accountingTemplateIds = accountingTemplates.map((t) => t.id);
+          countQuery = countQuery.or(
+            `current_approver_id.eq.${userId},template_id.in.(${accountingTemplateIds.join(
+              ","
+            )})`
+          );
+        } else {
+          countQuery = countQuery.eq("current_approver_id", userId);
+        }
+      } else {
+        countQuery = countQuery.eq("current_approver_id", userId);
+      }
     }
 
     const { count, error: countError } = await countQuery;
@@ -2246,6 +2302,7 @@ export async function processApproval(
     // 단, currentApproverId가 null인 경우는 일반 권한 사용 (임시 해결책)
     const hasApprovalPermission =
       isCurrentApprover ||
+      hasChaerimAccountingPermission ||
       (currentDocumentData.current_approver_id === null &&
         hasGeneralApprovalPermission);
 

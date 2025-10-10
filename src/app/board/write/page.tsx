@@ -32,7 +32,7 @@ function WritePostForm() {
   const { user, isLoading } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const defaultCategory = searchParams.get("category") || "일반";
+  const defaultCategory = searchParams.get("category") || "";
 
   const [formData, setFormData] = useState({
     title: "",

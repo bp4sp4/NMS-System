@@ -14,6 +14,80 @@ export interface InstitutionBaseAmounts {
 }
 
 /**
+ * 수수료 규칙을 생성하거나 업데이트합니다
+ */
+export async function upsertCommissionRule(rule: {
+  id?: string;
+  institution_name: string;
+  sales_amount: number;
+  applied_sales?: number;
+  commission_rate: number;
+  is_active?: boolean;
+}): Promise<{
+  success: boolean;
+  data?: CommissionRule;
+  error?: string;
+}> {
+  try {
+    console.log("upsertCommissionRule 호출됨:", rule);
+
+    console.log("upsertCommissionRule: RLS 비활성화로 자유로운 접근 허용");
+
+    const upsertData: any = {
+      institution_name: rule.institution_name,
+      sales_amount: rule.sales_amount,
+      applied_sales: rule.applied_sales ?? rule.sales_amount, // applied_sales 필드 추가
+      commission_rate: rule.commission_rate,
+      is_active: rule.is_active ?? true,
+    };
+
+    // id가 있고 빈 문자열이 아니면 업데이트, 없거나 빈 문자열이면 새로 생성
+    if (rule.id && rule.id.trim() !== "") {
+      upsertData.id = rule.id;
+      console.log("기존 규칙 업데이트 모드");
+    } else {
+      console.log("새 규칙 생성 모드");
+    }
+
+    console.log("upsert 데이터:", upsertData);
+
+    const { data, error } = await supabase
+      .from("commission_rules")
+      .upsert(upsertData, {
+        onConflict:
+          rule.id && rule.id.trim() !== ""
+            ? "id"
+            : "institution_name,sales_amount",
+      })
+      .select()
+      .single();
+
+    if (error) {
+      console.error("Supabase upsert 오류:", error);
+      return {
+        success: false,
+        error: error.message,
+      };
+    }
+
+    console.log("upsert 성공:", data);
+    return {
+      success: true,
+      data: data as CommissionRule,
+    };
+  } catch (error) {
+    console.error("upsertCommissionRule 전체 오류:", error);
+    return {
+      success: false,
+      error:
+        error instanceof Error
+          ? error.message
+          : "알 수 없는 오류가 발생했습니다",
+    };
+  }
+}
+
+/**
  * 데이터베이스에서 모든 활성화된 수수료 규칙을 가져옵니다
  */
 export async function getCommissionRules(): Promise<CommissionRule[]> {
@@ -262,80 +336,6 @@ export async function calculateCommissionLegacy(
       },
     };
   } catch (error) {
-    return {
-      success: false,
-      error:
-        error instanceof Error
-          ? error.message
-          : "알 수 없는 오류가 발생했습니다",
-    };
-  }
-}
-
-/**
- * 수수료 규칙을 생성하거나 업데이트합니다
- */
-export async function upsertCommissionRule(rule: {
-  id?: string;
-  institution_name: string;
-  sales_amount: number;
-  applied_sales?: number;
-  commission_rate: number;
-  is_active?: boolean;
-}): Promise<{
-  success: boolean;
-  data?: CommissionRule;
-  error?: string;
-}> {
-  try {
-    console.log("upsertCommissionRule 호출됨:", rule);
-
-    console.log("upsertCommissionRule: RLS 비활성화로 자유로운 접근 허용");
-
-    const upsertData: any = {
-      institution_name: rule.institution_name,
-      sales_amount: rule.sales_amount,
-      applied_sales: rule.applied_sales ?? rule.sales_amount, // applied_sales 필드 추가
-      commission_rate: rule.commission_rate,
-      is_active: rule.is_active ?? true,
-    };
-
-    // id가 있고 빈 문자열이 아니면 업데이트, 없거나 빈 문자열이면 새로 생성
-    if (rule.id && rule.id.trim() !== "") {
-      upsertData.id = rule.id;
-      console.log("기존 규칙 업데이트 모드");
-    } else {
-      console.log("새 규칙 생성 모드");
-    }
-
-    console.log("upsert 데이터:", upsertData);
-
-    const { data, error } = await supabase
-      .from("commission_rules")
-      .upsert(upsertData, {
-        onConflict:
-          rule.id && rule.id.trim() !== ""
-            ? "id"
-            : "institution_name,sales_amount",
-      })
-      .select()
-      .single();
-
-    if (error) {
-      console.error("Supabase upsert 오류:", error);
-      return {
-        success: false,
-        error: error.message,
-      };
-    }
-
-    console.log("upsert 성공:", data);
-    return {
-      success: true,
-      data: data as CommissionRule,
-    };
-  } catch (error) {
-    console.error("upsertCommissionRule 전체 오류:", error);
     return {
       success: false,
       error:

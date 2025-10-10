@@ -316,6 +316,17 @@ export default function AdminCommissionsPage() {
           </div>
         </div>
 
+        {/* 새 규칙 추가 버튼 */}
+        <div className="mb-8">
+          <button
+            onClick={handleAddNew}
+            className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium flex items-center space-x-2"
+          >
+            <Plus className="w-5 h-5" />
+            <span>새 규칙 추가</span>
+          </button>
+        </div>
+
         {/* 필터 섹션 */}
         <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 mb-8">
           <h3 className="text-lg font-semibold text-gray-900 mb-4">필터</h3>
@@ -484,17 +495,6 @@ export default function AdminCommissionsPage() {
               )
             )
           )}
-        </div>
-
-        {/* 새 규칙 추가 버튼 */}
-        <div className="mt-8">
-          <button
-            onClick={handleAddNew}
-            className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium flex items-center space-x-2"
-          >
-            <Plus className="w-5 h-5" />
-            <span>새 규칙 추가</span>
-          </button>
         </div>
 
         {/* 편집 모달 */}

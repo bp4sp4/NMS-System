@@ -9,8 +9,10 @@ interface PaginationProps {
   totalCount: number;
   pageSize: number;
   onPageChange: (page: number) => void;
-  onPageSizeChange: (pageSize: number) => void;
+  onPageSizeChange?: (pageSize: number) => void;
   pageSizeOptions?: number[];
+  showPageSizeSelector?: boolean;
+  className?: string;
 }
 
 export default function Pagination({
@@ -21,6 +23,8 @@ export default function Pagination({
   onPageChange,
   onPageSizeChange,
   pageSizeOptions = [10, 20, 50, 100],
+  showPageSizeSelector = true,
+  className = "",
 }: PaginationProps) {
   // 페이지 번호 생성 로직
   const generatePageNumbers = () => {
@@ -76,85 +80,86 @@ export default function Pagination({
 
   if (totalPages <= 1) {
     return (
-      <div className={styles.pagination}>
+      <div className={`${styles.pagination} ${className}`}>
         <div className={styles.pageInfo}>
           총 {totalCount}개 항목
-          <select
-            className={styles.pageSizeSelect}
-            value={pageSize}
-            onChange={(e) => onPageSizeChange(Number(e.target.value))}
-          >
-            {pageSizeOptions.map((size) => (
-              <option key={size} value={size}>
-                {size}개씩
-              </option>
-            ))}
-          </select>
+          {showPageSizeSelector && onPageSizeChange && (
+            <select
+              className={styles.pageSizeSelect}
+              value={pageSize}
+              onChange={(e) => onPageSizeChange(Number(e.target.value))}
+            >
+              {pageSizeOptions.map((size) => (
+                <option key={size} value={size}>
+                  {size}개씩
+                </option>
+              ))}
+            </select>
+          )}
         </div>
       </div>
     );
   }
 
   return (
-    <div className={styles.pagination}>
-      {/* 이전 페이지 버튼 */}
-      <button
-        className={styles.navigationButton}
-        onClick={() => onPageChange(currentPage - 1)}
-        disabled={currentPage === 1}
-      >
-        ← 이전
-      </button>
-
-      {/* 페이지 번호들 */}
-      {pageNumbers.map((page, index) => {
-        if (page === "...") {
-          return (
-            <span key={`ellipsis-${index}`} className={styles.ellipsis}>
-              ...
-            </span>
-          );
-        }
-
-        const pageNumber = page as number;
-        return (
-          <button
-            key={pageNumber}
-            className={`${styles.paginationButton} ${
-              currentPage === pageNumber ? styles.active : ""
-            }`}
-            onClick={() => onPageChange(pageNumber)}
-          >
-            {pageNumber}
-          </button>
-        );
-      })}
-
-      {/* 다음 페이지 버튼 */}
-      <button
-        className={styles.navigationButton}
-        onClick={() => onPageChange(currentPage + 1)}
-        disabled={currentPage === totalPages}
-      >
-        다음 →
-      </button>
-
-      {/* 페이지 정보 및 페이지 크기 선택 */}
-      <div className={styles.pageInfo}>
-        <span>
-          {startItem}-{endItem} / 총 {totalCount}개
-        </span>
-        <select
-          className={styles.pageSizeSelect}
-          value={pageSize}
-          onChange={(e) => onPageSizeChange(Number(e.target.value))}
+    <div className={`${styles.pagination} ${className}`}>
+      {/* 페이지네이션 컨테이너 */}
+      <div className={styles.paginationContainer}>
+        {/* 이전 페이지 버튼 */}
+        <button
+          className={styles.navButton}
+          onClick={() => onPageChange(currentPage - 1)}
+          disabled={currentPage === 1}
         >
-          {pageSizeOptions.map((size) => (
-            <option key={size} value={size}>
-              {size}개씩
-            </option>
-          ))}
-        </select>
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            className="line-icon"
+          >
+            <path
+              d="M14.3 17.4c-.2 0-.5-.1-.6-.3l-4.5-4.5c-.4-.4-.4-.9 0-1.3l4.5-4.5c.4-.4.9-.4 1.3 0s.4.9 0 1.3L11 12l3.9 3.9c.4.4.4.9 0 1.3-.2.1-.4.2-.6.2z"
+              fill="#a8b2bc"
+            ></path>
+          </svg>
+        </button>
+
+        {/* 페이지 번호들 */}
+        {pageNumbers.map((page, index) => {
+          if (page === "...") {
+            return (
+              <span key={`ellipsis-${index}`} className={styles.ellipsis}>
+                ...
+              </span>
+            );
+          }
+
+          const pageNumber = page as number;
+          return (
+            <button
+              key={pageNumber}
+              className={`${styles.paginationButton} ${
+                currentPage === pageNumber ? styles.active : styles.inactive
+              }`}
+              onClick={() => onPageChange(pageNumber)}
+            >
+              {pageNumber}
+            </button>
+          );
+        })}
+
+        {/* 다음 페이지 버튼 */}
+        <button
+          className={styles.navButton}
+          onClick={() => onPageChange(currentPage + 1)}
+          disabled={currentPage === totalPages}
+        >
+          <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path
+              d="m9.733 17.342c-.23 0-.46-.088-.636-.264-.352-.352-.352-.922 0-1.273l3.896-3.896-3.867-3.867c-.352-.351-.352-.921 0-1.272.352-.352.921-.352 1.272 0l4.504 4.503c.169.168.264.397.264.636s-.096.468-.264.636l-4.534 4.533c-.176.176-.406.264-.636.264z"
+              fill="#b0b8c1"
+            ></path>
+          </svg>
+        </button>
       </div>
     </div>
   );

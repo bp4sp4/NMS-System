@@ -1230,7 +1230,9 @@ export default function HomePage() {
                   </h3>
                   <div className="flex items-center space-x-2">
                     <Target className="w-4 h-4 text-blue-600" />
-                    <span className="text-sm text-gray-600">{new Date().getFullYear()}년 연 목표</span>
+                    <span className="text-sm text-gray-600">
+                      {new Date().getFullYear()}년 연 목표
+                    </span>
                   </div>
                 </div>
               </div>
@@ -1405,7 +1407,8 @@ export default function HomePage() {
                         연간 목표 달성률
                       </h4>
                       <p className="text-xs text-gray-600 mt-1">
-                        {new Date().getFullYear()}년 1월 ~ {new Date().getMonth() + 1}월 누적
+                        {new Date().getFullYear()}년 1월 ~{" "}
+                        {new Date().getMonth() + 1}월 누적
                       </p>
                     </div>
                     <div className="text-right">

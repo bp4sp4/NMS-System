@@ -94,7 +94,7 @@ export default function AdminKPIPage() {
         .from("kpi_targets")
         .select("*")
         .eq("year", selectedYear)
-        .order("type")
+        .order("type", { ascending: false }) // total이 먼저 오도록
         .order("name");
 
       if (error) {
@@ -169,8 +169,8 @@ export default function AdminKPIPage() {
       {
         type: "branch",
         name: "AIO지점",
-        target_amount: 600000000, // 연간 목표
-        yearly_target_amount: 600000000, // 연간 목표
+        target_amount: 1000000000, // 연간 목표 (10억원)
+        yearly_target_amount: 1000000000, // 연간 목표 (10억원)
         current_amount: yearlyAioSales, // 연간 매출
         yearly_current_amount: yearlyAioSales, // 연간 매출
         year: selectedYear,
@@ -406,7 +406,7 @@ export default function AdminKPIPage() {
             {/* 월간 목표 */}
             <div className="p-4 bg-blue-50 rounded-xl">
               <h4 className="text-sm font-semibold text-green-900 mb-3">
-                📆 연 목표 ({selectedYear}년)
+                연도의 목표 ({selectedYear}년)
               </h4>
               <div className="space-y-3">
                 <div>
@@ -432,7 +432,7 @@ export default function AdminKPIPage() {
                   <label className="block text-xs font-medium text-gray-700 mb-1">
                     누적 매출
                   </label>
-                  <div className="text-base font-semibold text-green-600">
+                  <div className="text-base font-semibold">
                     {formatAmount(kpiData[0]?.current_amount || 0)}원
                   </div>
                   <div className="text-xs text-gray-500 mt-1">
@@ -487,7 +487,7 @@ export default function AdminKPIPage() {
                 <div className="flex items-center justify-between mb-4">
                   <h4 className="font-medium text-gray-900">{item.name}</h4>
                   <span className="text-sm text-gray-500">
-                    {item.name === "AIO지점" ? "2팀" : "3-1팀"}
+                    {item.name === "AIO지점" ? "3팀" : "1팀"}
                   </span>
                 </div>
 
@@ -495,7 +495,7 @@ export default function AdminKPIPage() {
                   {/* 연간 목표 */}
                   <div className="bg-green-50 p-3 rounded-lg">
                     <div className="text-xs font-semibold text-green-900 mb-2">
-                      📆 연 목표 ({selectedYear}년)
+                      연 목표 ({selectedYear}년)
                     </div>
                     <div className="grid grid-cols-2 gap-3 mb-2">
                       <div>

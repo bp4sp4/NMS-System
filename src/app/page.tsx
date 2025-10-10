@@ -15,7 +15,7 @@ import {
 } from "@/lib/approval";
 import { getWorkCooperationRequests } from "@/lib/workCooperation";
 import { supabase } from "@/lib/supabase";
-import { getKPITargets, type KPIData } from "@/lib/kpi";
+import { getKPITargets, getDefaultKPIData, type KPIData } from "@/lib/kpi";
 import type { MeetingReservation } from "@/lib/meetingRooms";
 import type { ApprovalDocument } from "@/types/approval";
 import type { WorkCooperationRequest } from "@/lib/workCooperation";
@@ -314,13 +314,102 @@ export default function HomePage() {
     fetchWorkCooperationRequests();
   }, [user]);
 
-  // KPI 데이터 가져오기
+  // 실제 매출 데이터 계산 (어드민과 동일)
+  const calculateActualSales = async (year: number) => {
+    try {
+      const { data: salesData, error } = await supabase
+        .from("customers")
+        .select("branch, payment_amount, created_at")
+        .eq("customer_type", "계약고객")
+        .not("payment_amount", "is", null);
+
+      if (error) {
+        console.error("매출 계산 오류:", error);
+        return null;
+      }
+
+      const currentYearSales =
+        salesData?.filter((item) => {
+          const createdDate = new Date(item.created_at);
+          return createdDate.getFullYear() === year;
+        }) || [];
+
+      const yearlyTotalSales = currentYearSales.reduce(
+        (sum, item) => sum + (item.payment_amount || 0),
+        0
+      );
+
+      const yearlyBranchSales: { [key: string]: number } = {};
+      currentYearSales.forEach((item) => {
+        const branch = item.branch || "미분류";
+        yearlyBranchSales[branch] =
+          (yearlyBranchSales[branch] || 0) + (item.payment_amount || 0);
+      });
+
+      return {
+        yearlyTotalSales,
+        yearlyBranchSales,
+      };
+    } catch (error) {
+      console.error("매출 계산 오류:", error);
+      return null;
+    }
+  };
+
+  // KPI 데이터 가져오기 (어드민과 동일한 방식)
   useEffect(() => {
     const fetchKPIData = async () => {
       try {
         setKpiLoading(true);
-        const data = await getKPITargets();
-        setKpiData(data);
+
+        // 실제 매출 데이터 계산
+        const actualSales = await calculateActualSales(
+          new Date().getFullYear()
+        );
+
+        // 어드민과 동일한 쿼리 방식
+        const { data, error } = await supabase
+          .from("kpi_targets")
+          .select("*")
+          .eq("year", new Date().getFullYear())
+          .order("type", { ascending: false }) // total이 먼저 오도록
+          .order("name");
+
+        if (error) {
+          console.error("KPI 데이터 조회 오류:", error);
+          // 테이블이 없을 경우 기본 데이터 생성
+          const defaultData = await getDefaultKPIData(actualSales);
+          setKpiData(defaultData);
+          setKpiLoading(false);
+          return;
+        }
+
+        if (data && data.length > 0) {
+          // 실제 연간 매출 데이터로 current_amount 업데이트
+          const updatedData = data.map((item) => {
+            if (actualSales) {
+              if (item.type === "total") {
+                return {
+                  ...item,
+                  current_amount: actualSales.yearlyTotalSales,
+                };
+              } else if (item.type === "branch") {
+                const yearlyBranchSales =
+                  actualSales.yearlyBranchSales[item.name] || 0;
+                return {
+                  ...item,
+                  current_amount: yearlyBranchSales,
+                };
+              }
+            }
+            return item;
+          });
+          setKpiData(updatedData);
+        } else {
+          // 데이터가 없을 경우 기본 데이터 반환
+          const defaultData = await getDefaultKPIData(actualSales);
+          setKpiData(defaultData);
+        }
       } catch (error) {
         console.error("KPI 데이터 가져오기 오류:", error);
       } finally {
@@ -1343,58 +1432,64 @@ export default function HomePage() {
                         </div>
                       </>
                     ) : (
-                      // 실제 데이터
-                      kpiData.slice(1).map((branch, index) => (
-                        <div
-                          key={index}
-                          className="p-4 border border-gray-200 rounded-xl"
-                        >
-                          <div className="flex items-center justify-between mb-3">
-                            <h5 className="font-medium text-gray-900">
-                              {branch.name}
-                            </h5>
-                            <span className="text-sm text-gray-500">
-                              {branch.name === "AIO지점" ? "2팀" : "3-1팀"}
-                            </span>
-                          </div>
-                          <div className="space-y-2">
-                            <div className="flex justify-between text-sm">
-                              <span className="text-gray-600">매출 목표</span>
-                              <span className="font-semibold text-gray-900">
-                                {branch.target_amount.toLocaleString("ko-KR")}원
+                      // 실제 데이터 - 지점만 표시 (전체 매출 제외)
+                      kpiData
+                        .slice(1)
+                        .filter((branch) => branch.type === "branch")
+                        .map((branch, index) => (
+                          <div
+                            key={index}
+                            className="p-4 border border-gray-200 rounded-xl"
+                          >
+                            <div className="flex items-center justify-between mb-3">
+                              <h5 className="font-medium text-gray-900">
+                                {branch.name}
+                              </h5>
+                              <span className="text-sm text-gray-500">
+                                {branch.name === "AIO지점" ? "2팀" : "3-1팀"}
                               </span>
                             </div>
-                            <div className="w-full bg-gray-200 rounded-full h-2">
-                              <div
-                                className="bg-green-500 h-2 rounded-full transition-all duration-300"
-                                style={{
-                                  width: `${Math.min(
+                            <div className="space-y-2">
+                              <div className="flex justify-between text-sm">
+                                <span className="text-gray-600">매출 목표</span>
+                                <span className="font-semibold text-gray-900">
+                                  {branch.target_amount.toLocaleString("ko-KR")}
+                                  원
+                                </span>
+                              </div>
+                              <div className="w-full bg-gray-200 rounded-full h-2">
+                                <div
+                                  className="bg-green-500 h-2 rounded-full transition-all duration-300"
+                                  style={{
+                                    width: `${Math.min(
+                                      (branch.current_amount /
+                                        branch.target_amount) *
+                                        100,
+                                      100
+                                    )}%`,
+                                  }}
+                                ></div>
+                              </div>
+                              <div className="flex justify-between text-xs text-gray-500">
+                                <span>
+                                  {branch.current_amount.toLocaleString(
+                                    "ko-KR"
+                                  )}
+                                  원
+                                </span>
+                                <span>
+                                  {Math.min(
                                     (branch.current_amount /
                                       branch.target_amount) *
                                       100,
                                     100
-                                  )}%`,
-                                }}
-                              ></div>
-                            </div>
-                            <div className="flex justify-between text-xs text-gray-500">
-                              <span>
-                                {branch.current_amount.toLocaleString("ko-KR")}
-                                원
-                              </span>
-                              <span>
-                                {Math.min(
-                                  (branch.current_amount /
-                                    branch.target_amount) *
-                                    100,
-                                  100
-                                ).toFixed(0)}
-                                %
-                              </span>
+                                  ).toFixed(0)}
+                                  %
+                                </span>
+                              </div>
                             </div>
                           </div>
-                        </div>
-                      ))
+                        ))
                     )}
                   </div>
                 </div>

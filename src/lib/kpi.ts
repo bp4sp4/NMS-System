@@ -69,7 +69,7 @@ export async function getKPITargets(): Promise<KPIData[]> {
     const { data, error } = await supabase
       .from("kpi_targets")
       .select("*")
-      .order("type")
+      .order("type", { ascending: false })
       .order("name");
 
     if (error) {

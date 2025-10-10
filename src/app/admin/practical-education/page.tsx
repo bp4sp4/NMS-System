@@ -176,12 +176,22 @@ export default function AdminPracticalEducationPage() {
     if (!editingSchedule) return;
 
     try {
+      // 출석 시간에 따라 자동으로 지각 여부 계산
+      let isLate = false;
+      if (editingSchedule.morning_check_in) {
+        const [hour, minute] = editingSchedule.morning_check_in
+          .split(":")
+          .map(Number);
+        // 지각 여부 판단 (10시 1분 이후는 지각)
+        isLate = hour > 10 || (hour === 10 && minute > 0);
+      }
+
       const { error } = await supabase
         .from("user_education_schedules")
         .update({
           morning_check_in: editingSchedule.morning_check_in,
           afternoon_check_out: editingSchedule.afternoon_check_out,
-          is_late: editingSchedule.is_late,
+          is_late: isLate, // 자동 계산된 지각 여부 사용
         })
         .eq("id", editingSchedule.id);
 

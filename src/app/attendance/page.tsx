@@ -33,13 +33,60 @@ export default function AttendancePage() {
     }
   }, [user, isLoading, router]);
 
-  // 실시간 시계 업데이트
+  // 실시간 시계 업데이트 및 교육 일정 데이터 새로고침
   useEffect(() => {
     const interval = setInterval(() => {
       setCurrentTime(new Date());
+
+      // 5분마다 교육 일정 데이터 새로고침 (어드민에서 수정된 내용 반영)
+      if (
+        user &&
+        currentTime.getMinutes() % 5 === 0 &&
+        currentTime.getSeconds() < 5
+      ) {
+        const refreshData = async () => {
+          try {
+            const schedules = await getUserEducationSchedules(user.id);
+            setSchedule1(schedules.session1);
+            setSchedule2(schedules.session2);
+
+            // 교육 일정에서 오늘의 출석 시간이 있으면 출석 데이터 업데이트
+            const today = new Date().toISOString().split("T")[0];
+            const todaySchedule = [
+              ...schedules.session1,
+              ...schedules.session2,
+            ].find(
+              (schedule) => schedule.date === today && schedule.morning_check_in
+            );
+
+            if (
+              todaySchedule &&
+              todaySchedule.morning_check_in &&
+              attendanceData
+            ) {
+              const [hours, minutes] =
+                todaySchedule.morning_check_in.split(":");
+              const formattedTime = `${hours}:${minutes}`;
+
+              setAttendanceData((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      attendanceTime: formattedTime,
+                      currentStatus: prev.exitTime ? "exit" : "present",
+                    }
+                  : prev
+              );
+            }
+          } catch (error) {
+            console.error("교육 일정 데이터 새로고침 오류:", error);
+          }
+        };
+        refreshData();
+      }
     }, 1000);
     return () => clearInterval(interval);
-  }, []);
+  }, [user, attendanceData, currentTime]);
 
   // 데이터 로드
   useEffect(() => {
@@ -51,12 +98,34 @@ export default function AttendancePage() {
 
         // 출석 데이터 로드
         const attendanceInfo = await getTodayAttendance(user.id);
-        setAttendanceData(attendanceInfo);
 
         // 개인별 교육 일정 로드
         const schedules = await getUserEducationSchedules(user.id);
         setSchedule1(schedules.session1);
         setSchedule2(schedules.session2);
+
+        // 교육 일정에서 오늘의 출석 시간이 있으면 출석 데이터 업데이트
+        const today = new Date().toISOString().split("T")[0];
+        const todaySchedule = [
+          ...schedules.session1,
+          ...schedules.session2,
+        ].find(
+          (schedule) => schedule.date === today && schedule.morning_check_in
+        );
+
+        if (todaySchedule && todaySchedule.morning_check_in && attendanceInfo) {
+          // 교육 일정의 출석 시간으로 업데이트
+          const [hours, minutes] = todaySchedule.morning_check_in.split(":");
+          const formattedTime = `${hours}:${minutes}`;
+
+          setAttendanceData({
+            ...attendanceInfo,
+            attendanceTime: formattedTime,
+            currentStatus: attendanceInfo.exitTime ? "exit" : "present",
+          });
+        } else {
+          setAttendanceData(attendanceInfo);
+        }
       } catch (error) {
         console.error("데이터 로드 오류:", error);
       } finally {

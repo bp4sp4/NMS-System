@@ -404,58 +404,62 @@
 
 .commentInputSection {
     margin-top: 1rem;
-    padding: 1rem;
-
+    padding: 0;
     border: 1px solid #e5e7eb;
     border-radius: 0.5rem;
+    background: white;
+    position: relative;
 }
 
 .commentInputHeader {
     display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    margin-bottom: 0.75rem;
+    flex-direction: column;
+    position: relative;
 }
 
+
 .commentInputAvatar {
-    width: 1.5rem;
-    height: 1.5rem;
-    background-color: #e5e7eb;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: #6b7280;
-    font-size: 0.75rem;
-    font-weight: 500;
+    display: none;
+    /* 아바타 숨김 */
 }
 
 .commentInputName {
+    position: absolute;
+    top: 12px;
+    left: 16px;
     font-weight: 600;
-    color: #1e1e1e;
+    color: #374151;
     font-size: 0.875rem;
+    z-index: 1;
+    pointer-events: none;
 }
 
 .commentInputField {
     width: 100%;
-    padding: 14px;
-    border-radius: 0.375rem;
+    padding: 40px 16px 16px 16px;
+    /* 위쪽 패딩 늘려서 이름 공간 확보 */
+    border: none;
+    border-radius: 0.5rem;
     font-size: 0.875rem;
     resize: none;
     outline: none;
-    transition: border-color 0.2s;
+    background: transparent;
+    transition: all 0.2s;
+    min-height: 80px;
 }
 
-.commentInputField:focus {
-    border-color: #3b82f6;
+.commentInputSection:focus-within {
+    background: #f9fafb;
 }
 
 .commentInputFooter {
     display: flex;
     align-items: center;
-    justify-content: right;
-    margin-top: 0.75rem;
+    justify-content: flex-end;
+    padding: 8px 16px 16px 16px;
+    margin-top: 0;
 }
+
 
 .commentInputIcons {
     display: flex;

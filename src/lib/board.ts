@@ -739,6 +739,7 @@ export const getPostById = async (postId: string): Promise<Post | null> => {
     if (commentsError) {
       logger.error("댓글 조회 오류:", commentsError);
     } else {
+      logger.log("댓글 조회 성공:", commentsData);
       // 전체 댓글 테이블 확인
       const { data: allComments, error: allCommentsError } = await supabase
         .from("post_comments")
@@ -833,6 +834,7 @@ export const getPostById = async (postId: string): Promise<Post | null> => {
       .eq("id", postId);
 
     // 8단계: 데이터 반환
+    logger.log("최종 댓글 데이터:", formattedComments);
     return {
       id: postData.id,
       title: postData.title,

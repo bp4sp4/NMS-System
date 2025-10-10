@@ -116,8 +116,50 @@ export default function BoardPage() {
           return;
         }
 
-        setPosts(postsData || []);
-        setRegularPosts(postsData || []);
+        // 댓글 수와 좋아요 수 조회
+        if (postsData && postsData.length > 0) {
+          const postIds = postsData.map((post) => post.id);
+
+          // 댓글 수 조회
+          const { data: commentsData } = await supabase
+            .from("post_comments")
+            .select("post_id")
+            .in("post_id", postIds);
+
+          // 좋아요 수 조회
+          const { data: likesData } = await supabase
+            .from("post_likes")
+            .select("post_id")
+            .in("post_id", postIds);
+
+          // 댓글 수 계산
+          const commentsCountMap = new Map<string, number>();
+          commentsData?.forEach((comment) => {
+            const count = commentsCountMap.get(comment.post_id) || 0;
+            commentsCountMap.set(comment.post_id, count + 1);
+          });
+
+          // 좋아요 수 계산
+          const likesCountMap = new Map<string, number>();
+          likesData?.forEach((like) => {
+            const count = likesCountMap.get(like.post_id) || 0;
+            likesCountMap.set(like.post_id, count + 1);
+          });
+
+          // 게시글에 댓글 수와 좋아요 수 추가
+          const postsWithCounts = postsData.map((post) => ({
+            ...post,
+            comment_count: commentsCountMap.get(post.id) || 0,
+            like_count: likesCountMap.get(post.id) || 0,
+          }));
+
+          setPosts(postsWithCounts);
+          setRegularPosts(postsWithCounts);
+        } else {
+          setPosts(postsData || []);
+          setRegularPosts(postsData || []);
+        }
+
         setTotalPages(Math.ceil((count || 0) / 10));
       }
     } catch (error) {

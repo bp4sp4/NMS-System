@@ -41,7 +41,8 @@ export type ContractType =
   | "교육계약서"
   | "상담계약서"
   | "파트너십계약서"
-  | "기타업무계약서";
+  | "기타업무계약서"
+  | "표준 근로계약서";
 
 export type ContractStatus =
   | "draft" // 임시저장
@@ -80,14 +81,17 @@ export interface DigitalSignatureData {
 export interface ContractSignature {
   id: string;
   contract_id: string;
-  signer_type: "internal" | "external";
-  signer_id?: string;
-  signer_name?: string;
-  signer_email?: string;
-  signature_data: DigitalSignatureData;
+  signer_id: string;
+  signature_data: string; // base64 인코딩된 이미지 데이터
   signed_at: string;
-  ip_address?: string;
-  user_agent?: string;
+  created_at: string;
+  updated_at: string;
+
+  // 조인된 데이터
+  signer?: {
+    name: string;
+    branch: string;
+  };
 }
 
 export interface ContractApprovalHistory {
@@ -210,7 +214,8 @@ export interface ContractFormField {
     | "textarea"
     | "file"
     | "email"
-    | "phone";
+    | "phone"
+    | "checkbox";
   label: string;
   required: boolean;
   options?: string[];

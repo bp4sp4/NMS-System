@@ -1,15 +1,17 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
+import { useState, useEffect, useRef, Suspense } from "react";
 import { logger } from "@/lib/logger";
 import { useAuth } from "@/components/AuthContext";
 import { useRouter, useParams } from "next/navigation";
 import Header from "@/components/Navigation";
+import SignatureCanvas from "react-signature-canvas";
 import {
   getContract,
   processContractApproval,
   getContractApprovalHistory,
   getContractSignatures,
+  saveContractSignature,
 } from "@/lib/contract";
 import type {
   Contract,
@@ -49,6 +51,13 @@ function ContractDetailContent() {
     ContractApprovalHistory[]
   >([]);
   const [signatures, setSignatures] = useState<ContractSignature[]>([]);
+
+  // 서명 관련 상태
+  const [showSignatureModal, setShowSignatureModal] = useState(false);
+  const [signatureData, setSignatureData] = useState<string | null>(null);
+  const [contractImage, setContractImage] = useState<string | null>(null);
+  const signatureRef = useRef<SignatureCanvas>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     if (contractId) {
@@ -193,6 +202,128 @@ function ContractDetailContent() {
     return contract.applicant_id === user.id && contract.status === "draft";
   };
 
+  // 서명 관련 함수들
+  const handleOpenSignatureModal = () => {
+    setShowSignatureModal(true);
+  };
+
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        setContractImage(event.target?.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleCloseSignatureModal = () => {
+    setShowSignatureModal(false);
+    setSignatureData(null);
+    if (signatureRef.current) {
+      signatureRef.current.clear();
+    }
+  };
+
+  const handleSaveSignature = async () => {
+    if (!signatureRef.current || !user || !contract) return;
+
+    const isEmpty = signatureRef.current.isEmpty();
+    if (isEmpty) {
+      alert("서명을 작성해주세요.");
+      return;
+    }
+
+    try {
+      let finalSignatureData: string;
+
+      // 계약서 이미지가 있으면 이미지와 서명 합성
+      if (contractImage && canvasRef.current) {
+        const canvas = canvasRef.current;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+
+        // 이미지 로드
+        const img = new Image();
+        img.onload = async () => {
+          // 캔버스 크기를 이미지 크기에 맞춤
+          canvas.width = img.width;
+          canvas.height = img.height;
+
+          // 이미지 그리기
+          ctx.drawImage(img, 0, 0);
+
+          // 서명 그리기
+          const signatureDataUrl = signatureRef.current!.toDataURL();
+          const sigImg = new Image();
+          sigImg.onload = async () => {
+            // 서명을 이미지 하단 중앙에 배치
+            const sigWidth = 300;
+            const sigHeight = (sigImg.height / sigImg.width) * sigWidth;
+            const x = (canvas.width - sigWidth) / 2;
+            const y = canvas.height - sigHeight - 50;
+
+            ctx.drawImage(sigImg, x, y, sigWidth, sigHeight);
+
+            // 합성된 이미지를 데이터 URL로 변환
+            finalSignatureData = canvas.toDataURL();
+            setSignatureData(finalSignatureData);
+
+            // 서명 데이터 저장
+            await saveSignatureData(finalSignatureData);
+          };
+          sigImg.src = signatureDataUrl;
+        };
+        img.src = contractImage;
+      } else {
+        // 이미지 없이 서명만 저장
+        finalSignatureData = signatureRef.current.toDataURL();
+        setSignatureData(finalSignatureData);
+        await saveSignatureData(finalSignatureData);
+      }
+    } catch (error) {
+      logger.error("서명 저장 오류:", error);
+      alert("서명 저장 중 오류가 발생했습니다.");
+    }
+  };
+
+  const saveSignatureData = async (signatureDataUrl: string) => {
+    if (!user || !contract) return;
+
+    try {
+      const result = await saveContractSignature(
+        contract.id,
+        user.id,
+        signatureDataUrl
+      );
+
+      if (result.success) {
+        logger.log("서명 저장 성공:", result.data);
+        alert("서명이 저장되었습니다.");
+
+        // 서명 목록 새로고침
+        const signaturesResult = await getContractSignatures(contract.id);
+        if (signaturesResult.success && signaturesResult.data) {
+          setSignatures(signaturesResult.data);
+        }
+
+        handleCloseSignatureModal();
+      } else {
+        alert(result.error || "서명 저장에 실패했습니다.");
+      }
+    } catch (error) {
+      logger.error("서명 저장 오류:", error);
+      alert("서명 저장 중 오류가 발생했습니다.");
+    }
+  };
+
+  const handleClearSignature = () => {
+    if (signatureRef.current) {
+      signatureRef.current.clear();
+    }
+  };
+
   if (isLoading || loading) {
     return (
       <div className={styles.container}>
@@ -326,25 +457,68 @@ function ContractDetailContent() {
           </div>
         </div>
 
-        {/* 계약서 내용 섹션 */}
-        <div className={styles.section}>
-          <h2 className={styles.sectionTitle}>
-            <FileText size={20} />
-            계약서 내용
-          </h2>
-          <div className={styles.contractData}>
-            {Object.entries(contract.contract_data).map(([key, value]) => (
-              <div key={key} className={styles.dataRow}>
-                <span className={styles.dataLabel}>{key}:</span>
-                <span className={styles.dataValue}>
-                  {typeof value === "object"
-                    ? JSON.stringify(value)
-                    : String(value)}
-                </span>
-              </div>
-            ))}
+        {/* 서명된 계약서 이미지 섹션 */}
+        {contract.contract_data?.final_contract_image && (
+          <div className={styles.section}>
+            <h2 className={styles.sectionTitle}>
+              <FileText size={20} />
+              서명된 계약서
+            </h2>
+            <div className={styles.signatureImageContainer}>
+              <img
+                src={contract.contract_data.final_contract_image}
+                alt="서명된 계약서"
+                className={styles.signatureImage}
+              />
+            </div>
           </div>
-        </div>
+        )}
+
+        {/* 원본 계약서 이미지 섹션 */}
+        {contract.contract_data?.original_image && (
+          <div className={styles.section}>
+            <h2 className={styles.sectionTitle}>
+              <FileText size={20} />
+              원본 계약서
+            </h2>
+            <div className={styles.contractImageContainer}>
+              <img
+                src={contract.contract_data.original_image}
+                alt="원본 계약서"
+                className={styles.contractImage}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* 계약서 내용 섹션 */}
+        {contract.contract_data && (
+          <div className={styles.section}>
+            <h2 className={styles.sectionTitle}>
+              <FileText size={20} />
+              계약서 데이터
+            </h2>
+            <div className={styles.contractData}>
+              {Object.entries(contract.contract_data)
+                .filter(
+                  ([key]) =>
+                    key !== "final_contract_image" &&
+                    key !== "original_image" &&
+                    key !== "signatures"
+                )
+                .map(([key, value]) => (
+                  <div key={key} className={styles.dataRow}>
+                    <span className={styles.dataLabel}>{key}:</span>
+                    <span className={styles.dataValue}>
+                      {typeof value === "object"
+                        ? JSON.stringify(value)
+                        : String(value)}
+                    </span>
+                  </div>
+                ))}
+            </div>
+          </div>
+        )}
 
         {/* 계약 조건 섹션 */}
         <div className={styles.section}>
@@ -401,16 +575,25 @@ function ContractDetailContent() {
                   <div className={styles.signatureHeader}>
                     <div className={styles.signatureInfo}>
                       <span className={styles.signerName}>
-                        {signature.signer_name || "서명자"}
+                        {signature.signer?.name || "서명자"}
                       </span>
-                      <span className={styles.signerType}>
-                        {signature.signer_type === "internal" ? "내부" : "외부"}
+                      <span className={styles.signerBranch}>
+                        {signature.signer?.branch || "부서"}
                       </span>
                     </div>
                     <span className={styles.signatureDate}>
                       {formatDate(signature.signed_at)}
                     </span>
                   </div>
+                  {signature.signature_data && (
+                    <div className={styles.signatureImage}>
+                      <img
+                        src={signature.signature_data}
+                        alt="서명"
+                        className={styles.signatureImg}
+                      />
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -435,6 +618,14 @@ function ContractDetailContent() {
               />
             </div>
             <div className={styles.actionButtons}>
+              <button
+                className={`${styles.actionButton} ${styles.signatureButton}`}
+                onClick={handleOpenSignatureModal}
+                disabled={processing}
+              >
+                <Signature size={20} />
+                서명
+              </button>
               <button
                 className={`${styles.actionButton} ${styles.approveButton}`}
                 onClick={() => handleApproval("approve")}
@@ -492,8 +683,8 @@ function ContractDetailContent() {
           </div>
         )}
 
-        {/* 수정 버튼 */}
-        {canEdit() && (
+        {/* 수정 버튼 - 임시로 비활성화 */}
+        {/* {canEdit() && (
           <div className={styles.editSection}>
             <button
               className={styles.editButton}
@@ -502,6 +693,108 @@ function ContractDetailContent() {
               <Edit size={20} />
               수정하기
             </button>
+          </div>
+        )} */}
+
+        {/* 서명 모달 */}
+        {showSignatureModal && (
+          <div className={styles.signatureModal}>
+            <div className={styles.signatureModalContent}>
+              <div className={styles.signatureModalHeader}>
+                <h2>전자 서명</h2>
+                <button
+                  className={styles.closeButton}
+                  onClick={handleCloseSignatureModal}
+                >
+                  ×
+                </button>
+              </div>
+
+              {/* 계약서 이미지 업로드 */}
+              <div className={styles.imageUploadSection}>
+                <label
+                  htmlFor="contractImageUpload"
+                  className={styles.uploadLabel}
+                >
+                  📄 계약서 이미지 업로드
+                </label>
+                <input
+                  id="contractImageUpload"
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImageUpload}
+                  className={styles.fileInput}
+                />
+                {contractImage && (
+                  <p className={styles.uploadSuccess}>
+                    ✓ 이미지가 업로드되었습니다
+                  </p>
+                )}
+              </div>
+
+              <div className={styles.signatureCanvasContainer}>
+                {contractImage ? (
+                  /* 이미지가 있으면 이미지를 배경으로 표시 */
+                  <div className={styles.imageWithSignature}>
+                    <img
+                      src={contractImage}
+                      alt="계약서"
+                      className={styles.contractBackgroundImage}
+                    />
+                    <div className={styles.signatureOverlay}>
+                      <SignatureCanvas
+                        ref={signatureRef}
+                        canvasProps={{
+                          className: styles.signatureCanvas,
+                          width: 500,
+                          height: 200,
+                        }}
+                        backgroundColor="rgba(255, 255, 255, 0)"
+                        penColor="blue"
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  /* 이미지가 없으면 빈 캔버스 */
+                  <SignatureCanvas
+                    ref={signatureRef}
+                    canvasProps={{
+                      className: styles.signatureCanvas,
+                      width: 500,
+                      height: 200,
+                    }}
+                    backgroundColor="rgba(255, 255, 255, 0)"
+                    penColor="black"
+                  />
+                )}
+              </div>
+
+              {/* 숨겨진 캔버스 (이미지와 서명 합성용) */}
+              <canvas ref={canvasRef} style={{ display: "none" }} />
+
+              <div className={styles.signatureModalActions}>
+                <button
+                  className={styles.clearButton}
+                  onClick={handleClearSignature}
+                >
+                  서명 지우기
+                </button>
+                <div className={styles.signatureModalButtons}>
+                  <button
+                    className={styles.cancelButton}
+                    onClick={handleCloseSignatureModal}
+                  >
+                    취소
+                  </button>
+                  <button
+                    className={styles.saveButton}
+                    onClick={handleSaveSignature}
+                  >
+                    저장
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         )}
       </main>

@@ -76,15 +76,7 @@ export async function getContracts(
 
     let query = supabase
       .from("contracts")
-      .select(
-        `
-        *,
-        applicant:users!contracts_applicant_id_fkey(name, branch),
-        current_approver:users!contracts_current_approver_id_fkey(name),
-        template:approval_form_templates(*),
-        customer:customers(*)
-      `
-      )
+      .select("*")
       .eq("applicant_id", userId)
       .order("created_at", { ascending: false });
 
@@ -96,13 +88,26 @@ export async function getContracts(
 
     if (error) throw error;
 
-    // 신청자 이름 추가
-    const contractsWithNames = (data || []).map((contract) => ({
-      ...contract,
-      applicant_name: contract.applicant?.name || "신청자",
-      applicant_branch: contract.applicant?.branch || "부서",
-      current_approver_name: contract.current_approver?.name,
-    }));
+    // 신청자 이름 추가 및 contract_data 파싱
+    const contractsWithNames = (data || []).map((contract) => {
+      let parsedContractData = null;
+      if (contract.terms) {
+        try {
+          const termsData = JSON.parse(contract.terms);
+          parsedContractData = termsData.contract_data;
+        } catch (e) {
+          logger.error("terms 파싱 오류:", e);
+        }
+      }
+
+      return {
+        ...contract,
+        applicant_name: "신청자",
+        applicant_branch: "부서",
+        current_approver_name: null,
+        contract_data: parsedContractData,
+      };
+    });
 
     return { success: true, data: contractsWithNames };
   } catch (error) {
@@ -149,15 +154,7 @@ export async function getPendingContracts(
 
     const query = supabase
       .from("contracts")
-      .select(
-        `
-        *,
-        applicant:users!contracts_applicant_id_fkey(name, branch),
-        current_approver:users!contracts_current_approver_id_fkey(name),
-        template:approval_form_templates(*),
-        customer:customers(*)
-      `
-      )
+      .select("*")
       .eq("current_approver_id", userId)
       .in("status", ["pending"])
       .order("created_at", { ascending: false });
@@ -166,12 +163,12 @@ export async function getPendingContracts(
 
     if (error) throw error;
 
-    // 신청자 이름 추가
+    // 신청자 이름 추가 (기본값으로 설정)
     const contractsWithNames = (data || []).map((contract) => ({
       ...contract,
-      applicant_name: contract.applicant?.name || "신청자",
-      applicant_branch: contract.applicant?.branch || "부서",
-      current_approver_name: contract.current_approver?.name,
+      applicant_name: "신청자",
+      applicant_branch: "부서",
+      current_approver_name: null,
     }));
 
     return { success: true, data: contractsWithNames };
@@ -191,15 +188,7 @@ export async function getContract(
   try {
     const { data, error } = await supabase
       .from("contracts")
-      .select(
-        `
-        *,
-        applicant:users!contracts_applicant_id_fkey(name, branch),
-        current_approver:users!contracts_current_approver_id_fkey(name),
-        template:approval_form_templates(*),
-        customer:customers(*)
-      `
-      )
+      .select("*")
       .eq("id", contractId)
       .single();
 
@@ -214,18 +203,99 @@ export async function getContract(
       return { success: false, error: "이 계약서를 조회할 권한이 없습니다." };
     }
 
-    // 신청자 이름 추가
+    // 사용자 정보 조회하여 이름 추가
+    let applicantName = "신청자";
+    let applicantBranch = "부서";
+    let currentApproverName = null;
+
+    if (data.applicant_id) {
+      const { data: applicantData } = await supabase
+        .from("users")
+        .select("name, branch")
+        .eq("id", data.applicant_id)
+        .single();
+
+      if (applicantData) {
+        applicantName = applicantData.name;
+        applicantBranch = applicantData.branch;
+      }
+    }
+
+    if (data.current_approver_id) {
+      const { data: approverData } = await supabase
+        .from("users")
+        .select("name")
+        .eq("id", data.current_approver_id)
+        .single();
+
+      if (approverData) {
+        currentApproverName = approverData.name;
+      }
+    }
+
+    // terms 필드에서 contract_data 파싱
+    let parsedContractData = null;
+    if (data.terms) {
+      try {
+        const termsData = JSON.parse(data.terms);
+        parsedContractData = termsData.contract_data;
+      } catch (e) {
+        logger.error("terms 파싱 오류:", e);
+      }
+    }
+
     const contractWithNames = {
       ...data,
-      applicant_name: data.applicant?.name || "신청자",
-      applicant_branch: data.applicant?.branch || "부서",
-      current_approver_name: data.current_approver?.name,
+      applicant_name: applicantName,
+      applicant_branch: applicantBranch,
+      current_approver_name: currentApproverName,
+      contract_data: parsedContractData,
     };
 
     return { success: true, data: contractWithNames };
   } catch (error) {
     logger.error("계약서 조회 오류:", error);
     return { success: false, error: "계약서를 불러오는데 실패했습니다." };
+  }
+}
+
+// 승인자 결정 함수
+async function determineContractApprover(
+  approvalFlow: any[],
+  userId: string,
+  contractData: any
+): Promise<string | null> {
+  try {
+    if (!approvalFlow || approvalFlow.length === 0) {
+      return null;
+    }
+
+    const firstStep = approvalFlow[0];
+
+    // 특정 승인자가 지정된 경우
+    if (firstStep.specific_approver) {
+      const { data: approver } = await supabase
+        .from("users")
+        .select("id")
+        .eq("name", firstStep.specific_approver)
+        .eq("branch", firstStep.department)
+        .single();
+
+      return approver?.id || null;
+    }
+
+    // 부서별 승인자 찾기
+    const { data: approver } = await supabase
+      .from("users")
+      .select("id")
+      .eq("branch", firstStep.department)
+      .eq("position_id", firstStep.level)
+      .single();
+
+    return approver?.id || null;
+  } catch (error) {
+    logger.error("승인자 결정 오류:", error);
+    return null;
   }
 }
 
@@ -238,39 +308,55 @@ export async function createContract(
       return { success: false, error: "사용자 ID가 필요합니다." };
     }
 
-    // 템플릿 정보 가져오기
-    const templateResult = await getContractTemplate(request.template_id);
-    if (!templateResult.success || !templateResult.data) {
-      return { success: false, error: "계약서 템플릿을 찾을 수 없습니다." };
+    let currentApproverId: string | null = null;
+
+    // 기본 UUID가 아닌 경우에만 템플릿 조회
+    if (request.template_id !== "00000000-0000-0000-0000-000000000000") {
+      // 템플릿 정보 가져오기
+      const templateResult = await getContractTemplate(request.template_id);
+      if (!templateResult.success || !templateResult.data) {
+        return { success: false, error: "계약서 템플릿을 찾을 수 없습니다." };
+      }
+
+      const template = templateResult.data;
+
+      // 승인자 결정 로직
+      currentApproverId = await determineContractApprover(
+        template.approval_flow,
+        userId,
+        request.contract_data
+      );
     }
 
-    const template = templateResult.data;
-
-    // 승인자 결정 로직
-    const currentApproverId = await determineContractApprover(
-      template.approval_flow,
-      userId,
-      request.contract_data
-    );
+    // 현재 날짜를 YYYY-MM-DD 형식으로 변환
+    const today = new Date().toISOString().split("T")[0];
 
     const contractData = {
-      template_id: request.template_id,
-      title: request.title,
+      template_id:
+        request.template_id === "00000000-0000-0000-0000-000000000000"
+          ? null
+          : request.template_id,
+      contract_number: `CONTRACT-${Date.now()}`,
       contract_type: request.contract_type,
-      customer_id: request.customer_id,
-      customer_name: request.customer_name,
-      customer_phone: request.customer_phone,
-      customer_email: request.customer_email,
-      contract_data: request.contract_data,
-      contract_amount: request.contract_amount || 0,
-      contract_period_start: request.contract_period_start,
-      contract_period_end: request.contract_period_end,
+      start_date: request.contract_period_start || today,
+      end_date: request.contract_period_end || null,
+      amount: request.contract_amount || 0,
+      status: "draft" as const,
+      terms: JSON.stringify({
+        notes: request.notes || "",
+        contract_data: request.contract_data,
+        customer_name: request.customer_name,
+        customer_phone: request.customer_phone,
+        customer_email: request.customer_email,
+        priority: request.priority || "normal",
+      }),
+      customer_id: request.customer_id || null,
       applicant_id: userId,
       current_approver_id: currentApproverId,
-      status: "draft" as const,
-      priority: request.priority || "normal",
-      approval_flow: template.approval_flow,
-      notes: request.notes,
+      title: request.title,
+      contract_amount: request.contract_amount || 0,
+      contract_period_start: request.contract_period_start || today,
+      contract_period_end: request.contract_period_end || null,
     };
 
     const { data, error } = await supabase
@@ -284,6 +370,13 @@ export async function createContract(
     return { success: true, data };
   } catch (error) {
     logger.error("계약서 생성 오류:", error);
+    console.error("계약서 생성 상세 오류:", {
+      error,
+      request,
+      userId,
+      errorMessage: error instanceof Error ? error.message : String(error),
+      errorStack: error instanceof Error ? error.stack : undefined,
+    });
     return { success: false, error: "계약서 생성에 실패했습니다." };
   }
 }
@@ -478,72 +571,6 @@ export async function signContract(
   }
 }
 
-// 승인자 결정 로직
-async function determineContractApprover(
-  approvalFlow: any,
-  applicantId: string,
-  contractData: Record<string, any>
-): Promise<string | null> {
-  try {
-    // 첫 번째 승인 단계의 승인자 찾기
-    const firstStep = approvalFlow.steps?.[0];
-    if (!firstStep) return null;
-
-    // 사용자 정보 조회
-    const { data: userData, error: userError } = await supabase
-      .from("users")
-      .select("branch, team, position_id")
-      .eq("id", applicantId)
-      .single();
-
-    if (userError || !userData) {
-      logger.error("사용자 정보 조회 실패:", userError);
-      return null;
-    }
-
-    // 승인자 타입에 따른 승인자 찾기
-    const approverType = firstStep.approverType;
-
-    // 승인자 매핑 정보 사용 (기존 approval.ts의 함수 활용)
-    const approverInfo = getApproverInfo(approverType);
-
-    // 실제 승인자 ID 찾기
-    const { data: approverData, error: approverError } = await supabase
-      .from("users")
-      .select("id")
-      .eq("name", approverInfo.name)
-      .eq("branch", approverInfo.dept)
-      .single();
-
-    if (approverError || !approverData) {
-      logger.error("승인자 조회 실패:", approverError);
-      return null;
-    }
-
-    return approverData.id;
-  } catch (error) {
-    logger.error("승인자 결정 오류:", error);
-    return null;
-  }
-}
-
-// 승인자 정보 매핑 함수 (기존 approval.ts에서 가져옴)
-function getApproverInfo(approverType: string): {
-  name: string;
-  dept: string;
-} {
-  const approverMap: Record<string, { name: string; dept: string }> = {
-    hr_manager: { name: "경영실장", dept: "경영지원본부" },
-    general_manager: { name: "경영실장", dept: "경영지원본부" },
-    accounting_manager: { name: "경영실장", dept: "경영지원본부" },
-    purchase_manager: { name: "경영실장", dept: "경영지원본부" },
-    sales_manager: { name: "경영실장", dept: "경영지원본부" },
-    ceo: { name: "대표이사", dept: "경영지원본부" },
-  };
-
-  return approverMap[approverType] || { name: "승인자", dept: "부서" };
-}
-
 // 계약서 승인 이력 조회 함수
 export async function getContractApprovalHistory(
   contractId: string
@@ -574,29 +601,6 @@ export async function getContractApprovalHistory(
     return {
       success: false,
       error: "계약서 승인 이력을 불러오는데 실패했습니다.",
-    };
-  }
-}
-
-// 계약서 서명 이력 조회 함수
-export async function getContractSignatures(
-  contractId: string
-): Promise<ContractApiResponse<ContractSignature[]>> {
-  try {
-    const { data, error } = await supabase
-      .from("contract_signatures")
-      .select("*")
-      .eq("contract_id", contractId)
-      .order("signed_at", { ascending: true });
-
-    if (error) throw error;
-
-    return { success: true, data: data || [] };
-  } catch (error) {
-    logger.error("계약서 서명 이력 조회 오류:", error);
-    return {
-      success: false,
-      error: "계약서 서명 이력을 불러오는데 실패했습니다.",
     };
   }
 }
@@ -640,5 +644,55 @@ export async function getContractStats(
   } catch (error) {
     logger.error("계약서 통계 조회 오류:", error);
     return { success: false, error: "계약서 통계를 불러오는데 실패했습니다." };
+  }
+}
+
+// 서명 관련 함수들
+export async function saveContractSignature(
+  contractId: string,
+  signerId: string,
+  signatureData: string
+): Promise<ContractApiResponse<ContractSignature>> {
+  try {
+    const { data, error } = await supabase
+      .from("contract_signatures")
+      .insert({
+        contract_id: contractId,
+        signer_id: signerId,
+        signature_data: signatureData,
+      })
+      .select("*")
+      .single();
+
+    if (error) throw error;
+
+    return { success: true, data };
+  } catch (error) {
+    logger.error("서명 저장 오류:", error);
+    return { success: false, error: "서명 저장에 실패했습니다." };
+  }
+}
+
+export async function getContractSignatures(
+  contractId: string
+): Promise<ContractApiResponse<ContractSignature[]>> {
+  try {
+    const { data, error } = await supabase
+      .from("contract_signatures")
+      .select(
+        `
+        *,
+        signer:users(name, branch)
+      `
+      )
+      .eq("contract_id", contractId)
+      .order("signed_at", { ascending: false });
+
+    if (error) throw error;
+
+    return { success: true, data: data || [] };
+  } catch (error) {
+    logger.error("서명 조회 오류:", error);
+    return { success: false, error: "서명 조회에 실패했습니다." };
   }
 }

@@ -361,3 +361,697 @@
         justify-content: center;
     }
 }
+
+/* 체크박스 스타일 */
+.checkboxContainer {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.fieldCheckbox {
+    width: 18px;
+    height: 18px;
+    accent-color: #3b82f6;
+    cursor: pointer;
+}
+
+.checkboxLabel {
+    font-size: 0.875rem;
+    color: #374151;
+    cursor: pointer;
+    user-select: none;
+}
+
+/* 단순 업로드 스타일 */
+.simpleUploadContainer {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 20px;
+}
+
+.uploadHeader {
+    text-align: center;
+    margin-bottom: 40px;
+}
+
+.uploadTitle {
+    font-size: 28px;
+    font-weight: 700;
+    color: #1f2937;
+    margin-bottom: 8px;
+}
+
+.uploadDescription {
+    font-size: 16px;
+    color: #6b7280;
+    margin: 0;
+}
+
+.uploadContent {
+    background: white;
+    border-radius: 12px;
+    border: 1px solid #e5e7eb;
+    padding: 40px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.uploadArea {
+    text-align: center;
+    padding: 60px 20px;
+    border: 2px dashed #d1d5db;
+    border-radius: 12px;
+    background: #f9fafb;
+    transition: all 0.3s ease;
+}
+
+.uploadArea:hover {
+    border-color: #3b82f6;
+    background: #f0f9ff;
+}
+
+.uploadIcon {
+    font-size: 48px;
+    margin-bottom: 16px;
+}
+
+.uploadArea h3 {
+    font-size: 20px;
+    font-weight: 600;
+    color: #374151;
+    margin-bottom: 8px;
+}
+
+.uploadArea p {
+    color: #6b7280;
+    margin-bottom: 24px;
+}
+
+.uploadInput {
+    display: none;
+}
+
+.uploadButton {
+    display: inline-block;
+    background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 12px 24px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.uploadButton:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+}
+
+.imagePreview {
+    text-align: center;
+}
+
+.previewHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+.previewHeader h3 {
+    font-size: 18px;
+    font-weight: 600;
+    color: #374151;
+    margin: 0;
+}
+
+.changeButton {
+    background: #f3f4f6;
+    color: #374151;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    padding: 8px 16px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.changeButton:hover {
+    background: #e5e7eb;
+    border-color: #9ca3af;
+}
+
+.previewImage {
+    max-width: 100%;
+    max-height: 600px;
+    border: 2px solid #e5e7eb;
+    border-radius: 8px;
+    margin-bottom: 20px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+}
+
+/* 서명 섹션 스타일 */
+.signatureSection {
+    width: 100%;
+}
+
+.signatureContainer {
+    position: relative;
+    margin-bottom: 30px;
+    background: #f9fafb;
+    padding: 20px;
+    border-radius: 8px;
+    border: 1px solid #e5e7eb;
+    min-height: 400px;
+}
+
+.contractImagePreview {
+    text-align: center;
+    margin-bottom: 0;
+    background: transparent;
+    padding: 0;
+    border: none;
+}
+
+.draggableSignature {
+    position: absolute;
+    width: 200px;
+    background: transparent;
+    border: 2px solid #3b82f6;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+    cursor: move;
+    transition: all 0.2s ease;
+    z-index: 10;
+}
+
+.newSignatureCanvas {
+    position: absolute;
+    width: 200px;
+    background: white;
+    border: 2px solid #10b981;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+    transition: all 0.2s ease;
+    z-index: 10;
+}
+
+.draggableSignature:hover {
+    box-shadow: 0 6px 16px rgba(59, 130, 246, 0.4);
+    transform: translateY(-2px);
+}
+
+
+
+
+.draggableSignature .signatureHeader {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    padding: 4px 8px;
+    background: transparent;
+    color: white;
+    border-radius: 6px 6px 0 0;
+    margin: 0;
+    position: relative;
+    min-height: 32px;
+}
+
+.newSignatureCanvas .signatureHeader {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 8px 12px;
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    color: white;
+    border-radius: 6px 6px 0 0;
+    margin: 0;
+}
+
+.dragHandle {
+    font-size: 16px;
+    font-weight: bold;
+    cursor: grab;
+    user-select: none;
+}
+
+.dragHandle:active {
+    cursor: grabbing;
+}
+
+.signatureLabel {
+    font-size: 12px;
+    font-weight: 600;
+    flex: 1;
+    text-align: center;
+}
+
+.deleteButton {
+    background: rgba(239, 68, 68, 0.9);
+    color: white;
+    border: 2px solid white;
+    border-radius: 50%;
+    width: 24px;
+    height: 24px;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.deleteButton:hover {
+    background: #dc2626;
+    transform: scale(1.2);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+.signaturePreview {
+
+    background: transparent;
+    border-radius: 0 0 6px 6px;
+    height: 100%;
+
+}
+
+.resizeHandle {
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    width: 16px;
+    height: 16px;
+    background: #3b82f6;
+    cursor: se-resize;
+    border-radius: 50% 0 6px 0;
+    border: 2px solid white;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+.resizeHandle:hover {
+    background: #1d4ed8;
+    transform: scale(1.3);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.4);
+}
+
+.signatureArea {
+    background: white;
+    border: 2px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 20px;
+}
+
+.signatureHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.signatureHeader h4 {
+    font-size: 16px;
+    font-weight: 600;
+    color: #374151;
+    margin: 0;
+}
+
+.signatureComplete {
+    background: #ecfdf5;
+    color: #059669;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.signatureCanvasWrapper {
+    padding: 8px;
+    background: white;
+    border-radius: 0 0 6px 6px;
+}
+
+.draggableSignature .signatureCanvasWrapper {
+    border: none;
+    background: white;
+    padding: 8px;
+    min-height: 120px;
+    margin-bottom: 0;
+}
+
+.signatureCanvas {
+    width: 100% !important;
+    height: 100px !important;
+    background: white !important;
+    border-radius: 4px;
+    cursor: crosshair;
+}
+
+.draggableSignature .signatureCanvas {
+    height: 100px !important;
+    border: 1px solid #e5e7eb;
+}
+
+.signatureActions {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    margin-top: 20px;
+    padding: 16px;
+    background: #f9fafb;
+    border-radius: 8px;
+    border: 1px solid #e5e7eb;
+    flex-wrap: wrap;
+}
+
+.addSignatureButton {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 10px 20px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.addSignatureButton:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+}
+
+.applySignatureButton {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 10px 20px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.applySignatureButton:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+}
+
+.applySignatureButton:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.finalActions {
+    display: flex;
+    justify-content: center;
+    padding-top: 10px;
+}
+
+.finalSaveButton {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 14px 32px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    box-shadow: 0 2px 8px rgba(59, 130, 246, 0.3);
+}
+
+.finalSaveButton:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(59, 130, 246, 0.4);
+}
+
+.finalSaveButton:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.actionButtons {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+/* 서명 관련 스타일 */
+.signatureButton {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 12px 20px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    margin-right: 12px;
+}
+
+.signatureButton:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+}
+
+.signatureButton:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.signaturePreview {
+
+    border-radius: 6px;
+
+
+    font-size: 14px;
+
+    font-weight: 500;
+}
+
+.signatureModal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.8);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+    padding: 20px;
+}
+
+.signatureModalContent {
+    background: white;
+    border-radius: 12px;
+    width: 100%;
+    max-width: 900px;
+    max-height: 90vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.signatureModalHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px;
+    border-bottom: 1px solid #e5e7eb;
+    background: #f9fafb;
+}
+
+.signatureModalHeader h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+    color: #111827;
+}
+
+.closeButton {
+    background: none;
+    border: none;
+    font-size: 24px;
+    cursor: pointer;
+    color: #6b7280;
+    padding: 0;
+    width: 30px;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+}
+
+.closeButton:hover {
+    background: #f3f4f6;
+    color: #374151;
+}
+
+.imageUploadSection {
+    padding: 20px;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.uploadLabel {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+    color: #374151;
+    margin-bottom: 8px;
+}
+
+.fileInput {
+    width: 100%;
+    padding: 8px 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    font-size: 14px;
+    background: white;
+}
+
+.fileInput:focus {
+    outline: none;
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.uploadSuccess {
+    margin-top: 8px;
+    color: #059669;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.signatureCanvasContainer {
+    flex: 1;
+    padding: 20px;
+    min-height: 400px;
+    display: flex;
+    flex-direction: column;
+}
+
+.imageWithSignature {
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+.contractBackgroundImage {
+    width: 100%;
+    height: auto;
+    max-height: 400px;
+    object-fit: contain;
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    margin-bottom: 20px;
+}
+
+.signatureOverlay {
+    flex: 1;
+    border: 2px dashed #3b82f6;
+    border-radius: 8px;
+    background: rgba(59, 130, 246, 0.05);
+    position: relative;
+    min-height: 120px;
+}
+
+.signatureCanvas {
+    width: 100% !important;
+    height: 100% !important;
+    background: transparent !important;
+}
+
+.signatureModalActions {
+    padding: 20px;
+    border-top: 1px solid #e5e7eb;
+    background: #f9fafb;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.clearButton {
+    background: #f3f4f6;
+    color: #374151;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    padding: 8px 16px;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.clearButton:hover {
+    background: #e5e7eb;
+    border-color: #9ca3af;
+}
+
+.signatureModalButtons {
+    display: flex;
+    gap: 12px;
+}
+
+.cancelButton {
+    background: #f3f4f6;
+    color: #374151;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    padding: 8px 16px;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.cancelButton:hover {
+    background: #e5e7eb;
+    border-color: #9ca3af;
+}
+
+/* 반응형 */
+@media (max-width: 768px) {
+    .signatureModalContent {
+        max-width: 95vw;
+        max-height: 95vh;
+    }
+
+    .signatureModalHeader {
+        padding: 16px;
+    }
+
+    .imageUploadSection,
+    .signatureCanvasContainer,
+    .signatureModalActions {
+        padding: 16px;
+    }
+
+    .signatureModalActions {
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .signatureModalButtons {
+        width: 100%;
+        justify-content: center;
+    }
+}

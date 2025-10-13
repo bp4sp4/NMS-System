@@ -1,310 +1,349 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { logger } from "@/lib/logger";
 import { useAuth } from "@/components/AuthContext";
 import { useRouter } from "next/navigation";
 import Header from "@/components/Navigation";
-import {
-  getContractTemplates,
-  createContract,
-  getCustomersForContract,
-} from "@/lib/contract";
-import type {
-  ContractType,
-  CreateContractRequest,
-  ContractFormField,
-} from "@/types/contract";
-import {
-  ArrowLeft,
-  Save,
-  Send,
-  User,
-  Building,
-  Calendar,
-  DollarSign,
-  FileText,
-  CheckCircle,
-} from "lucide-react";
+import SignatureCanvas from "react-signature-canvas";
+import { createContract } from "@/lib/contract";
+import type { ContractType, CreateContractRequest } from "@/types/contract";
+import { ArrowLeft, Save } from "lucide-react";
 import styles from "./page.module.css";
 
 export default function CreateContractPage() {
   const { user, isLoading } = useAuth();
   const router = useRouter();
 
-  const [templates, setTemplates] = useState<any[]>([]);
-  const [customers, setCustomers] = useState<any[]>([]);
-  const [selectedTemplate, setSelectedTemplate] = useState<any>(null);
-  const [formData, setFormData] = useState<Record<string, any>>({});
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
+
+  // 서명 관련 상태
+  const [contractImage, setContractImage] = useState<string | null>(null);
+  const [signatures, setSignatures] = useState<
+    Array<{
+      id: string;
+      data: string;
+      position: { x: number; y: number };
+      size: { width: number; height: number };
+      isSelected: boolean;
+    }>
+  >([]);
+  const [currentSignature, setCurrentSignature] = useState<{
+    data: string;
+    position: { x: number; y: number };
+    size: { width: number; height: number };
+  } | null>(null);
+  const [isDrawing, setIsDrawing] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [isResizing, setIsResizing] = useState(false);
+  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+  const [resizeOffset, setResizeOffset] = useState({ x: 0, y: 0 });
+  const [selectedSignatureId, setSelectedSignatureId] = useState<string | null>(
+    null
+  );
+  const signatureRef = useRef<SignatureCanvas>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const signatureContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (user) {
-      loadData();
+    if (!user && !isLoading) {
+      router.push("/auth/login");
     }
-  }, [user]);
+  }, [user, isLoading, router]);
 
-  const loadData = async () => {
-    setLoading(true);
-    setError(null);
+  // 서명 관련 함수들
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        setContractImage(event.target?.result as string);
+        setSignatures([]); // 모든 서명 초기화
+        setCurrentSignature(null);
+        setSelectedSignatureId(null);
+        if (signatureRef.current) {
+          signatureRef.current.clear();
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleClearSignature = () => {
+    if (signatureRef.current) {
+      signatureRef.current.clear();
+    }
+    setCurrentSignature(null);
+    setIsDrawing(false);
+  };
+
+  const handleDeleteSignature = (signatureId: string) => {
+    setSignatures((prev) => prev.filter((sig) => sig.id !== signatureId));
+    if (selectedSignatureId === signatureId) {
+      setSelectedSignatureId(null);
+    }
+  };
+
+  const handleSelectSignature = (signatureId: string) => {
+    setSelectedSignatureId(signatureId);
+    setSignatures((prev) =>
+      prev.map((sig) => ({
+        ...sig,
+        isSelected: sig.id === signatureId,
+      }))
+    );
+  };
+
+  // 드래그 및 리사이즈 관련 함수들
+  const handleMouseDown = (
+    e: React.MouseEvent,
+    signatureId?: string,
+    action: "drag" | "resize" = "drag"
+  ) => {
+    if (!signatureContainerRef.current) return;
+
+    const rect = signatureContainerRef.current.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    if (action === "drag") {
+      if (signatureId) {
+        // 기존 서명만 드래그 가능 (새 서명은 드래그 불가)
+        const signature = signatures.find((sig) => sig.id === signatureId);
+        if (signature) {
+          setDragOffset({
+            x: x - signature.position.x,
+            y: y - signature.position.y,
+          });
+          setSelectedSignatureId(signatureId);
+          setIsDragging(true);
+        }
+      }
+      // 새 서명은 드래그하지 않음
+    } else if (action === "resize" && signatureId) {
+      const signature = signatures.find((sig) => sig.id === signatureId);
+      if (signature) {
+        setResizeOffset({
+          x: x - signature.size.width,
+          y: y - signature.size.height,
+        });
+        setIsResizing(true);
+        setSelectedSignatureId(signatureId);
+      }
+    }
+  };
+
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (!signatureContainerRef.current) return;
+
+    const rect = signatureContainerRef.current.getBoundingClientRect();
+    const x = e.clientX - rect.left - dragOffset.x;
+    const y = e.clientY - rect.top - dragOffset.y;
+
+    if (isDragging) {
+      if (selectedSignatureId) {
+        // 기존 서명 이동
+        const maxX = rect.width - 200;
+        const maxY = rect.height - 100;
+
+        setSignatures((prev) =>
+          prev.map((sig) =>
+            sig.id === selectedSignatureId
+              ? {
+                  ...sig,
+                  position: {
+                    x: Math.max(0, Math.min(x, maxX)),
+                    y: Math.max(0, Math.min(y, maxY)),
+                  },
+                }
+              : sig
+          )
+        );
+      }
+      // 새 서명은 드래그하지 않으므로 위치 업데이트 제거
+    } else if (isResizing && selectedSignatureId) {
+      // 서명 크기 조절
+      const newWidth = Math.max(
+        100,
+        Math.min(400, e.clientX - rect.left - resizeOffset.x)
+      );
+      const newHeight = Math.max(
+        50,
+        Math.min(200, e.clientY - rect.top - resizeOffset.y)
+      );
+
+      setSignatures((prev) =>
+        prev.map((sig) =>
+          sig.id === selectedSignatureId
+            ? { ...sig, size: { width: newWidth, height: newHeight } }
+            : sig
+        )
+      );
+    }
+  };
+
+  const handleMouseUp = () => {
+    setIsDragging(false);
+    setIsResizing(false);
+  };
+
+  const handleSaveSignature = async () => {
+    if (!signatureRef.current || !contractImage) return;
+
+    const isEmpty = signatureRef.current.isEmpty();
+    if (isEmpty) {
+      alert("서명을 작성해주세요.");
+      return;
+    }
 
     try {
-      // 템플릿 로드
-      const templatesResult = await getContractTemplates();
-      if (templatesResult.success && templatesResult.data) {
-        setTemplates(templatesResult.data);
+      const signatureDataUrl = signatureRef.current.toDataURL();
+      const newSignature = {
+        id: Date.now().toString(),
+        data: signatureDataUrl,
+        position: currentSignature?.position || { x: 0, y: 0 },
+        size: currentSignature?.size || { width: 200, height: 100 },
+        isSelected: false,
+      };
+
+      setSignatures((prev) => [...prev, newSignature]);
+      setCurrentSignature(null);
+      setIsDrawing(false);
+
+      if (signatureRef.current) {
+        signatureRef.current.clear();
       }
 
-      // 고객 정보 로드
-      const customersResult = await getCustomersForContract();
-      if (customersResult.success && customersResult.data) {
-        setCustomers(customersResult.data);
-      }
+      alert("서명이 추가되었습니다.");
     } catch (error) {
-      logger.error("데이터 로드 오류:", error);
-      setError("데이터를 불러오는데 실패했습니다.");
-    } finally {
-      setLoading(false);
+      logger.error("서명 저장 오류:", error);
+      alert("서명 저장 중 오류가 발생했습니다.");
     }
   };
 
-  const handleTemplateSelect = (template: any) => {
-    setSelectedTemplate(template);
-    setFormData({});
-    setSelectedCustomer(null);
-  };
-
-  const handleCustomerSelect = (customer: any) => {
-    setSelectedCustomer(customer);
-
-    // 고객 정보를 폼 데이터에 자동 채우기
-    const customerData = {
-      customer_name: customer.customer_name,
-      customer_phone: customer.contact,
-      customer_email: customer.email || "",
-    };
-
-    setFormData((prev) => ({
-      ...prev,
-      ...customerData,
-    }));
-  };
-
-  const handleFieldChange = (fieldName: string, value: any) => {
-    setFormData((prev) => ({
-      ...prev,
-      [fieldName]: value,
-    }));
-  };
-
-  const validateForm = (): boolean => {
-    if (!selectedTemplate) {
-      setError("계약서 템플릿을 선택해주세요.");
-      return false;
-    }
-
-    const fields = Array.isArray(selectedTemplate.fields)
-      ? selectedTemplate.fields
-      : [];
-
-    for (const field of fields) {
-      if (
-        field.required &&
-        (!formData[field.name] || formData[field.name] === "")
-      ) {
-        setError(`${field.label}을(를) 입력해주세요.`);
-        return false;
-      }
-    }
-
-    return true;
+  const handleAddNewSignature = () => {
+    setCurrentSignature({
+      data: "",
+      position: { x: 50, y: 50 },
+      size: { width: 200, height: 100 },
+    });
+    setSelectedSignatureId(null);
+    setSignatures((prev) => prev.map((sig) => ({ ...sig, isSelected: false })));
   };
 
   const handleSave = async () => {
-    if (!validateForm()) return;
+    if (!contractImage) {
+      setError("계약서 이미지를 업로드해주세요.");
+      return;
+    }
+
+    if (signatures.length === 0) {
+      setError("최소 하나의 서명을 추가해주세요.");
+      return;
+    }
 
     setSaving(true);
     setError(null);
 
     try {
-      const request: CreateContractRequest = {
-        template_id: selectedTemplate.id,
-        title: formData.contract_title || selectedTemplate.name,
-        contract_type: selectedTemplate.name as ContractType,
-        customer_id: selectedCustomer?.id,
-        customer_name: formData.customer_name,
-        customer_phone: formData.customer_phone,
-        customer_email: formData.customer_email,
-        contract_data: formData,
-        contract_amount: parseInt(formData.contract_amount) || 0,
-        contract_period_start: formData.contract_period_start,
-        contract_period_end: formData.contract_period_end,
-        priority: "normal",
+      // 모든 서명을 합성한 최종 이미지 생성
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      // 이미지 로드
+      const img = new Image();
+      img.onload = () => {
+        // 캔버스 크기를 이미지 크기에 맞춤
+        canvas.width = img.width;
+        canvas.height = img.height;
+
+        // 이미지 그리기
+        ctx.drawImage(img, 0, 0);
+
+        // 컨테이너 내부의 실제 이미지 표시 크기 찾기
+        const imageElement =
+          signatureContainerRef.current?.querySelector("img");
+        if (!imageElement || !signatureContainerRef.current) return;
+
+        const containerRect =
+          signatureContainerRef.current.getBoundingClientRect();
+        const imageRect = imageElement.getBoundingClientRect();
+
+        // 이미지와 컨테이너의 오프셋 계산
+        const offsetX = imageRect.left - containerRect.left;
+        const offsetY = imageRect.top - containerRect.top;
+
+        const scaleX = img.width / imageRect.width;
+        const scaleY = img.height / imageRect.height;
+
+        // 모든 서명을 그리기 (비동기 처리)
+        let loadedCount = 0;
+        const totalSignatures = signatures.length;
+
+        const saveContract = () => {
+          // 합성된 이미지를 데이터 URL로 변환
+          const finalSignatureData = canvas.toDataURL();
+
+          const request: CreateContractRequest = {
+            template_id: "00000000-0000-0000-0000-000000000000",
+            title: "계약서",
+            contract_type: "기타업무계약서" as ContractType,
+            customer_id: undefined,
+            customer_name: "",
+            customer_phone: "",
+            customer_email: "",
+            contract_data: {
+              final_contract_image: finalSignatureData,
+              original_image: contractImage,
+              signatures: signatures, // 개별 서명 데이터도 저장
+            },
+            contract_amount: 0,
+            contract_period_start: undefined,
+            contract_period_end: undefined,
+            priority: "normal",
+          };
+
+          createContract(request, user?.id).then((result) => {
+            if (result.success) {
+              alert("계약서가 저장되었습니다.");
+              router.push("/contracts");
+            } else {
+              setError(result.error || "계약서 저장에 실패했습니다.");
+            }
+            setSaving(false);
+          });
+        };
+
+        signatures.forEach((signature) => {
+          const sigImg = new Image();
+          sigImg.onload = () => {
+            // 컨테이너 기준 위치에서 이미지 오프셋과 헤더 높이를 빼서 이미지 기준 위치로 변환
+            const x = (signature.position.x - offsetX) * scaleX;
+            const y = (signature.position.y - offsetY + 40) * scaleY; // 헤더 높이 40px 보정
+            const width = signature.size.width * scaleX;
+            const height = signature.size.height * scaleY;
+
+            ctx.drawImage(sigImg, x, y, width, height);
+
+            loadedCount++;
+            if (loadedCount === totalSignatures) {
+              // 모든 서명이 로드되면 저장
+              saveContract();
+            }
+          };
+          sigImg.src = signature.data;
+        });
       };
-
-      const result = await createContract(request, user?.id);
-
-      if (result.success) {
-        alert("계약서가 임시저장되었습니다.");
-        router.push("/contracts");
-      } else {
-        setError(result.error || "계약서 저장에 실패했습니다.");
-      }
+      img.src = contractImage;
     } catch (error) {
       logger.error("계약서 저장 오류:", error);
       setError("계약서 저장 중 오류가 발생했습니다.");
-    } finally {
       setSaving(false);
-    }
-  };
-
-  const handleSubmit = async () => {
-    if (!validateForm()) return;
-
-    setSubmitting(true);
-    setError(null);
-
-    try {
-      const request: CreateContractRequest = {
-        template_id: selectedTemplate.id,
-        title: formData.contract_title || selectedTemplate.name,
-        contract_type: selectedTemplate.name as ContractType,
-        customer_id: selectedCustomer?.id,
-        customer_name: formData.customer_name,
-        customer_phone: formData.customer_phone,
-        customer_email: formData.customer_email,
-        contract_data: formData,
-        contract_amount: parseInt(formData.contract_amount) || 0,
-        contract_period_start: formData.contract_period_start,
-        contract_period_end: formData.contract_period_end,
-        priority: "normal",
-      };
-
-      const result = await createContract(request, user?.id);
-
-      if (result.success) {
-        alert("계약서가 제출되었습니다.");
-        router.push("/contracts");
-      } else {
-        setError(result.error || "계약서 제출에 실패했습니다.");
-      }
-    } catch (error) {
-      logger.error("계약서 제출 오류:", error);
-      setError("계약서 제출 중 오류가 발생했습니다.");
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const renderField = (field: ContractFormField) => {
-    const value = formData[field.name] || "";
-
-    switch (field.type) {
-      case "text":
-        return (
-          <input
-            type="text"
-            value={value}
-            onChange={(e) => handleFieldChange(field.name, e.target.value)}
-            placeholder={field.placeholder}
-            className={styles.fieldInput}
-            required={field.required}
-          />
-        );
-
-      case "email":
-        return (
-          <input
-            type="email"
-            value={value}
-            onChange={(e) => handleFieldChange(field.name, e.target.value)}
-            placeholder={field.placeholder}
-            className={styles.fieldInput}
-            required={field.required}
-          />
-        );
-
-      case "phone":
-        return (
-          <input
-            type="tel"
-            value={value}
-            onChange={(e) => handleFieldChange(field.name, e.target.value)}
-            placeholder={field.placeholder}
-            className={styles.fieldInput}
-            required={field.required}
-          />
-        );
-
-      case "number":
-        return (
-          <input
-            type="number"
-            value={value}
-            onChange={(e) => handleFieldChange(field.name, e.target.value)}
-            placeholder={field.placeholder}
-            className={styles.fieldInput}
-            required={field.required}
-            min={field.validation?.min}
-            max={field.validation?.max}
-          />
-        );
-
-      case "date":
-        return (
-          <input
-            type="date"
-            value={value}
-            onChange={(e) => handleFieldChange(field.name, e.target.value)}
-            className={styles.fieldInput}
-            required={field.required}
-          />
-        );
-
-      case "select":
-        return (
-          <select
-            value={value}
-            onChange={(e) => handleFieldChange(field.name, e.target.value)}
-            className={styles.fieldSelect}
-            required={field.required}
-          >
-            <option value="">선택하세요</option>
-            {field.options?.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </select>
-        );
-
-      case "textarea":
-        return (
-          <textarea
-            value={value}
-            onChange={(e) => handleFieldChange(field.name, e.target.value)}
-            placeholder={field.placeholder}
-            className={styles.fieldTextarea}
-            required={field.required}
-            rows={4}
-          />
-        );
-
-      default:
-        return (
-          <input
-            type="text"
-            value={value}
-            onChange={(e) => handleFieldChange(field.name, e.target.value)}
-            placeholder={field.placeholder}
-            className={styles.fieldInput}
-            required={field.required}
-          />
-        );
     }
   };
 
@@ -313,13 +352,15 @@ export default function CreateContractPage() {
       <div className={styles.container}>
         <Header />
         <div className={styles.loadingContainer}>
-          <div className={styles.loading}>데이터를 불러오는 중...</div>
+          <div className={styles.loading}>
+            <h2>로딩 중...</h2>
+          </div>
         </div>
       </div>
     );
   }
 
-  if (error && !selectedTemplate) {
+  if (error) {
     return (
       <div className={styles.container}>
         <Header />
@@ -327,8 +368,11 @@ export default function CreateContractPage() {
           <div className={styles.error}>
             <h2>오류가 발생했습니다</h2>
             <p>{error}</p>
-            <button className={styles.retryButton} onClick={loadData}>
-              다시 시도
+            <button
+              className={styles.retryButton}
+              onClick={() => router.push("/contracts")}
+            >
+              계약서 목록으로 돌아가기
             </button>
           </div>
         </div>
@@ -336,20 +380,20 @@ export default function CreateContractPage() {
     );
   }
 
+  if (!user) {
+    return null;
+  }
+
   return (
     <div className={styles.container}>
       <Header />
-
       <main className={styles.main}>
         <div className={styles.header}>
-          <button
-            className={styles.backButton}
-            onClick={() => router.push("/contracts")}
-          >
+          <button className={styles.backButton} onClick={() => router.back()}>
             <ArrowLeft size={20} />
-            목록으로
+            뒤로가기
           </button>
-          <h1 className={styles.title}>계약서 작성</h1>
+          <h1 className={styles.title}>계약서 업로드</h1>
         </div>
 
         {error && (
@@ -358,112 +402,202 @@ export default function CreateContractPage() {
           </div>
         )}
 
-        {!selectedTemplate ? (
-          <div className={styles.templateSelection}>
-            <h2 className={styles.sectionTitle}>계약서 템플릿 선택</h2>
-            <div className={styles.templateGrid}>
-              {templates.map((template) => (
-                <div
-                  key={template.id}
-                  className={styles.templateCard}
-                  onClick={() => handleTemplateSelect(template)}
-                >
-                  <div className={styles.templateIcon}>
-                    <FileText size={32} />
-                  </div>
-                  <h3 className={styles.templateName}>{template.name}</h3>
-                  <p className={styles.templateDescription}>
-                    {template.description}
-                  </p>
-                </div>
-              ))}
-            </div>
+        <div className={styles.simpleUploadContainer}>
+          <div className={styles.uploadHeader}>
+            <h2 className={styles.uploadTitle}>계약서 업로드 및 서명</h2>
+            <p className={styles.uploadDescription}>
+              계약서 이미지를 업로드하고 이미지 위에 직접 서명하세요
+            </p>
           </div>
-        ) : (
-          <div className={styles.formContainer}>
-            <div className={styles.formHeader}>
-              <h2 className={styles.formTitle}>{selectedTemplate.name}</h2>
-              <p className={styles.formDescription}>
-                {selectedTemplate.description}
-              </p>
-            </div>
 
-            <div className={styles.formContent}>
-              {/* 고객 정보 선택 */}
-              <div className={styles.section}>
-                <h3 className={styles.sectionTitle}>
-                  <User size={20} />
-                  고객 정보
-                </h3>
-                <div className={styles.customerSelection}>
-                  <select
-                    value={selectedCustomer?.id || ""}
-                    onChange={(e) => {
-                      const customer = customers.find(
-                        (c) => c.id === e.target.value
-                      );
-                      handleCustomerSelect(customer || null);
-                    }}
-                    className={styles.customerSelect}
-                  >
-                    <option value="">고객을 선택하세요</option>
-                    {customers.map((customer) => (
-                      <option key={customer.id} value={customer.id}>
-                        {customer.customer_name} ({customer.contact})
-                      </option>
-                    ))}
-                  </select>
-                </div>
+          <div className={styles.uploadContent}>
+            {!contractImage ? (
+              <div className={styles.uploadArea}>
+                <div className={styles.uploadIcon}>📄</div>
+                <h3>계약서 이미지를 업로드하세요</h3>
+                <p>JPG, PNG 파일을 지원합니다</p>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImageUpload}
+                  className={styles.uploadInput}
+                  id="contractUpload"
+                />
+                <label htmlFor="contractUpload" className={styles.uploadButton}>
+                  파일 선택
+                </label>
               </div>
+            ) : (
+              <div className={styles.signatureSection}>
+                <div className={styles.previewHeader}>
+                  <h3>계약서에 서명하기</h3>
+                  <button
+                    className={styles.changeButton}
+                    onClick={() => {
+                      setContractImage(null);
+                      setSignatures([]);
+                      setCurrentSignature(null);
+                      if (signatureRef.current) {
+                        signatureRef.current.clear();
+                      }
+                    }}
+                  >
+                    이미지 변경
+                  </button>
+                </div>
 
-              {/* 계약서 양식 */}
-              <div className={styles.section}>
-                <h3 className={styles.sectionTitle}>
-                  <FileText size={20} />
-                  계약서 정보
-                </h3>
-                <div className={styles.formFields}>
-                  {Array.isArray(selectedTemplate.fields) ? (
-                    selectedTemplate.fields.map((field: ContractFormField) => (
-                      <div key={field.name} className={styles.fieldGroup}>
-                        <label className={styles.fieldLabel}>
-                          {field.label}
-                          {field.required && (
-                            <span className={styles.required}>*</span>
-                          )}
-                        </label>
-                        {renderField(field)}
+                {/* 계약서 이미지와 서명 영역 */}
+                <div
+                  ref={signatureContainerRef}
+                  className={styles.signatureContainer}
+                  onMouseMove={handleMouseMove}
+                  onMouseUp={handleMouseUp}
+                  onMouseLeave={handleMouseUp}
+                >
+                  {/* 계약서 이미지 */}
+                  <div className={styles.contractImagePreview}>
+                    <img
+                      src={contractImage}
+                      alt="계약서"
+                      className={styles.previewImage}
+                    />
+                  </div>
+
+                  {/* 기존 서명들 표시 */}
+                  {signatures.map((signature) => (
+                    <div
+                      key={signature.id}
+                      className={`${styles.draggableSignature} ${
+                        signature.isSelected ? styles.selected : ""
+                      } ${isDragging ? styles.dragging : ""}`}
+                      style={{
+                        left: signature.position.x,
+                        top: signature.position.y,
+                        width: signature.size.width,
+                        height: signature.size.height + 40, // 헤더 높이 포함
+                      }}
+                      onMouseDown={(e) =>
+                        handleMouseDown(e, signature.id, "drag")
+                      }
+                      onClick={() => handleSelectSignature(signature.id)}
+                    >
+                      <div
+                        className={styles.signatureHeader}
+                        onMouseDown={(e) => {
+                          e.stopPropagation();
+                          handleMouseDown(e, signature.id, "drag");
+                        }}
+                      >
+                        <button
+                          className={styles.deleteButton}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteSignature(signature.id);
+                          }}
+                        >
+                          ×
+                        </button>
                       </div>
-                    ))
-                  ) : (
-                    <div className={styles.errorMessage}>
-                      양식 필드 정보를 불러올 수 없습니다.
+                      <div
+                        className={styles.signaturePreview}
+                        onMouseDown={(e) => {
+                          e.stopPropagation();
+                          handleMouseDown(e, signature.id, "drag");
+                        }}
+                      >
+                        <img
+                          src={signature.data}
+                          alt="서명"
+                          style={{
+                            width: "100%",
+                            height: signature.size.height,
+                            objectFit: "contain",
+                          }}
+                        />
+                      </div>
+                      {/* 크기 조절 핸들 */}
+                      <div
+                        className={styles.resizeHandle}
+                        onMouseDown={(e) => {
+                          e.stopPropagation();
+                          handleMouseDown(e, signature.id, "resize");
+                        }}
+                      />
+                    </div>
+                  ))}
+
+                  {/* 새 서명 캔버스 */}
+                  {currentSignature && (
+                    <div
+                      className={styles.newSignatureCanvas}
+                      style={{
+                        left: currentSignature.position.x,
+                        top: currentSignature.position.y,
+                      }}
+                    >
+                      <div className={styles.signatureHeader}>
+                        <span className={styles.signatureLabel}>새 서명</span>
+                      </div>
+                      <div className={styles.signatureCanvasWrapper}>
+                        <SignatureCanvas
+                          ref={signatureRef}
+                          canvasProps={{
+                            className: styles.signatureCanvas,
+                          }}
+                          onEnd={() => setIsDrawing(true)}
+                        />
+                      </div>
                     </div>
                   )}
                 </div>
-              </div>
-            </div>
 
-            <div className={styles.formActions}>
-              <button
-                className={styles.saveButton}
-                onClick={handleSave}
-                disabled={saving || submitting}
-              >
-                <Save size={20} />
-                {saving ? "저장 중..." : "임시저장"}
-              </button>
-              <button
-                className={styles.submitButton}
-                onClick={handleSubmit}
-                disabled={saving || submitting}
-              >
-                <Send size={20} />
-                {submitting ? "제출 중..." : "제출하기"}
-              </button>
-            </div>
+                {/* 서명 액션 버튼들 */}
+                <div className={styles.signatureActions}>
+                  <button
+                    className={styles.addSignatureButton}
+                    onClick={handleAddNewSignature}
+                  >
+                    + 새 서명 추가
+                  </button>
+                  {currentSignature && (
+                    <>
+                      <button
+                        className={styles.clearButton}
+                        onClick={handleClearSignature}
+                      >
+                        지우기
+                      </button>
+                      <button
+                        className={styles.applySignatureButton}
+                        onClick={handleSaveSignature}
+                        disabled={
+                          !isDrawing && !signatureRef.current?.isEmpty()
+                        }
+                      >
+                        서명 적용
+                      </button>
+                    </>
+                  )}
+                </div>
+
+                {/* 저장 버튼 */}
+                <div className={styles.finalActions}>
+                  <button
+                    className={styles.finalSaveButton}
+                    onClick={handleSave}
+                    disabled={saving || signatures.length === 0}
+                  >
+                    <Save size={20} />
+                    {saving ? "저장 중..." : "계약서 저장"}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
-        )}
+        </div>
+
+        {/* 합성용 숨겨진 캔버스 */}
+        <canvas ref={canvasRef} style={{ display: "none" }} />
       </main>
     </div>
   );

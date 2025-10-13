@@ -257,9 +257,15 @@
 
 .tableHeader th {
     padding: 1rem;
-    text-align: left;
+    text-align: center;
     font-weight: 600;
     color: #374151;
+    font-size: 0.875rem;
+}
+
+.tableHeader th:nth-child(3) {
+
+    text-align: left;
     font-size: 0.875rem;
 }
 
@@ -398,6 +404,7 @@
     color: #1f2937;
     font-weight: 500;
     line-height: 1.4;
+    font-size: 13px;
 }
 
 
@@ -673,7 +680,7 @@
 }
 
 .authorName {
-    font-size: 0.875rem;
+    font-size: 13px;
     font-weight: 600;
     color: #111827;
     display: flex;
@@ -712,7 +719,7 @@
 }
 
 .postTitle {
-    font-size: 1.125rem;
+
     font-weight: 600;
     color: #111827;
     margin-bottom: 0.5rem;

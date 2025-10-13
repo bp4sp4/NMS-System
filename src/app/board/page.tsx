@@ -384,21 +384,6 @@ export default function BoardPage() {
                   </td>
                   <td className={`${styles.postCell} ${styles.postAuthor}`}>
                     <div className={styles.authorName}>{post.user_name}</div>
-                    <span
-                      className={`${styles.authorLevel} ${
-                        Math.random() > 0.5
-                          ? "s"
-                          : Math.random() > 0.3
-                          ? "purple"
-                          : Math.random() > 0.1
-                          ? "green"
-                          : "blue"
-                      }`}
-                    >
-                      {Math.random() > 0.5
-                        ? "S"
-                        : Math.floor(Math.random() * 4) + 1}
-                    </span>
                   </td>
                   <td className={`${styles.postCell} ${styles.postDate}`}>
                     {new Date(post.created_at).toLocaleDateString("ko-KR", {

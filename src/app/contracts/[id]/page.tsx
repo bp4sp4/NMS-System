@@ -12,6 +12,7 @@ import {
   getContractApprovalHistory,
   getContractSignatures,
   saveContractSignature,
+  deleteContract,
 } from "@/lib/contract";
 import type {
   Contract,
@@ -94,6 +95,30 @@ function ContractDetailContent() {
       setError("계약서를 불러오는데 실패했습니다.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleDeleteContract = async () => {
+    if (!contract) return;
+
+    const confirmed = confirm("정말로 이 계약서를 삭제하시겠습니까?");
+    if (!confirmed) return;
+
+    try {
+      setProcessing(true);
+      const result = await deleteContract(contract.id, user?.id);
+
+      if (result.success) {
+        alert("계약서가 삭제되었습니다.");
+        router.push("/contracts");
+      } else {
+        alert(result.error || "계약서 삭제에 실패했습니다.");
+      }
+    } catch (error) {
+      logger.error("계약서 삭제 오류:", error);
+      alert("계약서 삭제 중 오류가 발생했습니다.");
+    } finally {
+      setProcessing(false);
     }
   };
 
@@ -262,7 +287,7 @@ function ContractDetailContent() {
             const sigWidth = 300;
             const sigHeight = (sigImg.height / sigImg.width) * sigWidth;
             const x = (canvas.width - sigWidth) / 2;
-            const y = canvas.height - sigHeight - 50;
+            const y = canvas.height - sigHeight + 50;
 
             ctx.drawImage(sigImg, x, y, sigWidth, sigHeight);
 
@@ -683,8 +708,8 @@ function ContractDetailContent() {
           </div>
         )}
 
-        {/* 수정 버튼 - 임시로 비활성화 */}
-        {/* {canEdit() && (
+        {/* 수정/삭제 버튼 */}
+        {canEdit() && (
           <div className={styles.editSection}>
             <button
               className={styles.editButton}
@@ -693,8 +718,15 @@ function ContractDetailContent() {
               <Edit size={20} />
               수정하기
             </button>
+            <button
+              className={styles.deleteButton}
+              onClick={handleDeleteContract}
+            >
+              <XCircle size={20} />
+              삭제하기
+            </button>
           </div>
-        )} */}
+        )}
 
         {/* 서명 모달 */}
         {showSignatureModal && (

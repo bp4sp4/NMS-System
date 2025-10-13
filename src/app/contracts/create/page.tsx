@@ -43,6 +43,9 @@ export default function CreateContractPage() {
   const [selectedSignatureId, setSelectedSignatureId] = useState<string | null>(
     null
   );
+  const [editingSignatureId, setEditingSignatureId] = useState<string | null>(
+    null
+  );
   const signatureRef = useRef<SignatureCanvas>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const signatureContainerRef = useRef<HTMLDivElement>(null);
@@ -96,92 +99,110 @@ export default function CreateContractPage() {
     );
   };
 
-  // 드래그 및 리사이즈 관련 함수들
-  const handleMouseDown = (
-    e: React.MouseEvent,
-    signatureId?: string,
-    action: "drag" | "resize" = "drag"
-  ) => {
-    if (!signatureContainerRef.current) return;
+  // 간단한 드래그 시스템
+  const handleDragStart = (e: React.MouseEvent, signatureId: string) => {
+    e.preventDefault();
+    const signature = signatures.find((sig) => sig.id === signatureId);
+    if (!signature || !signatureContainerRef.current) return;
 
     const rect = signatureContainerRef.current.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+    const startX = e.clientX - rect.left;
+    const startY = e.clientY - rect.top;
 
-    if (action === "drag") {
-      if (signatureId) {
-        // 기존 서명만 드래그 가능 (새 서명은 드래그 불가)
-        const signature = signatures.find((sig) => sig.id === signatureId);
-        if (signature) {
-          setDragOffset({
-            x: x - signature.position.x,
-            y: y - signature.position.y,
-          });
-          setSelectedSignatureId(signatureId);
-          setIsDragging(true);
-        }
-      }
-      // 새 서명은 드래그하지 않음
-    } else if (action === "resize" && signatureId) {
-      const signature = signatures.find((sig) => sig.id === signatureId);
-      if (signature) {
-        setResizeOffset({
-          x: x - signature.size.width,
-          y: y - signature.size.height,
-        });
-        setIsResizing(true);
-        setSelectedSignatureId(signatureId);
-      }
-    }
+    // 오프셋 계산
+    const offsetX = startX - signature.position.x;
+    const offsetY = startY - signature.position.y;
+
+    setSelectedSignatureId(signatureId);
+    setIsDragging(true);
+    setDragOffset({ x: offsetX, y: offsetY });
+
+    // 선택 상태 업데이트
+    setSignatures((prev) =>
+      prev.map((sig) => ({
+        ...sig,
+        isSelected: sig.id === signatureId,
+      }))
+    );
+
+    // 마우스 이벤트 리스너 추가
+    const handleMouseMove = (e: MouseEvent) => {
+      if (!signatureContainerRef.current) return;
+
+      const rect = signatureContainerRef.current.getBoundingClientRect();
+      const newX = e.clientX - rect.left - offsetX;
+      const newY = e.clientY - rect.top - offsetY;
+
+      // 경계 체크
+      const maxX = rect.width - signature.size.width;
+      const maxY = rect.height - signature.size.height;
+
+      setSignatures((prev) =>
+        prev.map((sig) =>
+          sig.id === signatureId
+            ? {
+                ...sig,
+                position: {
+                  x: Math.max(0, Math.min(newX, maxX)),
+                  y: Math.max(0, Math.min(newY, maxY)),
+                },
+              }
+            : sig
+        )
+      );
+    };
+
+    const handleMouseUp = () => {
+      setIsDragging(false);
+      document.removeEventListener("mousemove", handleMouseMove);
+      document.removeEventListener("mouseup", handleMouseUp);
+    };
+
+    document.addEventListener("mousemove", handleMouseMove);
+    document.addEventListener("mouseup", handleMouseUp);
   };
 
-  const handleMouseMove = (e: React.MouseEvent) => {
-    if (!signatureContainerRef.current) return;
+  // 리사이즈 핸들러 (간단하게 유지)
+  const handleResizeStart = (e: React.MouseEvent, signatureId: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const signature = signatures.find((sig) => sig.id === signatureId);
+    if (!signature || !signatureContainerRef.current) return;
 
     const rect = signatureContainerRef.current.getBoundingClientRect();
-    const x = e.clientX - rect.left - dragOffset.x;
-    const y = e.clientY - rect.top - dragOffset.y;
+    const startX = e.clientX - rect.left;
+    const startY = e.clientY - rect.top;
 
-    if (isDragging) {
-      if (selectedSignatureId) {
-        // 기존 서명 이동
-        const maxX = rect.width - 200;
-        const maxY = rect.height - 100;
+    setSelectedSignatureId(signatureId);
+    setIsResizing(true);
 
-        setSignatures((prev) =>
-          prev.map((sig) =>
-            sig.id === selectedSignatureId
-              ? {
-                  ...sig,
-                  position: {
-                    x: Math.max(0, Math.min(x, maxX)),
-                    y: Math.max(0, Math.min(y, maxY)),
-                  },
-                }
-              : sig
-          )
-        );
-      }
-      // 새 서명은 드래그하지 않으므로 위치 업데이트 제거
-    } else if (isResizing && selectedSignatureId) {
-      // 서명 크기 조절
+    const handleMouseMove = (e: MouseEvent) => {
       const newWidth = Math.max(
         100,
-        Math.min(400, e.clientX - rect.left - resizeOffset.x)
+        Math.min(400, e.clientX - rect.left - (startX - signature.size.width))
       );
       const newHeight = Math.max(
         50,
-        Math.min(200, e.clientY - rect.top - resizeOffset.y)
+        Math.min(200, e.clientY - rect.top - (startY - signature.size.height))
       );
 
       setSignatures((prev) =>
         prev.map((sig) =>
-          sig.id === selectedSignatureId
+          sig.id === signatureId
             ? { ...sig, size: { width: newWidth, height: newHeight } }
             : sig
         )
       );
-    }
+    };
+
+    const handleMouseUp = () => {
+      setIsResizing(false);
+      document.removeEventListener("mousemove", handleMouseMove);
+      document.removeEventListener("mouseup", handleMouseUp);
+    };
+
+    document.addEventListener("mousemove", handleMouseMove);
+    document.addEventListener("mouseup", handleMouseUp);
   };
 
   const handleMouseUp = () => {
@@ -203,7 +224,10 @@ export default function CreateContractPage() {
       const newSignature = {
         id: Date.now().toString(),
         data: signatureDataUrl,
-        position: currentSignature?.position || { x: 0, y: 0 },
+        position: {
+          x: currentSignature?.position.x || 0,
+          y: currentSignature?.position.y || 0,
+        },
         size: currentSignature?.size || { width: 200, height: 100 },
         isSelected: false,
       };
@@ -226,11 +250,53 @@ export default function CreateContractPage() {
   const handleAddNewSignature = () => {
     setCurrentSignature({
       data: "",
-      position: { x: 50, y: 50 },
-      size: { width: 200, height: 100 },
+      position: { x: 50, y: 20 },
+      size: { width: 200, height: 150 },
     });
     setSelectedSignatureId(null);
+    setEditingSignatureId(null);
     setSignatures((prev) => prev.map((sig) => ({ ...sig, isSelected: false })));
+  };
+
+  const handleEditSignature = (signatureId: string) => {
+    const signature = signatures.find((sig) => sig.id === signatureId);
+    if (signature) {
+      setEditingSignatureId(signatureId);
+      setCurrentSignature({
+        data: signature.data,
+        position: signature.position,
+        size: signature.size,
+      });
+      setSelectedSignatureId(null);
+      setSignatures((prev) =>
+        prev.map((sig) => ({ ...sig, isSelected: false }))
+      );
+    }
+  };
+
+  const handleUpdateSignature = () => {
+    if (!editingSignatureId || !currentSignature?.data) return;
+
+    setSignatures((prev) =>
+      prev.map((sig) =>
+        sig.id === editingSignatureId
+          ? {
+              ...sig,
+              data: currentSignature.data,
+              position: currentSignature.position,
+              size: currentSignature.size,
+            }
+          : sig
+      )
+    );
+
+    setCurrentSignature(null);
+    setEditingSignatureId(null);
+  };
+
+  const handleCancelEdit = () => {
+    setCurrentSignature(null);
+    setEditingSignatureId(null);
   };
 
   const handleSave = async () => {
@@ -292,7 +358,7 @@ export default function CreateContractPage() {
           const request: CreateContractRequest = {
             template_id: "00000000-0000-0000-0000-000000000000",
             title: "계약서",
-            contract_type: "기타업무계약서" as ContractType,
+            contract_type: "계약서" as ContractType,
             customer_id: undefined,
             customer_name: "",
             customer_phone: "",
@@ -324,7 +390,7 @@ export default function CreateContractPage() {
           sigImg.onload = () => {
             // 컨테이너 기준 위치에서 이미지 오프셋과 헤더 높이를 빼서 이미지 기준 위치로 변환
             const x = (signature.position.x - offsetX) * scaleX;
-            const y = (signature.position.y - offsetY + 40) * scaleY; // 헤더 높이 40px 보정
+            const y = (signature.position.y - offsetY) * scaleY; // 헤더 높이 보정 제거 (저장할 때 이미 조정됨)
             const width = signature.size.width * scaleX;
             const height = signature.size.height * scaleY;
 
@@ -450,9 +516,6 @@ export default function CreateContractPage() {
                 <div
                   ref={signatureContainerRef}
                   className={styles.signatureContainer}
-                  onMouseMove={handleMouseMove}
-                  onMouseUp={handleMouseUp}
-                  onMouseLeave={handleMouseUp}
                 >
                   {/* 계약서 이미지 */}
                   <div className={styles.contractImagePreview}>
@@ -464,45 +527,30 @@ export default function CreateContractPage() {
                   </div>
 
                   {/* 기존 서명들 표시 */}
-                  {signatures.map((signature) => (
+                  {signatures.map((signature, index) => (
                     <div
                       key={signature.id}
                       className={`${styles.draggableSignature} ${
                         signature.isSelected ? styles.selected : ""
-                      } ${isDragging ? styles.dragging : ""}`}
+                      } ${
+                        isDragging && selectedSignatureId === signature.id
+                          ? styles.dragging
+                          : ""
+                      }`}
                       style={{
                         left: signature.position.x,
                         top: signature.position.y,
                         width: signature.size.width,
-                        height: signature.size.height + 40, // 헤더 높이 포함
+                        height: signature.size.height,
                       }}
-                      onMouseDown={(e) =>
-                        handleMouseDown(e, signature.id, "drag")
-                      }
+                      onMouseDown={(e) => handleDragStart(e, signature.id)}
                       onClick={() => handleSelectSignature(signature.id)}
                     >
-                      <div
-                        className={styles.signatureHeader}
-                        onMouseDown={(e) => {
-                          e.stopPropagation();
-                          handleMouseDown(e, signature.id, "drag");
-                        }}
-                      >
-                        <button
-                          className={styles.deleteButton}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDeleteSignature(signature.id);
-                          }}
-                        >
-                          ×
-                        </button>
-                      </div>
                       <div
                         className={styles.signaturePreview}
                         onMouseDown={(e) => {
                           e.stopPropagation();
-                          handleMouseDown(e, signature.id, "drag");
+                          handleDragStart(e, signature.id);
                         }}
                       >
                         <img
@@ -520,7 +568,7 @@ export default function CreateContractPage() {
                         className={styles.resizeHandle}
                         onMouseDown={(e) => {
                           e.stopPropagation();
-                          handleMouseDown(e, signature.id, "resize");
+                          handleResizeStart(e, signature.id);
                         }}
                       />
                     </div>
@@ -533,11 +581,11 @@ export default function CreateContractPage() {
                       style={{
                         left: currentSignature.position.x,
                         top: currentSignature.position.y,
+                        width: currentSignature.size.width,
+                        height: currentSignature.size.height,
                       }}
                     >
-                      <div className={styles.signatureHeader}>
-                        <span className={styles.signatureLabel}>새 서명</span>
-                      </div>
+                      <div className={styles.newSignatureLabel}>새 서명</div>
                       <div className={styles.signatureCanvasWrapper}>
                         <SignatureCanvas
                           ref={signatureRef}
@@ -550,6 +598,24 @@ export default function CreateContractPage() {
                     </div>
                   )}
                 </div>
+
+                {/* 선택된 서명 편집/삭제 버튼들 */}
+                {selectedSignatureId && (
+                  <div className={styles.selectedSignatureActions}>
+                    <button
+                      className={styles.editButton}
+                      onClick={() => handleEditSignature(selectedSignatureId)}
+                    >
+                      ✏️ 수정
+                    </button>
+                    <button
+                      className={styles.deleteButton}
+                      onClick={() => handleDeleteSignature(selectedSignatureId)}
+                    >
+                      × 삭제
+                    </button>
+                  </div>
+                )}
 
                 {/* 서명 액션 버튼들 */}
                 <div className={styles.signatureActions}>
@@ -567,15 +633,31 @@ export default function CreateContractPage() {
                       >
                         지우기
                       </button>
-                      <button
-                        className={styles.applySignatureButton}
-                        onClick={handleSaveSignature}
-                        disabled={
-                          !isDrawing && !signatureRef.current?.isEmpty()
-                        }
-                      >
-                        서명 적용
-                      </button>
+                      {editingSignatureId ? (
+                        <>
+                          <button
+                            className={styles.cancelButton}
+                            onClick={handleCancelEdit}
+                          >
+                            취소
+                          </button>
+                          <button
+                            className={styles.applySignatureButton}
+                            onClick={handleUpdateSignature}
+                            disabled={signatureRef.current?.isEmpty()}
+                          >
+                            수정 완료
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          className={styles.applySignatureButton}
+                          onClick={handleSaveSignature}
+                          disabled={signatureRef.current?.isEmpty()}
+                        >
+                          서명 적용
+                        </button>
+                      )}
                     </>
                   )}
                 </div>

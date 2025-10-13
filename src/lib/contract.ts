@@ -404,27 +404,6 @@ export async function submitContract(
   }
 }
 
-export async function updateContract(
-  contractId: string,
-  updateData: Partial<Contract>
-): Promise<ContractApiResponse<Contract>> {
-  try {
-    const { data, error } = await supabase
-      .from("contracts")
-      .update(updateData)
-      .eq("id", contractId)
-      .select()
-      .single();
-
-    if (error) throw error;
-
-    return { success: true, data };
-  } catch (error) {
-    logger.error("계약서 수정 오류:", error);
-    return { success: false, error: "계약서 수정에 실패했습니다." };
-  }
-}
-
 // 계약서 승인 처리 함수
 export async function processContractApproval(
   request: ContractApprovalRequest,
@@ -621,6 +600,126 @@ export async function getCustomersForContract(): Promise<
   } catch (error) {
     logger.error("고객 정보 조회 오류:", error);
     return { success: false, error: "고객 정보를 불러오는데 실패했습니다." };
+  }
+}
+
+// 계약서 삭제 함수
+export async function deleteContract(
+  contractId: string,
+  userId?: string
+): Promise<ContractApiResponse<boolean>> {
+  try {
+    if (!userId) {
+      return { success: false, error: "사용자 ID가 필요합니다." };
+    }
+
+    // 계약서 존재 여부 및 권한 확인
+    const { data: contract, error: fetchError } = await supabase
+      .from("contracts")
+      .select("applicant_id")
+      .eq("id", contractId)
+      .single();
+
+    if (fetchError) throw fetchError;
+
+    if (!contract) {
+      return { success: false, error: "계약서를 찾을 수 없습니다." };
+    }
+
+    // 권한 확인: 신청자만 삭제 가능
+    if (contract.applicant_id !== userId) {
+      return { success: false, error: "계약서를 삭제할 권한이 없습니다." };
+    }
+
+    // 계약서 삭제
+    const { error: deleteError } = await supabase
+      .from("contracts")
+      .delete()
+      .eq("id", contractId);
+
+    if (deleteError) throw deleteError;
+
+    return { success: true, data: true };
+  } catch (error) {
+    logger.error("계약서 삭제 오류:", error);
+    return { success: false, error: "계약서 삭제에 실패했습니다." };
+  }
+}
+
+// 계약서 수정 함수
+export async function updateContract(
+  contractId: string,
+  request: CreateContractRequest,
+  userId?: string
+): Promise<ContractApiResponse<Contract>> {
+  try {
+    if (!userId) {
+      return { success: false, error: "사용자 ID가 필요합니다." };
+    }
+
+    // 계약서 존재 여부 및 권한 확인
+    const { data: existingContract, error: fetchError } = await supabase
+      .from("contracts")
+      .select("applicant_id, status")
+      .eq("id", contractId)
+      .single();
+
+    if (fetchError) throw fetchError;
+
+    if (!existingContract) {
+      return { success: false, error: "계약서를 찾을 수 없습니다." };
+    }
+
+    // 권한 확인: 신청자만 수정 가능
+    if (existingContract.applicant_id !== userId) {
+      return { success: false, error: "계약서를 수정할 권한이 없습니다." };
+    }
+
+    // draft 상태만 수정 가능
+    if (existingContract.status !== "draft") {
+      return { success: false, error: "승인된 계약서는 수정할 수 없습니다." };
+    }
+
+    // 현재 날짜를 YYYY-MM-DD 형식으로 변환
+    const today = new Date().toISOString().split("T")[0];
+
+    const contractData = {
+      template_id:
+        request.template_id === "00000000-0000-0000-0000-000000000000"
+          ? null
+          : request.template_id,
+      contract_type: request.contract_type,
+      start_date: request.contract_period_start || today,
+      end_date: request.contract_period_end || null,
+      amount: request.contract_amount || 0,
+      terms: JSON.stringify({
+        notes: request.notes || "",
+        contract_data: request.contract_data,
+        customer_name: request.customer_name,
+        customer_phone: request.customer_phone,
+        customer_email: request.customer_email,
+        priority: request.priority || "normal",
+      }),
+      customer_id: request.customer_id || null,
+      title: request.title,
+      contract_amount: request.contract_amount || 0,
+      contract_period_start: request.contract_period_start || today,
+      contract_period_end: request.contract_period_end || null,
+    };
+
+    const { data, error } = await supabase
+      .from("contracts")
+      .update(contractData)
+      .eq("id", contractId)
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    return { success: true, data };
+  } catch (error) {
+    logger.error("계약서 수정 오류:", error);
+    return { success: false, error: "계약서 수정에 실패했습니다." };
   }
 }
 

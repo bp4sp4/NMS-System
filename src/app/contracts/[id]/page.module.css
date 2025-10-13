@@ -405,6 +405,7 @@
 .editSection {
     display: flex;
     justify-content: center;
+    gap: 1rem;
     margin-top: 2rem;
 }
 
@@ -425,6 +426,25 @@
 
 .editButton:hover {
     background-color: #2563eb;
+}
+
+.deleteButton {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    background-color: #ef4444;
+    color: white;
+    border: none;
+    border-radius: 0.5rem;
+    padding: 0.75rem 1.5rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.deleteButton:hover {
+    background-color: #dc2626;
 }
 
 .loadingContainer {

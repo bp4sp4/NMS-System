@@ -250,7 +250,7 @@
 /* 게시판 테이블 */
 .boardTable {
     width: 100%;
-    max-width: 1000px;
+    max-width: 1200px;
     margin: 0 auto;
     border-collapse: collapse;
     background: #fff;

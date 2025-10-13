@@ -53,7 +53,7 @@ export async function updateUserAnnualLeave(
 }
 
 // 연차 사용 처리 (전자결재 승인 시 호출)
-export async function useAnnualLeaveServer(
+export async function deductAnnualLeave(
   userId: string,
   days: number
 ): Promise<{ success: boolean; message: string }> {

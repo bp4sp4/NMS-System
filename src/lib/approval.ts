@@ -1,6 +1,6 @@
 import { supabase } from "./supabase";
 import { logger } from "./logger";
-import { useAnnualLeaveServer } from "./annualLeave.server";
+import { deductAnnualLeave } from "./annualLeave.server";
 import type {
   FormTemplate,
   ApprovalDocument,
@@ -2665,7 +2665,7 @@ export async function processApprovalServer(
       const applicantId = data.applicant_id;
 
       if (leaveDays > 0 && applicantId) {
-        const result = await useAnnualLeaveServer(applicantId, leaveDays);
+        const result = await deductAnnualLeave(applicantId, leaveDays);
 
         if (result.success) {
           logger.log(

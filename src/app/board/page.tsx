@@ -11,6 +11,7 @@ import EditIcon from "@mui/icons-material/Edit";
 import { Heart } from "lucide-react";
 import styles from "./page.module.css";
 import { supabase } from "@/lib/supabase";
+import Image from "next/image";
 
 export default function BoardPage() {
   const { user, isLoading } = useAuth();
@@ -262,7 +263,14 @@ export default function BoardPage() {
                       <div className={styles.authorName}>
                         {post.user_name}
                         {post.is_pinned && (
-                          <span className={styles.pinnedIcon}>📢</span>
+                          <span className={styles.pinnedIcon}>
+                            <Image
+                              src="/images/megaphone.png"
+                              alt="중요"
+                              width={16}
+                              height={16}
+                            />
+                          </span>
                         )}
                       </div>
                       <div className={styles.postDate}>
@@ -278,7 +286,16 @@ export default function BoardPage() {
                   </div>
                   <div className={styles.cardCategory}>
                     {post.is_pinned ? (
-                      <span className={styles.pinnedCategory}>📢 중요</span>
+                      <span className={styles.pinnedCategory}>
+                        <Image
+                          src="/images/megaphone.png"
+                          alt="중요"
+                          width={16}
+                          height={16}
+                          style={{ marginRight: "4px" }}
+                        />
+                        중요
+                      </span>
                     ) : (
                       "회사알림"
                     )}
@@ -341,7 +358,14 @@ export default function BoardPage() {
                     }`}
                   >
                     {post.is_pinned ? (
-                      <span className={styles.pinnedNotice}>📢</span>
+                      <span className={styles.pinnedNotice}>
+                        <Image
+                          src="/images/megaphone.png"
+                          alt="중요"
+                          width={16}
+                          height={16}
+                        />
+                      </span>
                     ) : post.category === "일반" ? (
                       "일반"
                     ) : post.category === "업무 공지" ? (

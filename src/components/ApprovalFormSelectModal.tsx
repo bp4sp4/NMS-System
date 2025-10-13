@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { logger } from "@/lib/logger";
 import { supabase } from "@/lib/supabase";
 import { X, Search, Folder, FileText, Star, Plus } from "lucide-react";
+import Image from "next/image";
 import styles from "./ApprovalFormSelectModal.module.css";
 import type {
   FormTemplate,
@@ -963,7 +964,14 @@ export default function ApprovalFormSelectModal({
       case "고객":
         return "👤";
       case "마케팅":
-        return "📢";
+        return (
+          <Image
+            src="/images/megaphone.png"
+            alt="마케팅"
+            width={16}
+            height={16}
+          />
+        );
       default:
         return "📄";
     }

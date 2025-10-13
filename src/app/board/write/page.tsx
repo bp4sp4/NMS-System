@@ -8,7 +8,7 @@ import dynamic from "next/dynamic";
 import Header from "@/components/Navigation";
 import { createPost, canWritePost } from "@/lib/board";
 import { ArrowLeft, Save, X } from "lucide-react";
-
+import Image from "next/image";
 import styles from "./page.module.css";
 
 // ToastEditor를 dynamic import로 로드 (SSR 비활성화)
@@ -345,7 +345,14 @@ function WritePostForm() {
                   disabled={loading}
                 />
                 <span className={styles.checkboxText}>
-                  📢 중요 공지사항으로 상단 고정
+                  <Image
+                    src="/images/megaphone.png"
+                    alt="중요"
+                    width={16}
+                    height={16}
+                    style={{ marginRight: "4px" }}
+                  />
+                  중요 공지사항으로 상단 고정
                 </span>
               </label>
             </div>

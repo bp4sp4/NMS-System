@@ -43,7 +43,7 @@ export default function PostDetailPage() {
   const convertMarkdownToHtml = (markdown: string): string => {
     try {
       // HTML 태그를 제거하고 마크다운만 남기기
-      let cleanMarkdown = markdown
+      const cleanMarkdown = markdown
         .replace(/<br\s*\/?>/gi, "\n") // <br> 태그를 줄바꿈으로 변환
         .replace(/<[^>]*>/g, "") // 다른 HTML 태그 제거
         .replace(/\n\s*\n/g, "\n\n"); // 연속된 줄바꿈 정리

@@ -268,6 +268,7 @@ export default function BoardPage() {
                       </div>
                       <div className={styles.postDate}>
                         {new Date(post.created_at).toLocaleDateString("ko-KR", {
+                          year: "numeric",
                           month: "2-digit",
                           day: "2-digit",
                           hour: "2-digit",

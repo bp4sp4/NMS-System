@@ -79,12 +79,14 @@ export async function useAnnualLeaveServer(
     const targetYear = new Date().getFullYear();
 
     // 현재 연차 정보 조회
-    let { data: currentLeave, error: selectError } = await supabaseAdmin
+    const { data: currentLeaveData, error: selectError } = await supabaseAdmin
       .from("user_annual_leaves")
       .select("*")
       .eq("user_id", userId)
       .eq("year", targetYear)
       .single();
+
+    let currentLeave = currentLeaveData;
 
     // 연차 정보가 없으면 자동 생성
     if (selectError || !currentLeave) {

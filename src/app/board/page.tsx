@@ -29,12 +29,11 @@ export default function BoardPage() {
   const [searchType, setSearchType] = useState("전체");
   const [timeFilter, setTimeFilter] = useState("전체기간");
 
-  const categories = ["공지사항", "업무공지", "회사 알림", "일반"];
+  const categories = ["공지사항", "업무공지", "회사 알림"];
   const categoryMapping: { [key: string]: string } = {
     공지사항: "공지사항",
     업무공지: "업무 공지",
     "회사 알림": "회사 알림",
-    일반: "일반",
   };
 
   // 게시글 목록 조회

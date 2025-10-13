@@ -232,12 +232,15 @@
 .categoryButton:hover {
     border-color: #3b82f6;
     color: #3b82f6;
+    font-weight: 700;
+
 }
 
 .categoryButton.active {
     background: #3b82f6;
     color: #fff;
     border-color: #3b82f6;
+    font-weight: 700;
 }
 
 /* 게시판 테이블 */
@@ -259,7 +262,7 @@
     padding: 1rem;
     text-align: center;
     font-weight: 600;
-    color: #374151;
+    color: #4e4e4e;
     font-size: 0.875rem;
 }
 
@@ -322,7 +325,7 @@
 
 .postCell {
     padding: 1rem;
-    font-size: 0.875rem;
+    font-size: 13px;
     vertical-align: middle;
 }
 
@@ -681,8 +684,8 @@
 
 .authorName {
     font-size: 13px;
-    font-weight: 600;
-    color: #111827;
+
+    color: #666666;
     display: flex;
     align-items: center;
     gap: 0.5rem;
@@ -694,7 +697,7 @@
 }
 
 .postDate {
-    font-size: 0.75rem;
+    font-size: 13px;
     color: #6b7280;
 }
 

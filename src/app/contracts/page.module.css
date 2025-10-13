@@ -290,6 +290,17 @@
     border-color: #cbd5e1;
 }
 
+.deleteButton {
+    color: #dc2626;
+    border-color: #fecaca;
+}
+
+.deleteButton:hover {
+    background-color: #fee2e2;
+    border-color: #fca5a5;
+    color: #b91c1c;
+}
+
 .loadingContainer {
     display: flex;
     justify-content: center;

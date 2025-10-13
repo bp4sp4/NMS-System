@@ -5,7 +5,11 @@ import { logger } from "@/lib/logger";
 import { useAuth } from "@/components/AuthContext";
 import { useRouter } from "next/navigation";
 import Header from "@/components/Navigation";
-import { getContracts, getPendingContracts } from "@/lib/contract";
+import {
+  getContracts,
+  getPendingContracts,
+  deleteContract,
+} from "@/lib/contract";
 import type { Contract } from "@/types/contract";
 import {
   FileText,
@@ -14,7 +18,7 @@ import {
   CheckCircle,
   XCircle,
   Edit,
-  Eye,
+  Trash2,
   Search,
   Filter,
 } from "lucide-react";
@@ -58,6 +62,30 @@ export default function ContractsPage() {
       setError("계약서를 불러오는데 실패했습니다.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleDeleteContract = async (
+    contractId: string,
+    e: React.MouseEvent
+  ) => {
+    e.stopPropagation(); // 카드 클릭 이벤트 방지
+
+    if (!confirm("정말로 이 계약서를 삭제하시겠습니까?")) {
+      return;
+    }
+
+    try {
+      const result = await deleteContract(contractId, user?.id);
+      if (result.success) {
+        alert("계약서가 삭제되었습니다.");
+        loadContracts(); // 목록 새로고침
+      } else {
+        alert(result.error || "계약서 삭제에 실패했습니다.");
+      }
+    } catch (error) {
+      logger.error("계약서 삭제 오류:", error);
+      alert("계약서 삭제 중 오류가 발생했습니다.");
     }
   };
 
@@ -231,7 +259,12 @@ export default function ContractsPage() {
                 </div>
               ) : (
                 filteredContracts.map((contract) => (
-                  <div key={contract.id} className={styles.contractCard}>
+                  <div
+                    key={contract.id}
+                    className={styles.contractCard}
+                    onClick={() => router.push(`/contracts/${contract.id}`)}
+                    style={{ cursor: "pointer" }}
+                  >
                     <div className={styles.contractHeader}>
                       <div className={styles.contractInfo}>
                         <h3 className={styles.contractTitle}>
@@ -288,22 +321,21 @@ export default function ContractsPage() {
                     <div className={styles.contractActions}>
                       <button
                         className={styles.actionButton}
-                        onClick={() => router.push(`/contracts/${contract.id}`)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          router.push(`/contracts/${contract.id}/edit`);
+                        }}
                       >
-                        <Eye size={16} />
-                        보기
+                        <Edit size={16} />
+                        수정
                       </button>
-                      {contract.status === "draft" && (
-                        <button
-                          className={styles.actionButton}
-                          onClick={() =>
-                            router.push(`/contracts/${contract.id}/edit`)
-                          }
-                        >
-                          <Edit size={16} />
-                          수정
-                        </button>
-                      )}
+                      <button
+                        className={`${styles.actionButton} ${styles.deleteButton}`}
+                        onClick={(e) => handleDeleteContract(contract.id, e)}
+                      >
+                        <Trash2 size={16} />
+                        삭제
+                      </button>
                     </div>
                   </div>
                 ))
@@ -374,7 +406,7 @@ export default function ContractsPage() {
                         className={styles.actionButton}
                         onClick={() => router.push(`/contracts/${contract.id}`)}
                       >
-                        <Eye size={16} />
+                        <CheckCircle size={16} />
                         승인하기
                       </button>
                     </div>

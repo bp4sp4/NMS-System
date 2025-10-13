@@ -25,39 +25,64 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // 파일 타입 제한
+    // 파일 타입 제한 (거의 모든 타입 허용)
     const allowedTypes = [
+      // 이미지
       "image/jpeg",
       "image/png",
       "image/gif",
       "image/webp",
+      "image/svg+xml",
+      "image/bmp",
+      // 압축 파일
       "application/zip",
+      "application/x-zip-compressed",
       "application/x-7z-compressed",
       "application/x-rar-compressed",
       "application/x-tar",
       "application/x-gzip",
       "application/x-bzip2",
       "application/x-compressed",
+      // CSV 파일
+      "text/csv",
       "application/csv",
+      "text/comma-separated-values",
+      // Excel
       "application/excel",
       "application/vnd.ms-excel",
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      // PowerPoint
       "application/vnd.ms-powerpoint",
       "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      // Word
+      "application/msword",
       "application/vnd.ms-word",
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      // HWP (한글)
+      "application/haansofthwp",
+      "application/x-hwp",
+      "application/vnd.hancom.hwp",
+      "application/octet-stream", // HWP는 종종 이 타입으로 인식됨
+      // PDF
       "application/pdf",
-      "application/msword",
-      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      "application/vnd.ms-excel",
-      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      // Text
       "text/plain",
+      "text/html",
+      "text/xml",
+      "application/xml",
+      "application/json",
     ];
 
-    if (!allowedTypes.includes(file.type)) {
+    // HWP 파일은 확장자로도 체크
+    const isHwpFile =
+      file.name.toLowerCase().endsWith(".hwp") ||
+      file.name.toLowerCase().endsWith(".hwpx");
+
+    if (!allowedTypes.includes(file.type) && !isHwpFile) {
+      logger.log("지원되지 않는 파일 타입:", file.type, "파일명:", file.name);
       return NextResponse.json({
         success: false,
-        error: "지원되지 않는 파일 형식입니다.",
+        error: `지원되지 않는 파일 형식입니다. (${file.type})`,
       });
     }
 

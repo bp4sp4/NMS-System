@@ -42,12 +42,25 @@ export default function PostDetailPage() {
   // 마크다운을 HTML로 변환하는 함수
   const convertMarkdownToHtml = (markdown: string): string => {
     try {
+      // HTML 태그를 제거하고 마크다운만 남기기
+      let cleanMarkdown = markdown
+        .replace(/<br\s*\/?>/gi, "\n") // <br> 태그를 줄바꿈으로 변환
+        .replace(/<[^>]*>/g, "") // 다른 HTML 태그 제거
+        .replace(/\n\s*\n/g, "\n\n"); // 연속된 줄바꿈 정리
+
       const md = new MarkdownIt({
-        html: true, // HTML 태그 허용
+        html: false, // HTML 태그 비허용 (보안상 안전)
         breaks: true, // 줄바꿈을 <br>로 변환
         linkify: true, // URL을 자동으로 링크로 변환
       });
-      return md.render(markdown);
+
+      const rendered = md.render(cleanMarkdown);
+      logger.log("마크다운 변환:", {
+        original: markdown,
+        cleaned: cleanMarkdown,
+        rendered,
+      });
+      return rendered;
     } catch (error) {
       logger.error("마크다운 변환 오류:", error);
       return markdown; // 변환 실패 시 원본 반환
@@ -515,236 +528,234 @@ export default function PostDetailPage() {
                 }}
               />
             </div>
+          </div>
 
-            {/* 첨부파일 표시 */}
-            {post.attachments && post.attachments.length > 0 && (
-              <div className={styles.attachmentSection}>
-                {post.attachments.map((attachment: any, index: number) => (
-                  <div key={index} className={styles.attachmentItem}>
-                    <div className={styles.attachmentInfo}>
-                      <div className={styles.attachmentIcon}>
-                        {attachment.file_name.split(".").pop()?.toUpperCase() ||
-                          "FILE"}
+          {/* 첨부파일 섹션 (댓글 바로 위) */}
+          {post.attachments && post.attachments.length > 0 && (
+            <div className={styles.attachmentSection}>
+              <div className={styles.attachmentSectionTitle}>첨부파일</div>
+              {post.attachments.map((attachment: any, index: number) => (
+                <div key={index} className={styles.attachmentItem}>
+                  <div className={styles.attachmentInfo}>
+                    <div className={styles.attachmentIcon}>📁</div>
+                    <div className={styles.attachmentDetails}>
+                      <div className={styles.attachmentName}>
+                        {attachment.file_name}
                       </div>
-                      <div className={styles.attachmentDetails}>
-                        <div className={styles.attachmentName}>
-                          {attachment.file_name}
-                        </div>
-                        <div className={styles.attachmentSize}>
-                          {formatFileSize(attachment.file_size)}
-                        </div>
+                      <div className={styles.attachmentSize}>
+                        {formatFileSize(attachment.file_size)}
                       </div>
                     </div>
-                    <button
-                      onClick={() => handleDownloadFile(attachment)}
-                      className={styles.downloadButton}
-                    >
-                      다운로드
-                    </button>
                   </div>
-                ))}
-              </div>
-            )}
-
-            {/* 댓글 섹션 */}
-            <div className={styles.commentSection}>
-              {/* 댓글 정렬 */}
-              <div className={styles.commentHeader}>
-                <div className={styles.commentSort}>
-                  <span className={styles.sortInactive}>등록순</span>
-                  <span className={styles.sortActive}>최신순</span>
-                </div>
-                <div className={styles.postActions}>
                   <button
-                    onClick={handleToggleLike}
-                    disabled={!user || liking}
-                    className={`${styles.likeButton} ${
-                      isLiked ? styles.liked : ""
-                    }`}
+                    onClick={() => handleDownloadFile(attachment)}
+                    className={styles.downloadButton}
                   >
-                    <Heart
-                      className={`w-4 h-4 ${isLiked ? "fill-current" : ""}`}
-                    />
-                    <span className={styles.likeCountNumber}>{likeCount}</span>
+                    ⬇️ 다운로드
                   </button>
-                  <div className={styles.commentCount}>
-                    <img
-                      src="/images/chat.png"
-                      alt="댓글"
-                      className={styles.commentIcon}
-                    />
-                    <span>
-                      댓글{" "}
-                      <span className={styles.commentCountNumber}>
-                        {post.comments?.length || 0}
-                      </span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* 댓글 섹션 */}
+          <div className={styles.commentSection}>
+            {/* 댓글 정렬 */}
+            <div className={styles.commentHeader}>
+              <div className={styles.commentSort}>
+                <span className={styles.sortInactive}>등록순</span>
+                <span className={styles.sortActive}>최신순</span>
+              </div>
+              <div className={styles.postActions}>
+                <button
+                  onClick={handleToggleLike}
+                  disabled={!user || liking}
+                  className={`${styles.likeButton} ${
+                    isLiked ? styles.liked : ""
+                  }`}
+                >
+                  <Heart
+                    className={`w-4 h-4 ${isLiked ? "fill-current" : ""}`}
+                  />
+                  <span className={styles.likeCountNumber}>{likeCount}</span>
+                </button>
+                <div className={styles.commentCount}>
+                  <img
+                    src="/images/chat.png"
+                    alt="댓글"
+                    className={styles.commentIcon}
+                  />
+                  <span>
+                    댓글{" "}
+                    <span className={styles.commentCountNumber}>
+                      {post.comments?.length || 0}
                     </span>
-                  </div>
-                  <span className={styles.urlCopy} onClick={handleCopyUrl}>
-                    URL 복사
                   </span>
                 </div>
+                <span className={styles.urlCopy} onClick={handleCopyUrl}>
+                  URL 복사
+                </span>
               </div>
+            </div>
 
-              {/* 댓글 목록 */}
-              <div>
-                {post.comments && post.comments.length > 0 ? (
-                  post.comments.map((comment: any) => (
-                    <div key={comment.id} className={styles.commentItem}>
-                      <div className={styles.commentMainContent}>
-                        {/* 아바타만 왼쪽에 */}
-                        <div className={styles.commentAvatar}>
-                          {comment.user_avatar ? (
-                            <img
-                              src={comment.user_avatar}
-                              alt={comment.user_name}
-                              className="w-full h-full rounded-full object-cover"
+            {/* 댓글 목록 */}
+            <div>
+              {post.comments && post.comments.length > 0 ? (
+                post.comments.map((comment: any) => (
+                  <div key={comment.id} className={styles.commentItem}>
+                    <div className={styles.commentMainContent}>
+                      {/* 아바타만 왼쪽에 */}
+                      <div className={styles.commentAvatar}>
+                        {comment.user_avatar ? (
+                          <img
+                            src={comment.user_avatar}
+                            alt={comment.user_name}
+                            className="w-full h-full rounded-full object-cover"
+                          />
+                        ) : (
+                          comment.user_name?.charAt(0) || "U"
+                        )}
+                      </div>
+
+                      {/* 작성자+내용+시간을 오른쪽에 한 묶음으로 */}
+                      <div className={styles.commentRightContent}>
+                        <div className={styles.commentAuthor}>
+                          <span className={styles.commentAuthorName}>
+                            {comment.user_name}
+                          </span>
+                        </div>
+
+                        {/* 댓글 내용 */}
+                        <div className={styles.commentContentWrapper}>
+                          {editingCommentId === comment.id ? (
+                            <textarea
+                              value={editingCommentContent}
+                              onChange={(e) =>
+                                setEditingCommentContent(e.target.value)
+                              }
+                              className={styles.commentInputField}
+                              rows={3}
                             />
                           ) : (
-                            comment.user_name?.charAt(0) || "U"
+                            <div className={styles.commentContent}>
+                              {comment.content}
+                            </div>
                           )}
                         </div>
 
-                        {/* 작성자+내용+시간을 오른쪽에 한 묶음으로 */}
-                        <div className={styles.commentRightContent}>
-                          <div className={styles.commentAuthor}>
-                            <span className={styles.commentAuthorName}>
-                              {comment.user_name}
-                            </span>
-                          </div>
-
-                          {/* 댓글 내용 */}
-                          <div className={styles.commentContentWrapper}>
-                            {editingCommentId === comment.id ? (
-                              <textarea
-                                value={editingCommentContent}
-                                onChange={(e) =>
-                                  setEditingCommentContent(e.target.value)
-                                }
-                                className={styles.commentInputField}
-                                rows={3}
-                              />
-                            ) : (
-                              <div className={styles.commentContent}>
-                                {comment.content}
-                              </div>
+                        <div className={styles.commentMeta}>
+                          <span>
+                            {new Date(comment.created_at).toLocaleDateString(
+                              "ko-KR",
+                              {
+                                year: "numeric",
+                                month: "2-digit",
+                                day: "2-digit",
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              }
                             )}
-                          </div>
-
-                          <div className={styles.commentMeta}>
-                            <span>
-                              {new Date(comment.created_at).toLocaleDateString(
-                                "ko-KR",
-                                {
-                                  year: "numeric",
-                                  month: "2-digit",
-                                  day: "2-digit",
-                                  hour: "2-digit",
-                                  minute: "2-digit",
-                                }
-                              )}
-                            </span>
-                            <div className={styles.commentActions}>
-                              {/* 본인 댓글일 때만 수정/삭제 버튼 표시 */}
-                              {user?.id === comment.user_id && (
-                                <>
-                                  {editingCommentId === comment.id ? (
-                                    <>
-                                      <button
-                                        onClick={handleUpdateComment}
-                                        className={styles.commentAction}
-                                      >
-                                        완료
-                                      </button>
-                                      <button
-                                        onClick={handleCancelEditComment}
-                                        className={styles.commentAction}
-                                      >
-                                        취소
-                                      </button>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <button
-                                        onClick={() =>
-                                          handleStartEditComment(comment)
-                                        }
-                                        className={styles.commentAction}
-                                      >
-                                        수정
-                                      </button>
-                                      <button
-                                        onClick={() =>
-                                          handleDeleteComment(comment.id)
-                                        }
-                                        className={styles.commentAction}
-                                      >
-                                        삭제
-                                      </button>
-                                    </>
-                                  )}
-                                </>
-                              )}
-                            </div>
+                          </span>
+                          <div className={styles.commentActions}>
+                            {/* 본인 댓글일 때만 수정/삭제 버튼 표시 */}
+                            {user?.id === comment.user_id && (
+                              <>
+                                {editingCommentId === comment.id ? (
+                                  <>
+                                    <button
+                                      onClick={handleUpdateComment}
+                                      className={styles.commentAction}
+                                    >
+                                      완료
+                                    </button>
+                                    <button
+                                      onClick={handleCancelEditComment}
+                                      className={styles.commentAction}
+                                    >
+                                      취소
+                                    </button>
+                                  </>
+                                ) : (
+                                  <>
+                                    <button
+                                      onClick={() =>
+                                        handleStartEditComment(comment)
+                                      }
+                                      className={styles.commentAction}
+                                    >
+                                      수정
+                                    </button>
+                                    <button
+                                      onClick={() =>
+                                        handleDeleteComment(comment.id)
+                                      }
+                                      className={styles.commentAction}
+                                    >
+                                      삭제
+                                    </button>
+                                  </>
+                                )}
+                              </>
+                            )}
                           </div>
                         </div>
                       </div>
                     </div>
-                  ))
-                ) : (
-                  <div className="text-center py-8 text-gray-500 text-sm">
-                    아직 댓글이 없습니다.
-                    <br />
-                    <span className="text-xs text-blue-500">
-                      (첫 번째 댓글을 작성해보세요!)
-                    </span>
                   </div>
-                )}
-              </div>
-
-              {/* 댓글 작성 폼 */}
-              {user && !isLoading ? (
-                <div className={styles.commentInputSection}>
-                  <div className={styles.commentInputHeader}>
-                    <div className={styles.commentInputAvatar}>
-                      {user.avatar ? (
-                        <img
-                          src={user.avatar}
-                          alt={user.name}
-                          className="w-full h-full rounded-full object-cover"
-                        />
-                      ) : (
-                        user.name?.charAt(0) || "U"
-                      )}
-                    </div>
-                    <span className={styles.commentInputName}>{user.name}</span>
-                  </div>
-                  <textarea
-                    value={commentContent}
-                    onChange={(e) => setCommentContent(e.target.value)}
-                    placeholder="댓글을 남겨보세요"
-                    className={styles.commentInputField}
-                    rows={3}
-                    disabled={submittingComment}
-                  />
-                  <div className={styles.commentInputFooter}>
-                    <button
-                      onClick={handleSubmitComment}
-                      disabled={!commentContent.trim() || submittingComment}
-                      className={`${styles.commentSubmitButton} ${
-                        commentContent.trim() ? styles.active : ""
-                      }`}
-                    >
-                      등록
-                    </button>
-                  </div>
-                </div>
+                ))
               ) : (
-                <div className="text-center py-4 text-gray-500 text-sm">
-                  댓글을 작성하려면 로그인해주세요.
+                <div className="text-center py-8 text-gray-500 text-sm">
+                  아직 댓글이 없습니다.
+                  <br />
+                  <span className="text-xs text-blue-500">
+                    (첫 번째 댓글을 작성해보세요!)
+                  </span>
                 </div>
               )}
             </div>
+
+            {/* 댓글 작성 폼 */}
+            {user && !isLoading ? (
+              <div className={styles.commentInputSection}>
+                <div className={styles.commentInputHeader}>
+                  <div className={styles.commentInputAvatar}>
+                    {user.avatar ? (
+                      <img
+                        src={user.avatar}
+                        alt={user.name}
+                        className="w-full h-full rounded-full object-cover"
+                      />
+                    ) : (
+                      user.name?.charAt(0) || "U"
+                    )}
+                  </div>
+                  <span className={styles.commentInputName}>{user.name}</span>
+                </div>
+                <textarea
+                  value={commentContent}
+                  onChange={(e) => setCommentContent(e.target.value)}
+                  placeholder="댓글을 남겨보세요"
+                  className={styles.commentInputField}
+                  rows={3}
+                  disabled={submittingComment}
+                />
+                <div className={styles.commentInputFooter}>
+                  <button
+                    onClick={handleSubmitComment}
+                    disabled={!commentContent.trim() || submittingComment}
+                    className={`${styles.commentSubmitButton} ${
+                      commentContent.trim() ? styles.active : ""
+                    }`}
+                  >
+                    등록
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="text-center py-4 text-gray-500 text-sm">
+                댓글을 작성하려면 로그인해주세요.
+              </div>
+            )}
           </div>
         </div>
       </div>

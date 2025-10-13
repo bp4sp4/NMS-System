@@ -48,7 +48,7 @@ function WritePostForm() {
   const [tempSaveCount, setTempSaveCount] = useState(0);
 
   const categories = ["공지사항", "업무 공지", "회사 알림", "일반"];
-  const prefixes = ["전체", "공지사항", "업무공지", "회사알림", "일반"];
+  const prefixes = ["전체", "공지사항", "업무 공지", "회사 알림", "일반"];
 
   // 파일 크기 포맷팅
   const formatFileSize = (bytes: number): string => {
@@ -78,6 +78,12 @@ function WritePostForm() {
 
   // 카테고리 변경 시 권한 재확인
   const handleCategoryChange = async (category: string) => {
+    // "전체"는 카테고리가 아니라 필터이므로, 실제 카테고리를 선택하도록 안내
+    if (category === "전체") {
+      alert("게시글을 작성하려면 구체적인 카테고리를 선택해주세요.");
+      return;
+    }
+
     setFormData((prev) => ({ ...prev, category }));
 
     if (user) {
@@ -121,7 +127,7 @@ function WritePostForm() {
       return;
     }
 
-    if (!formData.title.trim()) {
+    if (formData.category !== "회사 알림" && !formData.title.trim()) {
       setError("제목을 입력해주세요.");
       return;
     }
@@ -251,58 +257,62 @@ function WritePostForm() {
               disabled={loading}
             >
               <option value="">말머리 선택</option>
-              {prefixes.map((prefix) => (
-                <option key={prefix} value={prefix}>
-                  {prefix}
-                </option>
-              ))}
+              {prefixes
+                .filter((prefix) => prefix !== "전체")
+                .map((prefix) => (
+                  <option key={prefix} value={prefix}>
+                    {prefix}
+                  </option>
+                ))}
             </select>
           </div>
 
-          {/* 제목 입력 */}
-          <div className={styles.formGroup}>
-            <input
-              type="text"
-              value={formData.title}
-              onChange={(e) => {
-                logger.log("제목 입력 onChange:", e.target.value);
-                setFormData((prev) => ({ ...prev, title: e.target.value }));
-              }}
-              onKeyDown={(e) => {
-                logger.log("제목 입력 onKeyDown:", e.key);
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                }
-              }}
-              onFocus={(e) => {
-                logger.log("제목 입력 onFocus");
-              }}
-              onBlur={(e) => {
-                logger.log(
-                  "제목 입력 onBlur, 다음 포커스:",
-                  document.activeElement
-                );
+          {/* 제목 입력 (회사 알림 제외) */}
+          {formData.category !== "회사 알림" && (
+            <div className={styles.formGroup}>
+              <input
+                type="text"
+                value={formData.title}
+                onChange={(e) => {
+                  logger.log("제목 입력 onChange:", e.target.value);
+                  setFormData((prev) => ({ ...prev, title: e.target.value }));
+                }}
+                onKeyDown={(e) => {
+                  logger.log("제목 입력 onKeyDown:", e.key);
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                  }
+                }}
+                onFocus={(e) => {
+                  logger.log("제목 입력 onFocus");
+                }}
+                onBlur={(e) => {
+                  logger.log(
+                    "제목 입력 onBlur, 다음 포커스:",
+                    document.activeElement
+                  );
 
-                // 에디터로 포커스가 이동한 경우 제목 필드로 다시 포커스
-                const activeElement = document.activeElement;
-                const editorElement = document.querySelector(
-                  ".toastui-editor .ProseMirror"
-                );
+                  // 에디터로 포커스가 이동한 경우 제목 필드로 다시 포커스
+                  const activeElement = document.activeElement;
+                  const editorElement = document.querySelector(
+                    ".toastui-editor .ProseMirror"
+                  );
 
-                if (editorElement && activeElement === editorElement) {
-                  logger.log("에디터로 포커스 이동 감지, 제목 필드로 복원");
-                  setTimeout(() => {
-                    e.currentTarget.focus();
-                  }, 10);
-                }
-              }}
-              className={styles.titleInput}
-              placeholder="제목을 입력해 주세요."
-              disabled={loading}
-              required
-              autoFocus
-            />
-          </div>
+                  if (editorElement && activeElement === editorElement) {
+                    logger.log("에디터로 포커스 이동 감지, 제목 필드로 복원");
+                    setTimeout(() => {
+                      e.currentTarget.focus();
+                    }, 10);
+                  }
+                }}
+                className={styles.titleInput}
+                placeholder="제목을 입력해 주세요."
+                disabled={loading}
+                required
+                autoFocus
+              />
+            </div>
+          )}
 
           {/* 내용 입력 */}
           <div className={styles.formGroup}>
@@ -316,6 +326,30 @@ function WritePostForm() {
               className={styles.editorContainer}
             />
           </div>
+
+          {/* 핀 설정 (공지사항, 업무 공지) */}
+          {(formData.category === "공지사항" ||
+            formData.category === "업무 공지") && (
+            <div className={styles.formGroup}>
+              <label className={styles.checkboxLabel}>
+                <input
+                  type="checkbox"
+                  checked={formData.is_pinned}
+                  onChange={(e) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      is_pinned: e.target.checked,
+                    }))
+                  }
+                  className={styles.checkbox}
+                  disabled={loading}
+                />
+                <span className={styles.checkboxText}>
+                  📢 중요 공지사항으로 상단 고정
+                </span>
+              </label>
+            </div>
+          )}
 
           {/* 파일 첨부 */}
           <div className={styles.formGroup}>

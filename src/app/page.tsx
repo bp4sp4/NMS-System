@@ -17,6 +17,7 @@ import {
 import { getWorkCooperationRequests } from "@/lib/workCooperation";
 import { supabase } from "@/lib/supabase";
 import { getKPITargets, getDefaultKPIData, type KPIData } from "@/lib/kpi";
+import { getUserAnnualLeave, type AnnualLeaveStats } from "@/lib/annualLeave";
 import type { MeetingReservation } from "@/lib/meetingRooms";
 import type { ApprovalDocument } from "@/types/approval";
 import type { WorkCooperationRequest } from "@/lib/workCooperation";
@@ -98,6 +99,9 @@ export default function HomePage() {
     pendingDocuments: 0,
     urgentDocuments: 0,
   });
+
+  const [annualLeave, setAnnualLeave] = useState<AnnualLeaveStats | null>(null);
+  const [annualLeaveLoading, setAnnualLeaveLoading] = useState(true);
 
   useEffect(() => {
     if (isLoading) {
@@ -210,6 +214,27 @@ export default function HomePage() {
       supabase.removeChannel(channel);
     };
   }, []);
+
+  // 연차 정보 가져오기
+  useEffect(() => {
+    const fetchAnnualLeave = async () => {
+      if (!user?.id) return;
+
+      setAnnualLeaveLoading(true);
+      try {
+        const leaveData = await getUserAnnualLeave(user.id);
+        setAnnualLeave(leaveData);
+      } catch (error) {
+        logger.error("연차 정보 가져오기 오류:", error);
+      } finally {
+        setAnnualLeaveLoading(false);
+      }
+    };
+
+    if (user) {
+      fetchAnnualLeave();
+    }
+  }, [user]);
 
   // 게시글 실시간 알림
   useEffect(() => {
@@ -656,47 +681,75 @@ export default function HomePage() {
                 </Link>
               </div>
 
-              <div className="mt-6 grid grid-cols-2 gap-4">
-                <div className="flex items-center space-x-2 text-sm text-gray-600">
-                  <Mail className="w-4 h-4" />
-                  <span>오늘 온 메일</span>
-                  <span className="font-semibold text-gray-900">
-                    {dashboardData.todayEmails}
-                  </span>
-                </div>
-                <Link
-                  href={(() => {
-                    // 권한 체크: 경영지원본부는 직급과 관계없이 접근 가능, 대표이사도 접근 가능
-                    const userLevel = user?.positions?.level ?? 0;
-                    const hasApprovalPermission =
-                      user?.branch === "경영지원본부" ||
-                      user?.branch === "대표이사" ||
-                      userLevel >= 6 ||
-                      user?.name === "양병웅";
-
-                    return hasApprovalPermission
-                      ? "/approval?tab=pending-approvals"
-                      : "/approval?tab=draft-box";
-                  })()}
-                  className="flex items-center space-x-2 text-sm text-gray-600 hover:text-blue-600 transition-colors cursor-pointer"
-                >
-                  <FileText className="w-4 h-4" />
-                  <span>결재할 문서</span>
-                  <span
-                    className={`font-semibold ${
-                      dashboardData.urgentDocuments > 0
-                        ? "text-red-600"
-                        : "text-gray-900"
-                    }`}
-                  >
-                    {dashboardData.pendingDocuments}
-                    {dashboardData.urgentDocuments > 0 && (
-                      <span className="ml-2 text-xs bg-red-100 text-red-600 px-2 py-1 rounded-full">
-                        긴급 {dashboardData.urgentDocuments}
+              <div className="mt-3">
+                {/* 연차 정보 */}
+                <div className="p-3 rounded-xl ">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-2">
+                      <span className="text-sm font-medium text-gray-700">
+                        남은 연차
                       </span>
+                    </div>
+                    {annualLeaveLoading ? (
+                      <div className="animate-pulse bg-blue-200 h-6 w-16 rounded"></div>
+                    ) : annualLeave ? (
+                      <div className="flex items-baseline space-x-1">
+                        <span className="text-sm text-gray-600">
+                          {annualLeave.remainingDays}
+                        </span>
+                        <span className="text-sm text-gray-600">
+                          / {annualLeave.totalDays}일
+                        </span>
+                      </div>
+                    ) : (
+                      <span className="text-sm text-gray-500">정보 없음</span>
                     )}
-                  </span>
-                </Link>
+                  </div>
+                </div>
+
+                {/* 기존 메일/문서 정보 */}
+                <div className="flex justify-between items-center p-3">
+                  <div className="flex items-center space-x-2 text-sm text-gray-600">
+                    <Mail className="w-4 h-4" />
+                    <span>오늘 온 메일</span>
+                    <span className="font-semibold text-gray-900">
+                      {dashboardData.todayEmails}
+                    </span>
+                  </div>
+                  <Link
+                    href={(() => {
+                      // 권한 체크: 경영지원본부는 직급과 관계없이 접근 가능, 대표이사도 접근 가능
+                      const userLevel = user?.positions?.level ?? 0;
+                      const hasApprovalPermission =
+                        user?.branch === "경영지원본부" ||
+                        user?.branch === "대표이사" ||
+                        userLevel >= 6 ||
+                        user?.name === "양병웅";
+
+                      return hasApprovalPermission
+                        ? "/approval?tab=pending-approvals"
+                        : "/approval?tab=draft-box";
+                    })()}
+                    className="flex items-center space-x-2 text-sm text-gray-600 hover:text-blue-600 transition-colors cursor-pointer"
+                  >
+                    <FileText className="w-4 h-4" />
+                    <span>결재할 문서</span>
+                    <span
+                      className={`font-semibold ${
+                        dashboardData.urgentDocuments > 0
+                          ? "text-red-600"
+                          : "text-gray-900"
+                      }`}
+                    >
+                      {dashboardData.pendingDocuments}
+                      {dashboardData.urgentDocuments > 0 && (
+                        <span className="ml-2 text-xs bg-red-100 text-red-600 px-2 py-1 rounded-full">
+                          긴급 {dashboardData.urgentDocuments}
+                        </span>
+                      )}
+                    </span>
+                  </Link>
+                </div>
               </div>
             </div>
 
@@ -1132,64 +1185,13 @@ export default function HomePage() {
                   );
                 })}
               </div>
-
-              {/* 선택된 날짜의 일정 표시 */}
-              {selectedDate && (
-                <div className="mt-4 pt-4 border-t border-gray-200">
-                  <div className="flex items-center space-x-2 mb-3">
-                    <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
-                    <h4 className="text-sm font-medium text-gray-700">
-                      {selectedDate.getMonth() + 1}월 {selectedDate.getDate()}일
-                      일정
-                    </h4>
-                  </div>
-
-                  {getVacationByDate(selectedDate).length > 0 ? (
-                    <div className="space-y-2">
-                      {getVacationByDate(selectedDate).map(
-                        (vacation, index) => {
-                          const leaveType =
-                            vacation.form_data?.leaveType || "연차";
-                          const reason = vacation.form_data?.reason || "휴가";
-
-                          return (
-                            <div
-                              key={index}
-                              className="flex items-center justify-between py-2 px-3 bg-gray-50 rounded-lg"
-                            >
-                              <div className="flex items-center space-x-2">
-                                <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                                <span className="text-sm font-medium text-gray-900">
-                                  {vacation.applicant_name}
-                                </span>
-                                <span className="text-xs text-gray-500 bg-gray-200 px-2 py-1 rounded">
-                                  {leaveType}
-                                </span>
-                              </div>
-                              <span className="text-xs text-gray-500">
-                                {reason}
-                              </span>
-                            </div>
-                          );
-                        }
-                      )}
-                    </div>
-                  ) : (
-                    <div className="text-center py-4 text-gray-500 text-sm">
-                      등록된 일정이 없습니다.
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* 휴가 일정 목록 */}
               {vacationRequests.length > 0 && (
                 <div className="mt-4 pt-4 border-t border-gray-100">
                   <h4 className="text-sm font-medium text-gray-700 mb-3 flex items-center space-x-2">
                     <User className="w-4 h-4" />
                     <span>전체 휴가 일정</span>
                   </h4>
-                  <div className="space-y-2 max-h-40 overflow-y-auto">
+                  <div className="space-y-2 ">
                     {vacationRequests
                       .filter((vacation) => {
                         // 당일, 하루 전, 하루 후만 표시
@@ -1306,6 +1308,53 @@ export default function HomePage() {
                   </div>
                 </div>
               )}
+              {/* 선택된 날짜의 일정 표시 */}
+              {selectedDate && (
+                <div className="mt-4 pt-4 border-t border-gray-200">
+                  <div className="flex items-center space-x-2 mb-3">
+                    <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
+                    <h4 className="text-sm font-medium text-gray-700">
+                      {selectedDate.getMonth() + 1}월 {selectedDate.getDate()}일
+                      일정
+                    </h4>
+                  </div>
+
+                  {getVacationByDate(selectedDate).length > 0 ? (
+                    <div className="space-y-2">
+                      {getVacationByDate(selectedDate).map(
+                        (vacation, index) => {
+                          const leaveType =
+                            vacation.form_data?.leaveType || "연차";
+                          const reason = vacation.form_data?.reason || "휴가";
+
+                          return (
+                            <div
+                              key={index}
+                              className="flex items-center justify-between py-2 px-3 bg-gray-50 rounded-lg"
+                            >
+                              <div className="flex items-center space-x-2">
+                                <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                                <span className="text-sm font-medium text-gray-900">
+                                  {vacation.applicant_name}
+                                </span>
+                                <span className="text-xs text-gray-500 bg-gray-200 px-2 py-1 rounded">
+                                  {leaveType}
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        }
+                      )}
+                    </div>
+                  ) : (
+                    <div className="text-center py-4 text-gray-500 text-sm">
+                      등록된 일정이 없습니다.
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* 휴가 일정 목록 */}
             </div>
           </div>
 

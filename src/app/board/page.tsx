@@ -8,6 +8,7 @@ import Header from "@/components/Navigation";
 import { getPostsWithPagination, canWritePost } from "@/lib/board";
 import { Post } from "@/types/board";
 import EditIcon from "@mui/icons-material/Edit";
+import { Heart } from "lucide-react";
 import styles from "./page.module.css";
 import { supabase } from "@/lib/supabase";
 
@@ -18,7 +19,7 @@ export default function BoardPage() {
   const [notices, setNotices] = useState<Post[]>([]);
   const [regularPosts, setRegularPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedCategory, setSelectedCategory] = useState("전체"); // "메인" 탭의 실제 값
+  const [selectedCategory, setSelectedCategory] = useState("공지사항"); // "메인" 탭의 실제 값
   const [canWrite, setCanWrite] = useState(false);
 
   // 페이징 및 검색 상태
@@ -28,9 +29,8 @@ export default function BoardPage() {
   const [searchType, setSearchType] = useState("전체");
   const [timeFilter, setTimeFilter] = useState("전체기간");
 
-  const categories = ["전체", "공지사항", "업무공지", "회사 알림", "일반"];
+  const categories = ["공지사항", "업무공지", "회사 알림", "일반"];
   const categoryMapping: { [key: string]: string } = {
-    전체: "전체",
     공지사항: "공지사항",
     업무공지: "업무 공지",
     "회사 알림": "회사 알림",
@@ -44,126 +44,40 @@ export default function BoardPage() {
     try {
       setLoading(true);
 
-      // 1. 공지사항은 항상 전체 조회 (페이징 없이)
-      const noticeResult = await getPostsWithPagination(
-        "공지사항",
-        1,
-        1000, // 공지사항 전체
+      let pinnedNotices: Post[] = [];
+      let regularPosts: Post[] = [];
+      let totalCount = 0;
+
+      // 특정 카테고리: 해당 카테고리의 핀된 공지사항 + 일반 게시글 (페이징)
+      const categoryPostsResult = await getPostsWithPagination(
+        selectedCategory,
+        currentPage,
+        10, // 페이지당 10개
         searchQuery,
         searchType,
         timeFilter
       );
-      setNotices(noticeResult.posts);
 
-      // 2. 선택된 카테고리가 공지사항이면 공지만 표시
-      if (selectedCategory === "공지사항") {
-        setPosts(noticeResult.posts);
-        setTotalPages(1); // 공지는 한 페이지에 모두
-        setRegularPosts([]);
-      } else {
-        // 3. 일반 게시글만 페이징 처리 (공지사항 제외)
-        // 공지사항을 제외한 게시글 개수 먼저 계산
-        let countQuery = supabase
-          .from("posts")
-          .select("*", { count: "exact", head: true })
-          .eq("status", "published")
-          .neq("category", "공지사항"); // 공지사항 제외
+      // 핀된 공지사항과 일반 게시글 분리
+      pinnedNotices = categoryPostsResult.posts.filter(
+        (post) => post.is_pinned
+      );
+      regularPosts = categoryPostsResult.posts.filter(
+        (post) => !post.is_pinned
+      );
+      totalCount = categoryPostsResult.totalCount || 0;
 
-        if (selectedCategory !== "전체") {
-          countQuery = countQuery.eq("category", selectedCategory);
-        }
-
-        if (searchQuery && searchQuery.trim()) {
-          if (searchType === "제목") {
-            countQuery = countQuery.ilike("title", `%${searchQuery}%`);
-          } else if (searchType === "내용") {
-            countQuery = countQuery.ilike("content", `%${searchQuery}%`);
-          }
-        }
-
-        const { count } = await countQuery;
-
-        // 일반 게시글 조회
-        const offset = (currentPage - 1) * 10;
-        let postsQuery = supabase
-          .from("posts")
-          .select("*")
-          .eq("status", "published")
-          .neq("category", "공지사항") // 공지사항 제외
-          .order("is_pinned", { ascending: false })
-          .order("created_at", { ascending: false })
-          .range(offset, offset + 9);
-
-        if (selectedCategory !== "전체") {
-          postsQuery = postsQuery.eq("category", selectedCategory);
-        }
-
-        if (searchQuery && searchQuery.trim()) {
-          if (searchType === "제목") {
-            postsQuery = postsQuery.ilike("title", `%${searchQuery}%`);
-          } else if (searchType === "내용") {
-            postsQuery = postsQuery.ilike("content", `%${searchQuery}%`);
-          }
-        }
-
-        const { data: postsData, error: postsError } = await postsQuery;
-
-        if (postsError) {
-          logger.error("게시글 조회 오류:", postsError);
-          setPosts([]);
-          setRegularPosts([]);
-          setTotalPages(1);
-          return;
-        }
-
-        // 댓글 수와 좋아요 수 조회
-        if (postsData && postsData.length > 0) {
-          const postIds = postsData.map((post) => post.id);
-
-          // 댓글 수 조회
-          const { data: commentsData } = await supabase
-            .from("post_comments")
-            .select("post_id")
-            .in("post_id", postIds);
-
-          // 좋아요 수 조회
-          const { data: likesData } = await supabase
-            .from("post_likes")
-            .select("post_id")
-            .in("post_id", postIds);
-
-          // 댓글 수 계산
-          const commentsCountMap = new Map<string, number>();
-          commentsData?.forEach((comment) => {
-            const count = commentsCountMap.get(comment.post_id) || 0;
-            commentsCountMap.set(comment.post_id, count + 1);
-          });
-
-          // 좋아요 수 계산
-          const likesCountMap = new Map<string, number>();
-          likesData?.forEach((like) => {
-            const count = likesCountMap.get(like.post_id) || 0;
-            likesCountMap.set(like.post_id, count + 1);
-          });
-
-          // 게시글에 댓글 수와 좋아요 수 추가
-          const postsWithCounts = postsData.map((post) => ({
-            ...post,
-            comment_count: commentsCountMap.get(post.id) || 0,
-            like_count: likesCountMap.get(post.id) || 0,
-          }));
-
-          setPosts(postsWithCounts);
-          setRegularPosts(postsWithCounts);
-        } else {
-          setPosts(postsData || []);
-          setRegularPosts(postsData || []);
-        }
-
-        setTotalPages(Math.ceil((count || 0) / 10));
-      }
+      // 결과 설정
+      setNotices(pinnedNotices);
+      setRegularPosts(regularPosts);
+      setPosts([...pinnedNotices, ...regularPosts]); // 전체 게시글 (핀된 것 먼저)
+      setTotalPages(Math.ceil(totalCount / 10)); // 페이지당 10개로 계산
     } catch (error) {
       logger.error("게시글 조회 오류:", error);
+      setPosts([]);
+      setNotices([]);
+      setRegularPosts([]);
+      setTotalPages(1);
     } finally {
       setLoading(false);
     }
@@ -195,6 +109,7 @@ export default function BoardPage() {
   const handleCategoryChange = (displayCategory: string) => {
     const actualCategory = categoryMapping[displayCategory] || displayCategory;
     setSelectedCategory(actualCategory);
+    setCurrentPage(1); // 카테고리 변경 시 첫 페이지로 이동
   };
 
   // 게시글 클릭
@@ -226,11 +141,13 @@ export default function BoardPage() {
   // 검색 타입 변경 핸들러
   const handleSearchTypeChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     setSearchType(e.target.value);
+    setCurrentPage(1); // 검색 타입 변경 시 첫 페이지로 이동
   };
 
   // 시간 필터 변경 핸들러
   const handleTimeFilterChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     setTimeFilter(e.target.value);
+    setCurrentPage(1); // 시간 필터 변경 시 첫 페이지로 이동
   };
 
   // Enter 키로 검색
@@ -315,7 +232,89 @@ export default function BoardPage() {
             <h3>게시글이 없습니다</h3>
             <p>첫 번째 게시글을 작성해보세요!</p>
           </div>
+        ) : selectedCategory === "회사 알림" ? (
+          /* 회사 알림 - 카드 형태 */
+          <div className={styles.cardList}>
+            {posts.map((post, index) => (
+              <div
+                key={post.id}
+                className={`${styles.postCard} ${
+                  post.is_pinned ? styles.pinnedCard : ""
+                }`}
+                onClick={() => handlePostClick(post.id)}
+              >
+                {/* 작성자 정보 */}
+                <div className={styles.cardHeader}>
+                  <div className={styles.authorInfo}>
+                    <div className={styles.authorAvatar}>
+                      {post.user_avatar ? (
+                        <img
+                          src={post.user_avatar}
+                          alt={post.user_name}
+                          className={styles.avatarImage}
+                        />
+                      ) : (
+                        <div className={styles.avatarPlaceholder}>
+                          {post.user_name?.charAt(0) || "U"}
+                        </div>
+                      )}
+                    </div>
+                    <div className={styles.authorDetails}>
+                      <div className={styles.authorName}>
+                        {post.user_name}
+                        {post.is_pinned && (
+                          <span className={styles.pinnedIcon}>📢</span>
+                        )}
+                      </div>
+                      <div className={styles.postDate}>
+                        {new Date(post.created_at).toLocaleDateString("ko-KR", {
+                          month: "2-digit",
+                          day: "2-digit",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                  <div className={styles.cardCategory}>
+                    {post.is_pinned ? (
+                      <span className={styles.pinnedCategory}>📢 중요</span>
+                    ) : (
+                      "회사알림"
+                    )}
+                  </div>
+                </div>
+
+                {/* 게시글 내용 */}
+                <div className={styles.cardContent}>
+                  <div className={styles.postPreview}>
+                    {post.content.replace(/<[^>]*>/g, "").substring(0, 150)}
+                    {post.content.length > 150 && "..."}
+                  </div>
+                </div>
+
+                {/* 상호작용 영역 */}
+                <div className={styles.cardFooter}>
+                  <div className={styles.interactionInfo}>
+                    <span className={styles.commentInfo}>
+                      댓글 {(post as any).comment_count || 0}개
+                    </span>
+                    <span className={styles.likeInfo}>
+                      좋아요 누른 사람 {(post as any).like_count || 0} 명
+                    </span>
+                  </div>
+                  <div className={styles.likeButton}>
+                    <Heart className={styles.heartIcon} />
+                    <span className={styles.likeCount}>
+                      {(post as any).like_count || 0}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
         ) : (
+          /* 다른 카테고리 - 테이블 형태 */
           <table className={styles.boardTable}>
             <thead className={styles.tableHeader}>
               <tr>
@@ -328,94 +327,40 @@ export default function BoardPage() {
               </tr>
             </thead>
             <tbody>
-              {/* 공지사항 (상단 고정) */}
-              {notices.map((post, index) => (
-                <tr
-                  key={`notice-${post.id}`}
-                  onClick={() => handlePostClick(post.id)}
-                  className={`${styles.postRow} ${styles.notice}`}
-                >
-                  <td
-                    className={`${styles.postCell} ${styles.postCategory} ${styles.notice}`}
-                  >
-                    공지
-                  </td>
-                  <td className={`${styles.postCell} ${styles.postTitle}`}>
-                    <div className={styles.titleContent}>
-                      <span className={styles.noticeTitle}>{post.title}</span>
-                      {(post as any).comment_count > 0 && (
-                        <span className={styles.commentNumber}>
-                          [{(post as any).comment_count}]
-                        </span>
-                      )}
-                      {(post as any).has_new_comments && (
-                        <span className={styles.commentN}>N</span>
-                      )}
-                      {(() => {
-                        const oneDayAgo = new Date();
-                        oneDayAgo.setDate(oneDayAgo.getDate() - 1);
-                        const isNewPost = new Date(post.created_at) > oneDayAgo;
-                        return (
-                          isNewPost && (
-                            <span className={styles.newPostN}>N</span>
-                          )
-                        );
-                      })()}
-                    </div>
-                  </td>
-                  <td className={`${styles.postCell} ${styles.postAuthor}`}>
-                    <div className={styles.authorName}>{post.user_name}</div>
-                    <span
-                      className={`${styles.authorLevel} ${
-                        Math.random() > 0.5
-                          ? "s"
-                          : Math.random() > 0.3
-                          ? "purple"
-                          : Math.random() > 0.1
-                          ? "green"
-                          : "blue"
-                      }`}
-                    >
-                      {Math.random() > 0.5
-                        ? "S"
-                        : Math.floor(Math.random() * 4) + 1}
-                    </span>
-                  </td>
-                  <td className={`${styles.postCell} ${styles.postDate}`}>
-                    {new Date(post.created_at).toLocaleDateString("ko-KR", {
-                      year: "numeric",
-                      month: "2-digit",
-                      day: "2-digit",
-                    })}
-                  </td>
-                  <td className={`${styles.postCell} ${styles.postViews}`}>
-                    {(post as any).view_count || 0}
-                  </td>
-                  <td className={`${styles.postCell} ${styles.postLikes}`}>
-                    {(post as any).like_count || 0}
-                  </td>
-                </tr>
-              ))}
-
-              {/* 일반 게시글 */}
-              {regularPosts.map((post, index) => (
+              {posts.map((post, index) => (
                 <tr
                   key={post.id}
                   onClick={() => handlePostClick(post.id)}
-                  className={styles.postRow}
+                  className={`${styles.postRow} ${
+                    post.is_pinned ? styles.notice : ""
+                  }`}
                 >
                   <td
-                    className={`${styles.postCell} ${styles.postCategory} ${styles.regular}`}
+                    className={`${styles.postCell} ${styles.postCategory} ${
+                      post.is_pinned ? styles.notice : styles.regular
+                    }`}
                   >
-                    {post.category === "일반"
-                      ? "일반"
-                      : post.category === "업무 공지"
-                      ? "게임"
-                      : "자유"}
+                    {post.is_pinned ? (
+                      <span className={styles.pinnedNotice}>📢</span>
+                    ) : post.category === "일반" ? (
+                      "일반"
+                    ) : post.category === "업무 공지" ? (
+                      "업무공지"
+                    ) : post.category === "회사 알림" ? (
+                      "회사알림"
+                    ) : post.category === "공지사항" ? (
+                      "공지"
+                    ) : (
+                      post.category || "자유"
+                    )}
                   </td>
                   <td className={`${styles.postCell} ${styles.postTitle}`}>
                     <div className={styles.titleContent}>
-                      <span>{post.title}</span>
+                      <span
+                        className={post.is_pinned ? styles.noticeTitle : ""}
+                      >
+                        {post.title}
+                      </span>
                       {(post as any).comment_count > 0 && (
                         <span className={styles.commentNumber}>
                           [{(post as any).comment_count}]

@@ -25,6 +25,7 @@ export default function AttendancePage() {
   const [loading, setLoading] = useState(true);
   const [currentTime, setCurrentTime] = useState(new Date());
   const [isProcessing, setIsProcessing] = useState(false);
+  const [lastCheckedDate, setLastCheckedDate] = useState<string>("");
 
   // 인증 확인
   useEffect(() => {
@@ -34,10 +35,37 @@ export default function AttendancePage() {
     }
   }, [user, isLoading, router]);
 
+  // 날짜 변경 감지 및 초기화
+  const checkAndResetForNewDay = () => {
+    const today = new Date().toISOString().split("T")[0];
+
+    // 마지막으로 확인한 날짜가 있고, 오늘 날짜와 다르면 초기화
+    if (lastCheckedDate && lastCheckedDate !== today) {
+      logger.log("새로운 날짜 감지 - 데이터 초기화:", {
+        lastCheckedDate,
+        today,
+      });
+
+      // 출석 데이터 초기화
+      setAttendanceData(null);
+      setSchedule1([]);
+      setSchedule2([]);
+
+      // 페이지 새로고침하여 새로운 날짜의 데이터 로드
+      window.location.reload();
+    }
+
+    // 현재 날짜를 마지막 확인 날짜로 설정
+    setLastCheckedDate(today);
+  };
+
   // 실시간 시계 업데이트 및 교육 일정 데이터 새로고침
   useEffect(() => {
     const interval = setInterval(() => {
       setCurrentTime(new Date());
+
+      // 매 분마다 날짜 체크 (새로운 날이 되었는지 확인)
+      checkAndResetForNewDay();
 
       // 5분마다 교육 일정 데이터 새로고침 (어드민에서 수정된 내용 반영)
       if (
@@ -92,6 +120,9 @@ export default function AttendancePage() {
   // 데이터 로드
   useEffect(() => {
     if (!user) return;
+
+    // 페이지 로드 시 날짜 체크 및 초기화
+    checkAndResetForNewDay();
 
     const loadData = async () => {
       try {
@@ -243,7 +274,7 @@ export default function AttendancePage() {
     }
   };
 
-  // 진행률 계산 (실시간 업데이트)
+  // 진행률 계산 (일별 기준, 매일 초기화)
   const getProgressPercentage = () => {
     if (!attendanceData) return 0;
 
@@ -264,22 +295,30 @@ export default function AttendancePage() {
       const elapsedMs = now.getTime() - attendanceTime.getTime();
       const elapsedHours = elapsedMs / (1000 * 60 * 60); // 밀리초를 시간으로 변환
 
-      // 이번 달 총 근무 시간 + 오늘 경과 시간
-      const currentTotalHours =
-        attendanceData.totalWorkHours + Math.max(0, elapsedHours);
+      // 오늘 경과 시간만 계산 (매일 0시간부터 시작)
+      const todayElapsedHours = Math.max(0, elapsedHours);
 
       // 7시간을 초과하지 않도록 제한
-      const finalHours = Math.min(currentTotalHours, 7);
+      const finalHours = Math.min(todayElapsedHours, 7);
 
       return (finalHours / 7) * 100;
     }
 
-    // 기본 계산 (월별 총 근무 시간 기준)
-    return Math.min((attendanceData.totalWorkHours / 7) * 100, 100);
+    // 퇴실 완료된 경우 오늘 근무시간 기준으로 계산
+    if (
+      attendanceData.currentStatus === "exit" &&
+      attendanceData.todayRecord?.work_hours
+    ) {
+      const todayWorkHours = attendanceData.todayRecord.work_hours;
+      return Math.min((todayWorkHours / 7) * 100, 100);
+    }
+
+    // 기본값: 0%
+    return 0;
   };
 
-  // 시간 표시 포맷 (실시간 업데이트)
-  const formatHours = (hours: number) => {
+  // 시간 표시 포맷 (일별 기준, 매일 초기화)
+  const formatHours = () => {
     // 현재 시간이 출석 시간 이후이고 퇴실하지 않은 경우 실시간 계산
     if (
       attendanceData?.currentStatus === "present" &&
@@ -298,19 +337,27 @@ export default function AttendancePage() {
       const elapsedMs = now.getTime() - attendanceTime.getTime();
       const elapsedHours = elapsedMs / (1000 * 60 * 60);
 
-      // 이번 달 총 근무 시간 + 오늘 경과 시간
-      const currentTotalHours =
-        attendanceData.totalWorkHours + Math.max(0, elapsedHours);
+      // 오늘 경과 시간만 표시 (매일 0시간부터 시작)
+      const todayElapsedHours = Math.max(0, elapsedHours);
 
-      const h = Math.floor(currentTotalHours);
-      const m = Math.floor((currentTotalHours - h) * 60);
+      const h = Math.floor(todayElapsedHours);
+      const m = Math.floor((todayElapsedHours - h) * 60);
       return `${h}h ${m}m`;
     }
 
-    // 기본 계산 (월별 총 근무 시간 기준)
-    const h = Math.floor(hours);
-    const m = Math.floor((hours - h) * 60);
-    return `${h}h ${m}m`;
+    // 퇴실 완료된 경우 오늘 근무시간 표시
+    if (
+      attendanceData?.currentStatus === "exit" &&
+      attendanceData?.todayRecord?.work_hours
+    ) {
+      const todayWorkHours = attendanceData.todayRecord.work_hours;
+      const h = Math.floor(todayWorkHours);
+      const m = Math.floor((todayWorkHours - h) * 60);
+      return `${h}h ${m}m`;
+    }
+
+    // 기본값: 0h 0m
+    return "0h 0m";
   };
 
   // 시간 데이터가 있으면 날짜 표시 (MM/DD 형식 또는 지각 표시)
@@ -571,9 +618,7 @@ export default function AttendancePage() {
 
               {/* 출석 시간 표시 */}
               <div className={styles.attendanceTimeSection}>
-                <div className={styles.totalHoursText}>
-                  {formatHours(attendanceData.totalWorkHours)}
-                </div>
+                <div className={styles.totalHoursText}>{formatHours()}</div>
               </div>
 
               {/* 진행률 바 */}
@@ -586,9 +631,7 @@ export default function AttendancePage() {
                 </div>
                 <div className={styles.progressLabels}>
                   <span className={styles.progressStart}>0h</span>
-                  <span className={styles.progressEnd}>
-                    {attendanceData.targetWorkHours}h (목표)
-                  </span>
+                  <span className={styles.progressEnd}>7h (목표)</span>
                 </div>
               </div>
 

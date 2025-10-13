@@ -198,7 +198,7 @@ export default function EditPostPage() {
       return;
     }
 
-    if (!formData.title.trim()) {
+    if (formData.category !== "회사 알림" && !formData.title.trim()) {
       setError("제목을 입력해주세요.");
       return;
     }
@@ -340,26 +340,52 @@ export default function EditPostPage() {
             </select>
           </div>
 
-          {/* 제목 */}
-          <div className={styles.formGroup}>
-            <input
-              type="text"
-              value={formData.title}
-              onChange={(e) =>
-                setFormData((prev) => ({ ...prev, title: e.target.value }))
-              }
-              onKeyDown={(e) => {
-                // Enter 키만 방지하고 나머지는 정상 처리
-                if (e.key === "Enter") {
-                  e.preventDefault();
+          {/* 핀 설정 (공지사항, 업무 공지) */}
+          {(formData.category === "공지사항" ||
+            formData.category === "업무 공지") && (
+            <div className={styles.formGroup}>
+              <label className={styles.checkboxLabel}>
+                <input
+                  type="checkbox"
+                  checked={formData.is_pinned}
+                  onChange={(e) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      is_pinned: e.target.checked,
+                    }))
+                  }
+                  className={styles.checkbox}
+                  disabled={saving}
+                />
+                <span className={styles.checkboxText}>
+                  📢 중요 공지사항으로 상단 고정
+                </span>
+              </label>
+            </div>
+          )}
+
+          {/* 제목 (회사 알림 제외) */}
+          {formData.category !== "회사 알림" && (
+            <div className={styles.formGroup}>
+              <input
+                type="text"
+                value={formData.title}
+                onChange={(e) =>
+                  setFormData((prev) => ({ ...prev, title: e.target.value }))
                 }
-              }}
-              className={styles.titleInput}
-              placeholder="제목을 입력하세요"
-              disabled={saving}
-              required
-            />
-          </div>
+                onKeyDown={(e) => {
+                  // Enter 키만 방지하고 나머지는 정상 처리
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                  }
+                }}
+                className={styles.titleInput}
+                placeholder="제목을 입력하세요"
+                disabled={saving}
+                required
+              />
+            </div>
+          )}
 
           {/* 내용 */}
           <div className={styles.formGroup}>

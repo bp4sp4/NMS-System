@@ -949,3 +949,28 @@
     margin-bottom: 0.3rem;
     line-height: 1.5;
 }
+
+/* 연차 사용 가능 여부 알림 */
+.annualLeaveAlert {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 1rem;
+    margin-bottom: 1rem;
+    border-radius: 0.5rem;
+    font-size: 0.9rem;
+    font-weight: 500;
+    border: 2px solid;
+}
+
+.alertSuccess {
+    background-color: #d1fae5;
+    border-color: #10b981;
+    color: #065f46;
+}
+
+.alertError {
+    background-color: #fee2e2;
+    border-color: #ef4444;
+    color: #991b1b;
+}

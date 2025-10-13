@@ -1,5 +1,6 @@
 import { supabase } from "./supabase";
 import { logger } from "./logger";
+import { useAnnualLeaveServer } from "./annualLeave.server";
 import type {
   FormTemplate,
   ApprovalDocument,
@@ -1976,7 +1977,7 @@ export async function createApprovalDocument(
     logger.log("문서 생성 요청:", request);
     logger.log("긴급도:", request.priority);
 
-    const documentData = {
+    const documentData: any = {
       template_id: actualTemplateId,
       title: request.title,
       form_data: request.form_data,
@@ -1986,6 +1987,52 @@ export async function createApprovalDocument(
       priority: request.priority || "normal",
       approval_flow: template.approval_flow,
     };
+
+    // 휴가신청서인 경우 연차 관련 필드 자동 설정
+    if (template.name === "휴가신청서" && request.form_data) {
+      const formData = request.form_data;
+
+      // leaveType 매핑
+      const leaveTypeMapping: { [key: string]: string } = {
+        연차: "annual_leave",
+        오전반차: "morning_half_day_leave",
+        오후반차: "afternoon_half_day_leave",
+        병가: "sick_leave",
+        경조사: "family_event_leave",
+        기타: "other_leave",
+      };
+
+      documentData.leave_type =
+        leaveTypeMapping[formData.leaveType] || "other_leave";
+
+      // 휴가 기간 설정
+      if (formData.leavePeriod_start && formData.leavePeriod_end) {
+        documentData.leave_start_date = formData.leavePeriod_start;
+        documentData.leave_end_date = formData.leavePeriod_end;
+      }
+
+      // 휴가 일수 설정 (오전반차/오후반차는 0.5일)
+      if (formData.leavePeriod_days) {
+        let days = parseInt(formData.leavePeriod_days) || 1;
+
+        // 오전반차 또는 오후반차인 경우 0.5일로 설정
+        if (
+          formData.leaveType === "오전반차" ||
+          formData.leaveType === "오후반차"
+        ) {
+          days = 0.5;
+        }
+
+        documentData.leave_days = days;
+      }
+
+      logger.log("휴가신청서 자동 설정:", {
+        leave_type: documentData.leave_type,
+        leave_start_date: documentData.leave_start_date,
+        leave_end_date: documentData.leave_end_date,
+        leave_days: documentData.leave_days,
+      });
+    }
 
     logger.log("저장할 문서 데이터:", documentData);
 
@@ -2192,8 +2239,48 @@ async function determineApprover(
   }
 }
 
-// 승인 처리 함수
+// 승인 처리 함수 (클라이언트용)
 export async function processApproval(
+  request: ApprovalActionRequest,
+  userId?: string
+): Promise<ApprovalApiResponse<ApprovalDocument>> {
+  try {
+    if (!userId) {
+      return { success: false, error: "사용자 ID가 필요합니다." };
+    }
+
+    const response = await fetch("/api/approval/process", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        documentId: request.document_id,
+        approverId: userId,
+        action: request.action,
+        comment: request.comment,
+      }),
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      logger.error("승인 처리 API 오류:", result);
+      return {
+        success: false,
+        error: result.error || "승인 처리에 실패했습니다.",
+      };
+    }
+
+    return result;
+  } catch (error) {
+    logger.error("승인 처리 오류:", error);
+    return { success: false, error: "승인 처리에 실패했습니다." };
+  }
+}
+
+// 승인 처리 함수 (서버용)
+export async function processApprovalServer(
   request: ApprovalActionRequest,
   userId?: string
 ): Promise<ApprovalApiResponse<ApprovalDocument>> {
@@ -2554,6 +2641,53 @@ export async function processApproval(
     }
 
     logger.log("문서 상태 업데이트 완료:", data);
+
+    // 연차 신청이 최종 승인된 경우 연차 차감 처리
+    logger.log("승인 완료 후 연차 차감 체크:", {
+      newStatus,
+      leave_type: data.leave_type,
+      leave_days: data.leave_days,
+      applicant_id: data.applicant_id,
+      title: data.title,
+    });
+
+    // 연차, 오전반차, 오후반차인 경우 연차 차감
+    const shouldDeductAnnualLeave =
+      newStatus === "approved" &&
+      (data.leave_type === "annual_leave" ||
+        data.leave_type === "morning_half_day_leave" ||
+        data.leave_type === "afternoon_half_day_leave");
+
+    if (shouldDeductAnnualLeave) {
+      logger.log("연차/반차 신청 승인 완료 - 연차 차감 시작");
+
+      const leaveDays = data.leave_days || 0;
+      const applicantId = data.applicant_id;
+
+      if (leaveDays > 0 && applicantId) {
+        const result = await useAnnualLeaveServer(applicantId, leaveDays);
+
+        if (result.success) {
+          logger.log(
+            `연차 차감 완료: 사용자 ${applicantId}, ${leaveDays}일 차감 (유형: ${data.leave_type})`
+          );
+        } else {
+          logger.error("연차 차감 실패:", result.message);
+          // 연차 차감 실패는 경고로 처리하고 승인은 유지
+        }
+      } else {
+        logger.warn("연차 차감 정보 누락:", {
+          leaveDays,
+          applicantId,
+        });
+      }
+    } else {
+      logger.log("연차 차감 조건 불만족:", {
+        isApproved: newStatus === "approved",
+        shouldDeductAnnualLeave,
+        leaveType: data.leave_type,
+      });
+    }
 
     return { success: true, data };
   } catch (error) {

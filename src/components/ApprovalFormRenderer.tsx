@@ -19,6 +19,7 @@ import type {
   DynamicFormProps,
 } from "@/types/approval";
 import { getApproverTitle, getApproverInfo } from "@/lib/approval";
+import { checkAnnualLeaveAvailability } from "@/lib/annualLeave";
 import { useAuth } from "@/components/AuthContext";
 import styles from "./ApprovalFormRenderer.module.css";
 
@@ -60,6 +61,11 @@ export default function ApprovalFormRenderer({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [annualLeaveCheck, setAnnualLeaveCheck] = useState<{
+    canUse: boolean;
+    message: string;
+    remainingDays: number;
+  } | null>(null);
 
   // 기존 첨부파일 로드
   useEffect(() => {
@@ -94,6 +100,35 @@ export default function ApprovalFormRenderer({
       setErrors((prev) => ({ ...prev, [fieldName]: "" }));
     }
   };
+
+  // 연차 사용 가능 여부 확인
+  const checkAnnualLeave = async () => {
+    if (template.name !== "휴가신청서" || !user?.id) return;
+
+    const leaveType = formData.leaveType;
+    const leaveDays = parseFloat(formData.leavePeriod_days) || 0;
+
+    // 연차, 오전반차, 오후반차인 경우만 확인
+    if (
+      leaveType === "연차" ||
+      leaveType === "오전반차" ||
+      leaveType === "오후반차"
+    ) {
+      if (leaveDays > 0) {
+        const result = await checkAnnualLeaveAvailability(user.id, leaveDays);
+        setAnnualLeaveCheck(result);
+      } else {
+        setAnnualLeaveCheck(null);
+      }
+    } else {
+      setAnnualLeaveCheck(null);
+    }
+  };
+
+  // 휴가 유형이나 일수가 변경될 때 연차 사용 가능 여부 확인
+  useEffect(() => {
+    checkAnnualLeave();
+  }, [formData.leaveType, formData.leavePeriod_days, user?.id, template.name]);
 
   const validateForm = (): boolean => {
     const newErrors: Record<string, string> = {};
@@ -204,6 +239,15 @@ export default function ApprovalFormRenderer({
         }
       }
     });
+
+    // 휴가신청서인 경우 연차 사용 가능 여부 확인
+    if (
+      template.name === "휴가신청서" &&
+      annualLeaveCheck &&
+      !annualLeaveCheck.canUse
+    ) {
+      newErrors.leaveType = annualLeaveCheck.message;
+    }
 
     setErrors(newErrors);
     logger.log("Final validation errors:", newErrors);
@@ -483,8 +527,18 @@ export default function ApprovalFormRenderer({
                       const diffTime = Math.abs(
                         end.getTime() - start.getTime()
                       );
-                      const diffDays =
+                      let diffDays =
                         Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+
+                      // 휴가 유형이 오전반차 또는 오후반차인 경우 0.5일로 설정
+                      const leaveType = formData.leaveType;
+                      if (
+                        leaveType === "오전반차" ||
+                        leaveType === "오후반차"
+                      ) {
+                        diffDays = 0.5;
+                      }
+
                       handleFieldChange(
                         `${fieldName}_days`,
                         diffDays.toString()
@@ -524,7 +578,31 @@ export default function ApprovalFormRenderer({
         return (
           <select
             value={value}
-            onChange={(e) => handleFieldChange(fieldName, e.target.value)}
+            onChange={(e) => {
+              handleFieldChange(fieldName, e.target.value);
+
+              // 휴가 유형이 변경되면 사용일수 재계산
+              if (fieldName === "leaveType" && template.name === "휴가신청서") {
+                const leaveType = e.target.value;
+                const startDate = formData.leavePeriod_start;
+                const endDate = formData.leavePeriod_end;
+
+                if (startDate && endDate) {
+                  const start = new Date(startDate);
+                  const end = new Date(endDate);
+                  const diffTime = Math.abs(end.getTime() - start.getTime());
+                  let diffDays =
+                    Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+
+                  // 휴가 유형이 오전반차 또는 오후반차인 경우 0.5일로 설정
+                  if (leaveType === "오전반차" || leaveType === "오후반차") {
+                    diffDays = 0.5;
+                  }
+
+                  handleFieldChange("leavePeriod_days", diffDays.toString());
+                }
+              }
+            }}
             disabled={isFieldReadonly}
             className={`${styles.select} ${error ? styles.inputError : ""}`}
           >
@@ -855,6 +933,24 @@ export default function ApprovalFormRenderer({
 
           {/* 양식 필드들 - 테이블 형태 */}
           <div className={styles.formFields}>
+            {/* 휴가신청서 연차 사용 가능 여부 알림 */}
+            {template.name === "휴가신청서" && annualLeaveCheck && (
+              <div
+                className={`${styles.annualLeaveAlert} ${
+                  annualLeaveCheck.canUse
+                    ? styles.alertSuccess
+                    : styles.alertError
+                }`}
+              >
+                <Info size={16} />
+                <span>
+                  {annualLeaveCheck.canUse
+                    ? `✅ 연차 사용 가능 (남은 연차: ${annualLeaveCheck.remainingDays}일)`
+                    : `❌ ${annualLeaveCheck.message}`}
+                </span>
+              </div>
+            )}
+
             {template.name === "출장 신청서" ? (
               // 출장 신청서 특별 레이아웃
               <div>

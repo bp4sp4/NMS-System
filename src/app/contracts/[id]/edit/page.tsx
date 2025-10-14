@@ -40,6 +40,17 @@ export default function EditContractPage() {
       pageNumber: number; // 어느 페이지의 서명인지 추적
     }>
   >([]);
+  const [textFields, setTextFields] = useState<
+    Array<{
+      id: string;
+      text: string;
+      position: { x: number; y: number };
+      size: { width: number; height: number };
+      fontSize: number;
+      isSelected: boolean;
+      pageNumber: number;
+    }>
+  >([]);
 
   // PDF 페이지 네비게이션 상태
   const [currentPageIndex, setCurrentPageIndex] = useState(0);
@@ -128,6 +139,22 @@ export default function EditContractPage() {
             }));
 
           setSignatures(uniqueSignatures);
+        }
+
+        // 기존 텍스트 필드 데이터 로드
+        if (result.data.contract_data?.textFields) {
+          const loadedTextFields = result.data.contract_data.textFields.map(
+            (field: any, index: number) => ({
+              id: `existing-text-${index}`,
+              text: field.text || "",
+              position: field.position,
+              size: field.size,
+              fontSize: field.fontSize || 16,
+              isSelected: false,
+              pageNumber: field.pageNumber || 1,
+            })
+          );
+          setTextFields(loadedTextFields);
         }
 
         // 페이지 데이터 로드: 새로운 데이터 구조(original_pages)를 우선하고, 구 데이터(all_pages)에 대한 하위 호환성 보장
@@ -260,6 +287,153 @@ export default function EditContractPage() {
           sig.id === signatureId
             ? { ...sig, size: { width: newWidth, height: newHeight } }
             : sig
+        )
+      );
+    };
+
+    const handleMouseUp = () => {
+      setIsResizing(false);
+      document.removeEventListener("mousemove", handleMouseMove);
+      document.removeEventListener("mouseup", handleMouseUp);
+    };
+
+    document.addEventListener("mousemove", handleMouseMove);
+    document.addEventListener("mouseup", handleMouseUp);
+  };
+
+  // 텍스트 필드 핸들러
+  const handleAddTextField = () => {
+    const newTextField = {
+      id: Date.now().toString(),
+      text: "",
+      position: { x: 50, y: 50 },
+      size: { width: 200, height: 40 },
+      fontSize: 16,
+      isSelected: true,
+      pageNumber: currentPageIndex + 1,
+    };
+    setTextFields((prev) => [
+      ...prev.map((field) => ({ ...field, isSelected: false })),
+      newTextField,
+    ]);
+    setSelectedSignatureId(null);
+  };
+
+  const handleTextFieldChange = (id: string, text: string) => {
+    setTextFields((prev) =>
+      prev.map((field) => (field.id === id ? { ...field, text } : field))
+    );
+  };
+
+  const handleSelectTextField = (id: string) => {
+    setTextFields((prev) =>
+      prev.map((field) => ({
+        ...field,
+        isSelected: field.id === id,
+      }))
+    );
+    setSelectedSignatureId(null);
+  };
+
+  const handleDeleteTextField = (id: string) => {
+    setTextFields((prev) => prev.filter((field) => field.id !== id));
+  };
+
+  const handleFontSizeChange = (id: string, fontSize: number) => {
+    setTextFields((prev) =>
+      prev.map((field) =>
+        field.id === id
+          ? { ...field, fontSize: Math.max(8, Math.min(fontSize, 48)) }
+          : field
+      )
+    );
+  };
+
+  const handleTextFieldDragStart = (
+    e: React.MouseEvent,
+    textFieldId: string
+  ) => {
+    e.preventDefault();
+    const textField = textFields.find((field) => field.id === textFieldId);
+    if (!textField || !signatureContainerRef.current) return;
+
+    const rect = signatureContainerRef.current.getBoundingClientRect();
+    const startX = e.clientX - rect.left;
+    const startY = e.clientY - rect.top;
+
+    const offsetX = startX - textField.position.x;
+    const offsetY = startY - textField.position.y;
+
+    handleSelectTextField(textFieldId);
+    setIsDragging(true);
+    setDragOffset({ x: offsetX, y: offsetY });
+
+    const handleMouseMove = (e: MouseEvent) => {
+      if (!signatureContainerRef.current) return;
+
+      const rect = signatureContainerRef.current.getBoundingClientRect();
+      const newX = e.clientX - rect.left - offsetX;
+      const newY = e.clientY - rect.top - offsetY;
+
+      const maxX = rect.width - textField.size.width;
+      const maxY = rect.height - textField.size.height;
+
+      setTextFields((prev) =>
+        prev.map((field) =>
+          field.id === textFieldId
+            ? {
+                ...field,
+                position: {
+                  x: Math.max(0, Math.min(newX, maxX)),
+                  y: Math.max(0, Math.min(newY, maxY)),
+                },
+              }
+            : field
+        )
+      );
+    };
+
+    const handleMouseUp = () => {
+      setIsDragging(false);
+      document.removeEventListener("mousemove", handleMouseMove);
+      document.removeEventListener("mouseup", handleMouseUp);
+    };
+
+    document.addEventListener("mousemove", handleMouseMove);
+    document.addEventListener("mouseup", handleMouseUp);
+  };
+
+  const handleTextFieldResizeStart = (
+    e: React.MouseEvent,
+    textFieldId: string
+  ) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const textField = textFields.find((field) => field.id === textFieldId);
+    if (!textField || !signatureContainerRef.current) return;
+
+    const rect = signatureContainerRef.current.getBoundingClientRect();
+    const startX = e.clientX - rect.left;
+    const startY = e.clientY - rect.top;
+
+    handleSelectTextField(textFieldId);
+    setIsResizing(true);
+
+    const handleMouseMove = (e: MouseEvent) => {
+      const newWidth = Math.max(
+        100,
+        Math.min(600, e.clientX - rect.left - (startX - textField.size.width))
+      );
+      const newHeight = Math.max(
+        30,
+        Math.min(100, e.clientY - rect.top - (startY - textField.size.height))
+      );
+
+      setTextFields((prev) =>
+        prev.map((field) =>
+          field.id === textFieldId
+            ? { ...field, size: { width: newWidth, height: newHeight } }
+            : field
         )
       );
     };
@@ -449,10 +623,6 @@ export default function EditContractPage() {
       setError("계약서 제목을 입력해주세요.");
       return;
     }
-    if (signatures.length === 0) {
-      setError("최소 하나의 서명을 추가해주세요.");
-      return;
-    }
 
     setSaving(true);
     setError(null);
@@ -512,6 +682,20 @@ export default function EditContractPage() {
         });
       }
 
+      // 텍스트 필드 렌더링
+      for (const field of textFields) {
+        if (field.text.trim()) {
+          const x = (field.position.x - offsetX) * scaleX;
+          const y = (field.position.y - offsetY) * scaleY;
+          const fontSize = field.fontSize * scaleX;
+
+          ctx.font = `${fontSize}px Pretendard, sans-serif`;
+          ctx.fillStyle = "#000000";
+          ctx.textBaseline = "top";
+          ctx.fillText(field.text, x + 12 * scaleX, y + 8 * scaleY);
+        }
+      }
+
       const finalSignatureData = canvas.toDataURL();
       const request: CreateContractRequest = {
         template_id: contract.template_id,
@@ -531,6 +715,7 @@ export default function EditContractPage() {
           original_pages: [originalPage], // 원본 페이지 보존
           all_pages: [finalSignatureData], // 최종 페이지 업데이트
           signatures: signatures,
+          textFields: textFields,
         },
       };
 
@@ -600,6 +785,24 @@ export default function EditContractPage() {
                 sigImg.src = signature.data;
               });
             }
+
+            // 텍스트 필드 렌더링
+            const pageTextFields = textFields.filter(
+              (field) => field.pageNumber === i + 1
+            );
+            for (const field of pageTextFields) {
+              if (field.text.trim()) {
+                const x = (field.position.x - offsetX) * scaleX;
+                const y = (field.position.y - offsetY) * scaleY;
+                const fontSize = field.fontSize * scaleX;
+
+                ctx.font = `${fontSize}px Pretendard, sans-serif`;
+                ctx.fillStyle = "#000000";
+                ctx.textBaseline = "top";
+                ctx.fillText(field.text, x + 12 * scaleX, y + 8 * scaleY);
+              }
+            }
+
             finalCompositedImages.push(canvas.toDataURL());
             resolve();
           };
@@ -628,6 +831,7 @@ export default function EditContractPage() {
         original_pages: originalPages, // 원본 페이지 보존
         all_pages: finalCompositedImages, // 최종 페이지 업데이트
         signatures: signatures,
+        textFields: textFields,
       },
     };
 
@@ -849,6 +1053,115 @@ export default function EditContractPage() {
                       </div>
                     ))}
 
+                  {/* 텍스트 필드 렌더링 */}
+                  {textFields
+                    .filter(
+                      (field) => field.pageNumber === currentPageIndex + 1
+                    )
+                    .map((field) => (
+                      <div
+                        key={field.id}
+                        className={`${styles.draggableTextField} ${
+                          field.isSelected ? styles.selected : ""
+                        }`}
+                        style={{
+                          left: field.position.x,
+                          top: field.position.y,
+                          width: field.size.width,
+                          height: field.size.height,
+                        }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleSelectTextField(field.id);
+                        }}
+                      >
+                        {field.isSelected && (
+                          <div
+                            className={styles.dragHandle}
+                            onMouseDown={(e) => {
+                              e.stopPropagation();
+                              handleTextFieldDragStart(e, field.id);
+                            }}
+                            title="드래그하여 이동"
+                          >
+                            ⋮⋮
+                          </div>
+                        )}
+                        <input
+                          type="text"
+                          value={field.text}
+                          onChange={(e) =>
+                            handleTextFieldChange(field.id, e.target.value)
+                          }
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleSelectTextField(field.id);
+                          }}
+                          onMouseDown={(e) => e.stopPropagation()}
+                          onFocus={(e) => {
+                            e.stopPropagation();
+                            handleSelectTextField(field.id);
+                          }}
+                          placeholder="텍스트 입력"
+                          className={styles.textFieldInput}
+                          style={{ fontSize: `${field.fontSize}px` }}
+                        />
+                        {field.isSelected && (
+                          <>
+                            <div className={styles.fontSizeControls}>
+                              <button
+                                className={styles.fontSizeBtn}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleFontSizeChange(
+                                    field.id,
+                                    field.fontSize - 2
+                                  );
+                                }}
+                                title="폰트 크기 감소"
+                              >
+                                A-
+                              </button>
+                              <span className={styles.fontSizeDisplay}>
+                                {field.fontSize}
+                              </span>
+                              <button
+                                className={styles.fontSizeBtn}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleFontSizeChange(
+                                    field.id,
+                                    field.fontSize + 2
+                                  );
+                                }}
+                                title="폰트 크기 증가"
+                              >
+                                A+
+                              </button>
+                            </div>
+                            <div
+                              className={styles.resizeHandle}
+                              onMouseDown={(e) => {
+                                e.stopPropagation();
+                                handleTextFieldResizeStart(e, field.id);
+                              }}
+                              title="크기 조절"
+                            />
+                            <button
+                              className={styles.deleteFieldBtn}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDeleteTextField(field.id);
+                              }}
+                              title="삭제"
+                            >
+                              ✕
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    ))}
+
                   {/* 새 서명 캔버스 */}
                   {currentSignature && (
                     <div
@@ -945,6 +1258,12 @@ export default function EditContractPage() {
                 <div className={styles.mainActions}>
                   <button
                     className={`${styles.btn} ${styles.btnSecondary}`}
+                    onClick={handleAddTextField}
+                  >
+                    + 텍스트 필드 추가
+                  </button>
+                  <button
+                    className={`${styles.btn} ${styles.btnSecondary}`}
                     onClick={handleAddNewSignature}
                     disabled={!!currentSignature}
                   >
@@ -953,9 +1272,7 @@ export default function EditContractPage() {
                   <button
                     className={`${styles.btn} ${styles.btnPrimary}`}
                     onClick={handleSave}
-                    disabled={
-                      saving || signatures.length === 0 || !contractTitle.trim()
-                    }
+                    disabled={saving || !contractTitle.trim()}
                   >
                     <Save size={20} />
                     {saving ? "수정 중..." : "계약서 수정 완료"}

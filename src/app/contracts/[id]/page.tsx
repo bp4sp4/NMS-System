@@ -27,12 +27,6 @@ import {
   Clock,
   FileText,
   Edit,
-  User,
-  Calendar,
-  DollarSign,
-  Building,
-  Phone,
-  Mail,
   Signature,
 } from "lucide-react";
 import styles from "./page.module.css";
@@ -52,6 +46,9 @@ function ContractDetailContent() {
     ContractApprovalHistory[]
   >([]);
   const [signatures, setSignatures] = useState<ContractSignature[]>([]);
+
+  // PDF 페이지 네비게이션 상태
+  const [currentPageIndex, setCurrentPageIndex] = useState(0);
 
   // 서명 관련 상태
   const [showSignatureModal, setShowSignatureModal] = useState(false);
@@ -387,209 +384,149 @@ function ContractDetailContent() {
       <main className={styles.main}>
         <div className={styles.header}>
           <button
-            className={styles.backButton}
+            className={`${styles.btn} ${styles.btnSecondary}`}
             onClick={() => router.push("/contracts")}
           >
-            <ArrowLeft size={20} />
+            <ArrowLeft size={16} />
             목록으로
           </button>
-          <h1 className={styles.title}>{contract.title}</h1>
+
+          {/* 수정/삭제 버튼 */}
+          {canEdit() && (
+            <div className={styles.pageActions}>
+              <button
+                className={`${styles.btn} ${styles.btnSecondary}`}
+                onClick={() => router.push(`/contracts/${contract.id}/edit`)}
+              >
+                <Edit size={16} />
+                수정
+              </button>
+              <button
+                className={`${styles.btn} ${styles.btnDestructive}`}
+                onClick={handleDeleteContract}
+                disabled={processing}
+              >
+                <XCircle size={16} />
+                삭제
+              </button>
+            </div>
+          )}
         </div>
 
-        <div className={styles.contractInfo}>
-          <div className={styles.infoRow}>
-            <span className={styles.label}>계약서 번호:</span>
-            <span className={styles.value}>{contract.contract_number}</span>
-          </div>
-          <div className={styles.infoRow}>
-            <span className={styles.label}>상태:</span>
-            <span
-              className={`${styles.status} ${
-                styles[
-                  `status${
-                    contract.status.charAt(0).toUpperCase() +
-                    contract.status.slice(1)
-                  }`
-                ]
-              }`}
-            >
-              {getStatusIcon(contract.status)}
-              {getStatusText(contract.status)}
-            </span>
-          </div>
-          <div className={styles.infoRow}>
-            <span className={styles.label}>계약유형:</span>
-            <span className={styles.value}>{contract.contract_type}</span>
-          </div>
-          <div className={styles.infoRow}>
-            <span className={styles.label}>신청자:</span>
-            <span className={styles.value}>
-              {contract.applicant_name || "신청자"}
-            </span>
-          </div>
-          <div className={styles.infoRow}>
-            <span className={styles.label}>현재 승인자:</span>
-            <span className={styles.value}>
-              {contract.current_approver_name || "-"}
-            </span>
-          </div>
-          <div className={styles.infoRow}>
-            <span className={styles.label}>작성일:</span>
-            <span className={styles.value}>
-              {formatDate(contract.created_at)}
-            </span>
-          </div>
-          <div className={styles.infoRow}>
-            <span className={styles.label}>수정일:</span>
-            <span className={styles.value}>
-              {formatDate(contract.updated_at)}
-            </span>
-          </div>
-        </div>
-
-        {/* 고객 정보 섹션 */}
-        <div className={styles.section}>
-          <h2 className={styles.sectionTitle}>
-            <User size={20} />
-            고객 정보
-          </h2>
-          <div className={styles.customerInfo}>
-            <div className={styles.customerRow}>
-              <Building size={16} />
-              <span className={styles.customerLabel}>고객명:</span>
-              <span className={styles.customerValue}>
-                {contract.customer_name}
+        <div className={styles.card}>
+          <h2 className={styles.sectionTitle}>계약 정보</h2>
+          <div className={styles.infoGrid}>
+            <div className={styles.infoItem}>
+              <span className={styles.label}>계약서 번호</span>
+              <span className={styles.value}>{contract.contract_number}</span>
+            </div>
+            <div className={styles.infoItem}>
+              <span className={styles.label}>제목</span>
+              <span className={styles.value}>{contract.title}</span>
+            </div>
+            <div className={styles.infoItem}>
+              <span className={styles.label}>계약유형</span>
+              <span className={styles.value}>{contract.contract_type}</span>
+            </div>
+            <div className={styles.infoItem}>
+              <span className={styles.label}>작성자</span>
+              <span className={styles.value}>
+                {contract.applicant_name || "-"}
               </span>
             </div>
-            {contract.customer_phone && (
-              <div className={styles.customerRow}>
-                <Phone size={16} />
-                <span className={styles.customerLabel}>연락처:</span>
-                <span className={styles.customerValue}>
-                  {contract.customer_phone}
-                </span>
-              </div>
-            )}
-            {contract.customer_email && (
-              <div className={styles.customerRow}>
-                <Mail size={16} />
-                <span className={styles.customerLabel}>이메일:</span>
-                <span className={styles.customerValue}>
-                  {contract.customer_email}
-                </span>
-              </div>
-            )}
+            <div className={styles.infoItem}>
+              <span className={styles.label}>작성일</span>
+              <span className={styles.value}>{formatDate(contract.created_at)}</span>
+            </div>
+            <div className={styles.infoItem}>
+              <span className={styles.label}>상태</span>
+              <span className={styles.value}>{getStatusText(contract.status)}</span>
+            </div>
           </div>
         </div>
 
         {/* 서명된 계약서 이미지 섹션 */}
-        {contract.contract_data?.final_contract_image && (
-          <div className={styles.section}>
-            <h2 className={styles.sectionTitle}>
-              <FileText size={20} />
-              서명된 계약서
-            </h2>
+        {(contract.contract_data?.all_pages?.length ?? 0) > 0 ? (
+          <div className={styles.card}>
+            <div className={styles.contractViewerHeader}>
+              <h2 className={styles.sectionTitle} style={{border: 'none', padding: 0, margin: 0}}>
+                <FileText size={20} />
+                계약서 보기
+              </h2>
+              <div className={styles.pageNavigator}>
+                <button
+                  className={`${styles.btn} ${styles.btnSecondary} ${styles.btnSmall}`}
+                  onClick={() => setCurrentPageIndex((prev) => Math.max(0, prev - 1))}
+                  disabled={currentPageIndex === 0}
+                >
+                  ←
+                </button>
+                <span>
+                  {currentPageIndex + 1} / {contract.contract_data.all_pages.length}
+                </span>
+                <button
+                  className={`${styles.btn} ${styles.btnSecondary} ${styles.btnSmall}`}
+                  onClick={() => setCurrentPageIndex((prev) => Math.min(contract.contract_data.all_pages.length - 1, prev + 1))}
+                  disabled={currentPageIndex >= contract.contract_data.all_pages.length - 1}
+                >
+                  →
+                </button>
+              </div>
+            </div>
             <div className={styles.signatureImageContainer}>
               <img
-                src={contract.contract_data.final_contract_image}
-                alt="서명된 계약서"
+                src={contract.contract_data.all_pages[currentPageIndex]}
+                alt={`서명된 계약서 페이지 ${currentPageIndex + 1}`}
                 className={styles.signatureImage}
               />
             </div>
           </div>
-        )}
+        ) : null}
 
-        {/* 원본 계약서 이미지 섹션 */}
-        {contract.contract_data?.original_image && (
-          <div className={styles.section}>
-            <h2 className={styles.sectionTitle}>
-              <FileText size={20} />
-              원본 계약서
-            </h2>
-            <div className={styles.contractImageContainer}>
-              <img
-                src={contract.contract_data.original_image}
-                alt="원본 계약서"
-                className={styles.contractImage}
-              />
+        {/* 승인 처리 섹션 */}
+        {canApprove() && (
+          <div className={`${styles.card} ${styles.approvalSection}`}>
+            <h2 className={styles.sectionTitle}>승인 처리</h2>
+            <textarea
+              id="comment"
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              placeholder="승인 또는 반려 사유를 입력해주세요 (선택사항)"
+              className={styles.commentTextarea}
+              rows={3}
+            />
+            <div className={styles.approvalActions}>
+              <button
+                className={`${styles.btn} ${styles.btnSecondary}`}
+                onClick={handleOpenSignatureModal}
+                disabled={processing}
+              >
+                <Signature size={16} />
+                서명
+              </button>
+              <button
+                className={`${styles.btn} ${styles.btnSecondary}`}
+                onClick={() => handleApproval("reject")}
+                disabled={processing}
+              >
+                <XCircle size={16} />
+                반려
+              </button>
+              <button
+                className={`${styles.btn} ${styles.btnPrimary}`}
+                onClick={() => handleApproval("approve")}
+                disabled={processing}
+              >
+                <CheckCircle size={16} />
+                승인
+              </button>
             </div>
           </div>
         )}
 
-        {/* 계약서 내용 섹션 */}
-        {contract.contract_data && (
-          <div className={styles.section}>
-            <h2 className={styles.sectionTitle}>
-              <FileText size={20} />
-              계약서 데이터
-            </h2>
-            <div className={styles.contractData}>
-              {Object.entries(contract.contract_data)
-                .filter(
-                  ([key]) =>
-                    key !== "final_contract_image" &&
-                    key !== "original_image" &&
-                    key !== "signatures"
-                )
-                .map(([key, value]) => (
-                  <div key={key} className={styles.dataRow}>
-                    <span className={styles.dataLabel}>{key}:</span>
-                    <span className={styles.dataValue}>
-                      {typeof value === "object"
-                        ? JSON.stringify(value)
-                        : String(value)}
-                    </span>
-                  </div>
-                ))}
-            </div>
-          </div>
-        )}
-
-        {/* 계약 조건 섹션 */}
-        <div className={styles.section}>
-          <h2 className={styles.sectionTitle}>
-            <DollarSign size={20} />
-            계약 조건
-          </h2>
-          <div className={styles.contractTerms}>
-            <div className={styles.termRow}>
-              <span className={styles.termLabel}>계약금액:</span>
-              <span className={styles.termValue}>
-                {formatCurrency(contract.contract_amount)}
-              </span>
-            </div>
-            {contract.contract_period_start && (
-              <div className={styles.termRow}>
-                <span className={styles.termLabel}>계약기간:</span>
-                <span className={styles.termValue}>
-                  {formatDate(contract.contract_period_start)}
-                  {contract.contract_period_end &&
-                    ` ~ ${formatDate(contract.contract_period_end)}`}
-                </span>
-              </div>
-            )}
-            {contract.effective_date && (
-              <div className={styles.termRow}>
-                <span className={styles.termLabel}>효력발생일:</span>
-                <span className={styles.termValue}>
-                  {formatDate(contract.effective_date)}
-                </span>
-              </div>
-            )}
-            {contract.expiry_date && (
-              <div className={styles.termRow}>
-                <span className={styles.termLabel}>만료일:</span>
-                <span className={styles.termValue}>
-                  {formatDate(contract.expiry_date)}
-                </span>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* 서명 이력 섹션 */}
+        {/* 서명 이력 */}
         {signatures.length > 0 && (
-          <div className={styles.section}>
+          <div className={styles.card}>
             <h2 className={styles.sectionTitle}>
               <Signature size={20} />
               서명 이력
@@ -599,24 +536,13 @@ function ContractDetailContent() {
                 <div key={signature.id} className={styles.signatureItem}>
                   <div className={styles.signatureHeader}>
                     <div className={styles.signatureInfo}>
-                      <span className={styles.signerName}>
-                        {signature.signer?.name || "서명자"}
-                      </span>
-                      <span className={styles.signerBranch}>
-                        {signature.signer?.branch || "부서"}
-                      </span>
+                      <span className={styles.signerName}>{signature.signer?.name || "서명자"}</span>
                     </div>
-                    <span className={styles.signatureDate}>
-                      {formatDate(signature.signed_at)}
-                    </span>
+                    <span className={styles.signatureDate}>{formatDate(signature.signed_at)}</span>
                   </div>
                   {signature.signature_data && (
-                    <div className={styles.signatureImage}>
-                      <img
-                        src={signature.signature_data}
-                        alt="서명"
-                        className={styles.signatureImg}
-                      />
+                    <div className={styles.signatureImgContainer}>
+                      <img src={signature.signature_data} alt="서명" className={styles.signatureImg} />
                     </div>
                   )}
                 </div>
@@ -625,106 +551,26 @@ function ContractDetailContent() {
           </div>
         )}
 
-        {/* 승인 처리 섹션 */}
-        {canApprove() && (
-          <div className={styles.approvalSection}>
-            <h2 className={styles.sectionTitle}>승인 처리</h2>
-            <div className={styles.commentSection}>
-              <label htmlFor="comment" className={styles.commentLabel}>
-                의견 (선택사항)
-              </label>
-              <textarea
-                id="comment"
-                value={comment}
-                onChange={(e) => setComment(e.target.value)}
-                placeholder="승인 또는 반려 사유를 입력해주세요."
-                className={styles.commentTextarea}
-                rows={4}
-              />
-            </div>
-            <div className={styles.actionButtons}>
-              <button
-                className={`${styles.actionButton} ${styles.signatureButton}`}
-                onClick={handleOpenSignatureModal}
-                disabled={processing}
-              >
-                <Signature size={20} />
-                서명
-              </button>
-              <button
-                className={`${styles.actionButton} ${styles.approveButton}`}
-                onClick={() => handleApproval("approve")}
-                disabled={processing}
-              >
-                <CheckCircle size={20} />
-                승인
-              </button>
-              <button
-                className={`${styles.actionButton} ${styles.rejectButton}`}
-                onClick={() => handleApproval("reject")}
-                disabled={processing}
-              >
-                <XCircle size={20} />
-                반려
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* 승인 이력 섹션 */}
+        {/* 승인 이력 */}
         {approvalHistory.length > 0 && (
-          <div className={styles.historySection}>
+          <div className={styles.card}>
             <h2 className={styles.sectionTitle}>승인 이력</h2>
             <div className={styles.historyList}>
               {approvalHistory.map((history) => (
                 <div key={history.id} className={styles.historyItem}>
                   <div className={styles.historyHeader}>
                     <div className={styles.historyInfo}>
-                      <span className={styles.historyApprover}>
-                        {history.approver_name || "승인자"}
-                      </span>
-                      <span
-                        className={`${styles.historyAction} ${
-                          history.action === "approve"
-                            ? styles.approved
-                            : styles.rejected
-                        }`}
-                      >
+                      <span className={styles.approverName}>{history.approver_name || "승인자"}</span>
+                      <span className={`${styles.actionBadge} ${styles[history.action === 'approve' ? 'approved' : 'rejected']}`}>
                         {history.action === "approve" ? "승인" : "반려"}
                       </span>
                     </div>
-                    <span className={styles.historyDate}>
-                      {formatDate(history.created_at)}
-                    </span>
+                    <span className={styles.historyDate}>{formatDate(history.created_at)}</span>
                   </div>
-                  {history.comment && (
-                    <div className={styles.historyComment}>
-                      &ldquo;{history.comment}&rdquo;
-                    </div>
-                  )}
+                  {history.comment && <p className={styles.historyComment}>{history.comment}</p>}
                 </div>
               ))}
             </div>
-          </div>
-        )}
-
-        {/* 수정/삭제 버튼 */}
-        {canEdit() && (
-          <div className={styles.editSection}>
-            <button
-              className={styles.editButton}
-              onClick={() => router.push(`/contracts/${contract.id}/edit`)}
-            >
-              <Edit size={20} />
-              수정하기
-            </button>
-            <button
-              className={styles.deleteButton}
-              onClick={handleDeleteContract}
-            >
-              <XCircle size={20} />
-              삭제하기
-            </button>
           </div>
         )}
 
@@ -734,95 +580,36 @@ function ContractDetailContent() {
             <div className={styles.signatureModalContent}>
               <div className={styles.signatureModalHeader}>
                 <h2>전자 서명</h2>
-                <button
-                  className={styles.closeButton}
-                  onClick={handleCloseSignatureModal}
-                >
-                  ×
-                </button>
               </div>
-
-              {/* 계약서 이미지 업로드 */}
-              <div className={styles.imageUploadSection}>
-                <label
-                  htmlFor="contractImageUpload"
-                  className={styles.uploadLabel}
-                >
-                  📄 계약서 이미지 업로드
-                </label>
-                <input
-                  id="contractImageUpload"
-                  type="file"
-                  accept="image/*"
-                  onChange={handleImageUpload}
-                  className={styles.fileInput}
-                />
-                {contractImage && (
-                  <p className={styles.uploadSuccess}>
-                    ✓ 이미지가 업로드되었습니다
-                  </p>
-                )}
-              </div>
-
-              <div className={styles.signatureCanvasContainer}>
-                {contractImage ? (
-                  /* 이미지가 있으면 이미지를 배경으로 표시 */
-                  <div className={styles.imageWithSignature}>
-                    <img
-                      src={contractImage}
-                      alt="계약서"
-                      className={styles.contractBackgroundImage}
-                    />
-                    <div className={styles.signatureOverlay}>
-                      <SignatureCanvas
-                        ref={signatureRef}
-                        canvasProps={{
-                          className: styles.signatureCanvas,
-                          width: 500,
-                          height: 200,
-                        }}
-                        backgroundColor="rgba(255, 255, 255, 0)"
-                        penColor="blue"
-                      />
-                    </div>
-                  </div>
-                ) : (
-                  /* 이미지가 없으면 빈 캔버스 */
+              <div className={styles.signatureModalBody}>
+                <div className={styles.signatureCanvasWrapper}>
                   <SignatureCanvas
                     ref={signatureRef}
-                    canvasProps={{
-                      className: styles.signatureCanvas,
-                      width: 500,
-                      height: 200,
-                    }}
-                    backgroundColor="rgba(255, 255, 255, 0)"
+                    canvasProps={{ className: styles.signatureCanvas }}
                     penColor="black"
                   />
-                )}
+                </div>
               </div>
-
-              {/* 숨겨진 캔버스 (이미지와 서명 합성용) */}
-              <canvas ref={canvasRef} style={{ display: "none" }} />
-
               <div className={styles.signatureModalActions}>
                 <button
-                  className={styles.clearButton}
+                  className={`${styles.btn} ${styles.btnSecondary}`}
                   onClick={handleClearSignature}
                 >
-                  서명 지우기
+                  다시 서명
                 </button>
-                <div className={styles.signatureModalButtons}>
+                <div>
                   <button
-                    className={styles.cancelButton}
+                    className={`${styles.btn} ${styles.btnSecondary}`}
                     onClick={handleCloseSignatureModal}
+                    style={{marginRight: '0.5rem'}}
                   >
                     취소
                   </button>
                   <button
-                    className={styles.saveButton}
+                    className={`${styles.btn} ${styles.btnPrimary}`}
                     onClick={handleSaveSignature}
                   >
-                    저장
+                    서명 저장
                   </button>
                 </div>
               </div>

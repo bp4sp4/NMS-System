@@ -26,6 +26,9 @@ export default function EditContractPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // 계약서 제목 수정 상태
+  const [contractTitle, setContractTitle] = useState("");
+
   // 서명 관련 상태
   const [signatures, setSignatures] = useState<
     Array<{
@@ -34,8 +37,13 @@ export default function EditContractPage() {
       position: { x: number; y: number };
       size: { width: number; height: number };
       isSelected: boolean;
+      pageNumber: number; // 어느 페이지의 서명인지 추적
     }>
   >([]);
+
+  // PDF 페이지 네비게이션 상태
+  const [currentPageIndex, setCurrentPageIndex] = useState(0);
+  const [allPages, setAllPages] = useState<string[]>([]);
   const [currentSignature, setCurrentSignature] = useState<{
     data: string;
     position: { x: number; y: number };
@@ -87,6 +95,7 @@ export default function EditContractPage() {
       const result = await getContract(contractId, user?.id);
       if (result.success && result.data) {
         setContract(result.data);
+        setContractTitle(result.data.title || "");
 
         // 기존 서명 데이터 로드
         if (result.data.contract_data?.signatures) {
@@ -98,9 +107,20 @@ export default function EditContractPage() {
                 position: sig.position,
                 size: sig.size,
                 isSelected: false,
+                pageNumber: sig.pageNumber || 1, // 페이지 번호 추가
               })
             )
           );
+        }
+
+        // PDF 페이지 데이터 로드
+        if (
+          result.data.contract_data?.all_pages &&
+          Array.isArray(result.data.contract_data.all_pages)
+        ) {
+          setAllPages(result.data.contract_data.all_pages);
+        } else if (result.data.contract_data?.final_contract_image) {
+          setAllPages([result.data.contract_data.final_contract_image]);
         }
       } else {
         setError(result.error || "계약서를 불러오는데 실패했습니다.");
@@ -261,6 +281,7 @@ export default function EditContractPage() {
       const newSignature = {
         id: `signature-${Date.now()}`,
         data: signatureData,
+        pageNumber: currentPageIndex + 1, // 현재 페이지 번호 추가
         position: {
           x: currentSignature?.position.x || 50,
           y: currentSignature?.position.y || 50,
@@ -336,6 +357,11 @@ export default function EditContractPage() {
       return;
     }
 
+    if (!contractTitle.trim()) {
+      setError("계약서 제목을 입력해주세요.");
+      return;
+    }
+
     if (signatures.length === 0) {
       setError("최소 하나의 서명을 추가해주세요.");
       return;
@@ -384,7 +410,7 @@ export default function EditContractPage() {
 
           const request: CreateContractRequest = {
             template_id: "00000000-0000-0000-0000-000000000000",
-            title: contract.title,
+            title: contractTitle.trim(),
             contract_type: contract.contract_type as ContractType,
             customer_id: contract.customer_id,
             customer_name: contract.contract_data?.customer_name || "",
@@ -501,72 +527,132 @@ export default function EditContractPage() {
           <h1>계약서 수정</h1>
         </div>
 
-        {contract.contract_data?.original_image && (
+        {allPages.length > 0 && (
           <div className={styles.simpleUploadContainer}>
+            {/* 제목 수정 섹션 */}
+            <div className={styles.titleInputSection}>
+              <label htmlFor="contractTitle" className={styles.titleLabel}>
+                계약서 제목 <span className={styles.required}>*</span>
+              </label>
+              <input
+                type="text"
+                id="contractTitle"
+                value={contractTitle}
+                onChange={(e) => setContractTitle(e.target.value)}
+                placeholder="예: 2025년 상반기 위탁 계약서"
+                className={styles.titleInput}
+                maxLength={100}
+              />
+            </div>
+
             <div className={styles.uploadContent}>
               <div className={styles.signatureSection}>
+                <div className={styles.previewHeader}>
+                  <h3>계약서 수정</h3>
+                  <div
+                    style={{
+                      display: "flex",
+                      gap: "10px",
+                      alignItems: "center",
+                    }}
+                  >
+                    {allPages.length > 1 && (
+                      <div className={styles.pageNavigator}>
+                        <button
+                          className={`${styles.btn} ${styles.btnSecondary} ${styles.btnSmall}`}
+                          onClick={() =>
+                            setCurrentPageIndex((prev) => Math.max(0, prev - 1))
+                          }
+                          disabled={currentPageIndex <= 0}
+                        >
+                          ← 이전
+                        </button>
+                        <span>
+                          {currentPageIndex + 1} / {allPages.length}
+                        </span>
+                        <button
+                          className={`${styles.btn} ${styles.btnSecondary} ${styles.btnSmall}`}
+                          onClick={() =>
+                            setCurrentPageIndex((prev) =>
+                              Math.min(allPages.length - 1, prev + 1)
+                            )
+                          }
+                          disabled={currentPageIndex >= allPages.length - 1}
+                        >
+                          다음 →
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
                 <div
                   className={styles.signatureContainer}
                   ref={signatureContainerRef}
+                  onClick={() => setSelectedSignatureId(null)} // 배경 클릭 시 선택 해제
                 >
                   {/* 계약서 이미지 */}
                   <div className={styles.contractImagePreview}>
                     <img
-                      src={contract.contract_data.original_image}
-                      alt="계약서"
+                      src={allPages[currentPageIndex]}
+                      alt={`계약서 페이지 ${currentPageIndex + 1}`}
                       className={styles.previewImage}
                     />
                   </div>
 
                   {/* 기존 서명들 표시 */}
-                  {signatures.map((signature, index) => (
-                    <div
-                      key={signature.id}
-                      className={`${styles.draggableSignature} ${
-                        signature.isSelected ? styles.selected : ""
-                      } ${
-                        isDragging && selectedSignatureId === signature.id
-                          ? styles.dragging
-                          : ""
-                      }`}
-                      style={{
-                        left: signature.position.x,
-                        top: signature.position.y,
-                        width: signature.size.width,
-                        height: signature.size.height,
-                      }}
-                      onMouseDown={(e) => handleDragStart(e, signature.id)}
-                      onClick={() => handleSelectSignature(signature.id)}
-                    >
+                  {signatures
+                    .filter((sig) => sig.pageNumber === currentPageIndex + 1)
+                    .map((signature) => (
                       <div
-                        className={styles.signaturePreview}
+                        key={signature.id}
+                        className={`${styles.draggableSignature} ${
+                          signature.isSelected ? styles.selected : ""
+                        } ${
+                          isDragging && selectedSignatureId === signature.id
+                            ? styles.dragging
+                            : ""
+                        }`}
+                        style={{
+                          left: signature.position.x,
+                          top: signature.position.y,
+                          width: signature.size.width,
+                          height: signature.size.height,
+                        }}
                         onMouseDown={(e) => {
                           e.stopPropagation();
                           handleDragStart(e, signature.id);
                         }}
-                      >
-                        <img
-                          src={signature.data}
-                          alt="서명"
-                          style={{
-                            width: "100%",
-                            height: signature.size.height,
-                            objectFit: "contain",
-                          }}
-                        />
-                      </div>
-                      <div
-                        className={styles.resizeHandle}
-                        onMouseDown={(e) => {
+                        onClick={(e) => {
                           e.stopPropagation();
-                          handleResizeStart(e, signature.id);
+                          handleSelectSignature(signature.id);
                         }}
-                      />
-                    </div>
-                  ))}
+                      >
+                        <div className={styles.signaturePreview}>
+                          <img
+                            src={signature.data}
+                            alt="서명"
+                            style={{
+                              width: "100%",
+                              height: "100%",
+                              objectFit: "contain",
+                            }}
+                          />
+                        </div>
+                        {signature.isSelected && (
+                          <div
+                            className={styles.resizeHandle}
+                            onMouseDown={(e) => {
+                              e.stopPropagation();
+                              handleResizeStart(e, signature.id);
+                            }}
+                          />
+                        )}
+                      </div>
+                    ))}
 
                   {/* 새 서명 캔버스 */}
-                  {currentSignature && (
+                  {currentSignature && !editingSignatureId && (
                     <div
                       className={styles.newSignatureCanvas}
                       style={{
@@ -576,9 +662,7 @@ export default function EditContractPage() {
                         height: currentSignature.size.height,
                       }}
                     >
-                      <div className={styles.newSignatureLabel}>
-                        {editingSignatureId ? "서명 수정" : "새 서명"}
-                      </div>
+                      <div className={styles.newSignatureLabel}>새 서명</div>
                       <div className={styles.signatureCanvasWrapper}>
                         <SignatureCanvas
                           ref={signatureRef}
@@ -592,76 +676,85 @@ export default function EditContractPage() {
                     </div>
                   )}
                 </div>
+              </div>
 
-                {/* 선택된 서명 편집/삭제 버튼들 */}
-                {selectedSignatureId && (
-                  <div className={styles.selectedSignatureActions}>
-                    <button
-                      className={styles.editButton}
-                      onClick={() => handleEditSignature(selectedSignatureId)}
-                    >
-                      ✏️ 수정
-                    </button>
-                    <button
-                      className={styles.deleteButton}
-                      onClick={() => handleDeleteSignature(selectedSignatureId)}
-                    >
-                      × 삭제
-                    </button>
+              {/* === 통합 액션 바 === */}
+              <div className={styles.actionsContainer}>
+                {(selectedSignatureId || currentSignature) && (
+                  <div className={styles.contextualActions}>
+                    {/* 서명 선택 시 */}
+                    {selectedSignatureId && (
+                      <>
+                        <button
+                          className={`${styles.btn} ${styles.btnSecondary} ${styles.btnSmall}`}
+                          onClick={() =>
+                            handleEditSignature(selectedSignatureId)
+                          }
+                        >
+                          수정
+                        </button>
+                        <button
+                          className={`${styles.btn} ${styles.btnDestructive} ${styles.btnSmall}`}
+                          onClick={() =>
+                            handleDeleteSignature(selectedSignatureId)
+                          }
+                        >
+                          삭제
+                        </button>
+                      </>
+                    )}
+
+                    {/* 새 서명/서명 수정 시 */}
+                    {currentSignature && (
+                      <>
+                        <button
+                          className={`${styles.btn} ${styles.btnSecondary} ${styles.btnSmall}`}
+                          onClick={handleClearSignature}
+                        >
+                          지우기
+                        </button>
+                        <button
+                          className={`${styles.btn} ${styles.btnSecondary} ${styles.btnSmall}`}
+                          onClick={
+                            editingSignatureId
+                              ? handleCancelEdit
+                              : () => setCurrentSignature(null)
+                          }
+                        >
+                          취소
+                        </button>
+                        <button
+                          className={`${styles.btn} ${styles.btnPrimary} ${styles.btnSmall}`}
+                          onClick={
+                            editingSignatureId
+                              ? handleUpdateSignature
+                              : handleSaveSignature
+                          }
+                          disabled={
+                            !isDrawing && signatureRef.current?.isEmpty()
+                          }
+                        >
+                          {editingSignatureId ? "수정 완료" : "서명 적용"}
+                        </button>
+                      </>
+                    )}
                   </div>
                 )}
 
-                {/* 액션 버튼들 */}
-                <div className={styles.signatureActions}>
+                <div className={styles.mainActions}>
                   <button
-                    className={styles.addSignatureButton}
+                    className={`${styles.btn} ${styles.btnSecondary}`}
                     onClick={handleAddNewSignature}
+                    disabled={!!currentSignature}
                   >
                     + 새 서명 추가
                   </button>
-                  {currentSignature && (
-                    <>
-                      <button
-                        className={styles.clearButton}
-                        onClick={handleClearSignature}
-                      >
-                        지우기
-                      </button>
-                      {editingSignatureId ? (
-                        <>
-                          <button
-                            className={styles.cancelButton}
-                            onClick={handleCancelEdit}
-                          >
-                            취소
-                          </button>
-                          <button
-                            className={styles.applySignatureButton}
-                            onClick={handleUpdateSignature}
-                            disabled={signatureRef.current?.isEmpty()}
-                          >
-                            수정 완료
-                          </button>
-                        </>
-                      ) : (
-                        <button
-                          className={styles.applySignatureButton}
-                          onClick={handleSaveSignature}
-                          disabled={signatureRef.current?.isEmpty()}
-                        >
-                          서명 적용
-                        </button>
-                      )}
-                    </>
-                  )}
-                </div>
-
-                {/* 저장 버튼 */}
-                <div className={styles.finalActions}>
                   <button
-                    className={styles.finalSaveButton}
+                    className={`${styles.btn} ${styles.btnPrimary}`}
                     onClick={handleSave}
-                    disabled={saving || signatures.length === 0}
+                    disabled={
+                      saving || signatures.length === 0 || !contractTitle.trim()
+                    }
                   >
                     <Save size={20} />
                     {saving ? "수정 중..." : "계약서 수정 완료"}

@@ -2005,7 +2005,27 @@ export default function RankingPage() {
                 <div className={styles.sidebarHeader}>
                   <div className={styles.sidebarHeaderInfo}>
                     <div className={styles.sidebarRank}>
-                      #{selectedManager.rank}
+                      {selectedManager.rank === 1 ? (
+                        <img
+                          src="/images/goldmedal.png"
+                          alt="1등"
+                          className={styles.medalIcon}
+                        />
+                      ) : selectedManager.rank === 2 ? (
+                        <img
+                          src="/images/silvermedal.png"
+                          alt="2등"
+                          className={styles.medalIcon}
+                        />
+                      ) : selectedManager.rank === 3 ? (
+                        <img
+                          src="/images/bronzemedal.png"
+                          alt="3등"
+                          className={styles.medalIcon}
+                        />
+                      ) : (
+                        `#${selectedManager.rank}`
+                      )}
                     </div>
                     <div>
                       <h2 className={styles.sidebarTitle}>

@@ -1084,16 +1084,6 @@
   border-color: #d1d5db;
 }
 
-.statCard::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background: linear-gradient(90deg, #007aff 0%, #00d4aa 100%);
-}
-
 .statIcon {
   font-size: 1.5rem;
   margin-bottom: 0.5rem;
@@ -1317,7 +1307,8 @@
 
 .sidebarHeaderInfo {
   display: flex;
-  align-items: flex-start;
+  justify-content: center;
+  align-items: center;
   gap: 1rem;
 }
 
@@ -1327,12 +1318,23 @@
   justify-content: center;
   width: 48px;
   height: 48px;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: #3b82f6;
   color: white;
   font-size: 1.25rem;
   font-weight: 700;
   border-radius: 12px;
   flex-shrink: 0;
+}
+
+.medalIcon {
+  width: 45px;
+  height: 45px;
+  object-fit: contain;
+}
+
+/* 메달 이미지가 있을 때 sidebarRank의 배경 제거 */
+.sidebarRank:has(.medalIcon) {
+  background: transparent;
 }
 
 .sidebarTitle {

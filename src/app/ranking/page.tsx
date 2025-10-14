@@ -2045,24 +2045,24 @@ export default function RankingPage() {
                 </div>
 
                 {/* 실적 요약 */}
-                <div className={styles.sidebarStats}>
-                  <div className={styles.statCard}>
-                    <div className={styles.statLabel}>총 매출</div>
-                    <div className={styles.statValue}>
+                <div className={styles.sidebarStatsInline}>
+                  <div className={styles.statItem}>
+                    <span className={styles.statLabel}>총 매출</span>
+                    <span className={styles.statValue}>
                       {selectedManager.totalPaymentAmount.toLocaleString()}원
-                    </div>
+                    </span>
                   </div>
-                  <div className={styles.statCard}>
-                    <div className={styles.statLabel}>총 수수료</div>
-                    <div className={styles.statValue}>
+                  <div className={styles.statItem}>
+                    <span className={styles.statLabel}>총 수수료</span>
+                    <span className={styles.statValue}>
                       {selectedManager.totalCommission.toLocaleString()}원
-                    </div>
+                    </span>
                   </div>
-                  <div className={styles.statCard}>
-                    <div className={styles.statLabel}>고객 수</div>
-                    <div className={styles.statValue}>
+                  <div className={styles.statItem}>
+                    <span className={styles.statLabel}>고객 수</span>
+                    <span className={styles.statValue}>
                       {selectedManager.customerCount}명
-                    </div>
+                    </span>
                   </div>
                 </div>
 

@@ -102,6 +102,13 @@
     margin: 0;
 }
 
+.templateModeHint {
+    font-size: 0.875rem;
+    color: #8b5cf6;
+    margin: 0.5rem 0 0 0;
+    font-weight: 500;
+}
+
 .pageNavigator {
     display: flex;
     gap: 0.5rem;

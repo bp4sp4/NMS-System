@@ -780,7 +780,7 @@ export default function RankingPage() {
     }
   };
 
-  // 월별 실적 데이터 가져오기 (2024년 9월부터 현재까지)
+  // 월별 실적 데이터 가져오기 (2025년 9월부터 현재까지)
   const fetchMonthlyData = async (managerName: string) => {
     try {
       const currentDate = new Date();
@@ -789,10 +789,10 @@ export default function RankingPage() {
 
       const monthlyResults: { month: string; amount: number }[] = [];
 
-      logger.log(`${managerName} 월별 데이터 조회 시작 (2024년 9월~현재)`);
+      logger.log(`${managerName} 월별 데이터 조회 시작 (2025년 9월~현재)`);
 
-      // 2024년 9월부터 현재까지 순회
-      const startYear = 2024;
+      // 2025년 9월부터 현재까지 순회
+      const startYear = 2025;
       const startMonth = 9;
 
       for (let year = startYear; year <= currentYear; year++) {
@@ -849,12 +849,12 @@ export default function RankingPage() {
             }
           }
 
-          // 2024년과 2025년을 구분하여 레이블 생성
+          // 2025년과 2026년을 구분하여 레이블 생성
           const monthLabel =
-            year === 2024
-              ? `'24 ${month}월`
-              : year === 2025
+            year === 2025
               ? `'25 ${month}월`
+              : year === 2026
+              ? `'26 ${month}월`
               : `${month}월`;
 
           monthlyResults.push({
@@ -2064,10 +2064,10 @@ export default function RankingPage() {
                     </div>
                   )}
 
-                {/* 월별 실적 그래프 (2024년 9월부터 실제 데이터) */}
+                {/* 월별 실적 그래프 (2025년 9월부터 실제 데이터) */}
                 <div className={styles.sidebarChart}>
                   <h3 className={styles.sidebarSectionTitle}>
-                    월별 실적 추이 (2024.09~)
+                    월별 실적 추이 (2025.09~)
                   </h3>
                   <div className={styles.chartPlaceholder}>
                     {monthlyData.length > 0 ? (

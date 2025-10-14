@@ -1045,8 +1045,13 @@ export default function HomePage() {
                         <div className="group cursor-pointer p-3 rounded-lg hover:bg-gray-50 transition-colors">
                           <div className="flex items-start justify-between">
                             <div className="flex-1 min-w-0">
-                              <h4 className="text-sm font-medium text-gray-900 group-hover:text-blue-600 transition-colors line-clamp-2 leading-relaxed mb-2">
-                                {post.title}
+                              <h4 className="text-sm font-medium text-gray-900 group-hover:text-blue-600 transition-colors line-clamp-1 leading-relaxed mb-2">
+                                {selectedCategory === "회사 알림"
+                                  ? post.content
+                                      .replace(/<[^>]*>/g, "")
+                                      .substring(0, 100) +
+                                    (post.content.length > 100 ? "..." : "")
+                                  : post.title}
                               </h4>
                               <div className="flex items-center space-x-2 text-xs text-gray-500">
                                 <span className="font-medium text-gray-700">

@@ -29,10 +29,10 @@ export default function ContractsPage() {
   const router = useRouter();
 
   const [contracts, setContracts] = useState<Contract[]>([]);
-  const [pendingContracts, setPendingContracts] = useState<Contract[]>([]);
+  const [allContracts, setAllContracts] = useState<Contract[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"my" | "pending">("my");
+  const [activeTab, setActiveTab] = useState<"my" | "all">("my");
   const [searchTerm, setSearchTerm] = useState("");
 
   useEffect(() => {
@@ -52,10 +52,17 @@ export default function ContractsPage() {
         setContracts(myContractsResult.data);
       }
 
-      // 승인 대기 계약서 로드
-      const pendingResult = await getPendingContracts(user?.id);
-      if (pendingResult.success && pendingResult.data) {
-        setPendingContracts(pendingResult.data);
+      // 경영지원본부는 전체 계약서 로드
+      const hasManagementPermission =
+        user?.branch === "경영지원본부" ||
+        user?.branch === "대표이사" ||
+        user?.name === "양병웅";
+
+      if (hasManagementPermission) {
+        const allContractsResult = await getContracts(null); // null로 전체 계약서 조회
+        if (allContractsResult.success && allContractsResult.data) {
+          setAllContracts(allContractsResult.data);
+        }
       }
     } catch (error) {
       logger.error("계약서 로드 오류:", error);
@@ -150,11 +157,21 @@ export default function ContractsPage() {
       contract.contract_type.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  const filteredPendingContracts = pendingContracts.filter(
+  const filteredAllContracts = allContracts.filter(
     (contract) =>
       contract.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      contract.contract_type.toLowerCase().includes(searchTerm.toLowerCase())
+      contract.contract_type.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (contract.applicant_name &&
+        contract.applicant_name
+          .toLowerCase()
+          .includes(searchTerm.toLowerCase()))
   );
+
+  // 권한 체크
+  const hasManagementPermission =
+    user?.branch === "경영지원본부" ||
+    user?.branch === "대표이사" ||
+    user?.name === "양병웅";
 
   if (isLoading || loading) {
     return (
@@ -209,14 +226,16 @@ export default function ContractsPage() {
           >
             내 계약서 ({contracts.length})
           </button>
-          <button
-            className={`${styles.tab} ${
-              activeTab === "pending" ? styles.active : ""
-            }`}
-            onClick={() => setActiveTab("pending")}
-          >
-            승인 대기 ({pendingContracts.length})
-          </button>
+          {hasManagementPermission && (
+            <button
+              className={`${styles.tab} ${
+                activeTab === "all" ? styles.active : ""
+              }`}
+              onClick={() => setActiveTab("all")}
+            >
+              전체 계약서 ({allContracts.length})
+            </button>
+          )}
         </div>
 
         <div className={styles.searchSection}>
@@ -233,7 +252,7 @@ export default function ContractsPage() {
         </div>
 
         <div className={styles.content}>
-          {activeTab === "my" ? (
+          {activeTab === "my" && (
             <div className={styles.contractList}>
               {filteredContracts.length === 0 ? (
                 <div className={styles.emptyState}>
@@ -320,17 +339,24 @@ export default function ContractsPage() {
                 ))
               )}
             </div>
-          ) : (
+          )}
+
+          {activeTab === "all" && (
             <div className={styles.contractList}>
-              {filteredPendingContracts.length === 0 ? (
+              {filteredAllContracts.length === 0 ? (
                 <div className={styles.emptyState}>
-                  <Clock size={48} className={styles.emptyIcon} />
-                  <h3>승인 대기 중인 계약서가 없습니다</h3>
-                  <p>승인을 기다리는 계약서가 없습니다.</p>
+                  <FileText size={48} className={styles.emptyIcon} />
+                  <h3>전체 계약서가 없습니다</h3>
+                  <p>등록된 계약서가 없습니다.</p>
                 </div>
               ) : (
-                filteredPendingContracts.map((contract) => (
-                  <div key={contract.id} className={styles.contractCard}>
+                filteredAllContracts.map((contract) => (
+                  <div
+                    key={contract.id}
+                    className={styles.contractCard}
+                    onClick={() => router.push(`/contracts/${contract.id}`)}
+                    style={{ cursor: "pointer" }}
+                  >
                     <div className={styles.contractHeader}>
                       <div className={styles.contractInfo}>
                         <h3 className={styles.contractTitle}>
@@ -355,27 +381,18 @@ export default function ContractsPage() {
 
                     <div className={styles.contractDetails}>
                       <div className={styles.detailRow}>
-                        <span className={styles.detailLabel}>신청자:</span>
+                        <span className={styles.detailLabel}>작성자:</span>
                         <span className={styles.detailValue}>
-                          {contract.applicant_name || "신청자"}
+                          {contract.applicant_name || "작성자"} (
+                          {contract.applicant_branch || "부서"})
                         </span>
                       </div>
                       <div className={styles.detailRow}>
-                        <span className={styles.detailLabel}>제출일:</span>
+                        <span className={styles.detailLabel}>작성일:</span>
                         <span className={styles.detailValue}>
                           {formatDate(contract.created_at)}
                         </span>
                       </div>
-                    </div>
-
-                    <div className={styles.contractActions}>
-                      <button
-                        className={styles.actionButton}
-                        onClick={() => router.push(`/contracts/${contract.id}`)}
-                      >
-                        <CheckCircle size={16} />
-                        승인하기
-                      </button>
                     </div>
                   </div>
                 ))

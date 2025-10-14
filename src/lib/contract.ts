@@ -4,8 +4,6 @@ import type {
   Contract,
   ContractSignature,
   ContractApprovalHistory,
-  ContractNotification,
-  ContractAttachment,
   CreateContractRequest,
   ContractApprovalRequest,
   ContractSignatureRequest,
@@ -66,19 +64,19 @@ export async function getContractTemplate(
 
 // 계약서 관련 함수들
 export async function getContracts(
-  userId?: string,
+  userId?: string | null,
   status?: ContractStatus
 ): Promise<ContractApiResponse<Contract[]>> {
   try {
-    if (!userId) {
-      return { success: false, error: "사용자 ID가 필요합니다." };
-    }
-
     let query = supabase
       .from("contracts")
       .select("*")
-      .eq("applicant_id", userId)
       .order("created_at", { ascending: false });
+
+    // userId가 null이면 전체 조회, 있으면 해당 사용자만 조회
+    if (userId) {
+      query = query.eq("applicant_id", userId);
+    }
 
     if (status) {
       query = query.eq("status", status);
@@ -89,25 +87,44 @@ export async function getContracts(
     if (error) throw error;
 
     // 신청자 이름 추가 및 contract_data 파싱
-    const contractsWithNames = (data || []).map((contract) => {
-      let parsedContractData = null;
-      if (contract.terms) {
-        try {
-          const termsData = JSON.parse(contract.terms);
-          parsedContractData = termsData.contract_data;
-        } catch (e) {
-          logger.error("terms 파싱 오류:", e);
+    const contractsWithNames = await Promise.all(
+      (data || []).map(async (contract) => {
+        let parsedContractData = null;
+        if (contract.terms) {
+          try {
+            const termsData = JSON.parse(contract.terms);
+            parsedContractData = termsData.contract_data;
+          } catch (e) {
+            logger.error("terms 파싱 오류:", e);
+          }
         }
-      }
 
-      return {
-        ...contract,
-        applicant_name: "신청자",
-        applicant_branch: "부서",
-        current_approver_name: null,
-        contract_data: parsedContractData,
-      };
-    });
+        // 신청자 정보 조회
+        let applicantName = "신청자";
+        let applicantBranch = "부서";
+
+        if (contract.applicant_id) {
+          const { data: applicantData } = await supabase
+            .from("users")
+            .select("name, branch")
+            .eq("id", contract.applicant_id)
+            .single();
+
+          if (applicantData) {
+            applicantName = applicantData.name;
+            applicantBranch = applicantData.branch || "부서";
+          }
+        }
+
+        return {
+          ...contract,
+          applicant_name: applicantName,
+          applicant_branch: applicantBranch,
+          current_approver_name: null,
+          contract_data: parsedContractData,
+        };
+      })
+    );
 
     return { success: true, data: contractsWithNames };
   } catch (error) {
@@ -186,6 +203,14 @@ export async function getContract(
   userId?: string
 ): Promise<ContractApiResponse<Contract>> {
   try {
+    // userId가 없으면 권한 없음
+    if (!userId) {
+      logger.warn(
+        `로그인하지 않은 사용자의 계약서 조회 시도 - 계약서: ${contractId}`
+      );
+      return { success: false, error: "접근권한이 없습니다." };
+    }
+
     const { data, error } = await supabase
       .from("contracts")
       .select("*")
@@ -194,12 +219,35 @@ export async function getContract(
 
     if (error) throw error;
 
-    // 권한 확인: 신청자 또는 현재 승인자만 계약서를 볼 수 있음
-    if (
-      userId &&
-      data.applicant_id !== userId &&
-      data.current_approver_id !== userId
-    ) {
+    // 사용자 권한 확인
+    let hasManagementPermission = false;
+    const { data: userData, error: userError } = await supabase
+      .from("users")
+      .select("branch, name")
+      .eq("id", userId)
+      .single();
+
+    if (!userError && userData) {
+      hasManagementPermission =
+        userData.branch === "경영지원본부" ||
+        userData.branch === "대표이사" ||
+        userData.name === "양병웅";
+
+      logger.info(
+        `계약서 조회 - 사용자: ${userData.name}(${userData.branch}), 작성자ID: ${data.applicant_id}, 경영지원권한: ${hasManagementPermission}`
+      );
+    }
+
+    // 권한 확인: 신청자, 현재 승인자, 또는 경영지원본부만 계약서를 볼 수 있음
+    const isApplicant = data.applicant_id === userId;
+    const isCurrentApprover = data.current_approver_id === userId;
+    const hasPermission =
+      isApplicant || isCurrentApprover || hasManagementPermission;
+
+    if (!hasPermission) {
+      logger.warn(
+        `⛔ 권한 없는 계약서 조회 차단 - 사용자ID: ${userId}, 계약서ID: ${contractId}, 작성자ID: ${data.applicant_id}`
+      );
       return { success: false, error: "이 계약서를 조회할 권한이 없습니다." };
     }
 
@@ -626,8 +674,21 @@ export async function deleteContract(
       return { success: false, error: "계약서를 찾을 수 없습니다." };
     }
 
-    // 권한 확인: 신청자만 삭제 가능
-    if (contract.applicant_id !== userId) {
+    // 사용자 권한 확인
+    let hasManagementPermission = false;
+    const { data: userData } = await supabase
+      .from("users")
+      .select("branch, name")
+      .eq("id", userId)
+      .single();
+
+    hasManagementPermission =
+      userData?.branch === "경영지원본부" ||
+      userData?.branch === "대표이사" ||
+      userData?.name === "양병웅";
+
+    // 권한 확인: 신청자 또는 경영지원본부만 삭제 가능
+    if (contract.applicant_id !== userId && !hasManagementPermission) {
       return { success: false, error: "계약서를 삭제할 권한이 없습니다." };
     }
 
@@ -670,13 +731,26 @@ export async function updateContract(
       return { success: false, error: "계약서를 찾을 수 없습니다." };
     }
 
-    // 권한 확인: 신청자만 수정 가능
-    if (existingContract.applicant_id !== userId) {
+    // 사용자 권한 확인
+    let hasManagementPermission = false;
+    const { data: userData } = await supabase
+      .from("users")
+      .select("branch, name")
+      .eq("id", userId)
+      .single();
+
+    hasManagementPermission =
+      userData?.branch === "경영지원본부" ||
+      userData?.branch === "대표이사" ||
+      userData?.name === "양병웅";
+
+    // 권한 확인: 신청자 또는 경영지원본부만 수정 가능
+    if (existingContract.applicant_id !== userId && !hasManagementPermission) {
       return { success: false, error: "계약서를 수정할 권한이 없습니다." };
     }
 
-    // draft 상태만 수정 가능
-    if (existingContract.status !== "draft") {
+    // draft 상태만 수정 가능 (경영지원본부는 모든 상태 수정 가능)
+    if (existingContract.status !== "draft" && !hasManagementPermission) {
       return { success: false, error: "승인된 계약서는 수정할 수 없습니다." };
     }
 

@@ -1188,7 +1188,7 @@ export default function HomePage() {
                   <div className="space-y-2 ">
                     {vacationRequests
                       .filter((vacation) => {
-                        // 당일, 하루 전, 하루 후만 표시
+                        // 오늘 일정만 표시
                         const startDate =
                           vacation.form_data?.startDate ||
                           vacation.form_data?.start_date ||
@@ -1202,20 +1202,14 @@ export default function HomePage() {
 
                         const today = new Date();
                         today.setHours(0, 0, 0, 0);
-                        const yesterday = new Date(today);
-                        yesterday.setDate(yesterday.getDate() - 1);
-                        const tomorrow = new Date(today);
-                        tomorrow.setDate(tomorrow.getDate() + 1);
 
                         const vacationStart = new Date(startDate);
                         const vacationEnd = new Date(endDate);
                         vacationStart.setHours(0, 0, 0, 0);
                         vacationEnd.setHours(0, 0, 0, 0);
 
-                        // 휴가가 어제, 오늘, 내일 중 하나와 겹치는지 확인
-                        return (
-                          vacationEnd >= yesterday && vacationStart <= tomorrow
-                        );
+                        // 오늘 날짜가 휴가 기간에 포함되는지 확인
+                        return vacationStart <= today && vacationEnd >= today;
                       })
                       .map((vacation, index) => {
                         const startDate =

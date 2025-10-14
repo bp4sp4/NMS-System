@@ -446,42 +446,49 @@ function ContractDetailContent() {
         </div>
 
         {/* 서명된 계약서 이미지 섹션 */}
-        {(contract.contract_data?.all_pages?.length ?? 0) > 0 ? (
-          <div className={styles.card}>
-            <div className={styles.contractViewerHeader}>
-              <h2 className={styles.sectionTitle} style={{border: 'none', padding: 0, margin: 0}}>
-                <FileText size={20} />
-                계약서 보기
-              </h2>
-              <div className={styles.pageNavigator}>
-                <button
-                  className={`${styles.btn} ${styles.btnSecondary} ${styles.btnSmall}`}
-                  onClick={() => setCurrentPageIndex((prev) => Math.max(0, prev - 1))}
-                  disabled={currentPageIndex === 0}
-                >
-                  ←
-                </button>
-                <span>
-                  {currentPageIndex + 1} / {contract.contract_data.all_pages.length}
-                </span>
-                <button
-                  className={`${styles.btn} ${styles.btnSecondary} ${styles.btnSmall}`}
-                  onClick={() => setCurrentPageIndex((prev) => Math.min(contract.contract_data.all_pages.length - 1, prev + 1))}
-                  disabled={currentPageIndex >= contract.contract_data.all_pages.length - 1}
-                >
-                  →
-                </button>
+        {(() => {
+          const pages = contract.contract_data?.all_pages || (contract.contract_data?.final_contract_image ? [contract.contract_data.final_contract_image] : []);
+          if (pages.length === 0) return null;
+
+          return (
+            <div className={styles.card}>
+              <div className={styles.contractViewerHeader}>
+                <h2 className={styles.sectionTitle} style={{border: 'none', padding: 0, margin: 0}}>
+                  <FileText size={20} />
+                  계약서 보기
+                </h2>
+                {pages.length > 1 && (
+                  <div className={styles.pageNavigator}>
+                    <button
+                      className={`${styles.btn} ${styles.btnSecondary} ${styles.btnSmall}`}
+                      onClick={() => setCurrentPageIndex((prev) => Math.max(0, prev - 1))}
+                      disabled={currentPageIndex === 0}
+                    >
+                      ←
+                    </button>
+                    <span>
+                      {currentPageIndex + 1} / {pages.length}
+                    </span>
+                    <button
+                      className={`${styles.btn} ${styles.btnSecondary} ${styles.btnSmall}`}
+                      onClick={() => setCurrentPageIndex((prev) => Math.min(pages.length - 1, prev + 1))}
+                      disabled={currentPageIndex >= pages.length - 1}
+                    >
+                      →
+                    </button>
+                  </div>
+                )}
+              </div>
+              <div className={styles.signatureImageContainer}>
+                <img
+                  src={pages[currentPageIndex]}
+                  alt={`서명된 계약서 페이지 ${currentPageIndex + 1}`}
+                  className={styles.signatureImage}
+                />
               </div>
             </div>
-            <div className={styles.signatureImageContainer}>
-              <img
-                src={contract.contract_data.all_pages[currentPageIndex]}
-                alt={`서명된 계약서 페이지 ${currentPageIndex + 1}`}
-                className={styles.signatureImage}
-              />
-            </div>
-          </div>
-        ) : null}
+          );
+        })()}
 
         {/* 승인 처리 섹션 */}
         {canApprove() && (

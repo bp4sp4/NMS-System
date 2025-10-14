@@ -115,7 +115,7 @@ export default function ContractsPage() {
   const getStatusText = (status: string) => {
     switch (status) {
       case "draft":
-        return "임시저장";
+        return "계약서";
       case "pending":
         return "승인대기";
       case "approved":
@@ -144,24 +144,15 @@ export default function ContractsPage() {
     });
   };
 
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat("ko-KR", {
-      style: "currency",
-      currency: "KRW",
-    }).format(amount);
-  };
-
   const filteredContracts = contracts.filter(
     (contract) =>
       contract.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      contract.customer_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       contract.contract_type.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   const filteredPendingContracts = pendingContracts.filter(
     (contract) =>
       contract.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      contract.customer_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       contract.contract_type.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
@@ -233,7 +224,7 @@ export default function ContractsPage() {
             <Search size={20} className={styles.searchIcon} />
             <input
               type="text"
-              placeholder="계약서 제목, 고객명, 계약유형으로 검색..."
+              placeholder="계약서 제목, 계약유형으로 검색..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className={styles.searchInput}
@@ -288,18 +279,6 @@ export default function ContractsPage() {
                     </div>
 
                     <div className={styles.contractDetails}>
-                      <div className={styles.detailRow}>
-                        <span className={styles.detailLabel}>고객명:</span>
-                        <span className={styles.detailValue}>
-                          {contract.customer_name}
-                        </span>
-                      </div>
-                      <div className={styles.detailRow}>
-                        <span className={styles.detailLabel}>계약금액:</span>
-                        <span className={styles.detailValue}>
-                          {formatCurrency(contract.contract_amount)}
-                        </span>
-                      </div>
                       <div className={styles.detailRow}>
                         <span className={styles.detailLabel}>작성일:</span>
                         <span className={styles.detailValue}>
@@ -379,18 +358,6 @@ export default function ContractsPage() {
                         <span className={styles.detailLabel}>신청자:</span>
                         <span className={styles.detailValue}>
                           {contract.applicant_name || "신청자"}
-                        </span>
-                      </div>
-                      <div className={styles.detailRow}>
-                        <span className={styles.detailLabel}>고객명:</span>
-                        <span className={styles.detailValue}>
-                          {contract.customer_name}
-                        </span>
-                      </div>
-                      <div className={styles.detailRow}>
-                        <span className={styles.detailLabel}>계약금액:</span>
-                        <span className={styles.detailValue}>
-                          {formatCurrency(contract.contract_amount)}
                         </span>
                       </div>
                       <div className={styles.detailRow}>

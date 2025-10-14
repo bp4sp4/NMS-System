@@ -54,6 +54,7 @@ export default function EditContractPage() {
   const [isResizing, setIsResizing] = useState(false);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   const [resizeOffset, setResizeOffset] = useState({ x: 0, y: 0 });
+  const [dragStartPos, setDragStartPos] = useState({ x: 0, y: 0 });
   const [selectedSignatureId, setSelectedSignatureId] = useState<string | null>(
     null
   );
@@ -77,6 +78,11 @@ export default function EditContractPage() {
     }
   }, [contractId]);
 
+  // 디버깅용: selectedSignatureId 변경 감지
+  useEffect(() => {
+    console.log("selectedSignatureId 변경됨:", selectedSignatureId);
+  }, [selectedSignatureId]);
+
   // 이미지 로드 후 서명 위치 조정
   useEffect(() => {
     if (contract?.contract_data?.original_image && signatures.length > 0) {
@@ -97,30 +103,55 @@ export default function EditContractPage() {
         setContract(result.data);
         setContractTitle(result.data.title || "");
 
-        // 기존 서명 데이터 로드
+        // 기존 서명 데이터 로드 (중복 제거)
         if (result.data.contract_data?.signatures) {
-          setSignatures(
-            result.data.contract_data.signatures.map(
-              (sig: any, index: number) => ({
-                id: `existing-${index}`,
-                data: sig.data,
-                position: sig.position,
-                size: sig.size,
-                isSelected: false,
-                pageNumber: sig.pageNumber || 1, // 페이지 번호 추가
-              })
-            )
-          );
+          const uniqueSignatures = result.data.contract_data.signatures
+            .filter((sig: any, index: number, arr: any[]) => {
+              // 같은 위치와 크기를 가진 서명 중복 제거
+              return (
+                arr.findIndex(
+                  (s) =>
+                    s.position.x === sig.position.x &&
+                    s.position.y === sig.position.y &&
+                    s.size.width === sig.size.width &&
+                    s.size.height === sig.size.height
+                ) === index
+              );
+            })
+            .map((sig: any, index: number) => ({
+              id: `existing-${index}`,
+              data: sig.data,
+              position: sig.position,
+              size: sig.size,
+              isSelected: false,
+              pageNumber: sig.pageNumber || 1, // 페이지 번호 추가
+            }));
+
+          setSignatures(uniqueSignatures);
         }
 
-        // PDF 페이지 데이터 로드
+        // 페이지 데이터 로드: 새로운 데이터 구조(original_pages)를 우선하고, 구 데이터(all_pages)에 대한 하위 호환성 보장
+        const contractData = result.data.contract_data;
         if (
-          result.data.contract_data?.all_pages &&
-          Array.isArray(result.data.contract_data.all_pages)
+          contractData?.original_pages &&
+          Array.isArray(contractData.original_pages) &&
+          contractData.original_pages.length > 0
         ) {
-          setAllPages(result.data.contract_data.all_pages);
-        } else if (result.data.contract_data?.final_contract_image) {
-          setAllPages([result.data.contract_data.final_contract_image]);
+          // 1순위: 원본 페이지 배열이 있으면 그것을 사용 (가장 이상적인 케이스)
+          setAllPages(contractData.original_pages);
+        } else if (
+          contractData?.all_pages &&
+          Array.isArray(contractData.all_pages) &&
+          contractData.all_pages.length > 0
+        ) {
+          // 2순위: 원본 페이지 배열이 없는 구 데이터의 경우, 최종본 페이지 배열이라도 사용 (서명 중복은 감수)
+          setAllPages(contractData.all_pages);
+        } else if (contractData?.original_image) {
+          // 3순위: 단일 원본 이미지가 있는 경우 (구 단일 이미지 계약서)
+          setAllPages([contractData.original_image]);
+        } else if (contractData?.final_contract_image) {
+          // 4순위: 최후의 보루 (구 단일 이미지 계약서)
+          setAllPages([contractData.final_contract_image]);
         }
       } else {
         setError(result.error || "계약서를 불러오는데 실패했습니다.");
@@ -143,6 +174,9 @@ export default function EditContractPage() {
     const rect = signatureContainerRef.current.getBoundingClientRect();
     const startX = e.clientX - rect.left;
     const startY = e.clientY - rect.top;
+
+    // 드래그 시작 위치 저장
+    setDragStartPos({ x: e.clientX, y: e.clientY });
 
     // 오프셋 계산
     const offsetX = startX - signature.position.x;
@@ -247,6 +281,10 @@ export default function EditContractPage() {
   };
 
   const handleSelectSignature = (signatureId: string) => {
+    console.log("서명 선택:", signatureId);
+    console.log("현재 selectedSignatureId:", selectedSignatureId);
+
+    // 서명을 클릭하면 항상 선택 (선택 해제는 배경 클릭으로만)
     setSelectedSignatureId(signatureId);
     setSignatures((prev) =>
       prev.map((sig) => ({
@@ -254,12 +292,21 @@ export default function EditContractPage() {
         isSelected: sig.id === signatureId,
       }))
     );
+    console.log("서명 선택됨:", signatureId);
   };
 
   const handleDeleteSignature = (signatureId: string) => {
-    setSignatures((prev) => prev.filter((sig) => sig.id !== signatureId));
-    if (selectedSignatureId === signatureId) {
-      setSelectedSignatureId(null);
+    if (!signatureId) {
+      alert("삭제할 서명이 선택되지 않았습니다.");
+      return;
+    }
+
+    if (confirm("정말로 이 서명을 삭제하시겠습니까?")) {
+      setSignatures((prev) => prev.filter((sig) => sig.id !== signatureId));
+      if (selectedSignatureId === signatureId) {
+        setSelectedSignatureId(null);
+      }
+      alert("서명이 삭제되었습니다.");
     }
   };
 
@@ -290,7 +337,22 @@ export default function EditContractPage() {
         isSelected: false,
       };
 
-      setSignatures((prev) => [...prev, newSignature]);
+      setSignatures((prev) => {
+        // 같은 위치에 서명이 있는지 확인
+        const isDuplicate = prev.some(
+          (sig) =>
+            sig.pageNumber === newSignature.pageNumber &&
+            Math.abs(sig.position.x - newSignature.position.x) < 10 &&
+            Math.abs(sig.position.y - newSignature.position.y) < 10
+        );
+
+        if (isDuplicate) {
+          alert("같은 위치에 이미 서명이 있습니다. 다른 위치에 서명해주세요.");
+          return prev;
+        }
+
+        return [...prev, newSignature];
+      });
       setCurrentSignature(null);
       setIsDrawing(false);
     } catch (error) {
@@ -323,20 +385,37 @@ export default function EditContractPage() {
       setSignatures((prev) =>
         prev.map((sig) => ({ ...sig, isSelected: false }))
       );
+
+      // 기존 서명을 캔버스에 로드
+      if (signatureRef.current) {
+        signatureRef.current.clear();
+        // 약간의 지연을 두고 서명 로드
+        setTimeout(() => {
+          if (signatureRef.current) {
+            signatureRef.current.fromDataURL(signature.data);
+          }
+        }, 100);
+      }
     }
   };
 
   const handleUpdateSignature = () => {
-    if (!editingSignatureId || !currentSignature?.data) return;
+    if (!editingSignatureId) return;
+
+    // SignatureCanvas에서 현재 서명 데이터 가져오기
+    const signatureData = signatureRef.current?.toDataURL();
+
+    if (!signatureData || signatureRef.current?.isEmpty()) {
+      alert("서명을 그려주세요.");
+      return;
+    }
 
     setSignatures((prev) =>
       prev.map((sig) =>
         sig.id === editingSignatureId
           ? {
               ...sig,
-              data: currentSignature.data,
-              position: currentSignature.position,
-              size: currentSignature.size,
+              data: signatureData,
             }
           : sig
       )
@@ -344,11 +423,21 @@ export default function EditContractPage() {
 
     setCurrentSignature(null);
     setEditingSignatureId(null);
+
+    if (signatureRef.current) {
+      signatureRef.current.clear();
+    }
+
+    alert("서명이 수정되었습니다.");
   };
 
   const handleCancelEdit = () => {
     setCurrentSignature(null);
     setEditingSignatureId(null);
+
+    if (signatureRef.current) {
+      signatureRef.current.clear();
+    }
   };
 
   const handleSave = async () => {
@@ -356,12 +445,10 @@ export default function EditContractPage() {
       setError("계약서 정보를 불러올 수 없습니다.");
       return;
     }
-
     if (!contractTitle.trim()) {
       setError("계약서 제목을 입력해주세요.");
       return;
     }
-
     if (signatures.length === 0) {
       setError("최소 하나의 서명을 추가해주세요.");
       return;
@@ -371,104 +458,187 @@ export default function EditContractPage() {
     setError(null);
 
     try {
-      // 모든 서명을 합성한 최종 이미지 생성
-      const canvas = canvasRef.current;
-      if (!canvas) return;
-
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-
-      // 원본 이미지 로드
-      const img = new Image();
-      img.onload = () => {
-        canvas.width = img.width;
-        canvas.height = img.height;
-        ctx.drawImage(img, 0, 0);
-
-        // 컨테이너 내부의 실제 이미지 표시 크기 찾기
-        const imageElement =
-          signatureContainerRef.current?.querySelector("img");
-        if (!imageElement || !signatureContainerRef.current) return;
-
-        const containerRect =
-          signatureContainerRef.current.getBoundingClientRect();
-        const imageRect = imageElement.getBoundingClientRect();
-
-        // 이미지와 컨테이너의 오프셋 계산
-        const offsetX = imageRect.left - containerRect.left;
-        const offsetY = imageRect.top - containerRect.top;
-
-        const scaleX = img.width / imageRect.width;
-        const scaleY = img.height / imageRect.height;
-
-        // 모든 서명을 그리기
-        let loadedCount = 0;
-        const totalSignatures = signatures.length;
-
-        const saveContract = () => {
-          const finalSignatureData = canvas.toDataURL();
-
-          const request: CreateContractRequest = {
-            template_id: "00000000-0000-0000-0000-000000000000",
-            title: contractTitle.trim(),
-            contract_type: contract.contract_type as ContractType,
-            customer_id: contract.customer_id,
-            customer_name: contract.contract_data?.customer_name || "",
-            customer_phone: contract.contract_data?.customer_phone || "",
-            customer_email: contract.contract_data?.customer_email || "",
-            contract_data: {
-              final_contract_image: finalSignatureData,
-              original_image: contract.contract_data?.original_image,
-              signatures: signatures,
-            },
-            contract_amount: contract.contract_amount || 0,
-            contract_period_start: contract.contract_period_start,
-            contract_period_end: contract.contract_period_end,
-            priority: contract.contract_data?.priority || "normal",
-          };
-
-          updateContract(contractId, request, user?.id).then((result) => {
-            if (result.success) {
-              alert("계약서가 수정되었습니다.");
-              router.push(`/contracts/${contractId}`);
-            } else {
-              setError(result.error || "계약서 수정에 실패했습니다.");
-            }
-            setSaving(false);
-          });
-        };
-
-        signatures.forEach((signature) => {
-          const sigImg = new Image();
-          sigImg.onload = () => {
-            // 이미지 기준 상대 위치로 계산 (헤더 높이 고려)
-            const x = (signature.position.x - offsetX) * scaleX;
-            const y = (signature.position.y - offsetY) * scaleY; // 헤더 높이 보정 제거 (저장할 때 이미 조정됨)
-            const width = signature.size.width * scaleX;
-            const height = signature.size.height * scaleY;
-
-            ctx.drawImage(sigImg, x, y, width, height);
-
-            loadedCount++;
-            if (loadedCount === totalSignatures) {
-              saveContract();
-            }
-          };
-          sigImg.src = signature.data;
-        });
-      };
-
-      if (contract.contract_data?.original_image) {
-        img.src = contract.contract_data.original_image;
+      const isMultiPage = allPages.length > 1;
+      if (isMultiPage) {
+        await handleUpdatePdfContract();
       } else {
-        setError("원본 이미지를 찾을 수 없습니다.");
-        setSaving(false);
+        await handleUpdateSinglePageContract();
       }
     } catch (error) {
       logger.error("계약서 수정 오류:", error);
       setError("계약서 수정 중 오류가 발생했습니다.");
       setSaving(false);
     }
+  };
+
+  const handleUpdateSinglePageContract = async () => {
+    const canvas = canvasRef.current;
+    if (!canvas || !contract) return;
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const originalPage = allPages[0];
+    const img = new Image();
+
+    img.onload = async () => {
+      canvas.width = img.width;
+      canvas.height = img.height;
+      ctx.drawImage(img, 0, 0);
+
+      const imageElement = signatureContainerRef.current?.querySelector("img");
+      if (!imageElement || !signatureContainerRef.current) return;
+
+      const containerRect =
+        signatureContainerRef.current.getBoundingClientRect();
+      const imageRect = imageElement.getBoundingClientRect();
+      const offsetX = imageRect.left - containerRect.left;
+      const offsetY = imageRect.top - containerRect.top;
+      const scaleX = img.width / imageRect.width;
+      const scaleY = img.height / imageRect.height;
+
+      for (const signature of signatures) {
+        const sigImg = new Image();
+        await new Promise<void>((resolve) => {
+          sigImg.onload = () => {
+            const x = (signature.position.x - offsetX) * scaleX;
+            const y = (signature.position.y - offsetY) * scaleY;
+            const width = signature.size.width * scaleX;
+            const height = signature.size.height * scaleY;
+            ctx.drawImage(sigImg, x, y, width, height);
+            resolve();
+          };
+          sigImg.src = signature.data;
+        });
+      }
+
+      const finalSignatureData = canvas.toDataURL();
+      const request: CreateContractRequest = {
+        template_id: contract.template_id,
+        title: contractTitle.trim(),
+        contract_type: contract.contract_type,
+        customer_id: contract.customer_id,
+        customer_name: contract.customer_name,
+        customer_phone: contract.customer_phone,
+        customer_email: contract.customer_email,
+        contract_amount: contract.contract_amount,
+        contract_period_start: contract.contract_period_start,
+        contract_period_end: contract.contract_period_end,
+        priority: contract.priority,
+        notes: contract.notes,
+        contract_data: {
+          ...contract.contract_data,
+          original_pages: [originalPage], // 원본 페이지 보존
+          all_pages: [finalSignatureData], // 최종 페이지 업데이트
+          signatures: signatures,
+        },
+      };
+
+      const result = await updateContract(contractId, request, user?.id);
+      if (result.success) {
+        alert("계약서가 수정되었습니다.");
+        router.push(`/contracts/${contractId}`);
+      } else {
+        setError(result.error || "계약서 수정에 실패했습니다.");
+      }
+      setSaving(false);
+    };
+
+    img.src = originalPage;
+  };
+
+  const handleUpdatePdfContract = async () => {
+    if (!contract) return;
+
+    const finalCompositedImages: string[] = [];
+    const originalPages = contract.contract_data?.original_pages || allPages;
+
+    for (let i = 0; i < originalPages.length; i++) {
+      const pageImageUrl = originalPages[i];
+      const pageSignatures = signatures.filter(
+        (sig) => sig.pageNumber === i + 1
+      );
+
+      if (pageSignatures.length > 0) {
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d");
+        if (!ctx) continue;
+
+        const img = new Image();
+        await new Promise<void>((resolve) => {
+          img.onload = async () => {
+            canvas.width = img.width;
+            canvas.height = img.height;
+            ctx.drawImage(img, 0, 0);
+
+            const imageElement =
+              signatureContainerRef.current?.querySelector("img");
+            if (!imageElement || !signatureContainerRef.current) {
+              resolve();
+              return;
+            }
+
+            const containerRect =
+              signatureContainerRef.current.getBoundingClientRect();
+            const imageRect = imageElement.getBoundingClientRect();
+            const offsetX = imageRect.left - containerRect.left;
+            const offsetY = imageRect.top - containerRect.top;
+            const scaleX = img.width / imageRect.width;
+            const scaleY = img.height / imageRect.height;
+
+            for (const signature of pageSignatures) {
+              const sigImg = new Image();
+              await new Promise<void>((resolveSig) => {
+                sigImg.onload = () => {
+                  const x = (signature.position.x - offsetX) * scaleX;
+                  const y = (signature.position.y - offsetY) * scaleY;
+                  const width = signature.size.width * scaleX;
+                  const height = signature.size.height * scaleY;
+                  ctx.drawImage(sigImg, x, y, width, height);
+                  resolveSig();
+                };
+                sigImg.src = signature.data;
+              });
+            }
+            finalCompositedImages.push(canvas.toDataURL());
+            resolve();
+          };
+          img.src = pageImageUrl;
+        });
+      } else {
+        finalCompositedImages.push(pageImageUrl);
+      }
+    }
+
+    const request: CreateContractRequest = {
+      template_id: contract.template_id,
+      title: contractTitle.trim(),
+      contract_type: contract.contract_type,
+      customer_id: contract.customer_id,
+      customer_name: contract.customer_name,
+      customer_phone: contract.customer_phone,
+      customer_email: contract.customer_email,
+      contract_amount: contract.contract_amount,
+      contract_period_start: contract.contract_period_start,
+      contract_period_end: contract.contract_period_end,
+      priority: contract.priority,
+      notes: contract.notes,
+      contract_data: {
+        ...contract.contract_data,
+        original_pages: originalPages, // 원본 페이지 보존
+        all_pages: finalCompositedImages, // 최종 페이지 업데이트
+        signatures: signatures,
+      },
+    };
+
+    const result = await updateContract(contractId, request, user?.id);
+    if (result.success) {
+      alert("계약서가 수정되었습니다.");
+      router.push(`/contracts/${contractId}`);
+    } else {
+      setError(result.error || "계약서 수정에 실패했습니다.");
+    }
+    setSaving(false);
   };
 
   if (isLoading || loading) {
@@ -589,7 +759,12 @@ export default function EditContractPage() {
                 <div
                   className={styles.signatureContainer}
                   ref={signatureContainerRef}
-                  onClick={() => setSelectedSignatureId(null)} // 배경 클릭 시 선택 해제
+                  onClick={(e) => {
+                    // 배경 클릭 시에만 선택 해제 (서명 클릭이 아닌 경우)
+                    if (e.target === e.currentTarget) {
+                      setSelectedSignatureId(null);
+                    }
+                  }}
                 >
                   {/* 계약서 이미지 */}
                   <div className={styles.contractImagePreview}>
@@ -600,9 +775,21 @@ export default function EditContractPage() {
                     />
                   </div>
 
-                  {/* 기존 서명들 표시 */}
+                  {/* 기존 서명들 표시 (중복 제거) */}
                   {signatures
                     .filter((sig) => sig.pageNumber === currentPageIndex + 1)
+                    .filter((sig, index, arr) => {
+                      // 같은 페이지에서 같은 위치의 서명 중복 제거
+                      return (
+                        arr.findIndex(
+                          (s) =>
+                            s.position.x === sig.position.x &&
+                            s.position.y === sig.position.y &&
+                            s.size.width === sig.size.width &&
+                            s.size.height === sig.size.height
+                        ) === index
+                      );
+                    })
                     .map((signature) => (
                       <div
                         key={signature.id}
@@ -625,7 +812,18 @@ export default function EditContractPage() {
                         }}
                         onClick={(e) => {
                           e.stopPropagation();
-                          handleSelectSignature(signature.id);
+                          e.preventDefault();
+
+                          // 드래그 거리 계산
+                          const dragDistance = Math.sqrt(
+                            Math.pow(e.clientX - dragStartPos.x, 2) +
+                              Math.pow(e.clientY - dragStartPos.y, 2)
+                          );
+
+                          // 5픽셀 이내의 움직임은 클릭으로 간주
+                          if (dragDistance < 5) {
+                            handleSelectSignature(signature.id);
+                          }
                         }}
                       >
                         <div className={styles.signaturePreview}>
@@ -652,7 +850,7 @@ export default function EditContractPage() {
                     ))}
 
                   {/* 새 서명 캔버스 */}
-                  {currentSignature && !editingSignatureId && (
+                  {currentSignature && (
                     <div
                       className={styles.newSignatureCanvas}
                       style={{
@@ -662,7 +860,9 @@ export default function EditContractPage() {
                         height: currentSignature.size.height,
                       }}
                     >
-                      <div className={styles.newSignatureLabel}>새 서명</div>
+                      <div className={styles.newSignatureLabel}>
+                        {editingSignatureId ? "서명 수정" : "새 서명"}
+                      </div>
                       <div className={styles.signatureCanvasWrapper}>
                         <SignatureCanvas
                           ref={signatureRef}
@@ -680,9 +880,10 @@ export default function EditContractPage() {
 
               {/* === 통합 액션 바 === */}
               <div className={styles.actionsContainer}>
+                {/* 서명이 선택되었거나 새 서명을 작성 중일 때 */}
                 {(selectedSignatureId || currentSignature) && (
                   <div className={styles.contextualActions}>
-                    {/* 서명 선택 시 */}
+                    {/* 서명 선택 시 - 항상 표시 */}
                     {selectedSignatureId && (
                       <>
                         <button

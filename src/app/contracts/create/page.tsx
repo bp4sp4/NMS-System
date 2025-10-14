@@ -375,20 +375,32 @@ export default function CreateContractPage() {
       setSignatures((prev) =>
         prev.map((sig) => ({ ...sig, isSelected: false }))
       );
+
+      // 기존 서명을 캔버스에 로드
+      if (signatureRef.current) {
+        signatureRef.current.clear();
+        signatureRef.current.fromDataURL(signature.data);
+      }
     }
   };
 
   const handleUpdateSignature = () => {
-    if (!editingSignatureId || !currentSignature?.data) return;
+    if (!editingSignatureId) return;
+
+    // SignatureCanvas에서 현재 서명 데이터 가져오기
+    const signatureData = signatureRef.current?.toDataURL();
+
+    if (!signatureData || signatureRef.current?.isEmpty()) {
+      alert("서명을 그려주세요.");
+      return;
+    }
 
     setSignatures((prev) =>
       prev.map((sig) =>
         sig.id === editingSignatureId
           ? {
               ...sig,
-              data: currentSignature.data,
-              position: currentSignature.position,
-              size: currentSignature.size,
+              data: signatureData,
             }
           : sig
       )
@@ -396,11 +408,21 @@ export default function CreateContractPage() {
 
     setCurrentSignature(null);
     setEditingSignatureId(null);
+
+    if (signatureRef.current) {
+      signatureRef.current.clear();
+    }
+
+    alert("서명이 수정되었습니다.");
   };
 
   const handleCancelEdit = () => {
     setCurrentSignature(null);
     setEditingSignatureId(null);
+
+    if (signatureRef.current) {
+      signatureRef.current.clear();
+    }
   };
 
   const handleSave = async () => {
@@ -491,8 +513,8 @@ export default function CreateContractPage() {
           customer_phone: "",
           customer_email: "",
           contract_data: {
-            final_contract_image: finalSignatureData,
-            original_image: contractImage,
+            original_pages: [contractImage!], // 원본 페이지 저장
+            all_pages: [finalSignatureData], // 최종 페이지 저장
             signatures: signatures,
           },
           contract_amount: 0,
@@ -541,11 +563,14 @@ export default function CreateContractPage() {
   const handleSavePdfContract = async () => {
     if (!pdfDoc) return;
 
-    const allPageImages: string[] = [];
+    const originalPageImages: string[] = [];
+    const finalCompositedImages: string[] = [];
 
     // 모든 페이지를 렌더링하고 서명 합성
     for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
-      const pageImageUrl = await renderPdfPage(pdfDoc, pageNum);
+      const pageImageUrl = allPages[pageNum - 1]; // 미리 렌더링된 원본 이미지 사용
+      originalPageImages.push(pageImageUrl);
+
       const pageSignatures = signatures.filter(
         (sig) => sig.pageNumber === pageNum
       );
@@ -563,7 +588,6 @@ export default function CreateContractPage() {
             canvas.height = img.height;
             ctx.drawImage(img, 0, 0);
 
-            // 컨테이너 내부의 실제 이미지 표시 크기 찾기
             const imageElement =
               signatureContainerRef.current?.querySelector("img");
             if (!imageElement || !signatureContainerRef.current) {
@@ -581,7 +605,6 @@ export default function CreateContractPage() {
             const scaleX = img.width / imageRect.width;
             const scaleY = img.height / imageRect.height;
 
-            // 모든 서명 그리기
             for (const signature of pageSignatures) {
               const sigImg = new Image();
               await new Promise<void>((resolveSig) => {
@@ -590,7 +613,6 @@ export default function CreateContractPage() {
                   const y = (signature.position.y - offsetY) * scaleY;
                   const width = signature.size.width * scaleX;
                   const height = signature.size.height * scaleY;
-
                   ctx.drawImage(sigImg, x, y, width, height);
                   resolveSig();
                 };
@@ -598,17 +620,16 @@ export default function CreateContractPage() {
               });
             }
 
-            allPageImages.push(canvas.toDataURL());
+            finalCompositedImages.push(canvas.toDataURL());
             resolve();
           };
           img.src = pageImageUrl;
         });
       } else {
-        allPageImages.push(pageImageUrl);
+        finalCompositedImages.push(pageImageUrl); // 서명 없으면 원본 이미지를 최종본으로
       }
     }
 
-    // 모든 페이지 이미지를 저장
     const request: CreateContractRequest = {
       template_id: "00000000-0000-0000-0000-000000000000",
       title: contractTitle.trim(),
@@ -618,9 +639,8 @@ export default function CreateContractPage() {
       customer_phone: "",
       customer_email: "",
       contract_data: {
-        final_contract_image: allPageImages[0], // 첫 페이지를 대표 이미지로
-        all_pages: allPageImages, // 모든 페이지 저장
-        original_image: contractImage,
+        original_pages: originalPageImages, // 원본 페이지들 저장
+        all_pages: finalCompositedImages, // 최종 페이지들 저장
         signatures: signatures,
         total_pages: totalPages,
       },

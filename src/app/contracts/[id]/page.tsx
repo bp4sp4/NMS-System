@@ -28,6 +28,7 @@ import {
   FileText,
   Edit,
   Signature,
+  Download,
 } from "lucide-react";
 import styles from "./page.module.css";
 
@@ -114,6 +115,105 @@ function ContractDetailContent() {
     } catch (error) {
       logger.error("계약서 삭제 오류:", error);
       alert("계약서 삭제 중 오류가 발생했습니다.");
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const handleDownloadPDF = async () => {
+    if (!contract) return;
+
+    try {
+      setProcessing(true);
+
+      // PDF.js를 동적으로 import
+      const pdfjsLib = await import("pdfjs-dist");
+      pdfjsLib.GlobalWorkerOptions.workerSrc = "/pdfjs/pdf.worker.min.mjs";
+
+      // 계약서 이미지들을 PDF로 변환
+      const { jsPDF } = await import("jspdf");
+
+      const contractData = contract.contract_data;
+      const pagesToDownload =
+        contractData?.all_pages && Array.isArray(contractData.all_pages)
+          ? contractData.all_pages
+          : contractData?.final_contract_image
+          ? [contractData.final_contract_image]
+          : [];
+
+      if (pagesToDownload.length === 0) {
+        alert("다운로드할 계약서 이미지가 없습니다.");
+        return;
+      }
+
+      // 첫 번째 이미지로 PDF 크기 결정
+      const firstImg = new Image();
+      firstImg.crossOrigin = "anonymous";
+
+      await new Promise<void>((resolve) => {
+        firstImg.onload = () => {
+          // 이미지 크기에 맞는 PDF 생성 (A4 비율 유지하되 크기 조정)
+          const imgWidth = firstImg.width;
+          const imgHeight = firstImg.height;
+          const imgRatio = imgWidth / imgHeight;
+
+          // A4 비율 (210mm x 297mm)
+          const a4Ratio = 210 / 297;
+
+          let pdfWidth, pdfHeight;
+
+          if (imgRatio > a4Ratio) {
+            // 이미지가 더 넓은 경우 - 너비 기준
+            pdfWidth = 210;
+            pdfHeight = 210 / imgRatio;
+          } else {
+            // 이미지가 더 높은 경우 - 높이 기준
+            pdfHeight = 297;
+            pdfWidth = 297 * imgRatio;
+          }
+
+          // PDF 생성 (이미지 크기에 맞춤)
+          const pdf = new jsPDF({
+            orientation: pdfWidth > pdfHeight ? "landscape" : "portrait",
+            unit: "mm",
+            format: [pdfWidth, pdfHeight],
+          });
+
+          // 모든 페이지 처리
+          const processPages = async () => {
+            for (let i = 0; i < pagesToDownload.length; i++) {
+              if (i > 0) {
+                pdf.addPage([pdfWidth, pdfHeight]);
+              }
+
+              const img = new Image();
+              img.crossOrigin = "anonymous";
+
+              await new Promise<void>((resolve) => {
+                img.onload = () => {
+                  // 이미지를 PDF 페이지 전체에 맞춤 (여백 없음)
+                  pdf.addImage(img, "PNG", 0, 0, pdfWidth, pdfHeight);
+                  resolve();
+                };
+                img.src = pagesToDownload[i];
+              });
+            }
+
+            // PDF 다운로드
+            const fileName = `${contract.title || "계약서"}_${
+              new Date().toISOString().split("T")[0]
+            }.pdf`;
+            pdf.save(fileName);
+          };
+
+          processPages();
+          resolve();
+        };
+        firstImg.src = pagesToDownload[0];
+      });
+    } catch (error) {
+      logger.error("PDF 다운로드 오류:", error);
+      alert("PDF 다운로드 중 오류가 발생했습니다.");
     } finally {
       setProcessing(false);
     }
@@ -391,26 +491,36 @@ function ContractDetailContent() {
             목록으로
           </button>
 
-          {/* 수정/삭제 버튼 */}
-          {canEdit() && (
-            <div className={styles.pageActions}>
-              <button
-                className={`${styles.btn} ${styles.btnSecondary}`}
-                onClick={() => router.push(`/contracts/${contract.id}/edit`)}
-              >
-                <Edit size={16} />
-                수정
-              </button>
-              <button
-                className={`${styles.btn} ${styles.btnDestructive}`}
-                onClick={handleDeleteContract}
-                disabled={processing}
-              >
-                <XCircle size={16} />
-                삭제
-              </button>
-            </div>
-          )}
+          {/* 액션 버튼들 */}
+          <div className={styles.pageActions}>
+            <button
+              className={`${styles.btn} ${styles.btnPrimary}`}
+              onClick={handleDownloadPDF}
+              disabled={processing}
+            >
+              <Download size={16} />
+              PDF 다운로드
+            </button>
+            {canEdit() && (
+              <>
+                <button
+                  className={`${styles.btn} ${styles.btnSecondary}`}
+                  onClick={() => router.push(`/contracts/${contract.id}/edit`)}
+                >
+                  <Edit size={16} />
+                  수정
+                </button>
+                <button
+                  className={`${styles.btn} ${styles.btnDestructive}`}
+                  onClick={handleDeleteContract}
+                  disabled={processing}
+                >
+                  <XCircle size={16} />
+                  삭제
+                </button>
+              </>
+            )}
+          </div>
         </div>
 
         <div className={styles.card}>
@@ -436,24 +546,35 @@ function ContractDetailContent() {
             </div>
             <div className={styles.infoItem}>
               <span className={styles.label}>작성일</span>
-              <span className={styles.value}>{formatDate(contract.created_at)}</span>
+              <span className={styles.value}>
+                {formatDate(contract.created_at)}
+              </span>
             </div>
             <div className={styles.infoItem}>
               <span className={styles.label}>상태</span>
-              <span className={styles.value}>{getStatusText(contract.status)}</span>
+              <span className={styles.value}>
+                {getStatusText(contract.status)}
+              </span>
             </div>
           </div>
         </div>
 
         {/* 서명된 계약서 이미지 섹션 */}
         {(() => {
-          const pages = contract.contract_data?.all_pages || (contract.contract_data?.final_contract_image ? [contract.contract_data.final_contract_image] : []);
+          const pages =
+            contract.contract_data?.all_pages ||
+            (contract.contract_data?.final_contract_image
+              ? [contract.contract_data.final_contract_image]
+              : []);
           if (pages.length === 0) return null;
 
           return (
             <div className={styles.card}>
               <div className={styles.contractViewerHeader}>
-                <h2 className={styles.sectionTitle} style={{border: 'none', padding: 0, margin: 0}}>
+                <h2
+                  className={styles.sectionTitle}
+                  style={{ border: "none", padding: 0, margin: 0 }}
+                >
                   <FileText size={20} />
                   계약서 보기
                 </h2>
@@ -461,7 +582,9 @@ function ContractDetailContent() {
                   <div className={styles.pageNavigator}>
                     <button
                       className={`${styles.btn} ${styles.btnSecondary} ${styles.btnSmall}`}
-                      onClick={() => setCurrentPageIndex((prev) => Math.max(0, prev - 1))}
+                      onClick={() =>
+                        setCurrentPageIndex((prev) => Math.max(0, prev - 1))
+                      }
                       disabled={currentPageIndex === 0}
                     >
                       ←
@@ -471,7 +594,11 @@ function ContractDetailContent() {
                     </span>
                     <button
                       className={`${styles.btn} ${styles.btnSecondary} ${styles.btnSmall}`}
-                      onClick={() => setCurrentPageIndex((prev) => Math.min(pages.length - 1, prev + 1))}
+                      onClick={() =>
+                        setCurrentPageIndex((prev) =>
+                          Math.min(pages.length - 1, prev + 1)
+                        )
+                      }
                       disabled={currentPageIndex >= pages.length - 1}
                     >
                       →
@@ -543,13 +670,21 @@ function ContractDetailContent() {
                 <div key={signature.id} className={styles.signatureItem}>
                   <div className={styles.signatureHeader}>
                     <div className={styles.signatureInfo}>
-                      <span className={styles.signerName}>{signature.signer?.name || "서명자"}</span>
+                      <span className={styles.signerName}>
+                        {signature.signer?.name || "서명자"}
+                      </span>
                     </div>
-                    <span className={styles.signatureDate}>{formatDate(signature.signed_at)}</span>
+                    <span className={styles.signatureDate}>
+                      {formatDate(signature.signed_at)}
+                    </span>
                   </div>
                   {signature.signature_data && (
                     <div className={styles.signatureImgContainer}>
-                      <img src={signature.signature_data} alt="서명" className={styles.signatureImg} />
+                      <img
+                        src={signature.signature_data}
+                        alt="서명"
+                        className={styles.signatureImg}
+                      />
                     </div>
                   )}
                 </div>
@@ -567,14 +702,28 @@ function ContractDetailContent() {
                 <div key={history.id} className={styles.historyItem}>
                   <div className={styles.historyHeader}>
                     <div className={styles.historyInfo}>
-                      <span className={styles.approverName}>{history.approver_name || "승인자"}</span>
-                      <span className={`${styles.actionBadge} ${styles[history.action === 'approve' ? 'approved' : 'rejected']}`}>
+                      <span className={styles.approverName}>
+                        {history.approver_name || "승인자"}
+                      </span>
+                      <span
+                        className={`${styles.actionBadge} ${
+                          styles[
+                            history.action === "approve"
+                              ? "approved"
+                              : "rejected"
+                          ]
+                        }`}
+                      >
                         {history.action === "approve" ? "승인" : "반려"}
                       </span>
                     </div>
-                    <span className={styles.historyDate}>{formatDate(history.created_at)}</span>
+                    <span className={styles.historyDate}>
+                      {formatDate(history.created_at)}
+                    </span>
                   </div>
-                  {history.comment && <p className={styles.historyComment}>{history.comment}</p>}
+                  {history.comment && (
+                    <p className={styles.historyComment}>{history.comment}</p>
+                  )}
                 </div>
               ))}
             </div>
@@ -608,7 +757,7 @@ function ContractDetailContent() {
                   <button
                     className={`${styles.btn} ${styles.btnSecondary}`}
                     onClick={handleCloseSignatureModal}
-                    style={{marginRight: '0.5rem'}}
+                    style={{ marginRight: "0.5rem" }}
                   >
                     취소
                   </button>

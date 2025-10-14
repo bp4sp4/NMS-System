@@ -537,3 +537,208 @@
 .error button:hover {
     background-color: #0053d1;
 }
+
+/* === 템플릿 필드 시스템 === */
+.templateMode {
+    cursor: crosshair !important;
+}
+
+.templateFieldArea {
+    position: absolute;
+    border: 2px dashed #8b5cf6;
+    background-color: rgba(139, 92, 246, 0.1);
+    border-radius: 4px;
+    transition: all 0.2s;
+    cursor: pointer;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    padding: 4px;
+}
+
+.templateFieldArea.selected {
+    border-color: #7c3aed;
+    background-color: rgba(139, 92, 246, 0.2);
+    box-shadow: 0 2px 8px rgba(139, 92, 246, 0.3);
+}
+
+.templateFieldArea:hover {
+    background-color: rgba(139, 92, 246, 0.15);
+}
+
+.templateFieldLabel {
+    font-size: 10px;
+    font-weight: 600;
+    color: #7c3aed;
+    background-color: white;
+    padding: 2px 6px;
+    border-radius: 3px;
+    width: fit-content;
+    margin-bottom: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+}
+
+.templateFieldValue {
+    font-size: 14px;
+    color: #1e293b;
+    font-weight: 500;
+    padding: 4px;
+    word-break: break-word;
+}
+
+.fieldDrawPreview {
+    position: absolute;
+    border: 2px dashed #8b5cf6;
+    background-color: rgba(139, 92, 246, 0.15);
+    border-radius: 4px;
+    pointer-events: none;
+    z-index: 20;
+}
+
+/* === 입력 폼 사이드바 === */
+.inputFormSidebar {
+    background: #f8f9fa;
+    border: 1px solid #e8eaed;
+    border-radius: 0.75rem;
+    padding: 1.5rem;
+    margin-top: 1.5rem;
+}
+
+.sidebarTitle {
+    font-size: 1.125rem;
+    font-weight: 700;
+    color: #1e293b;
+    margin: 0 0 1.25rem 0;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.formFields {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.formFieldItem {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.formFieldLabel {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #374151;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.pageIndicator {
+    font-size: 0.75rem;
+    color: #6b7280;
+    font-weight: 400;
+}
+
+.formFieldInput {
+    width: 100%;
+    padding: 0.75rem 1rem;
+    border: 1px solid #d1d5db;
+    border-radius: 0.5rem;
+    font-size: 0.875rem;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    background-color: white;
+}
+
+.formFieldInput:focus {
+    outline: none;
+    border-color: #8b5cf6;
+    box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.15);
+}
+
+/* === 라벨 입력 모달 === */
+.modalOverlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(0, 0, 0, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    animation: fadeIn 0.2s ease;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+.modalContent {
+    background: white;
+    border-radius: 1rem;
+    padding: 2rem;
+    max-width: 400px;
+    width: 90%;
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+    animation: slideUp 0.3s ease;
+}
+
+@keyframes slideUp {
+    from {
+        transform: translateY(20px);
+        opacity: 0;
+    }
+
+    to {
+        transform: translateY(0);
+        opacity: 1;
+    }
+}
+
+.modalContent h3 {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: #1e293b;
+    margin: 0 0 0.5rem 0;
+}
+
+.modalContent p {
+    font-size: 0.875rem;
+    color: #6b7280;
+    margin: 0 0 1.5rem 0;
+}
+
+.labelInput {
+    width: 100%;
+    padding: 0.875rem 1rem;
+    border: 1px solid #d1d5db;
+    border-radius: 0.5rem;
+    font-size: 1rem;
+    margin-bottom: 1.5rem;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.labelInput:focus {
+    outline: none;
+    border-color: #8b5cf6;
+    box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.15);
+}
+
+.modalActions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.75rem;
+}

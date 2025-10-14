@@ -1276,3 +1276,227 @@
   color: #1f2937;
   margin-bottom: 1rem;
 }
+
+/* === 슬라이드 사이드바 === */
+.sidebarOverlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.4);
+  z-index: 999;
+  backdrop-filter: blur(2px);
+}
+
+.sidebar {
+  position: fixed;
+  top: 0;
+  right: 0;
+  width: 480px;
+  height: 100vh;
+  background: white;
+  box-shadow: -4px 0 24px rgba(0, 0, 0, 0.12);
+  z-index: 1000;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebarHeader {
+  position: sticky;
+  top: 0;
+  background: white;
+  padding: 2rem 2rem 1.5rem;
+  border-bottom: 1px solid #f1f3f5;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  z-index: 10;
+}
+
+.sidebarHeaderInfo {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.sidebarRank {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  font-size: 1.25rem;
+  font-weight: 700;
+  border-radius: 12px;
+  flex-shrink: 0;
+}
+
+.sidebarTitle {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #191f28;
+  margin: 0 0 0.25rem 0;
+}
+
+.sidebarSubtitle {
+  font-size: 0.875rem;
+  color: #8b95a1;
+  margin: 0;
+}
+
+.sidebarCloseBtn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: none;
+  background: #f7f8fa;
+  color: #4e5968;
+  font-size: 1.25rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+  flex-shrink: 0;
+}
+
+.sidebarCloseBtn:hover {
+  background: #e5e8eb;
+  color: #191f28;
+  transform: scale(1.05);
+}
+
+.sidebarStats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.75rem;
+  padding: 1.5rem 2rem;
+  background: #f7f8fa;
+}
+
+.statCard {
+  background: white;
+  padding: 1rem;
+  border-radius: 12px;
+  text-align: center;
+  border: 1px solid #e5e8eb;
+  transition: all 0.2s;
+}
+
+.statCard:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.statLabel {
+  font-size: 0.75rem;
+  color: #8b95a1;
+  margin-bottom: 0.5rem;
+  font-weight: 500;
+}
+
+.statValue {
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: #191f28;
+}
+
+.sidebarRankChange {
+  padding: 1rem 2rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: linear-gradient(135deg, #667eea15 0%, #764ba215 100%);
+  border-bottom: 1px solid #f1f3f5;
+}
+
+.rankChangeLabel {
+  font-size: 0.875rem;
+  color: #4e5968;
+  font-weight: 500;
+}
+
+.rankChangeValue {
+  font-size: 1.125rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.rankChangeValue.up {
+  color: #3b82f6;
+}
+
+.rankChangeValue.down {
+  color: #ef4444;
+}
+
+.sidebarChart {
+  padding: 2rem;
+  border-bottom: 1px solid #f1f3f5;
+}
+
+.sidebarSectionTitle {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #191f28;
+  margin-bottom: 1.5rem;
+}
+
+.chartPlaceholder {
+  height: 200px;
+  position: relative;
+}
+
+.sidebarActivity {
+  padding: 2rem;
+}
+
+.activityList {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.activityItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border-radius: 8px;
+  transition: all 0.2s;
+}
+
+.activityItem:hover {
+  background: #f7f8fa;
+}
+
+.activityDot {
+  width: 8px;
+  height: 8px;
+  background: #3b82f6;
+  border-radius: 50%;
+  margin-top: 6px;
+  flex-shrink: 0;
+}
+
+.activityContent {
+  flex: 1;
+}
+
+.activityText {
+  font-size: 0.875rem;
+  color: #191f28;
+  font-weight: 500;
+  margin-bottom: 0.25rem;
+}
+
+.activityTime {
+  font-size: 0.75rem;
+  color: #8b95a1;
+}

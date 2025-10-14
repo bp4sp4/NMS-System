@@ -68,6 +68,15 @@ export default function RankingPage() {
   const [branchRankingData, setBranchRankingData] = useState<
     BranchRankingData[]
   >([]);
+
+  // 사이드바 상태
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [selectedManager, setSelectedManager] = useState<RankingData | null>(
+    null
+  );
+  const [monthlyData, setMonthlyData] = useState<
+    { month: string; amount: number }[]
+  >([]);
   const [isUpdating, setIsUpdating] = useState(false);
   const [realtimeConnected, setRealtimeConnected] = useState(false);
   const [connectionStable, setConnectionStable] = useState(false);
@@ -768,6 +777,97 @@ export default function RankingPage() {
     } catch (error) {
       logger.error("스냅샷 조회 중 오류:", error);
       return null;
+    }
+  };
+
+  // 월별 실적 데이터 가져오기 (2024년 9월부터 현재까지)
+  const fetchMonthlyData = async (managerName: string) => {
+    try {
+      const currentDate = new Date();
+      const currentYear = currentDate.getFullYear();
+      const currentMonth = currentDate.getMonth() + 1;
+
+      const monthlyResults: { month: string; amount: number }[] = [];
+
+      logger.log(`${managerName} 월별 데이터 조회 시작 (2024년 9월~현재)`);
+
+      // 2024년 9월부터 현재까지 순회
+      const startYear = 2024;
+      const startMonth = 9;
+
+      for (let year = startYear; year <= currentYear; year++) {
+        const firstMonth = year === startYear ? startMonth : 1;
+        const lastMonth = year === currentYear ? currentMonth : 12;
+
+        for (let month = firstMonth; month <= lastMonth; month++) {
+          let totalAmount = 0;
+
+          // 먼저 스냅샷에서 데이터 조회
+          const { data: snapshotData, error: snapshotError } = await supabase
+            .from("monthly_ranking_snapshots")
+            .select("total_payment_amount")
+            .eq("year", year)
+            .eq("month", month)
+            .eq("manager_name", managerName)
+            .single();
+
+          if (!snapshotError && snapshotData) {
+            // 스냅샷 데이터가 있으면 사용
+            totalAmount = snapshotData.total_payment_amount;
+            logger.log(
+              `${year}년 ${month}월 스냅샷에서 데이터 조회: ${totalAmount.toLocaleString()}원`
+            );
+          } else {
+            // 스냅샷 데이터가 없으면 customers 테이블에서 계산
+            const startDate = new Date(year, month - 1, 1);
+            const endDate = new Date(year, month, 0);
+            endDate.setHours(23, 59, 59, 999);
+
+            logger.log(
+              `${year}년 ${month}월 customers에서 조회 (스냅샷 없음):`,
+              {
+                start: startDate.toISOString(),
+                end: endDate.toISOString(),
+              }
+            );
+
+            const { data, error } = await supabase
+              .from("customers")
+              .select("payment_amount")
+              .eq("manager", managerName)
+              .gte("created_at", startDate.toISOString())
+              .lte("created_at", endDate.toISOString());
+
+            if (!error && data) {
+              totalAmount = data.reduce(
+                (sum, item) => sum + (item.payment_amount || 0),
+                0
+              );
+              logger.log(
+                `${year}년 ${month}월 customers 계산 결과: ${totalAmount.toLocaleString()}원`
+              );
+            }
+          }
+
+          // 2024년과 2025년을 구분하여 레이블 생성
+          const monthLabel =
+            year === 2024
+              ? `'24 ${month}월`
+              : year === 2025
+              ? `'25 ${month}월`
+              : `${month}월`;
+
+          monthlyResults.push({
+            month: monthLabel,
+            amount: totalAmount,
+          });
+        }
+      }
+
+      logger.log("월별 데이터 최종 결과:", monthlyResults);
+      setMonthlyData(monthlyResults);
+    } catch (error) {
+      logger.error("월별 데이터 조회 오류:", error);
     }
   };
 
@@ -1666,6 +1766,12 @@ export default function RankingPage() {
                       scale: 1.01,
                       transition: { duration: 0.2 },
                     }}
+                    onClick={() => {
+                      setSelectedManager(item);
+                      setIsSidebarOpen(true);
+                      fetchMonthlyData(item.manager);
+                    }}
+                    style={{ cursor: "pointer" }}
                   >
                     <motion.div
                       className={`${styles.rankNumber} ${
@@ -1849,7 +1955,6 @@ export default function RankingPage() {
                     </>
                   );
                 })()}
-
                 <button
                   onClick={() => handlePageChange(currentPage + 1)}
                   disabled={currentPage === totalPages}
@@ -1874,135 +1979,186 @@ export default function RankingPage() {
           )}
         </div>
 
-        {/* 오른쪽 패널 - 지점순위 */}
-        <div className={styles.rightPanel}>
-          {/* 지점순위 기간 필터 */}
-          <div className={styles.branchPeriodFilter}>
-            <div className={styles.branchPeriodTabs} ref={tabsRef}>
-              <button
-                className={`${styles.branchPeriodTab} ${
-                  branchPeriodFilter === "월" ? styles.active : ""
-                }`}
-                onClick={() => handlePeriodFilterChange("월")}
-              >
-                지점순위
-              </button>
-              <button
-                className={`${styles.branchPeriodTab} ${
-                  branchPeriodFilter === "반기" ? styles.active : ""
-                }`}
-                onClick={() => handlePeriodFilterChange("반기")}
-              >
-                달성률
-              </button>
-              <button
-                className={`${styles.branchPeriodTab} ${
-                  branchPeriodFilter === "년" ? styles.active : ""
-                }`}
-                onClick={() => handlePeriodFilterChange("년")}
-              >
-                최근 활동
-              </button>
-            </div>
-          </div>
+        {/* 슬라이드 사이드바 - 담당자 상세 정보 */}
+        <AnimatePresence>
+          {isSidebarOpen && selectedManager && (
+            <>
+              {/* 오버레이 */}
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.3 }}
+                className={styles.sidebarOverlay}
+                onClick={() => setIsSidebarOpen(false)}
+              />
 
-          {/* 탭별 콘텐츠 */}
-          {branchPeriodFilter === "월" && (
-            /* 지점순위 */
-            <div className={styles.branchRankingSection}>
-              <h3 className={styles.sectionTitle}>지점순위</h3>
-              <div className={styles.branchList}>
-                {filteredBranchData.map((item) => (
-                  <div key={item.branch} className={styles.branchItem}>
-                    <div className={styles.branchInfo}>
-                      <div className={styles.branchRank}>{item.rank}</div>
-                      <div className={styles.branchName}>{item.branch}</div>
+              {/* 사이드바 */}
+              <motion.div
+                initial={{ x: "100%" }}
+                animate={{ x: 0 }}
+                exit={{ x: "100%" }}
+                transition={{ type: "spring", damping: 30, stiffness: 300 }}
+                className={styles.sidebar}
+              >
+                {/* 헤더 */}
+                <div className={styles.sidebarHeader}>
+                  <div className={styles.sidebarHeaderInfo}>
+                    <div className={styles.sidebarRank}>
+                      #{selectedManager.rank}
                     </div>
-                    <div className={styles.branchValue}>
-                      {item.totalPaymentAmount.toLocaleString()}원
+                    <div>
+                      <h2 className={styles.sidebarTitle}>
+                        {selectedManager.manager}
+                      </h2>
+                      <p className={styles.sidebarSubtitle}>
+                        {selectedManager.branch} · {selectedManager.team}
+                      </p>
                     </div>
                   </div>
-                ))}
-              </div>
-            </div>
-          )}
+                  <button
+                    className={styles.sidebarCloseBtn}
+                    onClick={() => setIsSidebarOpen(false)}
+                  >
+                    ✕
+                  </button>
+                </div>
 
-          {branchPeriodFilter === "반기" && (
-            /* 목표 달성률 게이지 */
-            <div className={styles.goalProgressSection}>
-              <h3 className={styles.goalProgressTitle}>목표 달성률</h3>
-              <div className={styles.progressContainer}>
-                <div
-                  className={styles.progressCircle}
-                  style={{
-                    background: `conic-gradient(#3b82f6 ${
-                      calculateGoalProgress() * 3.6
-                    }deg, #e5e7eb 0deg)`,
-                  }}
-                >
-                  <div className={styles.progressValue}>
-                    {calculateGoalProgress()}%
+                {/* 실적 요약 */}
+                <div className={styles.sidebarStats}>
+                  <div className={styles.statCard}>
+                    <div className={styles.statLabel}>총 매출</div>
+                    <div className={styles.statValue}>
+                      {selectedManager.totalPaymentAmount.toLocaleString()}원
+                    </div>
                   </div>
-                  <div className={styles.progressLabel}>달성률</div>
+                  <div className={styles.statCard}>
+                    <div className={styles.statLabel}>총 수수료</div>
+                    <div className={styles.statValue}>
+                      {selectedManager.totalCommission.toLocaleString()}원
+                    </div>
+                  </div>
+                  <div className={styles.statCard}>
+                    <div className={styles.statLabel}>고객 수</div>
+                    <div className={styles.statValue}>
+                      {selectedManager.customerCount}명
+                    </div>
+                  </div>
                 </div>
-              </div>
-              <div className={styles.goalDetails}>
-                <div className={styles.goalItem}>
-                  <span className={styles.goalLabel}>목표</span>
-                  <span className={styles.goalAmount}>30억원</span>
-                </div>
-                <div className={styles.goalItem}>
-                  <span className={styles.goalLabel}>현재</span>
-                  <span className={styles.goalAmount}>
-                    {Math.round(
-                      filteredBranchData.reduce(
-                        (sum, item) => sum + item.totalPaymentAmount,
-                        0
-                      ) / 100000000
-                    )}
-                    억원
-                  </span>
-                </div>
-              </div>
-            </div>
-          )}
 
-          {branchPeriodFilter === "년" && (
-            /* 최근 활동 피드 */
-            <div className={styles.activityFeedSection}>
-              <h3 className={styles.activityFeedTitle}>최근 활동</h3>
-              <div className={styles.activityFeed}>
-                {individualRankingData.slice(0, 5).map((item, index) => {
-                  const rankChange = rankChanges[item.manager];
-                  const priceChange = priceChanges[item.manager];
-
-                  return (
-                    <div key={item.manager} className={styles.activityItem}>
-                      <div className={styles.activityContent}>
-                        <div className={styles.activityText}>
-                          {rankChange === "up"
-                            ? `${item.manager}님이 순위 상승!`
-                            : rankChange === "down"
-                            ? `${item.manager}님이 순위 하락`
-                            : priceChange === "up"
-                            ? `${item.manager}님 매출 증가`
-                            : priceChange === "down"
-                            ? `${item.manager}님 매출 감소`
-                            : `${item.manager}님 활동 중`}
-                        </div>
-                        <div className={styles.activityTime}>
-                          {getRelativeTime(
-                            managerLastUpdate[item.manager] || lastUpdateTime
-                          )}
-                        </div>
+                {/* 순위 변동 */}
+                {selectedManager.rankChange !== undefined &&
+                  selectedManager.rankChange !== 0 && (
+                    <div className={styles.sidebarRankChange}>
+                      <div className={styles.rankChangeLabel}>순위 변동</div>
+                      <div
+                        className={`${styles.rankChangeValue} ${
+                          selectedManager.rankChange > 0
+                            ? styles.up
+                            : styles.down
+                        }`}
+                      >
+                        {selectedManager.rankChange > 0 ? "▲" : "▼"}{" "}
+                        {Math.abs(selectedManager.rankChange)}
                       </div>
                     </div>
-                  );
-                })}
-              </div>
-            </div>
+                  )}
+
+                {/* 월별 실적 그래프 (2024년 9월부터 실제 데이터) */}
+                <div className={styles.sidebarChart}>
+                  <h3 className={styles.sidebarSectionTitle}>
+                    월별 실적 추이 (2024.09~)
+                  </h3>
+                  <div className={styles.chartPlaceholder}>
+                    {monthlyData.length > 0 ? (
+                      <Bar
+                        data={{
+                          labels: monthlyData.map((item) => item.month),
+                          datasets: [
+                            {
+                              label: "매출",
+                              data: monthlyData.map((item) => item.amount),
+                              backgroundColor: "#3b82f6",
+                              borderRadius: 8,
+                            },
+                          ],
+                        }}
+                        options={{
+                          responsive: true,
+                          maintainAspectRatio: false,
+                          plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                              callbacks: {
+                                label: (context) => {
+                                  return `매출: ${context.parsed.y.toLocaleString()}원`;
+                                },
+                              },
+                            },
+                          },
+                          scales: {
+                            y: {
+                              beginAtZero: true,
+                              ticks: {
+                                callback: (value) => {
+                                  return (
+                                    (value as number).toLocaleString() + "원"
+                                  );
+                                },
+                              },
+                            },
+                          },
+                        }}
+                      />
+                    ) : (
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          height: "100%",
+                          color: "#8b95a1",
+                        }}
+                      >
+                        데이터 로딩 중...
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* 최근 활동 */}
+                <div className={styles.sidebarActivity}>
+                  <h3 className={styles.sidebarSectionTitle}>최근 활동</h3>
+                  <div className={styles.activityList}>
+                    <div className={styles.activityItem}>
+                      <div className={styles.activityDot} />
+                      <div className={styles.activityContent}>
+                        <div className={styles.activityText}>
+                          신규 계약 체결
+                        </div>
+                        <div className={styles.activityTime}>2시간 전</div>
+                      </div>
+                    </div>
+                    <div className={styles.activityItem}>
+                      <div className={styles.activityDot} />
+                      <div className={styles.activityContent}>
+                        <div className={styles.activityText}>순위 상승</div>
+                        <div className={styles.activityTime}>5시간 전</div>
+                      </div>
+                    </div>
+                    <div className={styles.activityItem}>
+                      <div className={styles.activityDot} />
+                      <div className={styles.activityContent}>
+                        <div className={styles.activityText}>목표 달성 90%</div>
+                        <div className={styles.activityTime}>1일 전</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </motion.div>
+            </>
           )}
-        </div>
+        </AnimatePresence>
       </div>
     </div>
   );

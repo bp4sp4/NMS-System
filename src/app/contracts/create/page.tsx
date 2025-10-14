@@ -49,6 +49,34 @@ export default function CreateContractPage() {
       pageNumber: number;
     }>
   >([]);
+
+  // 템플릿 필드 시스템 (새로운 기능)
+  const [templateFields, setTemplateFields] = useState<
+    Array<{
+      id: string;
+      label: string; // 필드 이름 (예: "작성자", "계약일자")
+      value: string; // 입력된 값
+      position: { x: number; y: number };
+      size: { width: number; height: number };
+      fontSize: number;
+      pageNumber: number;
+      isSelected: boolean;
+    }>
+  >([]);
+  const [isTemplateMode, setIsTemplateMode] = useState(false); // 템플릿 모드 활성화
+  const [isDrawingField, setIsDrawingField] = useState(false); // 필드 영역 그리는 중
+  const [fieldDrawStart, setFieldDrawStart] = useState<{
+    x: number;
+    y: number;
+  } | null>(null);
+  const [fieldDrawCurrent, setFieldDrawCurrent] = useState<{
+    x: number;
+    y: number;
+  } | null>(null);
+  const [showLabelInput, setShowLabelInput] = useState(false);
+  const [newFieldLabel, setNewFieldLabel] = useState("");
+  const [pendingField, setPendingField] = useState<any>(null);
+
   const [currentSignature, setCurrentSignature] = useState<{
     data: string;
     position: { x: number; y: number };
@@ -584,6 +612,128 @@ export default function CreateContractPage() {
     document.addEventListener("mouseup", handleMouseUp);
   };
 
+  // 템플릿 필드 영역 그리기 시작
+  const handleFieldDrawStart = (e: React.MouseEvent) => {
+    if (!isTemplateMode || !signatureContainerRef.current) return;
+
+    const rect = signatureContainerRef.current.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    setIsDrawingField(true);
+    setFieldDrawStart({ x, y });
+    setFieldDrawCurrent({ x, y });
+  };
+
+  // 템플릿 필드 영역 그리는 중
+  const handleFieldDrawMove = (e: React.MouseEvent) => {
+    if (!isDrawingField || !fieldDrawStart || !signatureContainerRef.current)
+      return;
+
+    const rect = signatureContainerRef.current.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    setFieldDrawCurrent({ x, y });
+  };
+
+  // 템플릿 필드 영역 그리기 종료
+  const handleFieldDrawEnd = (e: React.MouseEvent) => {
+    if (
+      !isDrawingField ||
+      !fieldDrawStart ||
+      !fieldDrawCurrent ||
+      !signatureContainerRef.current
+    )
+      return;
+
+    const rect = signatureContainerRef.current.getBoundingClientRect();
+    const endX = e.clientX - rect.left;
+    const endY = e.clientY - rect.top;
+
+    // 최소 크기 체크 (너무 작으면 무시)
+    const width = Math.abs(endX - fieldDrawStart.x);
+    const height = Math.abs(endY - fieldDrawStart.y);
+
+    if (width < 30 || height < 20) {
+      setIsDrawingField(false);
+      setFieldDrawStart(null);
+      setFieldDrawCurrent(null);
+      return;
+    }
+
+    // 영역 정보 저장 (라벨 입력 대기)
+    const x = Math.min(fieldDrawStart.x, endX);
+    const y = Math.min(fieldDrawStart.y, endY);
+
+    setPendingField({
+      position: { x, y },
+      size: { width, height },
+      pageNumber: currentPage,
+    });
+
+    setShowLabelInput(true);
+    setIsDrawingField(false);
+    setFieldDrawStart(null);
+    setFieldDrawCurrent(null);
+  };
+
+  // 템플릿 필드 라벨 저장
+  const handleSaveFieldLabel = () => {
+    if (!newFieldLabel.trim() || !pendingField) {
+      alert("필드 이름을 입력해주세요.");
+      return;
+    }
+
+    const newField = {
+      id: Date.now().toString(),
+      label: newFieldLabel.trim(),
+      value: "",
+      position: pendingField.position,
+      size: pendingField.size,
+      fontSize: 16,
+      pageNumber: pendingField.pageNumber,
+      isSelected: false,
+    };
+
+    setTemplateFields((prev) => [...prev, newField]);
+    setNewFieldLabel("");
+    setPendingField(null);
+    setShowLabelInput(false);
+  };
+
+  // 템플릿 필드 값 변경
+  const handleTemplateFieldValueChange = (id: string, value: string) => {
+    setTemplateFields((prev) =>
+      prev.map((field) => (field.id === id ? { ...field, value } : field))
+    );
+  };
+
+  // 템플릿 필드 삭제
+  const handleDeleteTemplateField = (id: string) => {
+    setTemplateFields((prev) => prev.filter((field) => field.id !== id));
+  };
+
+  // 템플릿 필드 선택
+  const handleSelectTemplateField = (id: string) => {
+    setTemplateFields((prev) =>
+      prev.map((field) => ({
+        ...field,
+        isSelected: field.id === id,
+      }))
+    );
+  };
+
+  // 템플릿 모드 토글
+  const handleToggleTemplateMode = () => {
+    setIsTemplateMode(!isTemplateMode);
+    setIsDrawingField(false);
+    setFieldDrawStart(null);
+    setFieldDrawCurrent(null);
+    setSelectedSignatureId(null);
+    setCurrentSignature(null);
+  };
+
   const handleSave = async () => {
     if (!contractTitle.trim()) {
       setError("계약서 제목을 입력해주세요.");
@@ -678,6 +828,24 @@ export default function CreateContractPage() {
           }
         });
 
+        // 템플릿 필드 렌더링
+        const currentPageTemplateFields = templateFields.filter(
+          (field) => field.pageNumber === currentPage
+        );
+
+        currentPageTemplateFields.forEach((field) => {
+          if (field.value.trim()) {
+            const x = (field.position.x - offsetX) * scaleX;
+            const y = (field.position.y - offsetY) * scaleY;
+            const fontSize = field.fontSize * scaleX;
+
+            ctx.font = `${fontSize}px Pretendard, sans-serif`;
+            ctx.fillStyle = "#000000";
+            ctx.textBaseline = "top";
+            ctx.fillText(field.value, x + 12 * scaleX, y + 8 * scaleY);
+          }
+        });
+
         // 합성된 이미지를 데이터 URL로 변환
         const finalSignatureData = canvas.toDataURL();
 
@@ -694,6 +862,7 @@ export default function CreateContractPage() {
             all_pages: [finalSignatureData], // 최종 페이지 저장
             signatures: signatures,
             textFields: textFields,
+            templateFields: templateFields, // 템플릿 필드 저장
           },
           contract_amount: 0,
           contract_period_start: undefined,
@@ -744,6 +913,24 @@ export default function CreateContractPage() {
                 ctx.fillStyle = "#000000";
                 ctx.textBaseline = "top";
                 ctx.fillText(field.text, x + 12 * scaleX, y + 8 * scaleY);
+              }
+            });
+
+            // 템플릿 필드 렌더링
+            const currentPageTemplateFields = templateFields.filter(
+              (field) => field.pageNumber === currentPage
+            );
+
+            currentPageTemplateFields.forEach((field) => {
+              if (field.value.trim()) {
+                const x = (field.position.x - offsetX) * scaleX;
+                const y = (field.position.y - offsetY) * scaleY;
+                const fontSize = field.fontSize * scaleX;
+
+                ctx.font = `${fontSize}px Pretendard, sans-serif`;
+                ctx.fillStyle = "#000000";
+                ctx.textBaseline = "top";
+                ctx.fillText(field.value, x + 12 * scaleX, y + 8 * scaleY);
               }
             });
 
@@ -834,6 +1021,24 @@ export default function CreateContractPage() {
               }
             });
 
+            // 템플릿 필드 렌더링
+            const pageTemplateFields = templateFields.filter(
+              (field) => field.pageNumber === pageNum
+            );
+
+            pageTemplateFields.forEach((field) => {
+              if (field.value.trim()) {
+                const x = (field.position.x - offsetX) * scaleX;
+                const y = (field.position.y - offsetY) * scaleY;
+                const fontSize = field.fontSize * scaleX;
+
+                ctx.font = `${fontSize}px Pretendard, sans-serif`;
+                ctx.fillStyle = "#000000";
+                ctx.textBaseline = "top";
+                ctx.fillText(field.value, x + 12 * scaleX, y + 8 * scaleY);
+              }
+            });
+
             finalCompositedImages.push(canvas.toDataURL());
             resolve();
           };
@@ -857,6 +1062,7 @@ export default function CreateContractPage() {
         all_pages: finalCompositedImages, // 최종 페이지들 저장
         signatures: signatures,
         textFields: textFields,
+        templateFields: templateFields, // 템플릿 필드 저장
         total_pages: totalPages,
       },
       contract_amount: 0,
@@ -974,7 +1180,14 @@ export default function CreateContractPage() {
             ) : (
               <div className={styles.signatureSection}>
                 <div className={styles.previewHeader}>
-                  <h3>계약서 미리보기</h3>
+                  <div>
+                    <h3>계약서 미리보기</h3>
+                    {isTemplateMode && (
+                      <p className={styles.templateModeHint}>
+                        🖱️ 마우스로 드래그하여 입력받을 영역을 지정하세요
+                      </p>
+                    )}
+                  </div>
                   <div className={styles.pageNavigator}>
                     {totalPages > 1 && (
                       <>
@@ -1008,14 +1221,28 @@ export default function CreateContractPage() {
 
                 <div
                   ref={signatureContainerRef}
-                  className={styles.signatureContainer}
-                  onClick={() => setSelectedSignatureId(null)}
+                  className={`${styles.signatureContainer} ${
+                    isTemplateMode ? styles.templateMode : ""
+                  }`}
+                  onClick={() =>
+                    !isTemplateMode && setSelectedSignatureId(null)
+                  }
+                  onMouseDown={
+                    isTemplateMode ? handleFieldDrawStart : undefined
+                  }
+                  onMouseMove={isTemplateMode ? handleFieldDrawMove : undefined}
+                  onMouseUp={isTemplateMode ? handleFieldDrawEnd : undefined}
                 >
-                  <div className={styles.contractImagePreview}>
+                  <div
+                    className={styles.contractImagePreview}
+                    style={{ pointerEvents: isTemplateMode ? "none" : "auto" }}
+                  >
                     <img
                       src={contractImage}
                       alt="계약서"
                       className={styles.previewImage}
+                      style={{ userSelect: "none" }}
+                      draggable={false}
                     />
                   </div>
 
@@ -1032,12 +1259,15 @@ export default function CreateContractPage() {
                           top: signature.position.y,
                           width: signature.size.width,
                           height: signature.size.height,
+                          pointerEvents: isTemplateMode ? "none" : "auto",
                         }}
                         onMouseDown={(e) => {
+                          if (isTemplateMode) return;
                           e.stopPropagation();
                           handleDragStart(e, signature.id);
                         }}
                         onClick={(e) => {
+                          if (isTemplateMode) return;
                           e.stopPropagation();
                           handleSelectSignature(signature.id);
                         }}
@@ -1070,8 +1300,10 @@ export default function CreateContractPage() {
                           top: field.position.y,
                           width: field.size.width,
                           height: field.size.height,
+                          pointerEvents: isTemplateMode ? "none" : "auto",
                         }}
                         onClick={(e) => {
+                          if (isTemplateMode) return;
                           e.stopPropagation();
                           handleSelectTextField(field.id);
                         }}
@@ -1163,7 +1395,7 @@ export default function CreateContractPage() {
                       </div>
                     ))}
 
-                  {currentSignature && (
+                  {currentSignature && !isTemplateMode && (
                     <div
                       className={styles.newSignatureCanvas}
                       style={{
@@ -1182,6 +1414,60 @@ export default function CreateContractPage() {
                         />
                       </div>
                     </div>
+                  )}
+
+                  {/* 템플릿 필드 영역 표시 */}
+                  {templateFields
+                    .filter((field) => field.pageNumber === currentPage)
+                    .map((field) => (
+                      <div
+                        key={field.id}
+                        className={`${styles.templateFieldArea} ${
+                          field.isSelected ? styles.selected : ""
+                        }`}
+                        style={{
+                          left: field.position.x,
+                          top: field.position.y,
+                          width: field.size.width,
+                          height: field.size.height,
+                          fontSize: field.fontSize,
+                        }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleSelectTemplateField(field.id);
+                        }}
+                      >
+                        {field.value && (
+                          <div className={styles.templateFieldValue}>
+                            {field.value}
+                          </div>
+                        )}
+                        {field.isSelected && (
+                          <button
+                            className={styles.deleteFieldBtn}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteTemplateField(field.id);
+                            }}
+                            title="삭제"
+                          >
+                            ✕
+                          </button>
+                        )}
+                      </div>
+                    ))}
+
+                  {/* 필드 그리는 중 미리보기 */}
+                  {isDrawingField && fieldDrawStart && fieldDrawCurrent && (
+                    <div
+                      className={styles.fieldDrawPreview}
+                      style={{
+                        left: Math.min(fieldDrawStart.x, fieldDrawCurrent.x),
+                        top: Math.min(fieldDrawStart.y, fieldDrawCurrent.y),
+                        width: Math.abs(fieldDrawCurrent.x - fieldDrawStart.x),
+                        height: Math.abs(fieldDrawCurrent.y - fieldDrawStart.y),
+                      }}
+                    />
                   )}
                 </div>
 
@@ -1245,15 +1531,26 @@ export default function CreateContractPage() {
                   )}
                   <div className={styles.mainActions}>
                     <button
+                      className={`${styles.btn} ${
+                        isTemplateMode ? styles.btnPrimary : styles.btnSecondary
+                      }`}
+                      onClick={handleToggleTemplateMode}
+                    >
+                      {isTemplateMode
+                        ? "📝 빈칸 지정 중..."
+                        : "📍 빈칸 지정 모드"}
+                    </button>
+                    <button
                       className={`${styles.btn} ${styles.btnSecondary}`}
                       onClick={handleAddTextField}
+                      disabled={isTemplateMode}
                     >
                       + 텍스트 필드 추가
                     </button>
                     <button
                       className={`${styles.btn} ${styles.btnSecondary}`}
                       onClick={handleAddNewSignature}
-                      disabled={!!currentSignature}
+                      disabled={!!currentSignature || isTemplateMode}
                     >
                       + 새 서명 추가
                     </button>
@@ -1267,10 +1564,102 @@ export default function CreateContractPage() {
                     </button>
                   </div>
                 </div>
+
+                {/* 입력 폼 사이드바 */}
+                {templateFields.length > 0 && (
+                  <div className={styles.inputFormSidebar}>
+                    <h3 className={styles.sidebarTitle}>📝 입력 필드</h3>
+                    <div className={styles.formFields}>
+                      {templateFields
+                        .sort(
+                          (a, b) =>
+                            a.pageNumber - b.pageNumber ||
+                            a.position.y - b.position.y
+                        )
+                        .map((field, index) => (
+                          <div key={field.id} className={styles.formFieldItem}>
+                            <label className={styles.formFieldLabel}>
+                              {index + 1}. {field.label}
+                              {field.pageNumber > 1 && (
+                                <span className={styles.pageIndicator}>
+                                  {" "}
+                                  (p.{field.pageNumber})
+                                </span>
+                              )}
+                            </label>
+                            <input
+                              type="text"
+                              value={field.value}
+                              onChange={(e) =>
+                                handleTemplateFieldValueChange(
+                                  field.id,
+                                  e.target.value
+                                )
+                              }
+                              placeholder={`${field.label} 입력`}
+                              className={styles.formFieldInput}
+                            />
+                          </div>
+                        ))}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
         </div>
+
+        {/* 라벨 입력 모달 */}
+        {showLabelInput && (
+          <div
+            className={styles.modalOverlay}
+            onClick={() => {
+              setShowLabelInput(false);
+              setPendingField(null);
+              setNewFieldLabel("");
+            }}
+          >
+            <div
+              className={styles.modalContent}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h3>필드 이름 입력</h3>
+              <p>이 영역에 어떤 정보가 들어갈까요?</p>
+              <input
+                type="text"
+                value={newFieldLabel}
+                onChange={(e) => setNewFieldLabel(e.target.value)}
+                placeholder="예: 작성자, 계약일자, 계약금액"
+                className={styles.labelInput}
+                autoFocus
+                onKeyPress={(e) => {
+                  if (e.key === "Enter") {
+                    handleSaveFieldLabel();
+                  }
+                }}
+              />
+              <div className={styles.modalActions}>
+                <button
+                  className={`${styles.btn} ${styles.btnSecondary}`}
+                  onClick={() => {
+                    setShowLabelInput(false);
+                    setPendingField(null);
+                    setNewFieldLabel("");
+                  }}
+                >
+                  취소
+                </button>
+                <button
+                  className={`${styles.btn} ${styles.btnPrimary}`}
+                  onClick={handleSaveFieldLabel}
+                  disabled={!newFieldLabel.trim()}
+                >
+                  확인
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         <canvas ref={canvasRef} style={{ display: "none" }} />
       </div>

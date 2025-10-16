@@ -38,7 +38,6 @@ interface CRMData {
   status: string;
   registrationDate: string;
   lastContactDate: string;
-  notes: string;
   paymentDate: string;
   classStartDate: string;
   studentId: string;
@@ -51,6 +50,8 @@ interface CRMData {
   inflowPath: string;
   // 환불 상태
   refund_status?: string;
+  // 기타사항/특이사항
+  notes?: string;
 }
 
 export default function CRMPage() {
@@ -65,6 +66,8 @@ export default function CRMPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [editingItem, setEditingItem] = useState<string | null>(null);
   const [isBulkUploadOpen, setIsBulkUploadOpen] = useState(false);
+  const [selectedNotesItem, setSelectedNotesItem] = useState<CRMData | null>(null);
+  const [isNotesModalOpen, setIsNotesModalOpen] = useState(false);
 
   const [formData, setFormData] = useState({
     customerType: "계약고객", // CRM에서는 계약고객만 등록
@@ -85,6 +88,7 @@ export default function CRMPage() {
     subjectFaceToFaceCount: 0,
     subjectPracticeCount: 0,
     inflowPath: "기타",
+    notes: "", // 기타사항/특이사항
   });
 
   const [crmData, setCrmData] = useState<CRMData[]>([]);
@@ -131,6 +135,7 @@ export default function CRMPage() {
       subjectFaceToFaceCount: 0,
       subjectPracticeCount: 0,
       inflowPath: "기타",
+      notes: "",
     });
     setCalculatedCommission(null);
     setInstitutionSearchTerm("");
@@ -553,7 +558,6 @@ export default function CRMPage() {
           status: item.status,
           registrationDate: item.created_at?.split("T")[0] || "",
           lastContactDate: item.updated_at?.split("T")[0] || "",
-          notes: "",
           paymentDate: item.payment_date || "",
           classStartDate: item.class_start_date || "",
           studentId: item.student_id || "",
@@ -566,6 +570,8 @@ export default function CRMPage() {
           inflowPath: item.inflow_path || "기타",
           // 환불 상태
           refund_status: item.refund_status || "none",
+          // 기타사항/특이사항
+          notes: item.notes || "",
         })) || [];
 
       setCrmData(convertedData);
@@ -633,6 +639,7 @@ export default function CRMPage() {
           subject_face_to_face_count: formData.subjectFaceToFaceCount,
           subject_practice_count: formData.subjectPracticeCount,
           inflow_path: formData.inflowPath?.trim() || "기타",
+          notes: formData.notes?.trim() || null,
         },
       ]);
 
@@ -664,6 +671,7 @@ export default function CRMPage() {
         subjectFaceToFaceCount: 0,
         subjectPracticeCount: 0,
         inflowPath: "기타",
+        notes: "",
       });
 
       // 자동완성 검색어 초기화
@@ -714,6 +722,7 @@ export default function CRMPage() {
           subject_face_to_face_count: formData.subjectFaceToFaceCount,
           subject_practice_count: formData.subjectPracticeCount,
           inflow_path: formData.inflowPath?.trim() || "기타",
+          notes: formData.notes?.trim() || null,
         })
         .eq("id", itemId);
 
@@ -744,6 +753,7 @@ export default function CRMPage() {
         subjectFaceToFaceCount: 0,
         subjectPracticeCount: 0,
         inflowPath: "기타",
+        notes: "",
       });
 
       // 자동완성 검색어 초기화
@@ -850,6 +860,7 @@ export default function CRMPage() {
       subjectFaceToFaceCount: item.subjectFaceToFaceCount,
       subjectPracticeCount: item.subjectPracticeCount,
       inflowPath: item.inflowPath,
+      notes: item.notes || "",
     });
 
     // 자동완성 검색어 설정
@@ -1966,6 +1977,22 @@ export default function CRMPage() {
                 </div>
               )}
 
+              {/* 기타사항/특이사항 */}
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">
+                  기타사항/특이사항
+                </label>
+                <textarea
+                  className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm resize-none"
+                  value={formData.notes}
+                  onChange={(e) =>
+                    setFormData({ ...formData, notes: e.target.value })
+                  }
+                  placeholder="특이사항이나 기타사항을 입력하세요..."
+                  rows={3}
+                />
+              </div>
+
               {/* 버튼 */}
               <div className="flex space-x-3 pt-6">
                 <button
@@ -2132,7 +2159,7 @@ export default function CRMPage() {
                       }`}
                       disabled={selectedItems.length !== 1}
                     >
-                      수정
+                      수정 ({selectedItems.length})
                     </button>
                     <button
                       onClick={() => {
@@ -2144,9 +2171,9 @@ export default function CRMPage() {
                           handleDelete(selectedItems);
                         }
                       }}
-                      className="bg-[#2b7fff] text-white px-4 py-2 rounded-lg hover:bg-[#1e5bb8] transition-all font-semibold shadow-sm"
+                      className="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition-all font-semibold shadow-sm"
                     >
-                      선택 삭제 ({selectedItems.length})
+                      삭제 ({selectedItems.length})
                     </button>
                   </>
                 )}
@@ -2233,25 +2260,34 @@ export default function CRMPage() {
                     <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
                       수수료
                     </th>
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
+                      특이사항
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-100">
                   {displayData.map((item, index) => (
                     <tr
                       key={item.id}
-                      className={`transition-colors ${
+                      onClick={() => {
+                        setSelectedNotesItem(item);
+                        setIsNotesModalOpen(true);
+                      }}
+                      className={`transition-colors cursor-pointer ${
                         item.refund_status === "completed"
                           ? "bg-red-50 hover:bg-red-100"
                           : "hover:bg-gray-50"
                       }`}
                     >
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center" onClick={(e) => e.stopPropagation()}>
                         <input
                           type="checkbox"
                           checked={selectedItems.includes(item.id)}
-                          onChange={(e) =>
-                            handleItemSelect(item.id, e.target.checked)
-                          }
+                          onChange={(e) => {
+                            e.stopPropagation(); // 행 클릭 이벤트 방지
+                            handleItemSelect(item.id, e.target.checked);
+                          }}
+                          onClick={(e) => e.stopPropagation()} // 추가 보안
                           className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                         />
                       </td>
@@ -2310,6 +2346,9 @@ export default function CRMPage() {
                             : "-"}
                         </div>
                       </td>
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
+                        {item.notes ? "📝" : "➕"}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -2326,6 +2365,107 @@ export default function CRMPage() {
         onSuccess={fetchCRMData}
         user={user!}
       />
+
+      {/* 특이사항 모달 */}
+      {isNotesModalOpen && selectedNotesItem && (
+        <div className="fixed inset-0 bg-[#00000070] bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-2xl p-6 w-full max-w-2xl mx-4">
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-lg font-bold text-gray-900">
+                특이사항 / 기타사항
+              </h3>
+              <button
+                onClick={() => {
+                  setIsNotesModalOpen(false);
+                  setSelectedNotesItem(null);
+                }}
+                className="text-gray-400 hover:text-gray-600"
+              >
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            
+            <div className="mb-4">
+              <div className="grid grid-cols-2 gap-4 text-sm">
+                <div>
+                  <span className="font-medium text-gray-600">고객명:</span>
+                  <span className="ml-2 text-gray-900">{selectedNotesItem.customerName}</span>
+                </div>
+                <div>
+                  <span className="font-medium text-gray-600">연락처:</span>
+                  <span className="ml-2 text-gray-900">{selectedNotesItem.contact}</span>
+                </div>
+                <div>
+                  <span className="font-medium text-gray-600">기관:</span>
+                  <span className="ml-2 text-gray-900">{selectedNotesItem.institution}</span>
+                </div>
+                <div>
+                  <span className="font-medium text-gray-600">과정:</span>
+                  <span className="ml-2 text-gray-900">{selectedNotesItem.course}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="mb-6">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                특이사항 / 기타사항
+              </label>
+              <textarea
+                value={selectedNotesItem.notes || ""}
+                onChange={(e) => {
+                  setSelectedNotesItem({
+                    ...selectedNotesItem,
+                    notes: e.target.value
+                  });
+                }}
+                className="w-full h-32 p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
+                placeholder="특이사항이나 기타사항을 입력하세요..."
+              />
+            </div>
+
+            <div className="flex justify-end space-x-3">
+              <button
+                onClick={() => {
+                  setIsNotesModalOpen(false);
+                  setSelectedNotesItem(null);
+                }}
+                className="px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+              >
+                취소
+              </button>
+              <button
+                onClick={async () => {
+                  try {
+                    const { error } = await supabase
+                      .from("customers")
+                      .update({ notes: selectedNotesItem.notes })
+                      .eq("id", selectedNotesItem.id);
+
+                    if (error) {
+                      logger.error("특이사항 업데이트 오류:", error);
+                      alert("특이사항 저장 중 오류가 발생했습니다.");
+                      return;
+                    }
+
+                    alert("특이사항이 성공적으로 저장되었습니다.");
+                    setIsNotesModalOpen(false);
+                    setSelectedNotesItem(null);
+                    fetchCRMData();
+                  } catch (error) {
+                    logger.error("특이사항 저장 오류:", error);
+                    alert("특이사항 저장 중 오류가 발생했습니다.");
+                  }
+                }}
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+              >
+                저장
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

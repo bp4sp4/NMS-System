@@ -28,6 +28,7 @@ interface BulkUploadData {
   paymentAmount: string;
   subjectCount: number; // 과목수 (sales 페이지와 동일)
   inflowPath: string; // 유입경로 추가
+  notes: string; // 기타사항/특이사항 추가
 }
 
 interface ValidationError {
@@ -528,6 +529,7 @@ export default function BulkUploadModal({
           paymentAmount: values[11] || "",
           subjectCount: parseInt(values[12]) || 0,
           inflowPath: "기타",
+          notes: values[13] || "", // 기타사항/특이사항 추가
         });
       } catch (error) {
         logger.warn(`행 ${i + 1} 파싱 오류:`, error);
@@ -973,6 +975,7 @@ export default function BulkUploadModal({
             subject_practice_count: 0,
             inflow_path: data.inflowPath?.trim() || "기타",
             student_id: data.studentId?.trim() || null,
+            notes: data.notes?.trim() || null,
           });
 
           if (error) {
@@ -1044,6 +1047,7 @@ export default function BulkUploadModal({
       "결제일자",
       "결제금액",
       "과목수",
+      "기타사항",
     ];
 
     // 샘플 데이터 1 (서사평)
@@ -1059,8 +1063,9 @@ export default function BulkUploadModal({
       "서울",
       "강남구",
       "2025-01-15",
-      "1680000",
-      "8",
+      "150000",
+      "2",
+      "특별 할인 적용",
     ];
 
     // 샘플 데이터 2 (뉴엠경찰)
@@ -1076,8 +1081,9 @@ export default function BulkUploadModal({
       "부산",
       "해운대구",
       "2025-01-20",
-      "150000",
+      "210000",
       "1",
+      "",
     ];
 
     // 샘플 데이터 3 (드림원격)
@@ -1095,6 +1101,7 @@ export default function BulkUploadModal({
       "2025-01-25",
       "300000",
       "2",
+      "재수강생",
     ];
 
     // 안전한 CSV 생성 (모든 필드를 따옴표로 감싸서 안정성 확보)
@@ -1203,7 +1210,7 @@ export default function BulkUploadModal({
                     결제일자, 결제금액, 과목수
                   </div>
                   <div className={styles.templateInfoItem}>
-                    <strong>선택 필드:</strong> 과정분류, 개강반, 학생아이디
+                    <strong>선택 필드:</strong> 과정분류, 개강반, 학생아이디, 기타사항
                     (비워두면 기본값)
                   </div>
                   <div className={styles.templateInfoItem}>
@@ -1269,6 +1276,9 @@ export default function BulkUploadModal({
                     <li>
                       <strong>연락처:</strong> 010-1234-5678 형식으로 입력
                     </li>
+                    <li>
+                      <strong>기타사항:</strong> 특이사항이나 기타 메모를 입력 (선택사항)
+                    </li>
                   </ul>
                 </div>
               </div>
@@ -1323,6 +1333,7 @@ export default function BulkUploadModal({
                       <th>과목수</th>
                       <th>수수료</th>
                       <th>학생ID</th>
+                      <th>기타사항</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1365,6 +1376,11 @@ export default function BulkUploadModal({
                         <td>
                           <span className={styles.studentId}>
                             {row.studentId || "-"}
+                          </span>
+                        </td>
+                        <td>
+                          <span className={styles.notes}>
+                            {row.notes || "-"}
                           </span>
                         </td>
                       </tr>

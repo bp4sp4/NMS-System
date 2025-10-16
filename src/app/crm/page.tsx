@@ -278,7 +278,7 @@ export default function CRMDBPage() {
 
     try {
       // 모든 데이터 조회 (필터링은 프론트엔드에서 처리)
-      let query = supabase
+      const query = supabase
         .from("customers")
         .select("*")
         .eq("customer_type", "계약고객") // CRM에서는 계약고객만 표시

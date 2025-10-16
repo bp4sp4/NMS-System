@@ -2054,7 +2054,7 @@ export default function CRMDBPage() {
           {/* 헤더 */}
           <div className="mb-6">
             <div className="flex justify-between items-center mb-6">
-              <h2 className="text-2xl font-bold text-gray-900">학생관리</h2>
+              <h2 className="text-2xl font-bold text-gray-900">학생 관리</h2>
             </div>
 
             <div className="flex items-center mb-6">

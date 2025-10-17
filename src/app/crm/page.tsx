@@ -2178,9 +2178,9 @@ export default function CRMDBPage() {
                     value={itemsPerPage}
                     onChange={(e) => setItemsPerPage(Number(e.target.value))}
                   >
-                    <option value={10}>10개씩</option>
-                    <option value={50}>50개씩</option>
-                    <option value={100}>100개씩</option>
+                    <option value={10}>10개</option>
+                    <option value={50}>50개</option>
+                    <option value={100}>100개</option>
                   </select>
                 </div>
               </div>

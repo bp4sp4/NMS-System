@@ -1443,7 +1443,7 @@ export default function CRMDBPage() {
           {/* 고객 정보 입력 폼 */}
           <div className="mb-6 relative">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-gray-900">매출 등록</h3>
+              <h3 className="text-lg font-bold text-gray-900">학생 등록</h3>
               <button
                 type="button"
                 onClick={() => {
@@ -2211,12 +2211,14 @@ export default function CRMDBPage() {
           </div>
 
           {/* 데이터 테이블 */}
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-            <div className="overflow-x-auto min-w-full">
-              <table className="min-w-full divide-y divide-gray-100">
-                <thead className="bg-gray-50">
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex flex-col" style={{ height: 'calc(100vh - 200px)' }}>
+            {/* 테이블 헤더 고정 */}
+            <div className="bg-gray-50 border-b border-gray-100">
+              <div className="overflow-x-auto">
+              <table className="min-w-full" style={{ minWidth: '1400px' }}>
+                <thead>
                   <tr>
-                    <th className="px-6 py-4 text-center text-xs font-semibold text-gray-700 uppercase tracking-wider">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 uppercase tracking-wider">
                       <input
                         type="checkbox"
                         checked={
@@ -2288,7 +2290,14 @@ export default function CRMDBPage() {
                       특이사항
                     </th>
                   </tr>
-                </thead>
+                  </thead>
+                </table>
+              </div>
+            </div>
+            
+            {/* 테이블 본문 스크롤 */}
+            <div className="flex-1 overflow-auto">
+              <table className="min-w-full divide-y divide-gray-100" style={{ minWidth: '1400px' }}>
                 <tbody className="bg-white divide-y divide-gray-100">
                   {displayData.map((item, index) => (
                     <tr

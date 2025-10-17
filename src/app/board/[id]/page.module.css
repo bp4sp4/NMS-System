@@ -311,8 +311,9 @@
 }
 
 .commentItem {
-    padding: 14px 23px 14px 0;
+    padding: 29px 14px 29px 29px;
     border-bottom: 1px solid #f3f4f6;
+    
 }
 
 
@@ -410,6 +411,7 @@
     border-radius: 0.5rem;
     background: white;
     position: relative;
+    margin : 29px 29px 
 }
 
 .commentInputHeader {

@@ -2211,12 +2211,10 @@ export default function CRMDBPage() {
           </div>
 
           {/* 데이터 테이블 */}
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex flex-col" style={{ height: 'calc(100vh - 200px)' }}>
-            {/* 테이블 헤더 고정 */}
-            <div className="bg-gray-50 border-b border-gray-100">
-              <div className="overflow-x-auto">
-              <table className="min-w-full" style={{ minWidth: '1400px' }}>
-                <thead>
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden" style={{ height: 'calc(100vh - 200px)' }}>
+            <div className="h-full" style={{ overflowX: 'scroll', overflowY: 'auto', scrollbarWidth: 'thin' }}>
+              <table className="min-w-full divide-y divide-gray-100" style={{ minWidth: '1400px' }}>
+                <thead className="bg-gray-50 sticky top-0 z-10">
                   <tr>
                     <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 uppercase tracking-wider">
                       <input
@@ -2290,14 +2288,7 @@ export default function CRMDBPage() {
                       특이사항
                     </th>
                   </tr>
-                  </thead>
-                </table>
-              </div>
-            </div>
-            
-            {/* 테이블 본문 스크롤 */}
-            <div className="flex-1 overflow-auto">
-              <table className="min-w-full divide-y divide-gray-100" style={{ minWidth: '1400px' }}>
+                </thead>
                 <tbody className="bg-white divide-y divide-gray-100">
                   {displayData.map((item, index) => (
                     <tr

@@ -2211,7 +2211,7 @@ export default function CRMDBPage() {
           </div>
 
           {/* 데이터 테이블 */}
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden" style={{ height: 'calc(100vh - 200px)' }}>
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden" style={{ height: 'calc(100vh - 280px)' }}>
             <div className="h-full" style={{ overflowX: 'scroll', overflowY: 'auto', scrollbarWidth: 'thin' }}>
               <table className="min-w-full divide-y divide-gray-100" style={{ minWidth: '1400px' }}>
                 <thead className="bg-gray-50 sticky top-0 z-10">

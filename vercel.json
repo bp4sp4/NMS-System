@@ -1,31 +1,7 @@
 {
-  "buildCommand": "npm ci --prefer-offline --no-audit && npm run build",
-  "outputDirectory": ".next",
-  "framework": "nextjs",
-  "functions": {
-    "src/app/api/contracts/generate-pdf/route.ts": {
-      "maxDuration": 30
-    },
-    "src/app/api/contract-templates/generate/route.ts": {
-      "maxDuration": 30
-    }
-  },
   "build": {
     "env": {
-      "NODE_OPTIONS": "--max-old-space-size=8192 --max-semi-space-size=512",
-      "NEXT_TELEMETRY_DISABLED": "1",
-      "CI": "false",
-      "NODE_ENV": "production"
+      "NODE_OPTIONS": "--max-old-space-size=4096"
     }
-  },
-  "regions": ["icn1"],
-  "builds": [
-    {
-      "src": "package.json",
-      "use": "@vercel/next",
-      "config": {
-        "maxLambdaSize": "50mb"
-      }
-    }
-  ]
+  }
 }

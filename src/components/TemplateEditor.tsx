@@ -63,7 +63,7 @@ export default function TemplateEditor({ content, onChange, placeholder = "템�
       return;
     }
 
-    let tableHTML = `<table class="${styles.unifiedTable}"><thead><tr><th colspan="2">사용자 (갑)</th><th colspan="2">근로자 (을)</th></tr></thead><tbody><tr><td>회사명</td><td colspan="2">{{company_name}}</td><td>주 소</td><td colspan="2">{{party_address}}</td></tr><tr><td rowspan="2">주 소</td><td rowspan="2" colspan="2">{{company_address}}</td><td>생년월일</td><td colspan="2">{{birth_date}}</td></tr><tr><td>대표이사</td><td>{{ceo_name}}</td><td>(서명/인)</td><td>성 명</td><td colspan="2"></td></tr></tbody></table><div style="margin-top: 20px;"><span style="margin-right: 20px;">대표이사</span><span style="margin-right: 20px;">{{ceo_name}}</span><span style="margin-right: 20px;">(서명/인)</span><span style="margin-right: 20px;">성 명</span><span>{{worker_name}}</span></div>`;
+    const tableHTML = `<table class="${styles.unifiedTable}"><thead><tr><th colspan="2">사용자 (갑)</th><th colspan="2">근로자 (을)</th></tr></thead><tbody><tr><td>회사명</td><td colspan="2">{{company_name}}</td><td>주 소</td><td colspan="2">{{party_address}}</td></tr><tr><td rowspan="2">주 소</td><td rowspan="2" colspan="2">{{company_address}}</td><td>생년월일</td><td colspan="2">{{birth_date}}</td></tr><tr><td>대표이사</td><td>{{ceo_name}}</td><td>(서명/인)</td><td>성 명</td><td colspan="2"></td></tr></tbody></table><div style="margin-top: 20px;"><span style="margin-right: 20px;">대표이사</span><span style="margin-right: 20px;">{{ceo_name}}</span><span style="margin-right: 20px;">(서명/인)</span><span style="margin-right: 20px;">성 명</span><span>{{worker_name}}</span></div>`;
 
     const cursorPos = textarea.selectionStart;
     const newContent = content.substring(0, cursorPos) + tableHTML + content.substring(cursorPos);

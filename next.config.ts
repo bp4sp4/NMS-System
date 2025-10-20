@@ -1,46 +1,32 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // 기본 설정만 유지
   typescript: {
     ignoreBuildErrors: false,
   },
   eslint: {
     ignoreDuringBuilds: false,
   },
+  // Turbopack 비활성화 (안정성 우선)
   experimental: {
     typedRoutes: false,
   },
-  turbopack: {
-    root: process.cwd(),
-  },
-  // 빌드 최적화 설정
-  output: 'standalone',
+  // 최소한의 설정만 사용
   poweredByHeader: false,
   compress: true,
+  // 메모리 사용량 최소화
   webpack: (config, { isServer }) => {
     if (isServer) {
-      // Puppeteer 관련 모듈들을 번들에서 제외
+      // 서버 사이드에서 불필요한 모듈들 제외
       config.externals = config.externals || [];
       config.externals.push({
-        puppeteer: 'commonjs puppeteer',
+        'puppeteer': 'commonjs puppeteer',
         'puppeteer-core': 'commonjs puppeteer-core',
+        'canvas': 'commonjs canvas',
+        'sharp': 'commonjs sharp',
       });
     }
-    
-    // 빌드 성능 최적화
-    config.optimization = {
-      ...config.optimization,
-      splitChunks: {
-        chunks: 'all',
-        cacheGroups: {
-          vendor: {
-            test: /[\\/]node_modules[\\/]/,
-            name: 'vendors',
-            chunks: 'all',
-          },
-        },
-      },
-    };
     
     return config;
   },

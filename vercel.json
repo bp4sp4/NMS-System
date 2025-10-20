@@ -1,5 +1,5 @@
 {
-  "buildCommand": "npm ci && npm run build",
+  "buildCommand": "npm ci --prefer-offline --no-audit && npm run build",
   "outputDirectory": ".next",
   "framework": "nextjs",
   "functions": {
@@ -12,10 +12,20 @@
   },
   "build": {
     "env": {
-      "NODE_OPTIONS": "--max-old-space-size=8192",
+      "NODE_OPTIONS": "--max-old-space-size=8192 --max-semi-space-size=512",
       "NEXT_TELEMETRY_DISABLED": "1",
-      "CI": "false"
+      "CI": "false",
+      "NODE_ENV": "production"
     }
   },
-  "regions": ["icn1"]
+  "regions": ["icn1"],
+  "builds": [
+    {
+      "src": "package.json",
+      "use": "@vercel/next",
+      "config": {
+        "maxLambdaSize": "50mb"
+      }
+    }
+  ]
 }

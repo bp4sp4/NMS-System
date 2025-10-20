@@ -197,7 +197,7 @@ export default function CreateContractNewPage() {
       
       <div className={styles.content}>
         <div className={styles.header}>
-          <h1 className={styles.title}>📄 전자계약 생성</h1>
+          <h1 className={styles.title}>전자계약 생성</h1>
           <p className={styles.subtitle}>
             템플릿을 선택하고 정보를 입력하여 계약서를 생성하세요
           </p>

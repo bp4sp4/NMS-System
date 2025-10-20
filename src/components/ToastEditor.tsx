@@ -103,13 +103,13 @@ export default function ToastEditor({
           el: containerRef.current!,
           initialValue: content || "",
           previewStyle: "vertical",
-          height: "400px",
+          height: "500px",
           initialEditType: "wysiwyg",
-          useCommandShortcut: false, // 테이블 네비게이션을 위해 false로 변경
+          useCommandShortcut: true, // 키보드 단축키 활성화 (Ctrl+1, Ctrl+2 등으로 헤딩 사용 가능)
           language: "ko-KR",
           hideModeSwitch: false,
           toolbarItems: [
-            ["heading", "bold", "italic", "strike"],
+            ["bold", "italic", "strike"],
             ["hr", "quote"],
             ["ul", "ol", "task", "indent", "outdent"],
             ["table", "image", "link"],
@@ -119,7 +119,7 @@ export default function ToastEditor({
           placeholder: placeholder,
           events: {
             change: debouncedChangeHandler,
-          },
+          }
         });
 
         editorRef.current = editor;

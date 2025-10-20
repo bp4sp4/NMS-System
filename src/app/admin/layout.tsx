@@ -96,6 +96,12 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       description: "매출 목표 및 KPI 설정",
       adminOnly: true,
     },
+    {
+      name: "템플릿 관리",
+      href: "/admin/templates",
+      description: "계약서 템플릿 관리",
+      adminOnly: true,
+    },
   ];
 
   return (

@@ -56,6 +56,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         try {
           logger.log("AuthContext: 인증 초기화 시작");
 
+          // Supabase 세션 상태 확인
+          const { data: { session }, error } = await supabase.auth.getSession();
+          if (error) {
+            logger.error("AuthContext: Supabase 세션 확인 오류:", error);
+          } else if (session) {
+            logger.log("AuthContext: 유효한 Supabase 세션 발견");
+          }
+
           // 로컬 스토리지에서 세션 확인
           const sessionData = localStorage.getItem("nms-user-session");
           logger.log(
@@ -141,6 +149,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     };
 
     initializeAuth();
+
+    // Supabase 세션 변경 리스너
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      async (event, session) => {
+        logger.log("AuthContext: Supabase 세션 변경 감지:", event, session ? "세션 있음" : "세션 없음");
+        
+        if (event === 'SIGNED_OUT' || !session) {
+          logger.log("AuthContext: 세션 만료 또는 로그아웃 감지");
+          setUser(null);
+          localStorage.removeItem("nms-user-session");
+        } else if (event === 'SIGNED_IN' && session) {
+          logger.log("AuthContext: 새 세션 감지, 사용자 정보 업데이트");
+          // 세션이 갱신된 경우 사용자 정보 다시 로드
+          const sessionData = localStorage.getItem("nms-user-session");
+          if (sessionData) {
+            const userSession = JSON.parse(sessionData);
+            setUser(userSession);
+          }
+        }
+      }
+    );
+
+    return () => {
+      subscription.unsubscribe();
+    };
   }, []);
 
   const signIn = async (email: string, password: string) => {

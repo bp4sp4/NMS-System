@@ -4,7 +4,7 @@ import { useAuth } from "@/components/AuthContext";
 import { logger } from "@/lib/logger";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import Link from "next/link";
+
 
 interface DashboardStats {
   totalCustomers: number;
@@ -27,6 +27,7 @@ interface DashboardStats {
   };
 }
 
+
 export default function AdminDashboard() {
   const { user } = useAuth();
   const [stats, setStats] = useState<DashboardStats>({
@@ -39,12 +40,14 @@ export default function AdminDashboard() {
     monthlyStats: {},
   });
   const [isLoading, setIsLoading] = useState(true);
+  
 
   useEffect(() => {
     if (user && user.is_super_admin) {
       fetchDashboardStats();
     }
   }, [user]);
+
 
   const fetchDashboardStats = async () => {
     try {
@@ -306,6 +309,9 @@ export default function AdminDashboard() {
             </div>
           </div>
         </div>
+
+
+
       </div>
     </div>
   );

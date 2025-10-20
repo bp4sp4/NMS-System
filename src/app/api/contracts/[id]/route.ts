@@ -5,17 +5,18 @@ import { logger } from '@/lib/logger';
 // GET: 특정 계약서 조회
 export async function GET(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     if (!supabaseAdmin) {
       return NextResponse.json({ error: 'Supabase admin client not available' }, { status: 500 });
     }
 
+    const { id } = await params;
     const { data: contract, error } = await supabaseAdmin
       .from('contracts')
       .select('*')
-      .eq('id', params.id)
+      .eq('id', id)
       .single();
 
     if (error) {
@@ -33,13 +34,14 @@ export async function GET(
 // PUT: 계약서 수정
 export async function PUT(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     if (!supabaseAdmin) {
       return NextResponse.json({ error: 'Supabase admin client not available' }, { status: 500 });
     }
 
+    const { id } = await params;
     const body = await request.json();
     const { title, form_data, rendered_content } = body;
 
@@ -64,7 +66,7 @@ export async function PUT(
     const { data: contract, error } = await supabaseAdmin
       .from('contracts')
       .update(updateData)
-      .eq('id', params.id)
+      .eq('id', id)
       .select()
       .single();
 
@@ -83,17 +85,18 @@ export async function PUT(
 // DELETE: 계약서 삭제
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     if (!supabaseAdmin) {
       return NextResponse.json({ error: 'Supabase admin client not available' }, { status: 500 });
     }
 
+    const { id } = await params;
     const { error } = await supabaseAdmin
       .from('contracts')
       .delete()
-      .eq('id', params.id);
+      .eq('id', id);
 
     if (error) {
       logger.error('계약서 삭제 오류:', error);

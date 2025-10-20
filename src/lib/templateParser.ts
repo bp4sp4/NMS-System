@@ -123,7 +123,7 @@ export function convertToHtml(template: string, variables: TemplateVariable[]): 
 
 // 입력 필드 생성
 export function generateInputField(variable: TemplateVariable): string {
-  const { name, type, label, placeholder, required } = variable;
+  const { name, type, placeholder, required } = variable;
   
   const requiredAttr = required ? 'required' : '';
   const placeholderAttr = placeholder ? `placeholder="${placeholder}"` : '';

@@ -21,14 +21,14 @@ function extractVariablesFromContent(content: string): string[] {
 // 개별 템플릿 수정
 export async function PUT(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     if (!supabaseAdmin) {
       return NextResponse.json({ error: 'Supabase admin client not available' }, { status: 500 });
     }
 
-    const { id } = params;
+    const { id } = await params;
     const body = await request.json();
     const { name, description, content: templateContent, variables: templateVariables } = body;
 
@@ -89,14 +89,14 @@ export async function PUT(
 // 개별 템플릿 삭제
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     if (!supabaseAdmin) {
       return NextResponse.json({ error: 'Supabase admin client not available' }, { status: 500 });
     }
 
-    const { id } = params;
+    const { id } = await params;
 
     const { error } = await supabaseAdmin
       .from('contract_templates')

@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
     } catch (error) {
       console.error('Docxtemplater 렌더링 오류:', error);
       return NextResponse.json(
-        { error: '템플릿 렌더링 중 오류가 발생했습니다.', details: error.message },
+        { error: '템플릿 렌더링 중 오류가 발생했습니다.', details: error instanceof Error ? error.message : '알 수 없는 오류' },
         { status: 500 }
       );
     }

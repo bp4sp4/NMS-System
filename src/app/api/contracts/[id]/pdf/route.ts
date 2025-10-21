@@ -183,7 +183,7 @@ export async function GET(
     await browser.close();
 
     // PDF 응답 반환
-    return new NextResponse(pdfBuffer, {
+    return new NextResponse(pdfBuffer as Buffer, {
       headers: {
         'Content-Type': 'application/pdf',
         'Content-Disposition': `attachment; filename="${contract.title || '계약서'}_${contract.contract_number}.pdf"`,

@@ -20,16 +20,44 @@ export async function POST(request: NextRequest) {
   // 디버깅: 전달받은 content 확인 (로컬 환경에서)
   console.log('=== PDF 생성 요청 Content 디버깅 ===');
   console.log('Content 길이:', content.length);
+  console.log('Content 타입:', typeof content);
   console.log('Content 처음 500자:', content.substring(0, 500));
   console.log('Content 마지막 500자:', content.substring(Math.max(0, content.length - 500)));
   console.log('한글 포함 여부:', /[가-힣]/.test(content));
   console.log('근로계약서 포함 여부:', content.includes('근로계약서'));
   console.log('제1조 포함 여부:', content.includes('제1조'));
+  
+  // 인코딩 문제 확인
+  const hasInvalidChars = /[^\x00-\x7F\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F]/.test(content);
+  console.log('잘못된 문자 포함 여부:', hasInvalidChars);
+  
+  // content가 올바른 HTML인지 확인
+  const isHTML = content.includes('<') && content.includes('>');
+  console.log('HTML 형태 여부:', isHTML);
   console.log('=====================================');
 
-  // 개발 환경에서는 HTML 반환 (한글 폰트 강화)
-  if (process.env.NODE_ENV === 'development') {
-    const html = `<!DOCTYPE html>
+  // content 안전성 검사 및 정리
+  let safeContent = content;
+  
+  // content가 깨진 경우를 대비한 안전 처리
+  if (typeof content === 'string') {
+    // 잘못된 인코딩 문자 제거
+    safeContent = content.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '');
+    
+    // HTML 태그가 없는 경우 기본 구조 추가
+    if (!safeContent.includes('<') || !safeContent.includes('>')) {
+      console.log('Content가 HTML 형태가 아님, 기본 구조로 감싸기');
+      safeContent = `<div>${safeContent}</div>`;
+    }
+  }
+
+  console.log('=== 환경 확인 ===');
+  console.log('NODE_ENV:', process.env.NODE_ENV);
+  console.log('===============');
+
+  // PDF 생성 로직
+  try {
+    const htmlContent = `<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
@@ -154,23 +182,9 @@ export async function POST(request: NextRequest) {
   </script>
 </head>
 <body>
-  <div class="contract-content">${content}</div>
+  <div class="contract-content">${safeContent}</div>
 </body>
 </html>`;
-
-    return new NextResponse(html, {
-      headers: {
-        'Content-Type': 'text/html; charset=utf-8',
-        'Content-Disposition': 'attachment; filename="contract.html"',
-        'Cache-Control': 'no-cache'
-      }
-    });
-  }
-
-  // 이제부터 PDF 생성 로직 (배포 환경)
-  
-  try {
-    // Puppeteer 브라우저 실행 (Vercel 최적화)
     browser = await puppeteer.launch({
       headless: true,
       args: [
@@ -288,11 +302,11 @@ export async function POST(request: NextRequest) {
   </style>
 </head>
 <body>
-  <div class="contract-content">${content}</div>
+  <div class="contract-content">${safeContent}</div>
 </body>
 </html>`;
 
-    await page.setContent(html, { waitUntil: 'networkidle0' });
+    await page.setContent(htmlContent, { waitUntil: 'networkidle0' });
     
     // 폰트 로딩 대기
     try {

@@ -125,11 +125,25 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
           const a = document.createElement('a');
           a.href = url;
           a.download = `${contract.title || '계약서'}.html`;
-          a.style.display = 'none';
+          a.style.display = 'block';
+          a.style.position = 'fixed';
+          a.style.top = '10px';
+          a.style.right = '10px';
+          a.style.backgroundColor = '#007bff';
+          a.style.color = 'white';
+          a.style.padding = '10px 20px';
+          a.style.borderRadius = '5px';
+          a.style.textDecoration = 'none';
+          a.style.zIndex = '9999';
+          a.textContent = 'HTML 파일 다운로드';
           document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
-          window.URL.revokeObjectURL(url);
+          
+          // 3초 후 자동 클릭
+          setTimeout(() => {
+            a.click();
+            document.body.removeChild(a);
+            window.URL.revokeObjectURL(url);
+          }, 1000);
           
           // 사용자에게 안내 메시지 표시
           alert('HTML 파일이 다운로드되었습니다. 파일을 열어서 인쇄 기능(Ctrl+P)을 사용하여 PDF로 저장할 수 있습니다.');

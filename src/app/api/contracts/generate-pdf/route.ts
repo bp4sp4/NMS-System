@@ -130,7 +130,11 @@ export async function POST(request: NextRequest) {
             '--disable-accelerated-2d-canvas',
             '--no-first-run',
             '--no-zygote',
-            '--disable-gpu'
+            '--disable-gpu',
+            '--font-render-hinting=none',
+            '--disable-font-subpixel-positioning',
+            '--disable-features=TranslateUI',
+            '--disable-ipc-flooding-protection'
           ]
         : [
             '--no-sandbox',
@@ -139,7 +143,11 @@ export async function POST(request: NextRequest) {
             '--disable-accelerated-2d-canvas',
             '--no-first-run',
             '--no-zygote',
-            '--disable-gpu'
+            '--disable-gpu',
+            '--font-render-hinting=none',
+            '--disable-font-subpixel-positioning',
+            '--disable-features=TranslateUI',
+            '--disable-ipc-flooding-protection'
           ],
       executablePath: isProduction 
         ? await chromium.executablePath() 
@@ -225,6 +233,18 @@ export async function POST(request: NextRequest) {
 
   const page = await browser.newPage();
 
+  // 한글 폰트 지원을 위한 설정
+  await page.evaluateOnNewDocument(() => {
+    // 웹폰트 로딩 대기
+    const fontFace = new FontFace('Noto Sans KR', 'url(https://fonts.gstatic.com/s/notosanskr/v36/PbykFmXiEBPT4ITbgNA5Cgm20xz64px_1hVWr0wuPNGmlQNMEfD4.woff2)');
+    fontFace.load().then(() => {
+      document.fonts.add(fontFace);
+    }).catch(() => {
+      // 폰트 로딩 실패 시 시스템 폰트 사용
+      console.log('Font loading failed, using system fonts');
+    });
+  });
+
     // HTML 콘텐츠 설정
     const html = `<!DOCTYPE html>
 <html>
@@ -232,6 +252,14 @@ export async function POST(request: NextRequest) {
   <meta charset="utf-8">
   <title>계약서</title>
   <style>
+    @font-face {
+      font-family: 'Noto Sans KR';
+      font-style: normal;
+      font-weight: 300 700;
+      font-display: swap;
+      src: url('https://fonts.gstatic.com/s/notosanskr/v36/PbykFmXiEBPT4ITbgNA5Cgm20xz64px_1hVWr0wuPNGmlQNMEfD4.woff2') format('woff2');
+      unicode-range: U+AC00-D7AF, U+1100-11FF, U+3130-318F, U+A960-A97F, U+D7B0-D7FF;
+    }
     @page { 
       margin: 0.5cm; 
       size: A4; 
@@ -242,7 +270,7 @@ export async function POST(request: NextRequest) {
       box-sizing: border-box;
     }
     body { 
-      font-family: 'Noto Sans KR', 'Malgun Gothic', sans-serif; 
+      font-family: 'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Helvetica Neue', 'Helvetica', 'Arial', sans-serif; 
       line-height: 1.8; 
       color: #000; 
       font-size: 16px; 
@@ -252,6 +280,7 @@ export async function POST(request: NextRequest) {
       width: 100%;
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
+      font-display: swap;
     }
     h1, h2, h3 { color: #000; margin-top: 1.5em; margin-bottom: 0.5em; font-weight: bold; }
     h1 { font-size: 28px; border-bottom: 2px solid #000; padding-bottom: 10px; }
@@ -318,6 +347,10 @@ export async function POST(request: NextRequest) {
 </html>`;
 
     await page.setContent(html, { waitUntil: 'networkidle0' });
+    
+    // 한글 폰트 로딩 대기
+    await page.evaluateHandle('document.fonts.ready');
+    await page.waitForTimeout(1000); // 추가 대기 시간
     
     // 페이지 뷰포트 설정 (고해상도 A4 크기)
     await page.setViewport({

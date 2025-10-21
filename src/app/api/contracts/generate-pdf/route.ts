@@ -19,6 +19,24 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: '생성할 내용이 없습니다.' }, { status: 400 });
     }
 
+    // 디버깅: 전달받은 content 로깅 (개발환경에서만)
+    if (process.env.NODE_ENV === 'development') {
+      console.log('=== PDF 생성 요청 Content 디버깅 ===');
+      console.log('Content 길이:', content.length);
+      console.log('Content 미리보기 (처음 500자):', content.substring(0, 500));
+      console.log('Content 미리보기 (마지막 500자):', content.substring(Math.max(0, content.length - 500)));
+      
+      // 제목과 조항 검색
+      const hasTitle = content.includes('근로계약서') || content.includes('계약서');
+      const hasArticle1 = content.includes('제1조') || content.includes('계약기간');
+      const hasArticle2 = content.includes('제2조') || content.includes('수습기간');
+      
+      console.log('제목 포함 여부:', hasTitle);
+      console.log('제1조 포함 여부:', hasArticle1);
+      console.log('제2조 포함 여부:', hasArticle2);
+      console.log('=====================================');
+    }
+
     // PDF 렌더링에 사용될 CSS와 HTML 콘텐츠를 정의합니다.
     // 개발환경과 프로덕션 환경 모두에서 한글 폰트 지원을 위한 @font-face를 포함했습니다.
     const cssStyles = `
@@ -111,6 +129,25 @@ export async function POST(request: NextRequest) {
       th { background-color: #f5f5f5; font-weight: bold; }
       img { max-width: 100%; height: auto; }
       .page-break { page-break-before: always; }
+      
+      /* 숨겨진 요소 강제 표시 */
+      .hidden, [style*="display: none"], [style*="visibility: hidden"] {
+        display: block !important;
+        visibility: visible !important;
+      }
+      
+      /* 제목 스타일 강화 */
+      h1, .title, .contract-title {
+        font-size: 28px !important;
+        font-weight: bold !important;
+        text-align: center !important;
+        margin: 20px 0 !important;
+        padding: 10px 0 !important;
+        border-bottom: 2px solid #000 !important;
+        display: block !important;
+        visibility: visible !important;
+      }
+      
       @media print { 
         body { 
           -webkit-print-color-adjust: exact; 
@@ -119,6 +156,12 @@ export async function POST(request: NextRequest) {
         .contract-content {
           margin: 0;
           padding: 0;
+        }
+        
+        /* 인쇄 시에도 모든 요소 표시 */
+        * {
+          display: block !important;
+          visibility: visible !important;
         }
       }
     `;

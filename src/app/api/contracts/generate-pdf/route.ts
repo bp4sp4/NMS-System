@@ -5,6 +5,9 @@ import chromium from '@sparticuz/chromium';
 export async function POST(request: NextRequest) {
   let browser;
   
+  // 배포환경에서 타임아웃 설정
+  const timeout = process.env.NODE_ENV === 'production' ? 25000 : 30000;
+  
   try {
     const { content } = await request.json();
 
@@ -115,9 +118,11 @@ export async function POST(request: NextRequest) {
     });
   }
 
+  // 환경 설정
+  const isProduction = process.env.NODE_ENV === 'production';
+  
   // Puppeteer 브라우저 실행 (Vercel 최적화)
   try {
-    const isProduction = process.env.NODE_ENV === 'production';
     
     browser = await puppeteer.launch({
       headless: true,
@@ -131,10 +136,11 @@ export async function POST(request: NextRequest) {
             '--no-first-run',
             '--no-zygote',
             '--disable-gpu',
-            '--font-render-hinting=none',
-            '--disable-font-subpixel-positioning',
+            '--disable-web-security',
             '--disable-features=TranslateUI',
-            '--disable-ipc-flooding-protection'
+            '--disable-ipc-flooding-protection',
+            '--memory-pressure-off',
+            '--max_old_space_size=4096'
           ]
         : [
             '--no-sandbox',
@@ -233,17 +239,18 @@ export async function POST(request: NextRequest) {
 
   const page = await browser.newPage();
 
-  // 한글 폰트 지원을 위한 설정
-  await page.evaluateOnNewDocument(() => {
-    // 웹폰트 로딩 대기
-    const fontFace = new FontFace('Noto Sans KR', 'url(https://fonts.gstatic.com/s/notosanskr/v36/PbykFmXiEBPT4ITbgNA5Cgm20xz64px_1hVWr0wuPNGmlQNMEfD4.woff2)');
-    fontFace.load().then(() => {
-      document.fonts.add(fontFace);
-    }).catch(() => {
-      // 폰트 로딩 실패 시 시스템 폰트 사용
-      console.log('Font loading failed, using system fonts');
+  // 한글 폰트 지원을 위한 설정 (배포환경 최적화)
+  if (!isProduction) {
+    await page.evaluateOnNewDocument(() => {
+      // 로컬 환경에서만 웹폰트 로딩
+      const fontFace = new FontFace('Noto Sans KR', 'url(https://fonts.gstatic.com/s/notosanskr/v36/PbykFmXiEBPT4ITbgNA5Cgm20xz64px_1hVWr0wuPNGmlQNMEfD4.woff2)');
+      fontFace.load().then(() => {
+        document.fonts.add(fontFace);
+      }).catch(() => {
+        console.log('Font loading failed, using system fonts');
+      });
     });
-  });
+  }
 
     // HTML 콘텐츠 설정
     const html = `<!DOCTYPE html>
@@ -252,6 +259,7 @@ export async function POST(request: NextRequest) {
   <meta charset="utf-8">
   <title>계약서</title>
   <style>
+    ${!isProduction ? `
     @font-face {
       font-family: 'Noto Sans KR';
       font-style: normal;
@@ -260,6 +268,7 @@ export async function POST(request: NextRequest) {
       src: url('https://fonts.gstatic.com/s/notosanskr/v36/PbykFmXiEBPT4ITbgNA5Cgm20xz64px_1hVWr0wuPNGmlQNMEfD4.woff2') format('woff2');
       unicode-range: U+AC00-D7AF, U+1100-11FF, U+3130-318F, U+A960-A97F, U+D7B0-D7FF;
     }
+    ` : ''}
     @page { 
       margin: 0.5cm; 
       size: A4; 
@@ -348,9 +357,18 @@ export async function POST(request: NextRequest) {
 
     await page.setContent(html, { waitUntil: 'networkidle0' });
     
-    // 한글 폰트 로딩 대기
-    await page.evaluateHandle('document.fonts.ready');
-    await page.waitForTimeout(1000); // 추가 대기 시간
+    // 한글 폰트 로딩 대기 (배포환경 최적화)
+    if (!isProduction) {
+      try {
+        await page.evaluateHandle('document.fonts.ready');
+        await page.waitForTimeout(1000);
+      } catch (error) {
+        console.log('Font loading timeout, continuing with system fonts');
+      }
+    } else {
+      // 배포환경에서는 짧은 대기 시간만 적용
+      await page.waitForTimeout(500);
+    }
     
     // 페이지 뷰포트 설정 (고해상도 A4 크기)
     await page.setViewport({
@@ -359,22 +377,27 @@ export async function POST(request: NextRequest) {
       deviceScaleFactor: 2 // 고해상도 설정
     });
 
-    // PDF 생성 (고품질 설정)
-    const pdfBuffer = await page.pdf({
-      format: 'A4',
-      margin: {
-        top: '0.5cm',
-        right: '0.5cm',
-        bottom: '0.5cm',
-        left: '0.5cm'
-      },
-      printBackground: true,
-      preferCSSPageSize: false,
-      scale: 1.0,
-      displayHeaderFooter: false,
-      headerTemplate: '',
-      footerTemplate: ''
-    });
+    // PDF 생성 (고품질 설정, 타임아웃 적용)
+    const pdfBuffer = await Promise.race([
+      page.pdf({
+        format: 'A4',
+        margin: {
+          top: '0.5cm',
+          right: '0.5cm',
+          bottom: '0.5cm',
+          left: '0.5cm'
+        },
+        printBackground: true,
+        preferCSSPageSize: false,
+        scale: 1.0,
+        displayHeaderFooter: false,
+        headerTemplate: '',
+        footerTemplate: ''
+      }),
+      new Promise((_, reject) => 
+        setTimeout(() => reject(new Error('PDF generation timeout')), timeout)
+      )
+    ]);
 
     return new NextResponse(pdfBuffer, {
       headers: {
@@ -389,6 +412,16 @@ export async function POST(request: NextRequest) {
     
     // Puppeteer 실패 시 HTML fallback
     console.log('Puppeteer 실패, HTML fallback 제공');
+    
+    // 에러 로깅을 위한 추가 정보
+    const isProd = process.env.NODE_ENV === 'production';
+    if (isProd) {
+      console.error('Production error details:', {
+        error: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+        timestamp: new Date().toISOString()
+      });
+    }
     
     // content 변수를 다시 받아서 사용
     const { content: fallbackContent } = await request.json();

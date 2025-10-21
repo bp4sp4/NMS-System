@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { logger } from '@/lib/logger';
+import puppeteer from 'puppeteer';
 
 export async function GET(
   request: NextRequest,
@@ -28,7 +29,6 @@ export async function GET(
     if (!user) {
       const cookies = request.headers.get('cookie');
       let userId: string | null = null;
-      let userBranch: string | null = null;
       
       if (cookies) {
         const cookieArray = cookies.split(';');
@@ -36,8 +36,7 @@ export async function GET(
           const [name, value] = cookie.trim().split('=');
           if (name === 'userId') {
             userId = decodeURIComponent(value);
-          } else if (name === 'userBranch') {
-            userBranch = decodeURIComponent(value);
+            break;
           }
         }
       }
@@ -162,7 +161,6 @@ export async function GET(
     `;
 
     // Puppeteer를 사용하여 PDF 생성
-    const puppeteer = require('puppeteer');
     const browser = await puppeteer.launch({
       headless: true,
       args: ['--no-sandbox', '--disable-setuid-sandbox']

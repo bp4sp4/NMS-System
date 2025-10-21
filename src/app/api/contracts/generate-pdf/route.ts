@@ -115,18 +115,94 @@ export async function POST(request: NextRequest) {
   }
 
   // Puppeteer 브라우저 실행 (프로덕션 환경)
-  browser = await puppeteer.launch({
-    headless: true,
-    args: [
-      '--no-sandbox',
-      '--disable-setuid-sandbox',
-      '--disable-dev-shm-usage',
-      '--disable-accelerated-2d-canvas',
-      '--no-first-run',
-      '--no-zygote',
-      '--disable-gpu'
-    ]
-  });
+  try {
+    browser = await puppeteer.launch({
+      headless: true,
+      args: [
+        '--no-sandbox',
+        '--disable-setuid-sandbox',
+        '--disable-dev-shm-usage',
+        '--disable-accelerated-2d-canvas',
+        '--no-first-run',
+        '--no-zygote',
+        '--disable-gpu'
+      ]
+    });
+  } catch (puppeteerError) {
+    console.error('Puppeteer 실행 실패:', puppeteerError);
+    // Puppeteer 실행 실패 시 즉시 HTML fallback
+    const { content: fallbackContent } = await request.json();
+    const html = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>계약서</title>
+  <style>
+    @page { 
+      margin: 0.5cm; 
+      size: A4; 
+    }
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body { 
+      font-family: 'Noto Sans KR', 'Malgun Gothic', sans-serif; 
+      line-height: 1.8; 
+      color: #000; 
+      font-size: 16px; 
+      margin: 0; 
+      padding: 0; 
+      max-width: 100%;
+      width: 100%;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    h1, h2, h3 { color: #000; margin-top: 1.5em; margin-bottom: 0.5em; font-weight: bold; }
+    h1 { font-size: 28px; border-bottom: 2px solid #000; padding-bottom: 10px; }
+    h2 { font-size: 22px; }
+    h3 { font-size: 20px; }
+    p { margin-bottom: 1em; font-size: 16px; }
+    .contract-content { 
+      max-width: 100%; 
+      width: 100%; 
+      padding: 0;
+      margin: 0;
+    }
+    .signature-section { margin-top: 3em; display: flex; justify-content: space-between; }
+    .signature-box { width: 200px; text-align: center; }
+    .signature-line { border-bottom: 1px solid #333; height: 50px; margin-bottom: 10px; }
+    table { width: 100%; border-collapse: collapse; margin: 1em 0; font-size: 14px; }
+    th, td { border: 1px solid #000; padding: 12px; text-align: left; }
+    th { background-color: #f5f5f5; font-weight: bold; }
+    img { max-width: 100%; height: auto; }
+    .page-break { page-break-before: always; }
+    @media print { 
+      body { 
+        -webkit-print-color-adjust: exact; 
+        print-color-adjust: exact; 
+      }
+      .contract-content {
+        margin: 0;
+        padding: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="contract-content">${fallbackContent}</div>
+</body>
+</html>`;
+
+    return new NextResponse(html, {
+      headers: {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Content-Disposition': 'attachment; filename="contract.html"',
+        'Cache-Control': 'no-cache'
+      }
+    });
+  }
 
   const page = await browser.newPage();
 

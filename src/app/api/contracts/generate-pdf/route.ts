@@ -40,6 +40,10 @@ export async function POST(request: NextRequest) {
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
     }
+    strong {
+      font-weight: bold;
+      font-size: 23px;
+    }
     h1, h2, h3 { color: #000; margin-top: 1.5em; margin-bottom: 0.5em; font-weight: bold; }
     h1 { font-size: 28px; border-bottom: 2px solid #000; padding-bottom: 10px; }
     h2 { font-size: 22px; }
@@ -55,39 +59,6 @@ export async function POST(request: NextRequest) {
     .signature-box { width: 200px; text-align: center; }
     .signature-line { border-bottom: 1px solid #333; height: 50px; margin-bottom: 10px; }
     
-    /* 서명 그룹 스타일 - 웹페이지와 동일하게 */
-    .signature-group {
-      display: flex !important;
-      flex-direction: row !important;
-      align-items: center !important;
-      justify-content: center !important;
-      gap: 1rem !important;
-      margin: 1rem 0 !important;
-      width: 100% !important;
-      flex-wrap: nowrap !important;
-    }
-
-    /* 서명 변수 스타일 */
-    .signature-variable {
-      display: inline-block !important;
-      width: 100px !important;
-      height: 30px !important;
-      min-width: 100px !important;
-      min-height: 30px !important;
-      max-width: 100px !important;
-      max-height: 30px !important;
-      border: 2px dashed #d1d5db !important;
-      border-radius: 0.375rem !important;
-      background: #f9fafb !important;
-      color: #6b7280 !important;
-      font-size: 0.6rem !important;
-      text-align: center !important;
-      line-height: 26px !important;
-      margin: 0 !important;
-      transform: rotate(-2deg) !important;
-      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1) !important;
-      overflow: hidden !important;
-    }
 
     /* 서명 그룹 내 변수들이 각각 다른 각도로 회전 */
     .signature-group .signature-variable:nth-child(1) {
@@ -103,22 +74,14 @@ export async function POST(request: NextRequest) {
     }
 
     /* 일반 변수 스타일 */
-    .variable {
-      display: inline-block !important;
-      background: linear-gradient(120deg, #fef3c7 0%, #fbbf24 50%, #fef3c7 100%) !important;
-      color: #92400e !important;
-      border: 2px solid #fbbf24 !important;
-      border-radius: 0.375rem !important;
-      padding: 0.125rem 0.375rem !important;
-      margin: 0 0.125rem !important;
-      font-size: 0.75rem !important;
-      font-weight: 600 !important;
-      transition: all 0.2s ease !important;
-      cursor: pointer !important;
-      position: relative !important;
-      z-index: 1 !important;
-      transform: rotate(-1deg) !important;
-      box-shadow: 0 2px 4px rgba(245, 158, 11, 0.3) !important;
+    .siginaure__wrapper{
+      display: flex !important;
+      justify-content: center !important;
+      align-items: center !important;
+      gap: 1rem !important;
+      margin: 2rem 0 !important;
+      padding: 1rem 0 !important;
+      width: 100% !important;
     }
     table { width: 100%; border-collapse: collapse; margin: 1em 0; font-size: 14px; }
     th, td { border: 1px solid #000; padding: 12px; text-align: left; }
@@ -222,27 +185,16 @@ export async function POST(request: NextRequest) {
       flex-wrap: nowrap !important;
     }
 
-    /* 서명 변수 스타일 */
-    .signature-variable {
-      display: inline-block !important;
-      width: 100px !important;
-      height: 30px !important;
-      min-width: 100px !important;
-      min-height: 30px !important;
-      max-width: 100px !important;
-      max-height: 30px !important;
-      border: 2px dashed #d1d5db !important;
-      border-radius: 0.375rem !important;
-      background: #f9fafb !important;
-      color: #6b7280 !important;
-      font-size: 0.6rem !important;
-      text-align: center !important;
-      line-height: 26px !important;
-      margin: 0 !important;
-      transform: rotate(-2deg) !important;
-      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1) !important;
-      overflow: hidden !important;
+    .siginaure__wrapper {
+      display: flex !important;
+      justify-content: center !important;
+      align-items: center !important;
+      gap: 1rem !important;
+      margin: 2rem 0 !important;
+      padding: 1rem 0 !important;
+      width: 100% !important;
     }
+ 
 
     /* 서명 그룹 내 변수들이 각각 다른 각도로 회전 */
     .signature-group .signature-variable:nth-child(1) {
@@ -257,24 +209,7 @@ export async function POST(request: NextRequest) {
       transform: rotate(0.5deg) !important;
     }
 
-    /* 일반 변수 스타일 */
-    .variable {
-      display: inline-block !important;
-      background: linear-gradient(120deg, #fef3c7 0%, #fbbf24 50%, #fef3c7 100%) !important;
-      color: #92400e !important;
-      border: 2px solid #fbbf24 !important;
-      border-radius: 0.375rem !important;
-      padding: 0.125rem 0.375rem !important;
-      margin: 0 0.125rem !important;
-      font-size: 0.75rem !important;
-      font-weight: 600 !important;
-      transition: all 0.2s ease !important;
-      cursor: pointer !important;
-      position: relative !important;
-      z-index: 1 !important;
-      transform: rotate(-1deg) !important;
-      box-shadow: 0 2px 4px rgba(245, 158, 11, 0.3) !important;
-    }
+
     table { width: 100%; border-collapse: collapse; margin: 1em 0; font-size: 14px; }
     th, td { border: 1px solid #000; padding: 12px; text-align: left; }
     th { background-color: #f5f5f5; font-weight: bold; }

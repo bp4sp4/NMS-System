@@ -285,7 +285,7 @@ export default function RankingPage() {
         },
         callbacks: {
           label: function (context: any) {
-            return `매출: ${context.parsed.y.toLocaleString()}원`;
+            return `매출: ${context.parsed.y?.toLocaleString() || '0'}원`;
           },
         },
       },
@@ -2111,7 +2111,7 @@ export default function RankingPage() {
                             tooltip: {
                               callbacks: {
                                 label: (context) => {
-                                  return `매출: ${context.parsed.y.toLocaleString()}원`;
+                                  return `매출: ${context.parsed.y?.toLocaleString() || '0'}원`;
                                 },
                               },
                             },

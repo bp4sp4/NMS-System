@@ -112,12 +112,41 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
           newWindow.document.write(htmlContent);
           newWindow.document.close();
 
+          // 메인 창에 다운로드 상태 표시
+          const downloadContainer = document.createElement('div');
+          downloadContainer.style.position = 'fixed';
+          downloadContainer.style.top = '20px';
+          downloadContainer.style.right = '20px';
+          downloadContainer.style.backgroundColor = '#007bff';
+          downloadContainer.style.color = 'white';
+          downloadContainer.style.padding = '15px 25px';
+          downloadContainer.style.borderRadius = '8px';
+          downloadContainer.style.fontSize = '16px';
+          downloadContainer.style.fontWeight = 'bold';
+          downloadContainer.style.zIndex = '10000';
+          downloadContainer.style.boxShadow = '0 4px 20px rgba(0,0,0,0.3)';
+          downloadContainer.style.display = 'flex';
+          downloadContainer.style.alignItems = 'center';
+          downloadContainer.style.gap = '10px';
+          downloadContainer.innerHTML = '🖨️ 인쇄 대화상자가 열렸습니다';
+          document.body.appendChild(downloadContainer);
+
           // 창이 로드된 후 인쇄 대화상자 열기
           newWindow.onload = () => {
             setTimeout(() => {
               newWindow.print();
+              // 인쇄 대화상자 열림 알림
+              downloadContainer.innerHTML = '✅ 인쇄 대화상자 열림 - PDF로 저장하세요';
+              downloadContainer.style.backgroundColor = '#28a745';
             }, 1000);
           };
+
+          // 5초 후 알림 제거
+          setTimeout(() => {
+            if (document.body.contains(downloadContainer)) {
+              document.body.removeChild(downloadContainer);
+            }
+          }, 5000);
         } else {
           // 팝업이 차단되거나 창을 열 수 없는 경우 파일 다운로드
           const blob = new Blob([htmlContent], { type: 'text/html' });

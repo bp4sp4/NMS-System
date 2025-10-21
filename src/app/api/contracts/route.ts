@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
     }
     
     const body = await request.json();
-    const { template_id, template_name, title, form_data, rendered_content, created_by } = body;
+    const { template_id, template_name, title, form_data, rendered_content } = body;
 
     // template_name 또는 title 중 하나는 있어야 함
     const contractTitle = title || template_name;
@@ -64,8 +64,7 @@ export async function POST(request: NextRequest) {
       amount: 0, // 기본 금액
       form_data,
       rendered_content,
-      status: 'draft',
-      created_at: new Date().toISOString()
+      status: 'draft'
     };
 
     const { data: contract, error } = await supabaseAdmin

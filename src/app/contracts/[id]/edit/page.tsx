@@ -156,25 +156,53 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
     try {
       setLoading(true);
       
-      const response = await fetch('/api/contracts/generate-pdf', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: renderedContent })
+      // HTML을 PDF로 변환
+      const html2canvas = (await import('html2canvas')).default;
+      const jsPDF = (await import('jspdf')).jsPDF;
+      
+      // 미리보기 영역을 찾아서 캔버스로 변환
+      const previewElement = document.querySelector('.previewContent');
+      if (!previewElement) {
+        throw new Error('미리보기 영역을 찾을 수 없습니다.');
+      }
+
+      // HTML을 캔버스로 변환 (고품질 설정, 읽기 좋은 너비로 제한)
+      const canvas = await html2canvas(previewElement as HTMLElement, {
+        scale: 2, // 고해상도
+        useCORS: true,
+        allowTaint: true,
+        backgroundColor: '#ffffff',
+        logging: false,
+        width: Math.min(previewElement.scrollWidth, 800), // 최대 800px로 제한
+        height: previewElement.scrollHeight,
+        scrollX: 0,
+        scrollY: 0
       });
 
-      if (response.ok) {
-        const blob = await response.blob();
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `${contract?.title || '계약서'}.pdf`;
-        document.body.appendChild(a);
-        a.click();
-        window.URL.revokeObjectURL(url);
-        document.body.removeChild(a);
-      } else {
-        throw new Error('PDF 생성에 실패했습니다.');
-      }
+      // PDF 생성 (A4 크기)
+      const imgData = canvas.toDataURL('image/png');
+      const pdf = new jsPDF({
+        orientation: 'portrait',
+        unit: 'mm',
+        format: 'a4'
+      });
+
+      // A4 페이지 크기 계산
+      const pdfWidth = pdf.internal.pageSize.getWidth();
+      const pdfHeight = pdf.internal.pageSize.getHeight();
+      const imgWidth = canvas.width;
+      const imgHeight = canvas.height;
+      const ratio = Math.min(pdfWidth / imgWidth, pdfHeight / imgHeight);
+      const imgX = (pdfWidth - imgWidth * ratio) / 2;
+      const imgY = 0;
+
+      // 이미지를 PDF에 추가
+      pdf.addImage(imgData, 'PNG', imgX, imgY, imgWidth * ratio, imgHeight * ratio);
+
+      // PDF 다운로드
+      const fileName = `${contract?.title || '계약서'}_${new Date().toISOString().split('T')[0]}.pdf`;
+      pdf.save(fileName);
+
     } catch (error) {
       logger.error('PDF 다운로드 오류:', error);
       alert('PDF 다운로드 중 오류가 발생했습니다.');

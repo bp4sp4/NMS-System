@@ -71,64 +71,32 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
     try {
       setLoading(true);
       
+      // 서버 사이드 PDF 생성 API 호출
       const response = await fetch('/api/contracts/generate-pdf', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: contract.rendered_content })
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ 
+          content: contract.rendered_content 
+        }),
       });
 
-      if (response.ok) {
-        // Content-Type 확인
-        const contentType = response.headers.get('content-type');
-        
-        if (contentType && contentType.includes('application/pdf')) {
-          // PDF 파일인 경우
-          const blob = await response.blob();
-          const url = window.URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = `${contract.title || '계약서'}.pdf`;
-          document.body.appendChild(a);
-          a.click();
-          window.URL.revokeObjectURL(url);
-          document.body.removeChild(a);
-        } else if (contentType && contentType.includes('text/html')) {
-          // HTML 파일인 경우 - 새 창에서 열어서 인쇄
-          const htmlContent = await response.text();
-          const newWindow = window.open('', '_blank');
-          if (newWindow) {
-            newWindow.document.write(htmlContent);
-            newWindow.document.close();
-            
-            // 페이지 로드 후 인쇄 대화상자 열기
-            newWindow.onload = () => {
-              setTimeout(() => {
-                newWindow.print();
-              }, 500);
-            };
-          } else {
-            // 팝업이 차단된 경우 다운로드
-            const blob = new Blob([htmlContent], { type: 'text/html' });
-            const url = window.URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `${contract.title || '계약서'}.html`;
-            document.body.appendChild(a);
-            a.click();
-            window.URL.revokeObjectURL(url);
-            document.body.removeChild(a);
-            alert('팝업이 차단되어 HTML 파일로 다운로드됩니다. 파일을 열어서 인쇄 기능을 사용하여 PDF로 저장할 수 있습니다.');
-          }
-        } else {
-          // JSON 오류 응답인 경우
-          const errorData = await response.json();
-          throw new Error(errorData.error || 'PDF 생성에 실패했습니다.');
-        }
-      } else {
-        // HTTP 오류 응답 처리
+      if (!response.ok) {
         const errorData = await response.json().catch(() => ({ error: 'PDF 생성에 실패했습니다.' }));
         throw new Error(errorData.error || `HTTP ${response.status}: PDF 생성에 실패했습니다.`);
       }
+
+      // PDF 파일 다운로드
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${contract.title || '계약서'}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
     } catch (error) {
       logger.error('PDF 다운로드 오류:', error);
       const errorMessage = error instanceof Error ? error.message : 'PDF 다운로드 중 오류가 발생했습니다.';

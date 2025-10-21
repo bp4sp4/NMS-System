@@ -75,30 +75,38 @@ export default function ContractsPage() {
     }
   };
 
-  // PDF 다운로드
+  // PDF 다운로드 (서버 사이드 생성)
   const handleDownloadPDF = async (contract: Contract) => {
     try {
       setLoading(true);
       
+      // 서버에서 PDF 생성
       const response = await fetch('/api/contracts/generate-pdf', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: contract.rendered_content })
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          content: contract.rendered_content
+        })
       });
 
-      if (response.ok) {
-        const blob = await response.blob();
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `${contract.template_name}_${new Date(contract.created_at).toISOString().split('T')[0]}.pdf`;
-        document.body.appendChild(a);
-        a.click();
-        window.URL.revokeObjectURL(url);
-        document.body.removeChild(a);
-      } else {
+      if (!response.ok) {
         throw new Error('PDF 생성에 실패했습니다.');
       }
+
+      // PDF 파일 다운로드
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.style.display = 'none';
+      a.href = url;
+      a.download = `${contract.template_name}_${new Date(contract.created_at).toISOString().split('T')[0]}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+
     } catch (error) {
       logger.error('PDF 다운로드 오류:', error);
       alert('PDF 다운로드 중 오류가 발생했습니다.');

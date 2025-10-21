@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import puppeteer from 'puppeteer';
+import puppeteer from 'puppeteer-core';
+import chromium from '@sparticuz/chromium';
 
 export async function POST(request: NextRequest) {
   let browser;
@@ -114,19 +115,35 @@ export async function POST(request: NextRequest) {
     });
   }
 
-  // Puppeteer 브라우저 실행 (프로덕션 환경)
+  // Puppeteer 브라우저 실행 (Vercel 최적화)
   try {
+    const isProduction = process.env.NODE_ENV === 'production';
+    
     browser = await puppeteer.launch({
       headless: true,
-      args: [
-        '--no-sandbox',
-        '--disable-setuid-sandbox',
-        '--disable-dev-shm-usage',
-        '--disable-accelerated-2d-canvas',
-        '--no-first-run',
-        '--no-zygote',
-        '--disable-gpu'
-      ]
+      args: isProduction 
+        ? [
+            ...chromium.args,
+            '--no-sandbox',
+            '--disable-setuid-sandbox',
+            '--disable-dev-shm-usage',
+            '--disable-accelerated-2d-canvas',
+            '--no-first-run',
+            '--no-zygote',
+            '--disable-gpu'
+          ]
+        : [
+            '--no-sandbox',
+            '--disable-setuid-sandbox',
+            '--disable-dev-shm-usage',
+            '--disable-accelerated-2d-canvas',
+            '--no-first-run',
+            '--no-zygote',
+            '--disable-gpu'
+          ],
+      executablePath: isProduction 
+        ? await chromium.executablePath() 
+        : undefined
     });
   } catch (puppeteerError) {
     console.error('Puppeteer 실행 실패:', puppeteerError);

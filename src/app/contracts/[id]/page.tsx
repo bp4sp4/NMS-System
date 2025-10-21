@@ -104,28 +104,35 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
       } else if (contentType && contentType.includes('text/html')) {
         // HTML 파일인 경우 새 창에서 열고 인쇄
         const htmlContent = await response.text();
-        const newWindow = window.open('', '_blank');
-        if (newWindow) {
+        
+        // 먼저 새 창을 시도
+        const newWindow = window.open('', '_blank', 'width=800,height=600');
+        
+        if (newWindow && !newWindow.closed) {
           newWindow.document.write(htmlContent);
           newWindow.document.close();
 
+          // 창이 로드된 후 인쇄 대화상자 열기
           newWindow.onload = () => {
             setTimeout(() => {
               newWindow.print();
-            }, 500);
+            }, 1000);
           };
         } else {
-          // 팝업이 차단된 경우 파일 다운로드
+          // 팝업이 차단되거나 창을 열 수 없는 경우 파일 다운로드
           const blob = new Blob([htmlContent], { type: 'text/html' });
           const url = window.URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = url;
           a.download = `${contract.title || '계약서'}.html`;
+          a.style.display = 'none';
           document.body.appendChild(a);
           a.click();
-          window.URL.revokeObjectURL(url);
           document.body.removeChild(a);
-          alert('팝업이 차단되어 HTML 파일로 다운로드됩니다. 파일을 열어서 인쇄 기능을 사용하여 PDF로 저장할 수 있습니다.');
+          window.URL.revokeObjectURL(url);
+          
+          // 사용자에게 안내 메시지 표시
+          alert('HTML 파일이 다운로드되었습니다. 파일을 열어서 인쇄 기능(Ctrl+P)을 사용하여 PDF로 저장할 수 있습니다.');
         }
       } else {
         // 기타 파일 타입

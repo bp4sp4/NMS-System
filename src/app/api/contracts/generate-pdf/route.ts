@@ -11,8 +11,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: '생성할 내용이 없습니다.' }, { status: 400 });
     }
 
-  // 개발 환경에서는 Puppeteer 대신 HTML 반환
-  if (process.env.NODE_ENV === 'development') {
+  // 개발 환경에서도 Puppeteer 사용 (실제 PDF 생성)
+  if (false) { // 개발 환경에서도 PDF 생성하도록 변경
     const html = `<!DOCTYPE html>
 <html>
 <head>

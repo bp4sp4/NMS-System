@@ -91,16 +91,39 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
       const contentType = response.headers.get('content-type');
       
       if (contentType && contentType.includes('application/pdf')) {
-        // PDF 파일 다운로드
+        // PDF 파일 다운로드 (크롬 하단 다운로드 바에 표시)
         const blob = await response.blob();
         const url = window.URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
         a.download = `${contract.title || '계약서'}.pdf`;
+        a.style.display = 'none';
         document.body.appendChild(a);
         a.click();
-        window.URL.revokeObjectURL(url);
         document.body.removeChild(a);
+        window.URL.revokeObjectURL(url);
+        
+        // 다운로드 완료 알림
+        const downloadContainer = document.createElement('div');
+        downloadContainer.style.position = 'fixed';
+        downloadContainer.style.top = '20px';
+        downloadContainer.style.right = '20px';
+        downloadContainer.style.backgroundColor = '#28a745';
+        downloadContainer.style.color = 'white';
+        downloadContainer.style.padding = '15px 25px';
+        downloadContainer.style.borderRadius = '8px';
+        downloadContainer.style.fontSize = '16px';
+        downloadContainer.style.fontWeight = 'bold';
+        downloadContainer.style.zIndex = '10000';
+        downloadContainer.style.boxShadow = '0 4px 20px rgba(0,0,0,0.3)';
+        downloadContainer.innerHTML = '✅ PDF 다운로드 완료!';
+        document.body.appendChild(downloadContainer);
+        
+        setTimeout(() => {
+          if (document.body.contains(downloadContainer)) {
+            document.body.removeChild(downloadContainer);
+          }
+        }, 3000);
       } else if (contentType && contentType.includes('text/html')) {
         // HTML 파일인 경우 새 창에서 열고 인쇄
         const htmlContent = await response.text();

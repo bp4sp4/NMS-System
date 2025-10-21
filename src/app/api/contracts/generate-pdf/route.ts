@@ -1,9 +1,88 @@
 import { NextRequest, NextResponse } from 'next/server';
 import puppeteer from 'puppeteer-core';
 import chromium from '@sparticuz/chromium';
+import { supabaseAdmin } from '@/lib/supabase';
+import { logger } from '@/lib/logger';
 
 export async function POST(request: NextRequest) {
   let browser: any;
+  
+  try {
+    if (!supabaseAdmin) {
+      return NextResponse.json({ error: 'Supabase admin client not available' }, { status: 500 });
+    }
+
+    // Authorization 헤더에서 토큰 추출 (선택적)
+    const authorization = request.headers.get('authorization');
+    let token: string | null = null;
+    let user: any = null;
+    let authError: any = null;
+    
+    if (authorization && authorization.startsWith('Bearer ')) {
+      token = authorization.split(' ')[1];
+      // 토큰으로 사용자 정보 확인
+      const result = await supabaseAdmin.auth.getUser(token);
+      user = result.data.user;
+      authError = result.error;
+    }
+    
+    let userId: string | null = null;
+    let userBranch: string | null = null;
+    let isManagementSupport = false;
+    
+    if (authError || !user) {
+      logger.warn('토큰 인증 실패, 쿠키 인증 시도');
+      
+      // 쿠키에서 사용자 정보 확인
+      const cookies = request.headers.get('cookie');
+      
+      if (cookies) {
+        const cookieArray = cookies.split(';');
+        for (const cookie of cookieArray) {
+          const [name, value] = cookie.trim().split('=');
+          if (name === 'userId') {
+            userId = decodeURIComponent(value);
+          } else if (name === 'userBranch') {
+            userBranch = decodeURIComponent(value);
+          }
+        }
+      }
+      
+      logger.log('쿠키에서 사용자 정보 확인:', { userId, userBranch });
+      
+      if (!userId || !userBranch) {
+        return NextResponse.json({ error: '사용자 정보가 없습니다.' }, { status: 401 });
+      }
+      
+      isManagementSupport = userBranch === '경영지원본부';
+    } else {
+      // 토큰 인증 성공 시 사용자 정보 조회
+      const { data: userProfile, error: profileError } = await supabaseAdmin
+        .from('users')
+        .select('branch')
+        .eq('id', user.id)
+        .single();
+
+      if (profileError) {
+        logger.warn('사용자 프로필 조회 오류:', profileError);
+        return NextResponse.json({ error: '사용자 정보를 불러오는 중 오류가 발생했습니다.' }, { status: 500 });
+      }
+
+      userId = user.id;
+      userBranch = userProfile?.branch;
+      isManagementSupport = userBranch === '경영지원본부';
+    }
+    
+    logger.log('경영지원본부 여부:', isManagementSupport);
+
+    // 경영지원본부가 아닌 경우 PDF 생성 권한 없음
+    if (!isManagementSupport) {
+      return NextResponse.json({ error: 'PDF 다운로드 권한이 없습니다.' }, { status: 403 });
+    }
+  } catch (error) {
+    logger.error('PDF 생성 권한 확인 오류:', error);
+    return NextResponse.json({ error: '권한 확인 중 오류가 발생했습니다.' }, { status: 500 });
+  }
   
   // 배포환경에서 타임아웃 설정 (더 길게 설정하여 안정성 확보)
   const timeout = process.env.NODE_ENV === 'production' ? 35000 : 30000;

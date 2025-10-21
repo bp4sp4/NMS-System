@@ -12,7 +12,72 @@ export async function GET(
       return NextResponse.json({ error: 'Supabase admin client not available' }, { status: 500 });
     }
 
+    // Authorization 헤더에서 토큰 추출 (선택적)
+    const authorization = request.headers.get('authorization');
+    let token: string | null = null;
+    let user: any = null;
+    let authError: any = null;
+    
+    if (authorization && authorization.startsWith('Bearer ')) {
+      token = authorization.split(' ')[1];
+      // 토큰으로 사용자 정보 확인
+      const result = await supabaseAdmin.auth.getUser(token);
+      user = result.data.user;
+      authError = result.error;
+    }
+    
+    let userId: string | null = null;
+    let userBranch: string | null = null;
+    let isManagementSupport = false;
+    
+    if (authError || !user) {
+      logger.warn('토큰 인증 실패, 쿠키 인증 시도');
+      
+      // 쿠키에서 사용자 정보 확인
+      const cookies = request.headers.get('cookie');
+      
+      if (cookies) {
+        const cookieArray = cookies.split(';');
+        for (const cookie of cookieArray) {
+          const [name, value] = cookie.trim().split('=');
+          if (name === 'userId') {
+            userId = decodeURIComponent(value);
+          } else if (name === 'userBranch') {
+            userBranch = decodeURIComponent(value);
+          }
+        }
+      }
+      
+      logger.log('쿠키에서 사용자 정보 확인:', { userId, userBranch });
+      
+      if (!userId || !userBranch) {
+        return NextResponse.json({ error: '사용자 정보가 없습니다. 로그인이 필요합니다.' }, { status: 401 });
+      }
+      
+      isManagementSupport = userBranch === '경영지원본부';
+    } else {
+      // 토큰 인증 성공 시 사용자 정보 조회
+      const { data: userProfile, error: profileError } = await supabaseAdmin
+        .from('users')
+        .select('branch')
+        .eq('id', user.id)
+        .single();
+
+      if (profileError) {
+        logger.warn('사용자 프로필 조회 오류:', profileError);
+        return NextResponse.json({ error: '사용자 정보를 불러오는 중 오류가 발생했습니다.' }, { status: 500 });
+      }
+
+      userId = user.id;
+      userBranch = userProfile?.branch;
+      isManagementSupport = userBranch === '경영지원본부';
+    }
+    
+    logger.log('경영지원본부 여부:', isManagementSupport);
+
     const { id } = await params;
+    
+    // 계약서 조회
     const { data: contract, error } = await supabaseAdmin
       .from('contracts')
       .select('*')
@@ -22,6 +87,11 @@ export async function GET(
     if (error) {
       logger.error('계약서 조회 오류:', error);
       return NextResponse.json({ error: '계약서를 찾을 수 없습니다.' }, { status: 404 });
+    }
+
+    // 권한 확인: 경영지원본부가 아니고 본인이 생성한 계약서가 아닌 경우 접근 거부
+    if (!isManagementSupport && contract.created_by !== userId) {
+      return NextResponse.json({ error: '이 계약서에 접근할 권한이 없습니다.' }, { status: 403 });
     }
 
     return NextResponse.json({ contract });
@@ -41,7 +111,40 @@ export async function PUT(
       return NextResponse.json({ error: 'Supabase admin client not available' }, { status: 500 });
     }
 
+    // Authorization 헤더에서 토큰 추출
+    const authorization = request.headers.get('authorization');
+    if (!authorization || !authorization.startsWith('Bearer ')) {
+      return NextResponse.json({ error: '인증이 필요합니다.' }, { status: 401 });
+    }
+
+    const token = authorization.split(' ')[1];
+    
+    // 토큰으로 사용자 정보 확인
+    const { data: { user }, error: authError } = await supabaseAdmin.auth.getUser(token);
+    
+    if (authError || !user) {
+      return NextResponse.json({ error: '유효하지 않은 토큰입니다.' }, { status: 401 });
+    }
+
     const { id } = await params;
+    
+    // 먼저 계약서 조회하여 권한 확인
+    const { data: existingContract, error: fetchError } = await supabaseAdmin
+      .from('contracts')
+      .select('created_by')
+      .eq('id', id)
+      .single();
+
+    if (fetchError) {
+      logger.error('계약서 조회 오류:', fetchError);
+      return NextResponse.json({ error: '계약서를 찾을 수 없습니다.' }, { status: 404 });
+    }
+
+    // 권한 확인: 본인이 생성한 계약서만 수정 가능
+    if (existingContract.created_by !== user.id) {
+      return NextResponse.json({ error: '이 계약서를 수정할 권한이 없습니다.' }, { status: 403 });
+    }
+
     const body = await request.json();
     const { title, form_data, rendered_content } = body;
 
@@ -92,7 +195,40 @@ export async function DELETE(
       return NextResponse.json({ error: 'Supabase admin client not available' }, { status: 500 });
     }
 
+    // Authorization 헤더에서 토큰 추출
+    const authorization = request.headers.get('authorization');
+    if (!authorization || !authorization.startsWith('Bearer ')) {
+      return NextResponse.json({ error: '인증이 필요합니다.' }, { status: 401 });
+    }
+
+    const token = authorization.split(' ')[1];
+    
+    // 토큰으로 사용자 정보 확인
+    const { data: { user }, error: authError } = await supabaseAdmin.auth.getUser(token);
+    
+    if (authError || !user) {
+      return NextResponse.json({ error: '유효하지 않은 토큰입니다.' }, { status: 401 });
+    }
+
     const { id } = await params;
+    
+    // 먼저 계약서 조회하여 권한 확인
+    const { data: existingContract, error: fetchError } = await supabaseAdmin
+      .from('contracts')
+      .select('created_by')
+      .eq('id', id)
+      .single();
+
+    if (fetchError) {
+      logger.error('계약서 조회 오류:', fetchError);
+      return NextResponse.json({ error: '계약서를 찾을 수 없습니다.' }, { status: 404 });
+    }
+
+    // 권한 확인: 본인이 생성한 계약서만 삭제 가능
+    if (existingContract.created_by !== user.id) {
+      return NextResponse.json({ error: '이 계약서를 삭제할 권한이 없습니다.' }, { status: 403 });
+    }
+
     const { error } = await supabaseAdmin
       .from('contracts')
       .delete()

@@ -5,6 +5,7 @@ import { useAuth } from "@/components/AuthContext";
 import { useRouter } from "next/navigation";
 import Header from "@/components/Navigation";
 import { logger } from "@/lib/logger";
+import { supabase } from "@/lib/supabase";
 import { Download, Edit, Trash2, ArrowLeft } from "lucide-react";
 import styles from "./page.module.css";
 
@@ -45,18 +46,63 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
   const loadContract = async () => {
     try {
       setLoading(true);
-      const response = await fetch(`/api/contracts/${resolvedParams.id}`);
+      
+      // 사용자 정보가 없으면 로그인 페이지로 이동
+      if (!user) {
+        setError('사용자 정보가 없습니다.');
+        router.push('/auth/login');
+        return;
+      }
+      
+      // 사용자 정보를 쿠키에 저장
+      document.cookie = `userId=${encodeURIComponent(user.id)}; path=/; max-age=3600`;
+      document.cookie = `userBranch=${encodeURIComponent(user.branch)}; path=/; max-age=3600`;
+      
+      // Supabase 세션에서 토큰 가져오기
+      const { data: { session } } = await supabase.auth.getSession();
+      
+      let response;
+      if (session?.access_token) {
+        // 세션이 있는 경우 토큰으로 요청
+        response = await fetch(`/api/contracts/${resolvedParams.id}`, {
+          headers: {
+            'Authorization': `Bearer ${session.access_token}`,
+            'Content-Type': 'application/json'
+          }
+        });
+      } else {
+        // 세션이 없는 경우 쿠키만으로 요청
+        response = await fetch(`/api/contracts/${resolvedParams.id}`, {
+          headers: {
+            'Content-Type': 'application/json'
+          }
+        });
+      }
       
       if (response.ok) {
         const data = await response.json();
         setContract(data.contract);
+      } else if (response.status === 401) {
+        setError('인증이 필요합니다.');
+        router.push('/auth/login');
+      } else if (response.status === 403) {
+        setError('이 계약서에 접근할 권한이 없습니다. 작성한 사람이 아니거나 경영지원본부가 아닙니다.');
       } else {
         const errorData = await response.json();
-        setError(errorData.error || '계약서를 불러오는데 실패했습니다.');
+        if (errorData.error && errorData.error.includes('권한')) {
+          setError('이 계약서에 접근할 권한이 없습니다. 작성한 사람이 아니거나 경영지원본부가 아닙니다.');
+        } else {
+          setError(errorData.error || '계약서를 불러오는데 실패했습니다.');
+        }
       }
     } catch (error) {
       logger.error('계약서 로드 오류:', error);
-      setError('계약서를 불러오는 중 오류가 발생했습니다.');
+      // 네트워크 오류나 기타 예외 상황에 대한 더 구체적인 메시지
+      if (error instanceof TypeError && error.message.includes('fetch')) {
+        setError('네트워크 연결을 확인해주세요.');
+      } else {
+        setError('계약서를 불러오는 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.');
+      }
     } finally {
       setLoading(false);
     }
@@ -71,18 +117,54 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
     try {
       setLoading(true);
       
-      // 서버 사이드 PDF 생성 API 호출
-      const response = await fetch('/api/contracts/generate-pdf', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ 
-          content: contract.rendered_content 
-        }),
-      });
+      // 사용자 정보가 없으면 에러
+      if (!user) {
+        alert('사용자 정보가 없습니다.');
+        return;
+      }
+      
+      // 사용자 정보를 쿠키에 저장
+      document.cookie = `userId=${encodeURIComponent(user.id)}; path=/; max-age=3600`;
+      document.cookie = `userBranch=${encodeURIComponent(user.branch)}; path=/; max-age=3600`;
+      
+      // Supabase 세션에서 토큰 가져오기
+      const { data: { session } } = await supabase.auth.getSession();
+      
+      let response;
+      if (session?.access_token) {
+        // 세션이 있는 경우 토큰으로 요청
+        response = await fetch('/api/contracts/generate-pdf', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${session.access_token}`,
+          },
+          body: JSON.stringify({ 
+            content: contract.rendered_content 
+          }),
+        });
+      } else {
+        // 세션이 없는 경우 쿠키만으로 요청
+        response = await fetch('/api/contracts/generate-pdf', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ 
+            content: contract.rendered_content 
+          }),
+        });
+      }
 
       if (!response.ok) {
+        if (response.status === 401) {
+          alert('인증이 필요합니다.');
+          router.push('/auth/login');
+          return;
+        } else if (response.status === 403) {
+          alert('PDF 다운로드 권한이 없습니다. 경영지원본부만 다운로드할 수 있습니다.');
+          return;
+        }
         const errorData = await response.json().catch(() => ({ error: 'PDF 생성에 실패했습니다.' }));
         throw new Error(errorData.error || `HTTP ${response.status}: PDF 생성에 실패했습니다.`);
       }

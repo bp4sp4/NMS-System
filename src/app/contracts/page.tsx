@@ -5,13 +5,15 @@ import { useAuth } from "@/components/AuthContext";
 import { useRouter } from "next/navigation";
 import Header from "@/components/Navigation";
 import { logger } from "@/lib/logger";
+import { supabase } from "@/lib/supabase";
 import { FileText, Plus, Eye, Download, Trash2, Edit, ExternalLink } from "lucide-react";
 import styles from "./page.module.css";
 
 interface Contract {
   id: string;
-  template_name: string;
+  template_name?: string;
   template_id: string;
+  title?: string;
   form_data: { [key: string]: string };
   rendered_content: string;
   created_at: string;
@@ -34,23 +36,104 @@ export default function ContractsPage() {
   }, [user, isLoading, router]);
 
   useEffect(() => {
-    loadContracts();
-  }, []);
+    // 사용자 인증이 완료된 후에만 계약서 로드
+    if (user && !isLoading) {
+      console.log('사용자 인증 완료, 계약서 로드 시작');
+      loadContracts();
+    }
+  }, [user, isLoading]);
 
   // 계약서 목록 로드
   const loadContracts = async () => {
     try {
       setLoading(true);
-      const response = await fetch('/api/contracts');
+      console.log('=== 계약서 로드 시작 ===');
+      console.log('현재 사용자:', user);
+      
+      // 사용자가 없으면 로드하지 않음
+      if (!user) {
+        console.log('사용자 없음 - 로드 중단');
+        setError('사용자 정보가 없습니다.');
+        return;
+      }
+      
+      // Supabase 세션에서 토큰 가져오기
+      const { data: { session } } = await supabase.auth.getSession();
+      console.log('세션 확인:', session ? '존재' : '없음');
+      
+      if (!session?.access_token) {
+        console.log('토큰 없음 - 쿠키로 사용자 정보 전달');
+        
+        // 사용자 정보를 쿠키에 저장
+        document.cookie = `userId=${encodeURIComponent(user.id)}; path=/; max-age=3600`;
+        document.cookie = `userBranch=${encodeURIComponent(user.branch)}; path=/; max-age=3600`;
+        
+        // GET 요청으로 시도
+        const response = await fetch('/api/contracts', {
+          method: 'GET',
+          headers: {
+            'Content-Type': 'application/json'
+          }
+        });
+        
+        console.log('API 응답 상태 (GET):', response.status);
+        console.log('API 응답 OK (GET):', response.ok);
+        
+        if (response.ok) {
+          const data = await response.json();
+          console.log('API 응답 데이터 (GET):', data);
+          console.log('계약서 개수 (GET):', data.contracts?.length || 0);
+          setContracts(data.contracts || []);
+        } else {
+          const errorData = await response.json().catch(() => ({ error: '알 수 없는 오류' }));
+          console.log('API 오류 응답 (GET):', errorData);
+          console.log('오류 세부사항:', errorData.details);
+          
+          if (response.status === 500) {
+            setError(`서버 오류가 발생했습니다: ${errorData.details || errorData.error}`);
+          } else {
+            setError(errorData.error || `계약서를 불러오는 중 오류가 발생했습니다. (${response.status})`);
+          }
+        }
+        return;
+      }
+
+      console.log('API 호출 시작: /api/contracts (세션 있음)');
+      
+      // 세션이 있는 경우 GET 요청
+      const response = await fetch('/api/contracts', {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${session.access_token}`,
+          'Content-Type': 'application/json'
+        }
+      });
+      
+      console.log('API 응답 상태:', response.status);
+      console.log('API 응답 OK:', response.ok);
+      
       if (response.ok) {
         const data = await response.json();
+        console.log('API 응답 데이터:', data);
+        console.log('계약서 개수:', data.contracts?.length || 0);
         setContracts(data.contracts || []);
+      } else if (response.status === 401) {
+        console.log('401 오류 - 인증 필요');
+        setError('인증이 필요합니다.');
+        router.push('/auth/login');
+      } else {
+        const errorData = await response.json().catch(() => ({ error: '알 수 없는 오류' }));
+        console.log('API 오류 응답:', errorData);
+        setError(errorData.error || `계약서를 불러오는 중 오류가 발생했습니다. (${response.status})`);
+        console.error('계약서 로드 오류 응답:', errorData);
       }
     } catch (error) {
+      console.log('계약서 로드 중 예외 발생:', error);
       logger.error('계약서 로드 오류:', error);
       setError('계약서를 불러오는 중 오류가 발생했습니다.');
     } finally {
       setLoading(false);
+      console.log('=== 계약서 로드 완료 ===');
     }
   };
 
@@ -115,7 +198,7 @@ export default function ContractsPage() {
     }
   };
 
-  if (isLoading && (!contracts || contracts.length === 0)) {
+  if (isLoading || (!user && !isLoading)) {
     return (
       <div className={styles.loading}>
         <div className={styles.loadingSpinner}></div>
@@ -175,7 +258,7 @@ export default function ContractsPage() {
                     <FileText size={24} />
                   </div>
                   <div className={styles.contractInfo}>
-                    <h3 className={styles.contractName}>{contract.template_name}</h3>
+                    <h3 className={styles.contractName}>{contract.title || contract.template_name}</h3>
                     <p className={styles.contractDate}>
                       {new Date(contract.created_at).toLocaleDateString('ko-KR', {
                         year: 'numeric',
@@ -226,14 +309,6 @@ export default function ContractsPage() {
                     title="수정"
                   >
                     <Edit size={16} />
-                  </button>
-                  <button
-                    className={styles.actionBtn}
-                    onClick={() => handleDownloadPDF(contract)}
-                    title="PDF 다운로드"
-                    disabled={loading}
-                  >
-                    <Download size={16} />
                   </button>
                   <button
                     className={styles.actionBtn}

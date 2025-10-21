@@ -165,22 +165,24 @@ export async function POST(request: NextRequest) {
       box-sizing: border-box;
     }
     body { 
-      font-family: 'Noto Sans KR', 'Malgun Gothic', sans-serif; 
-      line-height: 1.8; 
+      font-family: 'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; 
+      line-height: 1.6; 
       color: #000; 
-      font-size: 16px; 
+      font-size: 14px; 
       margin: 0; 
-      padding: 0; 
+      padding: 20px; 
       max-width: 100%;
       width: 100%;
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
+      word-wrap: break-word;
+      white-space: pre-wrap;
     }
     h1, h2, h3 { color: #000; margin-top: 1.5em; margin-bottom: 0.5em; font-weight: bold; }
-    h1 { font-size: 28px; border-bottom: 2px solid #000; padding-bottom: 10px; }
-    h2 { font-size: 22px; }
-    h3 { font-size: 20px; }
-    p { margin-bottom: 1em; font-size: 16px; }
+    h1 { font-size: 24px; border-bottom: 2px solid #000; padding-bottom: 10px; }
+    h2 { font-size: 20px; }
+    h3 { font-size: 18px; }
+    p { margin-bottom: 1em; font-size: 14px; }
     .contract-content { 
       max-width: 100%; 
       width: 100%; 

@@ -80,7 +80,21 @@ export async function GET(
       return NextResponse.json({ error: '이 계약서에 접근할 권한이 없습니다.' }, { status: 403 });
     }
 
-    // HTML을 PDF로 변환
+    // HTML을 PDF로 변환 (하이라이트 제거)
+    let cleanContent = contract.rendered_content || '';
+    
+    // 파란색 하이라이트 스타일 제거
+    cleanContent = cleanContent.replace(/style="[^"]*background-color:\s*#3b82f6[^"]*"/g, '');
+    cleanContent = cleanContent.replace(/class="highlighted-variable[^"]*"/g, '');
+    cleanContent = cleanContent.replace(/class="variable[^"]*"/g, '');
+    
+    // 빈 변수 표시 제거 (점선 테두리 등)
+    cleanContent = cleanContent.replace(/style="[^"]*border:\s*1px\s+dashed[^"]*"/g, '');
+    cleanContent = cleanContent.replace(/style="[^"]*background-color:\s*#f3f4f6[^"]*"/g, '');
+    
+    // 클릭 효과 제거
+    cleanContent = cleanContent.replace(/class="[^"]*clicked[^"]*"/g, '');
+    
     const htmlContent = `
       <!DOCTYPE html>
       <html>
@@ -125,6 +139,14 @@ export async function GET(
             max-height: 50px;
             object-fit: contain;
           }
+          /* 하이라이트 스타일 제거 */
+          .highlighted-variable, .variable {
+            background: none !important;
+            color: inherit !important;
+            border: none !important;
+            padding: 0 !important;
+            margin: 0 !important;
+          }
         </style>
       </head>
       <body>
@@ -133,7 +155,7 @@ export async function GET(
           <p>계약번호: ${contract.contract_number}</p>
         </div>
         <div class="contract-content">
-          ${contract.rendered_content || ''}
+          ${cleanContent}
         </div>
       </body>
       </html>

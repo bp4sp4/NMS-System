@@ -163,19 +163,23 @@ export default function ContractsPage() {
     try {
       setLoading(true);
       
-      // 서버에서 PDF 생성
-      const response = await fetch('/api/contracts/generate-pdf', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          content: contract.rendered_content
-        })
+      // Supabase 클라이언트에서 토큰 가져오기
+      const { data: { session } } = await supabase.auth.getSession();
+      
+      const headers: { [key: string]: string } = {};
+      if (session?.access_token) {
+        headers['Authorization'] = `Bearer ${session.access_token}`;
+      }
+
+      // 새로운 PDF API 엔드포인트 사용
+      const response = await fetch(`/api/contracts/${contract.id}/pdf`, {
+        method: 'GET',
+        headers
       });
 
       if (!response.ok) {
-        throw new Error('PDF 생성에 실패했습니다.');
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'PDF 생성에 실패했습니다.');
       }
 
       // PDF 파일 다운로드
@@ -184,7 +188,7 @@ export default function ContractsPage() {
       const a = document.createElement('a');
       a.style.display = 'none';
       a.href = url;
-      a.download = `${contract.template_name}_${new Date(contract.created_at).toISOString().split('T')[0]}.pdf`;
+      a.download = `${contract.title || contract.template_name || '계약서'}_${new Date(contract.created_at).toISOString().split('T')[0]}.pdf`;
       document.body.appendChild(a);
       a.click();
       window.URL.revokeObjectURL(url);
@@ -192,7 +196,7 @@ export default function ContractsPage() {
 
     } catch (error) {
       logger.error('PDF 다운로드 오류:', error);
-      alert('PDF 다운로드 중 오류가 발생했습니다.');
+      alert(`PDF 다운로드 중 오류가 발생했습니다: ${error instanceof Error ? error.message : '알 수 없는 오류'}`);
     } finally {
       setLoading(false);
     }

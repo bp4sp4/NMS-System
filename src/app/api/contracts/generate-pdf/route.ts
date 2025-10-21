@@ -193,8 +193,17 @@ export async function POST(request: NextRequest) {
       waitUntil: 'networkidle0' // 모든 네트워크 활동이 멈출 때까지 대기 (폰트 로딩 포함)
     });
     
+    // 폰트 로딩 대기 (배포환경에서 안정적인 방식)
+    try {
+      await page.evaluate(() => {
+        return document.fonts ? document.fonts.ready : Promise.resolve();
+      });
+    } catch (fontError) {
+      console.log('Font loading check failed, continuing...');
+    }
+    
     // 추가적인 안정화를 위해 짧게 대기 (웹 폰트 렌더링 보장)
-    await page.waitForTimeout(1000); 
+    await new Promise(resolve => setTimeout(resolve, 1000)); 
 
     // 페이지 뷰포트 설정 (고해상도 A4 크기)
     await page.setViewport({
@@ -217,6 +226,7 @@ export async function POST(request: NextRequest) {
         preferCSSPageSize: false,
         scale: 1.0,
         displayHeaderFooter: false,
+        timeout: timeout - 5000 // PDF 생성 자체 타임아웃 설정
       }),
       new Promise<Buffer>((_, reject) => 
         setTimeout(() => reject(new Error('PDF generation timeout')), timeout)

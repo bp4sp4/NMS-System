@@ -41,14 +41,9 @@ export async function GET(request: NextRequest) {
       .order('created_at', { ascending: false });
 
     if (!isManagementSupport) {
-      // created_by 컬럼이 있는지 확인하고 필터링
-      try {
-        query = query.eq('created_by', userId);
-        logger.log('일반 사용자 - 본인 계약서만 조회');
-      } catch (error) {
-        logger.warn('created_by 컬럼이 없음 - 모든 계약서 조회');
-        // created_by 컬럼이 없으면 모든 계약서 조회 (임시 해결책)
-      }
+      // applicant_id로 본인이 생성한 계약서만 조회
+      query = query.eq('applicant_id', userId);
+      logger.log('일반 사용자 - 본인 계약서만 조회');
     } else {
       logger.log('경영지원본부 - 모든 계약서 조회');
     }
@@ -106,19 +101,51 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Supabase admin client not available' }, { status: 500 });
     }
 
-    // Authorization 헤더에서 토큰 추출
+    let user: any = null;
+    
+    // Authorization 헤더에서 토큰 추출 시도
     const authorization = request.headers.get('authorization');
-    if (!authorization || !authorization.startsWith('Bearer ')) {
-      return NextResponse.json({ error: '인증이 필요합니다.' }, { status: 401 });
+    if (authorization && authorization.startsWith('Bearer ')) {
+      const token = authorization.split(' ')[1];
+      const { data: { user: tokenUser }, error: authError } = await supabaseAdmin.auth.getUser(token);
+      
+      if (!authError && tokenUser) {
+        user = tokenUser;
+      }
     }
-
-    const token = authorization.split(' ')[1];
     
-    // 토큰으로 사용자 정보 확인
-    const { data: { user }, error: authError } = await supabaseAdmin.auth.getUser(token);
+    // 토큰 인증이 실패하면 쿠키 기반 인증 시도
+    if (!user) {
+      const cookies = request.headers.get('cookie');
+      let userId: string | null = null;
+      
+      if (cookies) {
+        const cookieArray = cookies.split(';');
+        for (const cookie of cookieArray) {
+          const [name, value] = cookie.trim().split('=');
+          if (name === 'userId') {
+            userId = decodeURIComponent(value);
+            break;
+          }
+        }
+      }
+      
+      if (userId) {
+        // 사용자 ID로 사용자 정보 조회
+        const { data: userData, error: userError } = await supabaseAdmin
+          .from('users')
+          .select('*')
+          .eq('id', userId)
+          .single();
+          
+        if (!userError && userData) {
+          user = userData;
+        }
+      }
+    }
     
-    if (authError || !user) {
-      return NextResponse.json({ error: '유효하지 않은 토큰입니다.' }, { status: 401 });
+    if (!user) {
+      return NextResponse.json({ error: '인증이 필요합니다.' }, { status: 401 });
     }
     
     const body = await request.json();
@@ -155,7 +182,7 @@ export async function POST(request: NextRequest) {
       form_data,
       rendered_content,
       status: 'draft',
-      created_by: user.id // 생성자 ID 추가
+      applicant_id: user.id // 생성자 ID 추가 (created_by 대신 applicant_id 사용)
     };
 
     const { data: contract, error } = await supabaseAdmin
@@ -166,7 +193,13 @@ export async function POST(request: NextRequest) {
 
     if (error) {
       logger.error('계약서 생성 오류:', error);
-      return NextResponse.json({ error: '계약서 생성에 실패했습니다.' }, { status: 500 });
+      logger.error('삽입 데이터:', insertData);
+      return NextResponse.json({ 
+        error: '계약서 생성에 실패했습니다.',
+        details: error.message,
+        code: error.code,
+        hint: error.hint
+      }, { status: 500 });
     }
 
     return NextResponse.json({ contract });

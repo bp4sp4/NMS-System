@@ -8,6 +8,7 @@ import { logger } from "@/lib/logger";
 import { parseTemplate, renderTemplate, type ParsedTemplate } from "@/lib/templateParser";
 import { FileText, Download, Save } from "lucide-react";
 import SignaturePad from "@/components/SignaturePad";
+import { supabase } from "@/lib/supabase";
 import styles from "./page.module.css";
 
 interface Template {
@@ -69,10 +70,10 @@ export default function CreateContractNewPage() {
     setParsedTemplate(parsed);
     
     // 서명 변수 확인
-    const signatureVariables = ['signature', 'worker_signature', 'company_signature'];
+    const signatureVariables = ['signature', 'worker_signature'];
     const hasSignature = parsed.variables.some(variable => 
       signatureVariables.includes(variable.name)
-    );
+    ) || template.content.includes('{{worker_signature}}');
     setHasSignatureVariables(hasSignature);
     
     // 폼 데이터 초기화
@@ -93,6 +94,26 @@ export default function CreateContractNewPage() {
     updateRenderedContent(newFormData, parsedTemplate);
   };
 
+  // 입력 필드 포커스 시 해당 변수로 스크롤
+  const handleInputFocus = (variableName: string) => {
+    // 약간의 지연을 두고 스크롤 (렌더링 완료 후)
+    setTimeout(() => {
+      const variableElement = document.querySelector(`[data-variable="${variableName}"]`);
+      if (variableElement) {
+        variableElement.scrollIntoView({ 
+          behavior: 'smooth', 
+          block: 'center' 
+        });
+        
+        // 하이라이트 효과 추가
+        variableElement.classList.add('clicked');
+        setTimeout(() => {
+          variableElement.classList.remove('clicked');
+        }, 2000);
+      }
+    }, 100);
+  };
+
   // 렌더링된 내용 업데이트
   const updateRenderedContent = (data: { [key: string]: string }, template: ParsedTemplate | null) => {
     if (!template) return;
@@ -105,11 +126,21 @@ export default function CreateContractNewPage() {
     let rendered = template.content;
     
     // 서명 변수는 특별한 스타일 적용
-    rendered = rendered.replace(/\{\{(signature|worker_signature|company_signature)\}\}/g, (match, variableName) => {
+    rendered = rendered.replace(/\{\{(signature|worker_signature|ceo_name|employee_signature|company_signature|employer_signature|user_signature)\}\}/g, (match, variableName) => {
       const value = dataWithSignature[variableName];
       const isEmpty = !value || value.trim() === '';
       const className = isEmpty ? 'signature-variable empty' : 'signature-variable';
-      const displayValue = value ? `<img src="${value}" alt="서명" style="width: 100px !important; height: 30px !important; max-width: 100px !important; max-height: 30px !important; object-fit: cover !important;" />` : variableName;
+      
+      // 한글 라벨 매핑
+      const signatureLabels: { [key: string]: string } = {
+        'signature': '서명',
+        'ceo_name': '사용자이름'
+      };
+      
+      const displayValue = value ? 
+        `<img src="${value}" alt="${signatureLabels[variableName] || '서명'}" style="width: 100px !important; height: 30px !important; object-fit: contain !important;" />` : 
+        signatureLabels[variableName] || '서명';
+      
       return `<span class="${className}" data-variable="${variableName}">${displayValue}</span>`;
     });
     
@@ -123,13 +154,23 @@ export default function CreateContractNewPage() {
       return `<div class="signature-group" style="display: flex !important; justify-content: center !important; align-items: center !important; gap: 1rem !important; margin: 1rem 0 !important; flex-direction: row !important; flex-wrap: nowrap !important;">${match}</div>`;
     });
     
-    // 일반 변수에 형관펜 스타일 적용
+    // 일반 변수에 하이라이트 스타일 적용 (서명 변수 제외)
     rendered = rendered.replace(/\{\{([^}]+)\}\}/g, (match, variableName) => {
+      // 서명 변수는 이미 위에서 처리되었으므로 건너뛰기
+      if (['signature', 'worker_signature', 'ceo_name', 'employee_signature', 'company_signature', 'employer_signature', 'user_signature'].includes(variableName)) {
+        return match; // 원래 텍스트 그대로 반환
+      }
+      
       const value = dataWithSignature[variableName];
       const isEmpty = !value || value.trim() === '';
-      const className = isEmpty ? 'variable empty' : 'variable';
-      const displayValue = value || variableName;
-      return `<span class="${className}" data-variable="${variableName}">${displayValue}</span>`;
+      
+      if (isEmpty) {
+        // 입력되지 않은 변수는 회색 점선으로 표시
+        return `<span class="variable empty" data-variable="${variableName}">${variableName}</span>`;
+      } else {
+        // 입력된 변수는 파란색 하이라이트로 표시
+        return `<span class="highlighted-variable" data-variable="${variableName}" style="background-color: #3b82f6; color: white; padding: 2px 6px; border-radius: 4px; font-weight: bold; cursor: pointer; transition: all 0.2s ease; display: inline-block; margin: 0 2px;">${value}</span>`;
+      }
     });
     
     // Markdown 스타일 처리
@@ -157,14 +198,14 @@ export default function CreateContractNewPage() {
       return {
         signature: signatureData,
         worker_signature: signatureData,
-        company_signature: signatureData
+        ceo_name: signatureData
       };
     }
     // 서명 데이터가 없으면 빈 문자열
     return {
       signature: '',
       worker_signature: '',
-      company_signature: ''
+      ceo_name: ''
     };
   };
 
@@ -233,9 +274,37 @@ export default function CreateContractNewPage() {
         rendered_content: renderedContent
       };
 
+      // Supabase 클라이언트에서 토큰 가져오기
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      console.log('세션 정보:', { session, sessionError });
+      
+      if (sessionError) {
+        console.error('세션 오류:', sessionError);
+        throw new Error('세션을 가져오는 중 오류가 발생했습니다.');
+      }
+      
+      if (!session?.access_token) {
+        console.log('세션이 없음, 사용자 정보 확인:', user);
+        // AuthContext의 user 정보가 있다면 사용
+        if (!user) {
+          throw new Error('로그인이 필요합니다.');
+        }
+        // user 정보가 있으면 토큰 없이도 진행 (쿠키 기반 인증 사용)
+      }
+
+      // 헤더 구성
+      const headers: { [key: string]: string } = {
+        'Content-Type': 'application/json'
+      };
+      
+      // 토큰이 있으면 Authorization 헤더 추가
+      if (session?.access_token) {
+        headers['Authorization'] = `Bearer ${session.access_token}`;
+      }
+
       const response = await fetch('/api/contracts', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify(contractData)
       });
 
@@ -245,7 +314,12 @@ export default function CreateContractNewPage() {
       } else {
         const errorData = await response.json();
         console.error('API 오류 응답:', errorData);
-        throw new Error(errorData.details ? JSON.stringify(errorData.details) : errorData.error || '계약서 저장에 실패했습니다.');
+        console.error('오류 세부사항:', {
+          message: errorData.details,
+          code: errorData.code,
+          hint: errorData.hint
+        });
+        throw new Error(errorData.details || errorData.error || '계약서 저장에 실패했습니다.');
       }
     } catch (error) {
       logger.error('계약서 저장 오류:', error);
@@ -415,6 +489,7 @@ export default function CreateContractNewPage() {
                             name={variable.name}
                             value={formData[variable.name] || ''}
                             onChange={(e) => handleFormDataChange(variable.name, e.target.value)}
+                            onFocus={() => handleInputFocus(variable.name)}
                             className={styles.fieldInput}
                             required={variable.required}
                           />
@@ -424,6 +499,7 @@ export default function CreateContractNewPage() {
                             name={variable.name}
                             value={formData[variable.name] || ''}
                             onChange={(e) => handleFormDataChange(variable.name, e.target.value)}
+                            onFocus={() => handleInputFocus(variable.name)}
                             className={styles.fieldInput}
                             placeholder={variable.placeholder}
                             required={variable.required}
@@ -434,6 +510,7 @@ export default function CreateContractNewPage() {
                             name={variable.name}
                             value={formData[variable.name] || ''}
                             onChange={(e) => handleFormDataChange(variable.name, e.target.value)}
+                            onFocus={() => handleInputFocus(variable.name)}
                             className={styles.fieldInput}
                             placeholder={variable.placeholder}
                             required={variable.required}
@@ -444,6 +521,7 @@ export default function CreateContractNewPage() {
                             name={variable.name}
                             value={formData[variable.name] || ''}
                             onChange={(e) => handleFormDataChange(variable.name, e.target.value)}
+                            onFocus={() => handleInputFocus(variable.name)}
                             className={styles.fieldInput}
                             placeholder={variable.placeholder}
                             required={variable.required}
@@ -454,6 +532,7 @@ export default function CreateContractNewPage() {
                             name={variable.name}
                             value={formData[variable.name] || ''}
                             onChange={(e) => handleFormDataChange(variable.name, e.target.value)}
+                            onFocus={() => handleInputFocus(variable.name)}
                             className={styles.fieldInput}
                             placeholder={variable.placeholder}
                             required={variable.required}

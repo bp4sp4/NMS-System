@@ -17,13 +17,26 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: '생성할 내용이 없습니다.' }, { status: 400 });
   }
 
-  // 개발 환경에서는 HTML 반환 (기존 로직 유지)
+  // 디버깅: 전달받은 content 확인 (로컬 환경에서)
+  console.log('=== PDF 생성 요청 Content 디버깅 ===');
+  console.log('Content 길이:', content.length);
+  console.log('Content 처음 500자:', content.substring(0, 500));
+  console.log('Content 마지막 500자:', content.substring(Math.max(0, content.length - 500)));
+  console.log('한글 포함 여부:', /[가-힣]/.test(content));
+  console.log('근로계약서 포함 여부:', content.includes('근로계약서'));
+  console.log('제1조 포함 여부:', content.includes('제1조'));
+  console.log('=====================================');
+
+  // 개발 환경에서는 HTML 반환 (한글 폰트 강화)
   if (process.env.NODE_ENV === 'development') {
     const html = `<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
   <title>계약서</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
   <style>
     @page { 
       margin: 0.5cm; 
@@ -33,19 +46,27 @@ export async function POST(request: NextRequest) {
       margin: 0;
       padding: 0;
       box-sizing: border-box;
+      font-family: 'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Helvetica Neue', 'Helvetica', 'Arial', sans-serif !important;
     }
     body { 
-      font-family: 'Noto Sans KR', 'Malgun Gothic', sans-serif; 
+      font-family: 'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Helvetica Neue', 'Helvetica', 'Arial', sans-serif !important; 
       line-height: 1.8; 
       color: #000; 
       font-size: 16px; 
       margin: 0; 
-      padding: 0; 
+      padding: 20px; 
       max-width: 100%;
       width: 100%;
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
+      font-display: swap;
     }
+    
+    /* 한글 텍스트 강제 폰트 적용 */
+    p, div, span, h1, h2, h3, h4, h5, h6, strong, em, li, td, th {
+      font-family: 'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Helvetica Neue', 'Helvetica', 'Arial', sans-serif !important;
+    }
+    
     strong {
       font-weight: bold;
       font-size: 23px;
@@ -60,6 +81,7 @@ export async function POST(request: NextRequest) {
       width: 100%; 
       padding: 0;
       margin: 0;
+      font-family: 'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Helvetica Neue', 'Helvetica', 'Arial', sans-serif !important;
     }
     .signature-section { margin-top: 3em; display: flex; justify-content: space-between; }
     .signature-box { width: 200px; text-align: center; }
@@ -104,6 +126,32 @@ export async function POST(request: NextRequest) {
       }
     }
   </style>
+  <script>
+    // 폰트 로딩 확인 및 강제 적용
+    document.addEventListener('DOMContentLoaded', function() {
+      console.log('DOM 로드 완료');
+      
+      // 폰트 로딩 확인
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(function() {
+          console.log('폰트 로딩 완료');
+          // 모든 요소에 폰트 강제 적용
+          document.querySelectorAll('*').forEach(function(element) {
+            element.style.fontFamily = 'Noto Sans KR, Malgun Gothic, Apple SD Gothic Neo, Helvetica Neue, Helvetica, Arial, sans-serif';
+          });
+        }).catch(function(error) {
+          console.log('폰트 로딩 실패:', error);
+        });
+      }
+      
+      // 2초 후에도 폰트 강제 적용
+      setTimeout(function() {
+        document.querySelectorAll('*').forEach(function(element) {
+          element.style.fontFamily = 'Noto Sans KR, Malgun Gothic, Apple SD Gothic Neo, Helvetica Neue, Helvetica, Arial, sans-serif';
+        });
+      }, 2000);
+    });
+  </script>
 </head>
 <body>
   <div class="contract-content">${content}</div>

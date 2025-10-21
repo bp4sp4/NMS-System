@@ -173,17 +173,7 @@ export async function POST(request: NextRequest) {
     .signature-box { width: 200px; text-align: center; }
     .signature-line { border-bottom: 1px solid #333; height: 50px; margin-bottom: 10px; }
     
-    /* 서명 그룹 스타일 - 웹페이지와 동일하게 */
-    .signature-group {
-      display: flex !important;
-      flex-direction: row !important;
-      align-items: center !important;
-      justify-content: center !important;
-      gap: 1rem !important;
-      margin: 1rem 0 !important;
-      width: 100% !important;
-      flex-wrap: nowrap !important;
-    }
+   
 
     .siginaure__wrapper {
       display: flex !important;

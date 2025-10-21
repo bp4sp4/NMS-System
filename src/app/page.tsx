@@ -385,8 +385,11 @@ export default function HomePage() {
         console.log("상담게시판 요청 조회 결과:", requests);
         setSalesConsultationRequests(requests);
 
+        // 로컬 스토리지에서 알림 상태 확인
+        const notificationShown = localStorage.getItem('salesConsultationNotificationShown') === 'true';
+        
         // 실제 요청이 있고, 아직 알림을 보여주지 않았을 때만 알림 표시
-        if (requests.length > 0 && !hasShownInitialNotification) {
+        if (requests.length > 0 && !notificationShown) {
           console.log("🔔 최초 알림 표시 - 요청 개수:", requests.length);
           // 약간의 지연을 두고 알림 표시
           setTimeout(() => {
@@ -395,7 +398,7 @@ export default function HomePage() {
             localStorage.setItem('salesConsultationNotificationShown', 'true');
             setHasShownInitialNotification(true);
           }, 1000);
-        } else if (hasShownInitialNotification) {
+        } else if (notificationShown) {
           console.log("🔔 이미 알림을 표시했으므로 건너뜀");
         }
       } catch (error) {
@@ -407,7 +410,7 @@ export default function HomePage() {
     };
 
     fetchSalesConsultationRequests();
-  }, [user, hasShownInitialNotification]);
+  }, [user]); // hasShownInitialNotification 의존성 제거
 
   // 상담게시판 브라우저 알림 표시
   const showSalesConsultationNotification = (requests: any[]) => {

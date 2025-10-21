@@ -87,6 +87,7 @@ export default function HomePage() {
   >([]);
   const [salesConsultationLoading, setSalesConsultationLoading] = useState(false);
   const [notifiedSalesConsultations, setNotifiedSalesConsultations] = useState<Set<string>>(new Set());
+  const [hasShownInitialNotification, setHasShownInitialNotification] = useState<boolean>(false);
   const [message, setMessage] = useState<{
     type: "success" | "error";
     text: string;
@@ -351,6 +352,16 @@ export default function HomePage() {
     fetchWorkCooperationRequests();
   }, [user]);
 
+  // 로컬 스토리지에서 알림 상태 로드
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const savedNotificationState = localStorage.getItem('salesConsultationNotificationShown');
+      if (savedNotificationState === 'true') {
+        setHasShownInitialNotification(true);
+      }
+    }
+  }, []);
+
   // 상담게시판 요청 가져오기
   useEffect(() => {
     const fetchSalesConsultationRequests = async () => {
@@ -374,23 +385,18 @@ export default function HomePage() {
         console.log("상담게시판 요청 조회 결과:", requests);
         setSalesConsultationRequests(requests);
 
-        // 실제 요청이 있을 때만 알림 표시 (최초 1회만)
-        if (requests.length > 0) {
-          // 새로운 요청만 필터링 (중복 알림 방지)
-          const newRequests = requests.filter(request => 
-            !notifiedSalesConsultations.has(request.id)
-          );
-          
-          if (newRequests.length > 0) {
-            // 약간의 지연을 두고 알림 표시
-            setTimeout(() => {
-              showSalesConsultationNotification(newRequests);
-              // 알림한 요청들을 기록에 추가
-              setNotifiedSalesConsultations(prev => 
-                new Set([...prev, ...newRequests.map(req => req.id)])
-              );
-            }, 1000);
-          }
+        // 실제 요청이 있고, 아직 알림을 보여주지 않았을 때만 알림 표시
+        if (requests.length > 0 && !hasShownInitialNotification) {
+          console.log("🔔 최초 알림 표시 - 요청 개수:", requests.length);
+          // 약간의 지연을 두고 알림 표시
+          setTimeout(() => {
+            showSalesConsultationNotification(requests);
+            // 알림 표시 상태를 로컬 스토리지에 저장
+            localStorage.setItem('salesConsultationNotificationShown', 'true');
+            setHasShownInitialNotification(true);
+          }, 1000);
+        } else if (hasShownInitialNotification) {
+          console.log("🔔 이미 알림을 표시했으므로 건너뜀");
         }
       } catch (error) {
         console.error("상담게시판 요청 조회 오류:", error);
@@ -401,7 +407,7 @@ export default function HomePage() {
     };
 
     fetchSalesConsultationRequests();
-  }, [user]); // notifiedSalesConsultations 의존성 제거
+  }, [user, hasShownInitialNotification]);
 
   // 상담게시판 브라우저 알림 표시
   const showSalesConsultationNotification = (requests: any[]) => {

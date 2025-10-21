@@ -193,8 +193,8 @@ export async function POST(request: NextRequest) {
 </body>
 </html>`;
 
-    // 개발 환경에서는 HTML 반환 (PDF 변환 과정을 건너뛰고 디버깅을 쉽게 함)
-    if (process.env.NODE_ENV === 'development') {
+    // 개발 환경과 로컬 환경에서는 HTML 반환 (PDF 변환 과정을 건너뛰고 디버깅을 쉽게 함)
+    if (process.env.NODE_ENV === 'development' || process.env.NODE_ENV !== 'production') {
       return new NextResponse(htmlContent, {
         headers: {
           'Content-Type': 'text/html; charset=utf-8',

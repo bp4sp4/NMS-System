@@ -122,31 +122,46 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
           // 팝업이 차단되거나 창을 열 수 없는 경우 파일 다운로드
           const blob = new Blob([htmlContent], { type: 'text/html' });
           const url = window.URL.createObjectURL(blob);
+          
+          // 다운로드 버튼을 화면에 표시
           const a = document.createElement('a');
           a.href = url;
           a.download = `${contract.title || '계약서'}.html`;
           a.style.display = 'block';
           a.style.position = 'fixed';
-          a.style.top = '10px';
-          a.style.right = '10px';
+          a.style.top = '50%';
+          a.style.left = '50%';
+          a.style.transform = 'translate(-50%, -50%)';
           a.style.backgroundColor = '#007bff';
           a.style.color = 'white';
-          a.style.padding = '10px 20px';
-          a.style.borderRadius = '5px';
+          a.style.padding = '20px 40px';
+          a.style.borderRadius = '10px';
           a.style.textDecoration = 'none';
-          a.style.zIndex = '9999';
-          a.textContent = 'HTML 파일 다운로드';
+          a.style.fontSize = '18px';
+          a.style.fontWeight = 'bold';
+          a.style.zIndex = '10000';
+          a.style.boxShadow = '0 4px 20px rgba(0,0,0,0.3)';
+          a.style.cursor = 'pointer';
+          a.textContent = '📄 HTML 파일 다운로드';
           document.body.appendChild(a);
           
-          // 3초 후 자동 클릭
+          // 클릭 이벤트 추가
+          a.addEventListener('click', () => {
+            a.click(); // 다운로드 실행
+            setTimeout(() => {
+              document.body.removeChild(a);
+              window.URL.revokeObjectURL(url);
+            }, 1000);
+          });
+          
+          // 5초 후 자동 다운로드
           setTimeout(() => {
             a.click();
-            document.body.removeChild(a);
-            window.URL.revokeObjectURL(url);
-          }, 1000);
-          
-          // 사용자에게 안내 메시지 표시
-          alert('HTML 파일이 다운로드되었습니다. 파일을 열어서 인쇄 기능(Ctrl+P)을 사용하여 PDF로 저장할 수 있습니다.');
+            setTimeout(() => {
+              document.body.removeChild(a);
+              window.URL.revokeObjectURL(url);
+            }, 1000);
+          }, 5000);
         }
       } else {
         // 기타 파일 타입

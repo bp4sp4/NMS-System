@@ -374,7 +374,7 @@ export default function HomePage() {
         console.log("상담게시판 요청 조회 결과:", requests);
         setSalesConsultationRequests(requests);
 
-        // 실제 요청이 있을 때만 알림 표시
+        // 실제 요청이 있을 때만 알림 표시 (최초 1회만)
         if (requests.length > 0) {
           // 새로운 요청만 필터링 (중복 알림 방지)
           const newRequests = requests.filter(request => 
@@ -401,7 +401,7 @@ export default function HomePage() {
     };
 
     fetchSalesConsultationRequests();
-  }, [user, notifiedSalesConsultations]);
+  }, [user]); // notifiedSalesConsultations 의존성 제거
 
   // 상담게시판 브라우저 알림 표시
   const showSalesConsultationNotification = (requests: any[]) => {

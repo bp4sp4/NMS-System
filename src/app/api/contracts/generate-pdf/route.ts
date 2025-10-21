@@ -261,6 +261,9 @@ export async function POST(request: NextRequest) {
     
     // Puppeteer 실패 시 HTML fallback
     console.log('Puppeteer 실패, HTML fallback 제공');
+    
+    // content 변수를 다시 받아서 사용
+    const { content: fallbackContent } = await request.json();
     const html = `<!DOCTYPE html>
 <html>
 <head>
@@ -320,7 +323,7 @@ export async function POST(request: NextRequest) {
   </style>
 </head>
 <body>
-  <div class="contract-content">${content}</div>
+  <div class="contract-content">${fallbackContent}</div>
 </body>
 </html>`;
 

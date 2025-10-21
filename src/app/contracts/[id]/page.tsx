@@ -105,10 +105,11 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
         // HTML 파일인 경우 새 창에서 열고 인쇄
         const htmlContent = await response.text();
         
-        // 먼저 새 창을 시도
-        const newWindow = window.open('', '_blank', 'width=800,height=600');
+        // 먼저 새 창을 시도 (더 강력한 방법)
+        const newWindow = window.open('', '_blank', 'width=800,height=600,scrollbars=yes,resizable=yes');
         
-        if (newWindow && !newWindow.closed) {
+        // 새 창이 제대로 열렸는지 확인
+        if (newWindow && !newWindow.closed && newWindow.document) {
           newWindow.document.write(htmlContent);
           newWindow.document.close();
 
@@ -149,6 +150,8 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
           }, 5000);
         } else {
           // 팝업이 차단되거나 창을 열 수 없는 경우 파일 다운로드
+          console.log('팝업이 차단되었거나 새 창을 열 수 없습니다. 파일 다운로드를 시작합니다.');
+          
           const blob = new Blob([htmlContent], { type: 'text/html' });
           const url = window.URL.createObjectURL(blob);
           
@@ -157,7 +160,7 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
           downloadContainer.style.position = 'fixed';
           downloadContainer.style.top = '20px';
           downloadContainer.style.right = '20px';
-          downloadContainer.style.backgroundColor = '#28a745';
+          downloadContainer.style.backgroundColor = '#dc3545';
           downloadContainer.style.color = 'white';
           downloadContainer.style.padding = '15px 25px';
           downloadContainer.style.borderRadius = '8px';
@@ -168,33 +171,49 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
           downloadContainer.style.display = 'flex';
           downloadContainer.style.alignItems = 'center';
           downloadContainer.style.gap = '10px';
-          downloadContainer.innerHTML = '📥 다운로드 중...';
+          downloadContainer.innerHTML = '⚠️ 팝업 차단됨 - 파일 다운로드 중...';
           document.body.appendChild(downloadContainer);
 
-          // 다운로드 실행
+          // 다운로드 실행 (여러 방법 시도)
           const a = document.createElement('a');
           a.href = url;
           a.download = `${contract.title || '계약서'}.html`;
           a.style.display = 'none';
           document.body.appendChild(a);
+          
+          // 즉시 다운로드 시도
           a.click();
+          
+          // 0.5초 후 다시 시도
+          setTimeout(() => {
+            a.click();
+          }, 500);
+          
+          // 1초 후 다시 시도
+          setTimeout(() => {
+            a.click();
+          }, 1000);
 
           // 다운로드 완료 상태로 변경
           setTimeout(() => {
-            downloadContainer.innerHTML = '✅ 다운로드 완료!';
+            downloadContainer.innerHTML = '✅ HTML 파일 다운로드 완료!';
             downloadContainer.style.backgroundColor = '#28a745';
-          }, 1000);
+          }, 1500);
 
           // 3초 후 상태 메시지 제거
           setTimeout(() => {
             downloadContainer.innerHTML = '📁 다운로드 폴더를 확인하세요';
             downloadContainer.style.backgroundColor = '#17a2b8';
-          }, 2000);
+          }, 3000);
 
           // 5초 후 완전 제거
           setTimeout(() => {
-            document.body.removeChild(downloadContainer);
-            document.body.removeChild(a);
+            if (document.body.contains(downloadContainer)) {
+              document.body.removeChild(downloadContainer);
+            }
+            if (document.body.contains(a)) {
+              document.body.removeChild(a);
+            }
             window.URL.revokeObjectURL(url);
           }, 5000);
         }

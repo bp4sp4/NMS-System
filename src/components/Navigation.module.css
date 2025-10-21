@@ -332,6 +332,13 @@
     color: #374151;
 }
 
+.mobileMenuItemActive {
+    background-color: #eff6ff;
+    border-left-color: #3b82f6;
+    color: #1d4ed8;
+    font-weight: 600;
+}
+
 /* 모바일 드롭다운 스타일 */
 .mobileDropdownContainer {
     border-bottom: 1px solid #e5e7eb;

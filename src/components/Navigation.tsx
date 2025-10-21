@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { logger } from "@/lib/logger";
 import { useAuth } from "./AuthContext";
 import { useState, useEffect } from "react";
@@ -10,6 +11,7 @@ import styles from "./Navigation.module.css";
 
 export default function Navigation() {
   const { user, signOut } = useAuth();
+  const pathname = usePathname();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
@@ -91,7 +93,9 @@ export default function Navigation() {
             <div className={styles.menuItems}>
               <Link
                 href="/"
-                className={`${styles.menuLink} ${styles.menuLinkInactive}`}
+                className={`${styles.menuLink} ${
+                  pathname === "/" ? styles.menuLinkActive : styles.menuLinkInactive
+                }`}
               >
                 홈
               </Link>
@@ -139,31 +143,49 @@ export default function Navigation() {
               }
               <Link
                 href="/ranking"
-                className={`${styles.menuLink} ${styles.menuLinkInactive}`}
+                className={`${styles.menuLink} ${
+                  pathname === "/ranking" ? styles.menuLinkActive : styles.menuLinkInactive
+                }`}
               >
                 랭킹
               </Link>
               <Link
                 href="/board"
-                className={`${styles.menuLink} ${styles.menuLinkInactive}`}
+                className={`${styles.menuLink} ${
+                  pathname.startsWith("/board") ? styles.menuLinkActive : styles.menuLinkInactive
+                }`}
               >
                 게시판
               </Link>
               <Link
+                href="/sales-consultations"
+                className={`${styles.menuLink} ${
+                  pathname.startsWith("/sales-consultations") ? styles.menuLinkActive : styles.menuLinkInactive
+                }`}
+              >
+                상담게시판
+              </Link>
+              <Link
                 href="/meeting-rooms"
-                className={`${styles.menuLink} ${styles.menuLinkInactive}`}
+                className={`${styles.menuLink} ${
+                  pathname.startsWith("/meeting-rooms") ? styles.menuLinkActive : styles.menuLinkInactive
+                }`}
               >
                 회의실 예약
               </Link>
               <Link
                 href="/approval"
-                className={`${styles.menuLink} ${styles.menuLinkInactive}`}
+                className={`${styles.menuLink} ${
+                  pathname.startsWith("/approval") ? styles.menuLinkActive : styles.menuLinkInactive
+                }`}
               >
                 전자결재
               </Link>
               <Link
                 href="/contracts"
-                className={`${styles.menuLink} ${styles.menuLinkInactive}`}
+                className={`${styles.menuLink} ${
+                  pathname.startsWith("/contracts") ? styles.menuLinkActive : styles.menuLinkInactive
+                }`}
               >
                 전자계약
               </Link>
@@ -171,7 +193,9 @@ export default function Navigation() {
               {!isFreelancer && (
                 <Link
                   href="/work-cooperation"
-                  className={`${styles.menuLink} ${styles.menuLinkInactive}`}
+                  className={`${styles.menuLink} ${
+                    pathname.startsWith("/work-cooperation") ? styles.menuLinkActive : styles.menuLinkInactive
+                  }`}
                 >
                   업무협조요청
                 </Link>
@@ -179,14 +203,18 @@ export default function Navigation() {
               {isSuperAdmin ? (
                 <Link
                   href="/admin"
-                  className={`${styles.menuLink} ${styles.menuLinkInactive}`}
+                  className={`${styles.menuLink} ${
+                    pathname.startsWith("/admin") ? styles.menuLinkActive : styles.menuLinkInactive
+                  }`}
                 >
                   어드민
                 </Link>
               ) : isAdmin ? (
                 <Link
                   href="/admin"
-                  className={`${styles.menuLink} ${styles.menuLinkInactive}`}
+                  className={`${styles.menuLink} ${
+                    pathname.startsWith("/admin") ? styles.menuLinkActive : styles.menuLinkInactive
+                  }`}
                 >
                   관리자
                 </Link>
@@ -288,7 +316,12 @@ export default function Navigation() {
         } ${styles.mobileMenuContainer}`}
       >
         <div className={styles.mobileMenuItems}>
-          <Link href="/" className={styles.mobileMenuItem}>
+          <Link 
+            href="/" 
+            className={`${styles.mobileMenuItem} ${
+              pathname === "/" ? styles.mobileMenuItemActive : ""
+            }`}
+          >
             홈
           </Link>
           {/* 모바일에서도 드롭다운 메뉴 - 모든 부서 표시 */}
@@ -334,11 +367,29 @@ export default function Navigation() {
               )}
             </div>
           }
-          <Link href="/ranking" className={styles.mobileMenuItem}>
+          <Link 
+            href="/ranking" 
+            className={`${styles.mobileMenuItem} ${
+              pathname === "/ranking" ? styles.mobileMenuItemActive : ""
+            }`}
+          >
             랭킹
           </Link>
-          <Link href="/board" className={styles.mobileMenuItem}>
+          <Link 
+            href="/board" 
+            className={`${styles.mobileMenuItem} ${
+              pathname.startsWith("/board") ? styles.mobileMenuItemActive : ""
+            }`}
+          >
             게시판
+          </Link>
+          <Link 
+            href="/sales-consultations" 
+            className={`${styles.mobileMenuItem} ${
+              pathname.startsWith("/sales-consultations") ? styles.mobileMenuItemActive : ""
+            }`}
+          >
+            상담게시판
           </Link>
           <Link href="/meeting-rooms" className={styles.mobileMenuItem}>
             회의실 예약

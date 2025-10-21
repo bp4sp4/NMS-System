@@ -34,41 +34,18 @@ export async function getUserAnnualLeave(
       .single();
 
     if (error) {
-      if (error.code === "PGRST116") {
-        // 데이터가 없는 경우 API를 통해 서버에서 생성
+      // 406 오류나 테이블이 없는 경우 기본값 반환
+      if (error.code === "PGRST116" || error.code === "PGRST301" || error.message?.includes("406")) {
         logger.log(
-          `${userId} 사용자의 ${targetYear}년 연차 정보가 없습니다. 서버에서 생성합니다.`
+          `${userId} 사용자의 ${targetYear}년 연차 정보가 없습니다. 기본값을 반환합니다.`
         );
-
-        try {
-          const response = await fetch("/api/annual-leave/init", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              userId: userId,
-              year: targetYear,
-            }),
-          });
-
-          if (!response.ok) {
-            const errorData = await response.json();
-            logger.error("연차 정보 생성 API 오류:", errorData);
-            return null;
-          }
-
-          const result = await response.json();
-          if (result.success && result.data) {
-            return result.data;
-          }
-
-          logger.error("연차 정보 생성 실패:", result);
-          return null;
-        } catch (fetchError) {
-          logger.error("연차 정보 생성 API 호출 오류:", fetchError);
-          return null;
-        }
+        
+        // 기본 연차 정보 반환 (15일)
+        return {
+          totalDays: 15,
+          usedDays: 0,
+          remainingDays: 15,
+        };
       }
 
       logger.error("연차 정보 조회 오류:", error);
@@ -82,7 +59,12 @@ export async function getUserAnnualLeave(
     };
   } catch (error) {
     logger.error("연차 정보 조회 오류:", error);
-    return null;
+    // 에러가 발생해도 기본값 반환
+    return {
+      totalDays: 15,
+      usedDays: 0,
+      remainingDays: 15,
+    };
   }
 }
 

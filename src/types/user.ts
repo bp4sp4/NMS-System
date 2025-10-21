@@ -6,7 +6,7 @@ export interface Position {
 }
 
 export interface User {
-  avatar: null;
+  avatar?: string | null;
   id: string;
   email: string;
   name: string;

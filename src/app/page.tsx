@@ -15,6 +15,7 @@ import {
   getPendingApprovalDocuments,
 } from "@/lib/approval";
 import { getWorkCooperationRequests } from "@/lib/workCooperation";
+import { getSalesConsultationRequests } from "@/lib/salesConsultation";
 import { supabase } from "@/lib/supabase";
 import { getKPITargets, getDefaultKPIData, type KPIData } from "@/lib/kpi";
 import { getUserAnnualLeave, type AnnualLeaveStats } from "@/lib/annualLeave";
@@ -81,6 +82,11 @@ export default function HomePage() {
     WorkCooperationRequest[]
   >([]);
   const [workCooperationLoading, setWorkCooperationLoading] = useState(false);
+  const [salesConsultationRequests, setSalesConsultationRequests] = useState<
+    any[]
+  >([]);
+  const [salesConsultationLoading, setSalesConsultationLoading] = useState(false);
+  const [notifiedSalesConsultations, setNotifiedSalesConsultations] = useState<Set<string>>(new Set());
   const [message, setMessage] = useState<{
     type: "success" | "error";
     text: string;
@@ -225,6 +231,12 @@ export default function HomePage() {
         setAnnualLeave(leaveData);
       } catch (error) {
         logger.error("연차 정보 가져오기 오류:", error);
+        // 연차 정보가 없어도 에러로 처리하지 않고 기본값 설정
+        setAnnualLeave({
+          totalDays: 0,
+          usedDays: 0,
+          remainingDays: 0
+        });
       } finally {
         setAnnualLeaveLoading(false);
       }
@@ -338,6 +350,130 @@ export default function HomePage() {
 
     fetchWorkCooperationRequests();
   }, [user]);
+
+  // 상담게시판 요청 가져오기
+  useEffect(() => {
+    const fetchSalesConsultationRequests = async () => {
+      if (!user) return;
+
+      // 먼저 알림 권한 요청
+      if ("Notification" in window && Notification.permission === "default") {
+        console.log("알림 권한 요청 중...");
+        try {
+          const permission = await Notification.requestPermission();
+          console.log("알림 권한 요청 결과:", permission);
+        } catch (error) {
+          console.error("알림 권한 요청 오류:", error);
+        }
+      }
+
+      try {
+        setSalesConsultationLoading(true);
+        console.log("상담게시판 요청 조회 시작 - 사용자 ID:", user.id);
+        const requests = await getSalesConsultationRequests(user.id);
+        console.log("상담게시판 요청 조회 결과:", requests);
+        setSalesConsultationRequests(requests);
+
+        // 실제 요청이 있을 때만 알림 표시
+        if (requests.length > 0) {
+          // 새로운 요청만 필터링 (중복 알림 방지)
+          const newRequests = requests.filter(request => 
+            !notifiedSalesConsultations.has(request.id)
+          );
+          
+          if (newRequests.length > 0) {
+            // 약간의 지연을 두고 알림 표시
+            setTimeout(() => {
+              showSalesConsultationNotification(newRequests);
+              // 알림한 요청들을 기록에 추가
+              setNotifiedSalesConsultations(prev => 
+                new Set([...prev, ...newRequests.map(req => req.id)])
+              );
+            }, 1000);
+          }
+        }
+      } catch (error) {
+        console.error("상담게시판 요청 조회 오류:", error);
+        logger.error("상담게시판 요청 조회 오류:", error);
+      } finally {
+        setSalesConsultationLoading(false);
+      }
+    };
+
+    fetchSalesConsultationRequests();
+  }, [user, notifiedSalesConsultations]);
+
+  // 상담게시판 브라우저 알림 표시
+  const showSalesConsultationNotification = (requests: any[]) => {
+    console.log("🔔 알림 표시 시도 - 요청 개수:", requests.length);
+    console.log("🔔 알림 권한 상태:", Notification.permission);
+    console.log("🔔 Notification API 지원:", "Notification" in window);
+    
+    if ("Notification" in window && Notification.permission === "granted") {
+      try {
+        console.log("🔔 알림 생성 시작");
+        
+        // 기존 알림 닫기
+        if ((window as any).lastNotification) {
+          (window as any).lastNotification.close();
+        }
+        
+        const notification = new Notification("💬 상담게시판 요청", {
+          body: `${requests.length}개의 새로운 상담 요청이 있습니다.`,
+          icon: "/favicon.ico",
+          tag: "sales-consultation-request",
+          requireInteraction: true,
+          silent: false,
+          badge: "/favicon.ico",
+        });
+
+        // 전역 변수에 저장
+        (window as any).lastNotification = notification;
+
+        notification.onclick = () => {
+          console.log("🔔 알림 클릭됨");
+          window.focus();
+          notification.close();
+          // 상담게시판 페이지로 이동
+          window.open('/sales-consultations', '_blank');
+        };
+
+        notification.onshow = () => {
+          console.log("✅ 상담게시판 알림이 표시되었습니다");
+        };
+
+        notification.onerror = (error) => {
+          console.error("❌ 상담게시판 알림 오류:", error);
+        };
+
+        notification.onclose = () => {
+          console.log("🔔 알림이 닫혔습니다");
+        };
+
+        // 10초 후 자동으로 닫기
+        setTimeout(() => {
+          if (notification) {
+            notification.close();
+          }
+        }, 10000);
+        
+        console.log("🔔 알림 생성 완료");
+      } catch (error) {
+        console.error("❌ 상담게시판 알림 생성 중 오류:", error);
+      }
+    } else if ("Notification" in window && Notification.permission === "default") {
+      console.log("알림 권한 요청 중...");
+      // 알림 권한 요청
+      Notification.requestPermission().then((permission) => {
+        console.log("알림 권한 요청 결과:", permission);
+        if (permission === "granted") {
+          showSalesConsultationNotification(requests);
+        }
+      });
+    } else {
+      console.log("알림 권한이 거부됨 또는 Notification API를 지원하지 않음");
+    }
+  };
 
   // 실제 매출 데이터 계산 (어드민과 동일)
   const calculateActualSales = async (year: number) => {
@@ -878,6 +1014,38 @@ export default function HomePage() {
                 )}
               </div>
             </div>
+
+            {/* 상담게시판 요청 카드 */}
+            {salesConsultationRequests.length > 0 && (
+              <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-lg font-semibold text-gray-900">
+                    상담게시판 요청
+                  </h3>
+                  <Link
+                    href="/sales-consultations"
+                    className="text-sm text-blue-600 hover:text-blue-800 transition-colors"
+                  >
+                    전체보기
+                  </Link>
+                </div>
+
+                <div className="flex items-center space-x-3 p-4 bg-blue-50 rounded-lg border border-blue-200">
+                  <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
+                    💬
+                  </div>
+                  <div className="flex-1">
+                    <p className="text-sm font-medium text-blue-900">
+                      상담게시판에 새로운 요청이 있습니다
+                    </p>
+                    <p className="text-xs text-blue-600 mt-1">
+                      {salesConsultationRequests.length}개의 요청이 대기중입니다
+                    </p>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-blue-400" />
+                </div>
+              </div>
+            )}
 
             {/* 회의 알림 */}
             <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">

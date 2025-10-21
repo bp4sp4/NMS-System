@@ -123,44 +123,50 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
           const blob = new Blob([htmlContent], { type: 'text/html' });
           const url = window.URL.createObjectURL(blob);
           
-          // 다운로드 버튼을 화면에 표시
+          // 다운로드 상태 표시 컨테이너 생성
+          const downloadContainer = document.createElement('div');
+          downloadContainer.style.position = 'fixed';
+          downloadContainer.style.top = '20px';
+          downloadContainer.style.right = '20px';
+          downloadContainer.style.backgroundColor = '#28a745';
+          downloadContainer.style.color = 'white';
+          downloadContainer.style.padding = '15px 25px';
+          downloadContainer.style.borderRadius = '8px';
+          downloadContainer.style.fontSize = '16px';
+          downloadContainer.style.fontWeight = 'bold';
+          downloadContainer.style.zIndex = '10000';
+          downloadContainer.style.boxShadow = '0 4px 20px rgba(0,0,0,0.3)';
+          downloadContainer.style.display = 'flex';
+          downloadContainer.style.alignItems = 'center';
+          downloadContainer.style.gap = '10px';
+          downloadContainer.innerHTML = '📥 다운로드 중...';
+          document.body.appendChild(downloadContainer);
+
+          // 다운로드 실행
           const a = document.createElement('a');
           a.href = url;
           a.download = `${contract.title || '계약서'}.html`;
-          a.style.display = 'block';
-          a.style.position = 'fixed';
-          a.style.top = '50%';
-          a.style.left = '50%';
-          a.style.transform = 'translate(-50%, -50%)';
-          a.style.backgroundColor = '#007bff';
-          a.style.color = 'white';
-          a.style.padding = '20px 40px';
-          a.style.borderRadius = '10px';
-          a.style.textDecoration = 'none';
-          a.style.fontSize = '18px';
-          a.style.fontWeight = 'bold';
-          a.style.zIndex = '10000';
-          a.style.boxShadow = '0 4px 20px rgba(0,0,0,0.3)';
-          a.style.cursor = 'pointer';
-          a.textContent = '📄 HTML 파일 다운로드';
+          a.style.display = 'none';
           document.body.appendChild(a);
-          
-          // 클릭 이벤트 추가
-          a.addEventListener('click', () => {
-            a.click(); // 다운로드 실행
-            setTimeout(() => {
-              document.body.removeChild(a);
-              window.URL.revokeObjectURL(url);
-            }, 1000);
-          });
-          
-          // 5초 후 자동 다운로드
+          a.click();
+
+          // 다운로드 완료 상태로 변경
           setTimeout(() => {
-            a.click();
-            setTimeout(() => {
-              document.body.removeChild(a);
-              window.URL.revokeObjectURL(url);
-            }, 1000);
+            downloadContainer.innerHTML = '✅ 다운로드 완료!';
+            downloadContainer.style.backgroundColor = '#28a745';
+          }, 1000);
+
+          // 3초 후 상태 메시지 제거
+          setTimeout(() => {
+            downloadContainer.innerHTML = '📁 다운로드 폴더를 확인하세요';
+            downloadContainer.style.backgroundColor = '#17a2b8';
+          }, 2000);
+
+          // 5초 후 완전 제거
+          setTimeout(() => {
+            document.body.removeChild(downloadContainer);
+            document.body.removeChild(a);
+            window.URL.revokeObjectURL(url);
           }, 5000);
         }
       } else {

@@ -4,6 +4,58 @@
   background: #f8fafc;
 }
 
+/* 하이라이트 스타일 */
+.highlighted-variable {
+  background-color: #3b82f6 !important;
+  color: white !important;
+  padding: 2px 6px !important;
+  border-radius: 4px !important;
+  font-weight: bold !important;
+  cursor: pointer !important;
+  transition: all 0.2s ease !important;
+  display: inline-block !important;
+  margin: 0 2px !important;
+}
+
+.highlighted-variable:hover {
+  background-color: #2563eb !important;
+  transform: scale(1.05) !important;
+}
+
+.variable {
+  background-color: #f3f4f6 !important;
+  color: #6b7280 !important;
+  padding: 2px 6px !important;
+  border-radius: 4px !important;
+  border: 1px dashed #d1d5db !important;
+  cursor: pointer !important;
+  transition: all 0.2s ease !important;
+  display: inline-block !important;
+  margin: 0 2px !important;
+}
+
+.variable:hover {
+  background-color: #e5e7eb !important;
+  border-color: #9ca3af !important;
+}
+
+/* 클릭 효과 */
+.variable.clicked {
+  background-color: #fbbf24 !important;
+  color: #92400e !important;
+  border-color: #f59e0b !important;
+  transform: scale(1.1) !important;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1) !important;
+}
+
+.signature-variable.clicked {
+  background-color: #fbbf24 !important;
+  color: #92400e !important;
+  border-color: #f59e0b !important;
+  transform: scale(1.1) !important;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1) !important;
+}
+
 .content {
   width: 100%;
   margin: 0;

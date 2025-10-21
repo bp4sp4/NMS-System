@@ -186,6 +186,23 @@ export default function CreateContractNewPage() {
         variableElement.classList.remove('clicked');
       }, 2000);
     }
+
+    // 해당 입력 필드로 포커스
+    const inputElement = document.querySelector(`input[name="${variableName}"]`) as HTMLInputElement;
+    if (inputElement) {
+      inputElement.focus();
+      inputElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      
+      // 입력 필드에 하이라이트 효과 추가
+      inputElement.style.borderColor = '#3b82f6';
+      inputElement.style.boxShadow = '0 0 0 3px rgba(59, 130, 246, 0.1)';
+      
+      // 2초 후 하이라이트 효과 제거
+      setTimeout(() => {
+        inputElement.style.borderColor = '';
+        inputElement.style.boxShadow = '';
+      }, 2000);
+    }
   };
 
 

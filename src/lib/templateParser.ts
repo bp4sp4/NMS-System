@@ -150,10 +150,19 @@ export function generateInputField(variable: TemplateVariable): string {
 export function renderTemplate(template: string, data: { [key: string]: string }): string {
   let rendered = template;
   
-  // 변수 치환
+  // 변수 치환 (하이라이트 기능 포함)
   Object.keys(data).forEach(key => {
     const regex = new RegExp(`\\{\\{${key}\\}\\}`, 'g');
-    rendered = rendered.replace(regex, data[key]);
+    const value = data[key];
+    
+    if (value && value.trim()) {
+      // 입력된 값이 있으면 하이라이트 처리
+      const highlightedValue = `<span class="highlighted-variable" data-variable="${key}" style="background-color: #3b82f6; color: white; padding: 2px 4px; border-radius: 3px; font-weight: bold;">${value}</span>`;
+      rendered = rendered.replace(regex, highlightedValue);
+    } else {
+      // 입력된 값이 없으면 원래 변수명 표시
+      rendered = rendered.replace(regex, `{{${key}}}`);
+    }
   });
   
   // Markdown 스타일 처리

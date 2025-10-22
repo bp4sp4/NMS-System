@@ -25,8 +25,9 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
 
     // 이메일 기반 슈퍼 어드민 확인 추가
     const isSuperAdmin = user?.is_super_admin === true || user?.email === "admin@korhrd.com";
+    const isAdmin = user?.is_admin === true || isSuperAdmin;
 
-    if (!isLoading && (!user || !isSuperAdmin)) {
+    if (!isLoading && (!user || !isAdmin)) {
       logger.log("Admin Layout - 권한 없음, 리다이렉트");
       router.push("/");
     }
@@ -43,7 +44,10 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
     );
   }
 
-  if (!user || !user.is_super_admin) {
+  const isSuperAdmin = user?.is_super_admin === true || user?.email === "admin@korhrd.com";
+  const isAdmin = user?.is_admin === true || isSuperAdmin;
+
+  if (!user || !isAdmin) {
     return (
       <div className="min-h-screen bg-white flex items-center justify-center">
         <div className="text-center">
@@ -52,7 +56,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
             접근 권한이 없습니다
           </h1>
           <p className="text-gray-600">
-            슈퍼 어드민만 접근할 수 있는 페이지입니다.
+            관리자만 접근할 수 있는 페이지입니다.
           </p>
         </div>
       </div>

@@ -50,7 +50,7 @@ export default function AdminCommissionsPage() {
   // 인증 확인
   useEffect(() => {
     if (isLoading) return;
-    if (!user || !user.is_admin) {
+    if (!user || (!user.is_admin && !user.is_super_admin)) {
       router.replace("/");
       return;
     }
@@ -58,7 +58,7 @@ export default function AdminCommissionsPage() {
 
   // 데이터 로드
   useEffect(() => {
-    if (!user || !user.is_admin) return;
+    if (!user || (!user.is_admin && !user.is_super_admin)) return;
 
     const loadData = async () => {
       setLoading(true);

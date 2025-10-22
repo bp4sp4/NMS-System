@@ -19,7 +19,7 @@ export default function Navigation() {
   const [isCustomerDropdownOpen, setIsCustomerDropdownOpen] = useState(false);
 
   // 프리랜서 여부 확인
-  const isFreelancer = user?.position === "프리랜서";
+  const isFreelancer = user?.positions?.name === "프리랜서" || user?.position === "프리랜서";
 
   // 브랜드마케팅본부 여부 확인 (고객관리 메뉴 표시)
   // 모든 부서에서 고객관리 메뉴 표시

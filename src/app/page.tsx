@@ -807,7 +807,7 @@ export default function HomePage() {
                 <ProfileAvatar user={user} size="lg" showStatus={true} />
                 <div className="flex-1">
                   <h3 className="text-lg font-semibold text-gray-900">
-                    {user.name} {user.position || "사원"}
+                    {user.name} {user.positions?.name || user.position || "사원"}
                   </h3>
                   <p className="text-sm text-gray-600">{user.branch}</p>
                   {user.team && (

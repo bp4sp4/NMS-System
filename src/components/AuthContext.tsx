@@ -94,8 +94,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
                 (1000 * 60 * 60);
 
               if (diffHours <= 24) {
-                // 세션이 유효한 경우 - 즉시 사용자 설정 및 로딩 완료
-                setUser(userSession as User);
+                // 세션이 유효한 경우 - 데이터베이스에서 최신 사용자 정보 가져오기
+                try {
+                  const { getUserProfile } = await import('../lib/auth');
+                  const latestUser = await getUserProfile(userSession.id);
+                  if (latestUser) {
+                    // 최신 사용자 정보로 업데이트
+                    setUser(latestUser);
+                    // 로컬 스토리지도 업데이트
+                    localStorage.setItem("nms-user-session", JSON.stringify({
+                      ...userSession,
+                      is_admin: latestUser.is_admin,
+                      is_super_admin: latestUser.is_super_admin
+                    }));
+                  } else {
+                    setUser(userSession as User);
+                  }
+                } catch (error) {
+                  logger.error("AuthContext: 최신 사용자 정보 가져오기 실패:", error);
+                  setUser(userSession as User);
+                }
                 setIsLoading(false); // 즉시 로딩 완료
                 logger.log("AuthContext: 사용자 복원 완료");
                 return; // 즉시 반환하여 빠른 복원

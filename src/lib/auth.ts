@@ -119,7 +119,7 @@ export const signIn = async (
     // 1. 사용자 정보 조회
     const { data: user, error: userError } = await supabase
       .from("users")
-      .select("id, email, name, branch, team")
+      .select("id, email, name, branch, team, is_admin, is_super_admin")
       .eq("email", email)
       .single();
 

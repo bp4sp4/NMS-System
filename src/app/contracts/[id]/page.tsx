@@ -485,6 +485,7 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
                     'salary': '급여',
                     'basic_salary': '기본급',
                     'holiday_overtime_hours': '고정',
+                    'overtime_hours': '연장근무시간',
                     'over_time': '연장/야간/휴일',
                     'meal_allowance': '식대',
                     'total__salary': '합계',

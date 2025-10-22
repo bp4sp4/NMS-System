@@ -55,7 +55,7 @@ export async function GET(request: NextRequest) {
 
     let query = client
       .from('users')
-      .select('id, name, email, branch, team, position_id, created_at')
+      .select('id, name, email, branch, team, position_id, is_admin, is_super_admin, created_at')
       .order('name', { ascending: true });
 
     logger.log('사용자 목록 쿼리 실행 전:', { branch, team, search });

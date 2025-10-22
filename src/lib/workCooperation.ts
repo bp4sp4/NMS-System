@@ -318,12 +318,12 @@ export async function updateWorkCooperationRequestStatus(
 export async function getUsers(): Promise<{
   success: boolean;
   error?: string;
-  data?: Array<{ id: string; name: string; email: string }>;
+  data?: Array<{ id: string; name: string; email: string; is_admin?: boolean; is_super_admin?: boolean }>;
 }> {
   try {
     const { data, error } = await supabase
       .from("users")
-      .select("id, name, email")
+      .select("id, name, email, is_admin, is_super_admin")
       .order("name");
 
     if (error) {
@@ -362,12 +362,14 @@ export async function getDeadlineAlerts(
     futureDate.setDate(futureDate.getDate() + days);
     logger.log("조회 기간:", futureDate.toISOString());
 
+    const now = new Date();
     const { data, error } = await supabase
       .from("work_cooperation_requests")
       .select("*")
       .or(`requester_id.eq.${userId},recipient_id.eq.${userId}`)
       .in("status", ["pending", "approved"]) // pending과 approved 상태 모두 포함
-      .lte("deadline_end", futureDate.toISOString())
+      .gte("deadline_end", now.toISOString()) // 현재 시간 이후인 항목만 (지나간 항목 제외)
+      .lte("deadline_end", futureDate.toISOString()) // 3일 이내인 항목만
       .order("deadline_end", { ascending: true });
 
     if (error) {

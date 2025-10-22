@@ -80,7 +80,7 @@ export default function SalesConsultationsPage() {
   const [error, setError] = useState<string | null>(null);
   const [pagination, setPagination] = useState<Pagination>({
     page: 1,
-    limit: 20,
+    limit: 10,
     total: 0,
     totalPages: 0
   });
@@ -112,6 +112,11 @@ export default function SalesConsultationsPage() {
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [fileCategories, setFileCategories] = useState<string[]>([]);
   const [uploadingFiles, setUploadingFiles] = useState(false);
+  
+  // 담당자 검색 관련 상태
+  const [assigneeSearch, setAssigneeSearch] = useState('');
+  const [showAssigneeDropdown, setShowAssigneeDropdown] = useState(false);
+  const [filteredUsers, setFilteredUsers] = useState<User[]>([]);
   
   // 답변 관련 상태
   const [replyContent, setReplyContent] = useState('');
@@ -189,6 +194,33 @@ export default function SalesConsultationsPage() {
     }
   }, [user, filters]);
 
+  // 담당자 검색 필터링 (관리자 제외)
+  useEffect(() => {
+    console.log('사용자 목록:', users);
+    console.log('사용자 관리자 정보:', users.map(u => ({ name: u.name, is_admin: u.is_admin, is_super_admin: u.is_super_admin })));
+    
+    // 관리자가 아닌 사용자만 필터링
+    const nonAdminUsers = users.filter(user => 
+      user.is_admin !== true && 
+      user.is_super_admin !== true
+    );
+    
+    console.log('관리자 제외 후 사용자:', nonAdminUsers);
+    
+    if (assigneeSearch.trim()) {
+      const filtered = nonAdminUsers.filter(user => 
+        user.name.toLowerCase().includes(assigneeSearch.toLowerCase()) ||
+        user.email.toLowerCase().includes(assigneeSearch.toLowerCase()) ||
+        user.branch.toLowerCase().includes(assigneeSearch.toLowerCase()) ||
+        (user.team && user.team.toLowerCase().includes(assigneeSearch.toLowerCase()))
+      );
+      console.log('검색 필터링 후:', filtered);
+      setFilteredUsers(filtered);
+    } else {
+      setFilteredUsers(nonAdminUsers);
+    }
+  }, [assigneeSearch, users]);
+
   // ESC 키로 모달 닫기
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
@@ -204,6 +236,24 @@ export default function SalesConsultationsPage() {
     document.addEventListener('keydown', handleEscape);
     return () => document.removeEventListener('keydown', handleEscape);
   }, [isDetailModalOpen, isModalOpen]);
+
+  // 담당자 드롭다운 외부 클릭 시 닫기
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      if (!target.closest('.assigneeSearchContainer')) {
+        setShowAssigneeDropdown(false);
+      }
+    };
+
+    if (showAssigneeDropdown) {
+      // mousedown 대신 click 이벤트 사용하고 약간의 지연 추가
+      setTimeout(() => {
+        document.addEventListener('click', handleClickOutside);
+      }, 100);
+      return () => document.removeEventListener('click', handleClickOutside);
+    }
+  }, [showAssigneeDropdown]);
 
   // 모달이 열릴 때 body 스크롤 막기
   useEffect(() => {
@@ -298,8 +348,30 @@ export default function SalesConsultationsPage() {
       });
       setSelectedFiles([]);
       setFileCategories([]);
+      setAssigneeSearch('');
+      setShowAssigneeDropdown(false);
     } catch (error) {
       console.error('모달 닫기 오류:', error);
+    }
+  };
+
+  // 담당자 선택 핸들러
+  const handleAssigneeSelect = (selectedUser: User) => {
+    console.log('담당자 선택됨:', selectedUser);
+    setFormData({...formData, assigned_to: selectedUser.id});
+    setAssigneeSearch(selectedUser.name);
+    setShowAssigneeDropdown(false);
+  };
+
+  // 담당자 검색 핸들러
+  const handleAssigneeSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    setAssigneeSearch(value);
+    setShowAssigneeDropdown(true);
+    
+    // 검색어가 비어있으면 선택된 담당자도 초기화
+    if (!value.trim()) {
+      setFormData({...formData, assigned_to: ''});
     }
   };
 
@@ -836,18 +908,6 @@ export default function SalesConsultationsPage() {
               <button className={styles.searchBtn}>
                 <Search size={16} />
               </button>
-              <button 
-                type="button"
-                onClick={() => setFilters({
-                  status: '',
-                  category: '',
-                  search: ''
-                })}
-                className={styles.resetBtn}
-                title="필터 초기화"
-              >
-                <X size={16} />
-              </button>
             </div>
           </div>
 
@@ -1017,18 +1077,44 @@ export default function SalesConsultationsPage() {
 
               <div className={styles.formGroup}>
                 <label className={styles.formLabel}>담당자 지정</label>
-                <select
-                  value={formData.assigned_to}
-                  onChange={(e) => setFormData({...formData, assigned_to: e.target.value})}
-                  className={styles.formSelect}
-                >
-                  <option value="">담당자를 선택하세요</option>
-                  {users.map((user) => (
-                    <option key={user.id} value={user.id}>
-                      {user.name} ({user.branch} {user.team})
-                    </option>
-                  ))}
-                </select>
+                <div className={styles.assigneeSearchContainer}>
+                  <input
+                    type="text"
+                    value={assigneeSearch}
+                    onChange={handleAssigneeSearch}
+                    onFocus={() => setShowAssigneeDropdown(true)}
+                    placeholder="담당자 이름, 이메일, 부서로 검색..."
+                    className={styles.assigneeSearchInput}
+                  />
+                  {showAssigneeDropdown && (
+                    <div className={styles.assigneeDropdown}>
+                      {filteredUsers.length > 0 ? (
+                        filteredUsers.map((user) => (
+                          <div
+                            key={user.id}
+                            className={styles.assigneeOption}
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              handleAssigneeSelect(user);
+                            }}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              handleAssigneeSelect(user);
+                            }}
+                          >
+                            <div className={styles.assigneeName}>{user.name}</div>
+                            <div className={styles.assigneeInfo}>
+                              {user.email} • {user.branch} {user.team && `(${user.team})`}
+                            </div>
+                          </div>
+                        ))
+                      ) : (
+                        <div className={styles.noResults}>검색 결과가 없습니다</div>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div className={styles.formGroup}>

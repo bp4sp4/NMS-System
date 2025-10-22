@@ -60,9 +60,16 @@ export default function WorkCooperationPage() {
     recipient_id: "",
   });
   const [users, setUsers] = useState<
-    Array<{ id: string; name: string; email: string }>
+    Array<{ id: string; name: string; email: string; is_admin?: boolean; is_super_admin?: boolean }>
   >([]);
   const [creating, setCreating] = useState(false);
+  
+  // 수신자 검색 관련 상태
+  const [recipientSearch, setRecipientSearch] = useState('');
+  const [showRecipientDropdown, setShowRecipientDropdown] = useState(false);
+  const [filteredUsers, setFilteredUsers] = useState<
+    Array<{ id: string; name: string; email: string; is_admin?: boolean; is_super_admin?: boolean }>
+  >([]);
 
   // 응답 상태
   const [responseData, setResponseData] = useState({
@@ -87,6 +94,44 @@ export default function WorkCooperationPage() {
     setCurrentPage(1);
   }, [filter, statusFilter, deadlineFilter, searchTerm]);
 
+  // 수신자 드롭다운 외부 클릭 시 닫기
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      if (!target.closest('.recipientSearchContainer')) {
+        setShowRecipientDropdown(false);
+      }
+    };
+
+    if (showRecipientDropdown) {
+      // mousedown 대신 click 이벤트 사용하고 약간의 지연 추가
+      setTimeout(() => {
+        document.addEventListener('click', handleClickOutside);
+      }, 100);
+      return () => document.removeEventListener('click', handleClickOutside);
+    }
+  }, [showRecipientDropdown]);
+
+  // 수신자 검색 필터링 (관리자 제외)
+  useEffect(() => {
+    // 관리자가 아닌 사용자만 필터링 (자신도 제외)
+    const nonAdminUsers = users.filter(u => 
+      u.id !== user?.id &&
+      u.is_admin !== true &&
+      u.is_super_admin !== true
+    );
+    
+    if (recipientSearch.trim()) {
+      const filtered = nonAdminUsers.filter(u => 
+        u.name.toLowerCase().includes(recipientSearch.toLowerCase()) ||
+        u.email.toLowerCase().includes(recipientSearch.toLowerCase())
+      );
+      setFilteredUsers(filtered);
+    } else {
+      setFilteredUsers(nonAdminUsers);
+    }
+  }, [recipientSearch, users, user]);
+
   const loadData = async () => {
     if (!user) return;
 
@@ -108,6 +153,25 @@ export default function WorkCooperationPage() {
       logger.error("데이터 로드 오류:", error);
     } finally {
       setLoading(false);
+    }
+  };
+
+  // 수신자 선택 핸들러
+  const handleRecipientSelect = (selectedUser: { id: string; name: string; email: string }) => {
+    setNewRequest({...newRequest, recipient_id: selectedUser.id});
+    setRecipientSearch(selectedUser.name);
+    setShowRecipientDropdown(false);
+  };
+
+  // 수신자 검색 핸들러
+  const handleRecipientSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    setRecipientSearch(value);
+    setShowRecipientDropdown(true);
+    
+    // 검색어가 비어있으면 선택된 수신자도 초기화
+    if (!value.trim()) {
+      setNewRequest({...newRequest, recipient_id: ''});
     }
   };
 
@@ -144,6 +208,8 @@ export default function WorkCooperationPage() {
           deadline_end: "",
           recipient_id: "",
         });
+        setRecipientSearch('');
+        setShowRecipientDropdown(false);
         loadData();
       } else {
         alert(result.error || "요청 생성 중 오류가 발생했습니다.");
@@ -743,25 +809,44 @@ export default function WorkCooperationPage() {
             <div className={styles.modalForm}>
               <div className={styles.formGroup}>
                 <label className={styles.formLabel}>수신자</label>
-                <select
-                  value={newRequest.recipient_id || ""}
-                  onChange={(e) =>
-                    setNewRequest({
-                      ...newRequest,
-                      recipient_id: e.target.value,
-                    })
-                  }
-                  className={styles.formSelect}
-                >
-                  <option value="">수신자를 선택하세요</option>
-                  {users
-                    .filter((u) => u.id !== user?.id)
-                    .map((user) => (
-                      <option key={user.id} value={user.id}>
-                        {user.name} ({user.email})
-                      </option>
-                    ))}
-                </select>
+                <div className={styles.recipientSearchContainer}>
+                  <input
+                    type="text"
+                    value={recipientSearch}
+                    onChange={handleRecipientSearch}
+                    onFocus={() => setShowRecipientDropdown(true)}
+                    placeholder="수신자 이름, 이메일로 검색..."
+                    className={styles.recipientSearchInput}
+                  />
+                  {showRecipientDropdown && (
+                    <div className={styles.recipientDropdown}>
+                      {filteredUsers.length > 0 ? (
+                        filteredUsers.map((user) => (
+                          <div
+                            key={user.id}
+                            className={styles.recipientOption}
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              handleRecipientSelect(user);
+                            }}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              handleRecipientSelect(user);
+                            }}
+                          >
+                            <div className={styles.recipientName}>{user.name}</div>
+                            <div className={styles.recipientInfo}>
+                              {user.email}
+                            </div>
+                          </div>
+                        ))
+                      ) : (
+                        <div className={styles.noResults}>검색 결과가 없습니다</div>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div className={styles.formGroup}>

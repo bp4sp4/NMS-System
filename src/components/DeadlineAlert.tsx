@@ -280,16 +280,19 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
 
     alerts.forEach((alert) => {
       const daysLeft = getDaysUntilDeadline(alert.deadline_end);
-      // console.log 제거 - 무한 로그 방지
+      // 추가로 현재 날짜와 직접 비교하여 확실히 지나간 항목 제거
+      const now = new Date();
+      const deadline = new Date(alert.deadline_end);
+      const isNotOverdue = deadline >= now;
 
-      // 3일, 2일, 1일 남았을 때 각각 다른 알림 표시
-      if (daysLeft >= 0 && daysLeft <= 3) {
-        const now = Date.now();
+      // 3일, 2일, 1일 남았을 때 각각 다른 알림 표시 (마감일이 지나지 않은 항목만)
+      if (isNotOverdue && daysLeft >= 0 && daysLeft <= 3) {
+        const currentTime = Date.now();
         const oneHour = 60 * 60 * 1000; // 1시간 (밀리초)
         const lastNotificationTime = lastDeadlineNotification[alert.id] || 0;
 
         // 1시간이 지났거나 처음 알림인 경우에만 표시
-        if (now - lastNotificationTime >= oneHour) {
+        if (currentTime - lastNotificationTime >= oneHour) {
           const notificationKey = `${alert.id}-${daysLeft}`;
 
           // 추가 중복 방지: 이미 알림을 보낸 요청인지 확인
@@ -301,7 +304,7 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
             showBrowserNotification(alert, daysLeft);
             // 즉시 상태 업데이트하여 중복 방지
             setLastDeadlineNotification((prev) => {
-              const newRecord = { ...prev, [alert.id]: now };
+              const newRecord = { ...prev, [alert.id]: currentTime };
               localStorage.setItem(
                 `lastDeadlineNotification_${userId}`,
                 JSON.stringify(newRecord)
@@ -315,7 +318,7 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
           }
         } else {
           const remainingTime = Math.ceil(
-            (oneHour - (now - lastNotificationTime)) / (1000 * 60)
+            (oneHour - (currentTime - lastNotificationTime)) / (1000 * 60)
           );
           logger.log(
             `마감임박 알림 대기 중: ${alert.title} (${remainingTime}분 후 알림 가능)`
@@ -563,8 +566,13 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
 
   const urgentAlerts = alerts.filter((alert) => {
     const daysLeft = getDaysUntilDeadline(alert.deadline_end);
-    // console.log 제거 - 무한 로그 방지
-    return daysLeft <= 3;
+    // 마감일이 지나지 않은 항목만 표시 (0일 이상, 3일 이하)
+    // 추가로 현재 날짜와 직접 비교하여 확실히 지나간 항목 제거
+    const now = new Date();
+    const deadline = new Date(alert.deadline_end);
+    const isNotOverdue = deadline >= now;
+    
+    return isNotOverdue && daysLeft >= 0 && daysLeft <= 3;
   });
 
   // console.log 제거 - 무한 로그 방지

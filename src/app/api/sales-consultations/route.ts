@@ -43,7 +43,7 @@ export async function GET(request: NextRequest) {
     const category = url.searchParams.get('category');
     const authorId = url.searchParams.get('author_id');
     const page = parseInt(url.searchParams.get('page') || '1');
-    const limit = parseInt(url.searchParams.get('limit') || '20');
+    const limit = parseInt(url.searchParams.get('limit') || '10');
     const offset = (page - 1) * limit;
 
     let query = client

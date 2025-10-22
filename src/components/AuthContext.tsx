@@ -31,6 +31,7 @@ interface AuthContextType {
   }) => Promise<{ success: boolean; error?: string }>;
   getUsers: () => Promise<User[] | null>;
   deleteUserById: (id: string) => Promise<{ success: boolean; error?: string }>;
+  removeUser: (id: string) => Promise<{ success: boolean; error?: string }>;
   updateUser: (userData: Partial<User>) => void;
 }
 
@@ -242,6 +243,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   };
 
+  const removeUser = async (id: string) => {
+    try {
+      return await deleteUser(id);
+    } catch (error) {
+      logger.error("AuthContext: 사용자 삭제 오류:", error);
+      return { success: false, error: "사용자 삭제 중 오류가 발생했습니다." };
+    }
+  };
+
   const updateUser = (userData: Partial<User>) => {
     if (user) {
       const updatedUser = { ...user, ...userData };
@@ -258,6 +268,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     createUser,
     getUsers,
     deleteUserById,
+    removeUser,
     updateUser,
   };
 

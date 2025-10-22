@@ -7,6 +7,14 @@ import { logger } from '@/lib/logger';
 export async function POST(request: NextRequest) {
   let browser: any;
   
+  // JSON body를 먼저 파싱
+  const body = await request.json();
+  const content = body?.content;
+  
+  if (!content) {
+    return NextResponse.json({ error: '생성할 내용이 없습니다.' }, { status: 400 });
+  }
+  
   try {
     if (!supabaseAdmin) {
       return NextResponse.json({ error: 'Supabase admin client not available' }, { status: 500 });
@@ -75,9 +83,37 @@ export async function POST(request: NextRequest) {
     
     logger.log('경영지원본부 여부:', isManagementSupport);
 
-    // 경영지원본부가 아닌 경우 PDF 생성 권한 없음
-    if (!isManagementSupport) {
-      return NextResponse.json({ error: 'PDF 다운로드 권한이 없습니다.' }, { status: 403 });
+    // 계약서 작성자 확인을 위한 추가 로직
+    let isContractAuthor = false;
+    
+    // 계약서 ID가 있는 경우 작성자 확인
+    const contractId = body?.contractId;
+    logger.log('계약서 작성자 확인:', { contractId, userId });
+    
+    if (contractId && userId) {
+      try {
+        const { data: contract, error: contractError } = await supabaseAdmin
+          .from('contracts')
+          .select('applicant_id')
+          .eq('id', contractId)
+          .single();
+          
+        logger.log('계약서 조회 결과:', { contract, contractError });
+        
+        if (!contractError && contract?.applicant_id === userId) {
+          isContractAuthor = true;
+          logger.log('계약서 작성자 확인됨:', { isContractAuthor });
+        }
+      } catch (error) {
+        logger.warn('계약서 작성자 확인 오류:', error);
+      }
+    }
+    
+    logger.log('최종 권한 확인:', { isManagementSupport, isContractAuthor });
+    
+    // 경영지원본부가 아니고 계약서 작성자도 아닌 경우 PDF 생성 권한 없음
+    if (!isManagementSupport && !isContractAuthor) {
+      return NextResponse.json({ error: 'PDF 다운로드 권한이 없습니다. 계약서 작성자 또는 경영지원본부만 다운로드할 수 있습니다.' }, { status: 403 });
     }
   } catch (error) {
     logger.error('PDF 생성 권한 확인 오류:', error);
@@ -87,14 +123,6 @@ export async function POST(request: NextRequest) {
   // 배포환경에서 타임아웃 설정 (더 길게 설정하여 안정성 확보)
   const timeout = process.env.NODE_ENV === 'production' ? 35000 : 30000;
   const isProduction = process.env.NODE_ENV === 'production';
-  
-  // JSON body를 한 번만 파싱하도록 변경
-  const body = await request.json();
-  const content = body?.content;
-
-  if (!content) {
-    return NextResponse.json({ error: '생성할 내용이 없습니다.' }, { status: 400 });
-  }
 
   // 디버깅: 전달받은 content 확인 (로컬 환경에서)
   console.log('=== PDF 생성 요청 Content 디버깅 ===');

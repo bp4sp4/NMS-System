@@ -37,7 +37,8 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
   const [error, setError] = useState<string | null>(null);
   
   // 서명 변수 확인
-  const hasSignatureVariables = parsedTemplate?.variables.some(v => v.name === 'signature' || v.name === 'worker_signature' || v.name === 'company_signature' || v.name === 'employee_signature' || v.name === 'employer_signature' || v.name === 'user_signature');
+  const hasSignatureVariables = parsedTemplate?.variables.some(v => v.name === 'signature' || v.name === 'worker_signature' || v.name === 'company_signature' || v.name === 'employee_signature' || v.name === 'employer_signature' || v.name === 'user_signature') || 
+    (parsedTemplate?.content && (parsedTemplate.content.includes('{{signature}}') || parsedTemplate.content.includes('{{worker_signature}}')));
   
   
   const resolvedParams = use(params);
@@ -53,6 +54,13 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
       loadContract();
     }
   }, [resolvedParams.id]);
+
+  // parsedTemplate이 설정된 후 초기 렌더링
+  useEffect(() => {
+    if (parsedTemplate && Object.keys(formData).length > 0) {
+      updateRenderedContent(formData, parsedTemplate);
+    }
+  }, [parsedTemplate, formData]);
 
   const loadContract = async () => {
     try {
@@ -72,21 +80,41 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
         
         setFormData(contractData.form_data || {});
         setSignatureData(contractData.form_data?.signature || "");
-        setRenderedContent(contractData.rendered_content || "");
         
-        // 템플릿 파싱 - template_content가 있으면 사용, 없으면 form_data에서 변수 추출
-        let templateContent = contractData.template_content || contractData.rendered_content;
+        // 템플릿 파싱 - 최신 양식을 가져오기 위해 템플릿 API 호출
+        let templateContent = contractData.template_content;
         
-        // template_content가 없고 rendered_content만 있는 경우, form_data에서 변수들을 추출하여 파싱
-        if (!contractData.template_content && contractData.form_data) {
-          // form_data의 키들을 사용하여 기본 템플릿 구조 생성 (서명 변수도 포함)
+        // template_content가 없는 경우, 최신 템플릿을 가져옴
+        if (!templateContent) {
+          try {
+            const templateResponse = await fetch('/api/contract-templates');
+            if (templateResponse.ok) {
+              const templateData = await templateResponse.json();
+              // 계약서 타입에 맞는 템플릿 찾기 (또는 첫 번째 템플릿 사용)
+              const latestTemplate = templateData.templates?.[0];
+              if (latestTemplate) {
+                templateContent = latestTemplate.content;
+                console.log('최신 템플릿 사용:', latestTemplate.name);
+              }
+            }
+          } catch (error) {
+            console.error('템플릿 로드 실패:', error);
+          }
+        }
+        
+        // 여전히 템플릿이 없는 경우, form_data에서 변수 추출
+        if (!templateContent && contractData.form_data) {
           const variables = Object.keys(contractData.form_data);
           const mockTemplate = variables.map(variable => `{{${variable}}}`).join(' ');
           templateContent = mockTemplate;
         }
         
         const parsed = parseTemplate(templateContent);
-          setParsedTemplate(parsed);
+        console.log('파싱된 템플릿:', parsed);
+        console.log('서명 변수 확인:', parsed?.variables.filter(v => v.name.includes('signature')));
+        setParsedTemplate(parsed);
+        
+        // 초기 렌더링은 useEffect에서 처리
         
         // 서명 데이터 설정
         if (contractData.form_data?.signature) {
@@ -106,6 +134,7 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
 
   // 폼 데이터 변경
   const handleFormDataChange = (variableName: string, value: string) => {
+    console.log('폼 데이터 변경:', variableName, value);
     const newFormData = { ...formData, [variableName]: value };
     setFormData(newFormData);
     updateRenderedContent(newFormData, parsedTemplate);
@@ -128,7 +157,11 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
 
   // 렌더링된 내용 업데이트 (create 페이지와 동일)
   const updateRenderedContent = (data: { [key: string]: string }, template: ParsedTemplate | null) => {
-    if (!template) return;
+    console.log('updateRenderedContent 호출됨:', { data, template });
+    if (!template) {
+      console.log('template이 없어서 리턴');
+      return;
+    }
     
     // 서명 데이터를 포함한 데이터로 렌더링
     const signatureMapping = getSignatureMapping();
@@ -149,9 +182,9 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
         'ceo_name': '사용자이름'
       };
       
-      const displayValue = value ? 
-        `<img src="${value}" alt="${signatureLabels[variableName] || '서명'}" style="width: 100px !important; height: 30px !important; object-fit: contain !important;" />` : 
-        signatureLabels[variableName] || '서명';
+           const displayValue = value ? 
+             `<img src="${value}" alt="${signatureLabels[variableName] || '서명'}" style="width: 80px !important; height: 25px !important; object-fit: contain !important; border: 1px solid #ddd !important;" />` : 
+             signatureLabels[variableName] || '서명';
       
       return `<span class="${className}" data-variable="${variableName}">${displayValue}</span>`;
     });
@@ -175,11 +208,25 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
       
       const value = dataWithSignature[variableName];
       const isEmpty = !value || value.trim() === '';
-      const className = isEmpty ? 'variable empty' : 'variable';
       
-      return `<span class="${className}" data-variable="${variableName}">${value || variableName}</span>`;
+      if (isEmpty) {
+        // 입력되지 않은 변수는 회색 점선으로 표시
+        return `<span class="variable empty" data-variable="${variableName}">${variableName}</span>`;
+      } else {
+        // 입력된 변수는 파란색 하이라이트로 표시
+        return `<span class="highlighted-variable" data-variable="${variableName}" style="background-color: #3b82f6; color: white; padding: 2px 6px; border-radius: 4px; font-weight: bold; cursor: pointer; transition: all 0.2s ease; display: inline-block; margin: 0 2px;">${value}</span>`;
+      }
     });
     
+    // Markdown 스타일 처리
+    rendered = rendered.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+    rendered = rendered.replace(/\*(.*?)\*/g, '<em>$1</em>');
+    rendered = rendered.replace(/`(.*?)`/g, '<code>$1</code>');
+    
+    // 줄바꿈 처리
+    rendered = rendered.replace(/\n/g, '<br>');
+    
+    console.log('최종 렌더링 결과:', rendered.substring(0, 200) + '...');
     setRenderedContent(rendered);
   };
 
@@ -257,52 +304,33 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
     try {
       setLoading(true);
       
-      // HTML을 PDF로 변환
-      const html2canvas = (await import('html2canvas')).default;
-      const jsPDF = (await import('jspdf')).jsPDF;
-      
-      // 미리보기 영역을 찾아서 캔버스로 변환
-      const previewElement = document.querySelector('.previewContent');
-      if (!previewElement) {
-        throw new Error('미리보기 영역을 찾을 수 없습니다.');
+      // 서버에서 PDF 생성
+      const response = await fetch('/api/contracts/generate-pdf', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          content: renderedContent,
+          title: contract?.title || '계약서'
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error('PDF 생성에 실패했습니다.');
       }
 
-      // HTML을 캔버스로 변환 (고품질 설정, 읽기 좋은 너비로 제한)
-      const canvas = await html2canvas(previewElement as HTMLElement, {
-        scale: 2, // 고해상도
-        useCORS: true,
-        allowTaint: true,
-        backgroundColor: '#ffffff',
-        logging: false,
-        width: Math.min(previewElement.scrollWidth, 800), // 최대 800px로 제한
-        height: previewElement.scrollHeight,
-        scrollX: 0,
-        scrollY: 0
-      });
-
-      // PDF 생성 (A4 크기)
-      const imgData = canvas.toDataURL('image/png');
-      const pdf = new jsPDF({
-        orientation: 'portrait',
-        unit: 'mm',
-        format: 'a4'
-      });
-
-      // A4 페이지 크기 계산
-      const pdfWidth = pdf.internal.pageSize.getWidth();
-      const pdfHeight = pdf.internal.pageSize.getHeight();
-      const imgWidth = canvas.width;
-      const imgHeight = canvas.height;
-      const ratio = Math.min(pdfWidth / imgWidth, pdfHeight / imgHeight);
-      const imgX = (pdfWidth - imgWidth * ratio) / 2;
-      const imgY = 0;
-
-      // 이미지를 PDF에 추가
-      pdf.addImage(imgData, 'PNG', imgX, imgY, imgWidth * ratio, imgHeight * ratio);
-
-      // PDF 다운로드
-      const fileName = `${contract?.title || '계약서'}_${new Date().toISOString().split('T')[0]}.pdf`;
-      pdf.save(fileName);
+      // PDF 파일 다운로드
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.style.display = 'none';
+      a.href = url;
+      a.download = `${contract?.title || '계약서'}_${new Date().toISOString().split('T')[0]}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
 
     } catch (error) {
       logger.error('PDF 다운로드 오류:', error);
@@ -365,14 +393,6 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
             </button>
             <div className={styles.headerActions}>
               <button
-                className={styles.downloadBtn}
-                onClick={handleDownloadPDF}
-                disabled={loading}
-              >
-                <Download size={16} />
-                PDF 다운로드
-              </button>
-              <button
                 className={styles.saveBtn}
                 onClick={handleSaveContract}
                 disabled={loading}
@@ -400,14 +420,19 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
               <h3 className={styles.formSectionTitle}>계약 정보 수정</h3>
               <div className={styles.formFields}>
                 {parsedTemplate?.variables
+                  .filter((variable) => {
+                    // 서명 관련 변수들은 개별 필드로 표시하지 않음
+                    const signatureFields = ['signature', 'worker_signature', 'ceo_name', 'company_signature', 'employee_signature', 'employer_signature', 'user_signature'];
+                    const shouldShow = !signatureFields.includes(variable.name);
+                    console.log(`변수 ${variable.name} 필터링:`, shouldShow);
+                    return shouldShow;
+                  })
                   .sort((a, b) => {
                     // 표시할 순서 정의 (create 페이지와 동일)
                     const displayOrder = [
                       'name', 'year', 'month', 'day', 'workplace', 'salary', 'basic_salary',
                       'holiday_overtime_hours', 'overtime_hours', 'over_time', 'meal_allowance',
-                      'position_allowance', 'total__salary', 'party_address', 'birth_date',
-                      'signature', 'worker_signature', 'company_signature', 'employee_signature',
-                      'employer_signature', 'user_signature', 'ceo_name'
+                      'position_allowance', 'total__salary', 'party_address', 'birth_date'
                     ];
                     
                     const indexA = displayOrder.indexOf(a.name);

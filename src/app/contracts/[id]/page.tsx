@@ -140,7 +140,8 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
             'Authorization': `Bearer ${session.access_token}`,
           },
           body: JSON.stringify({ 
-            content: contract.rendered_content 
+            content: contract.rendered_content,
+            contractId: resolvedParams.id
           }),
         });
       } else {
@@ -151,7 +152,8 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({ 
-            content: contract.rendered_content 
+            content: contract.rendered_content,
+            contractId: resolvedParams.id
           }),
         });
       }
@@ -162,7 +164,7 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
           router.push('/auth/login');
           return;
         } else if (response.status === 403) {
-          alert('PDF 다운로드 권한이 없습니다. 경영지원본부만 다운로드할 수 있습니다.');
+          alert('PDF 다운로드 권한이 없습니다. 계약서 작성자 또는 경영지원본부만 다운로드할 수 있습니다.');
           return;
         }
         const errorData = await response.json().catch(() => ({ error: 'PDF 생성에 실패했습니다.' }));
@@ -517,19 +519,19 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
                   .map(key => [key, contract.form_data[key]]);
 
                 return orderedEntries.map(([key, value]) => {
-                  // 사용자 이름 제외
-                  if (key === 'ceo_name') return null;
+                  // 서명 관련 변수들과 사용자 이름 제외 (worker_signature 제외)
+                  const signatureFields = ['signature', 'ceo_name', 'company_signature', 'employee_signature', 'employer_signature', 'user_signature'];
+                  if (signatureFields.includes(key)) return null;
 
-                  // 서명 관련 변수들 처리
-                  if ((key === 'signature' || key === 'worker_signature' || key === 'company_signature' || 
-                       key === 'employee_signature' || key === 'employer_signature' || key === 'user_signature') && value) {
+                  // worker_signature는 이미지로 표시
+                  if (key === 'worker_signature' && value) {
                     return (
                       <div key={key} className={styles.formDataItem}>
                         <span className={styles.formDataKey}>{getKoreanLabel(key)}:</span>
                         <span className={styles.formDataValue}>
                           <img 
                             src={value} 
-                            alt="서명" 
+                            alt="근로자 서명" 
                             className={styles.signatureImage}
                           />
                         </span>

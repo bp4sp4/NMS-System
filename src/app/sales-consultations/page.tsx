@@ -6,8 +6,9 @@ import { useRouter } from "next/navigation";
 import Header from "@/components/Navigation";
 import { logger } from "@/lib/logger";
 import { supabase } from "@/lib/supabase";
-import { MessageSquare, Plus, Search, Filter, User as UserIcon, Clock, AlertCircle, CheckCircle, XCircle, Paperclip, Eye, Calendar, Edit, Trash2, Upload, X, FileText } from "lucide-react";
+import { MessageSquare, Plus, Search, Filter, User as UserIcon, Clock, AlertCircle, CheckCircle, XCircle, Paperclip, Eye, Calendar, Edit, Trash2, Upload, X, FileText, RotateCcw } from "lucide-react";
 import { User } from "@/types/user";
+import Pagination from "@/components/Pagination";
 import styles from "./page.module.css";
 
 interface Consultation {
@@ -192,7 +193,7 @@ export default function SalesConsultationsPage() {
       loadConsultations();
       loadUsers();
     }
-  }, [user, filters]);
+  }, [user, filters, pagination.page, pagination.limit]);
 
   // 담당자 검색 필터링 (관리자 제외)
   useEffect(() => {
@@ -283,6 +284,7 @@ export default function SalesConsultationsPage() {
       const params = new URLSearchParams();
       if (filters.status) params.append('status', filters.status);
       if (filters.category) params.append('category', filters.category);
+      if (filters.search) params.append('search', filters.search);
       params.append('page', pagination.page.toString());
       params.append('limit', pagination.limit.toString());
 
@@ -884,7 +886,10 @@ export default function SalesConsultationsPage() {
             <div className={styles.filterGroup}>
               <select
                 value={filters.status}
-                onChange={(e) => setFilters({...filters, status: e.target.value})}
+                onChange={(e) => {
+                  setFilters({...filters, status: e.target.value});
+                  setPagination({...pagination, page: 1});
+                }}
                 className={styles.filterSelect}
               >
                 <option value="">전체 상태</option>
@@ -896,7 +901,10 @@ export default function SalesConsultationsPage() {
               
               <select
                 value={filters.category}
-                onChange={(e) => setFilters({...filters, category: e.target.value})}
+                onChange={(e) => {
+                  setFilters({...filters, category: e.target.value});
+                  setPagination({...pagination, page: 1});
+                }}
                 className={styles.filterSelect}
               >
                 <option value="">전체 카테고리</option>
@@ -912,11 +920,21 @@ export default function SalesConsultationsPage() {
                 type="text"
                 placeholder="제목 또는 내용 검색..."
                 value={filters.search}
-                onChange={(e) => setFilters({...filters, search: e.target.value})}
+                onChange={(e) => {
+                  setFilters({...filters, search: e.target.value});
+                  setPagination({...pagination, page: 1});
+                }}
                 className={styles.searchInput}
               />
-              <button className={styles.searchBtn}>
-                <Search size={16} />
+              <button 
+                className={styles.searchBtn}
+                onClick={() => {
+                  setFilters({ status: '', category: '', search: '' });
+                  setPagination({...pagination, page: 1});
+                }}
+                title="필터 초기화"
+              >
+                <RotateCcw size={16} />
               </button>
             </div>
           </div>
@@ -1013,27 +1031,20 @@ export default function SalesConsultationsPage() {
         )}
 
         {pagination.totalPages > 1 && (
-          <div className={styles.pagination}>
-            <button
-              onClick={() => setPagination({...pagination, page: pagination.page - 1})}
-              disabled={pagination.page === 1}
-              className={styles.paginationBtn}
-            >
-              이전
-            </button>
-            
-            <span className={styles.paginationInfo}>
-              {pagination.page} / {pagination.totalPages} 페이지
-            </span>
-            
-            <button
-              onClick={() => setPagination({...pagination, page: pagination.page + 1})}
-              disabled={pagination.page === pagination.totalPages}
-              className={styles.paginationBtn}
-            >
-              다음
-            </button>
-          </div>
+          <Pagination
+            currentPage={pagination.page}
+            totalPages={pagination.totalPages}
+            totalCount={pagination.total}
+            pageSize={pagination.limit}
+            onPageChange={(page) => {
+              setPagination({...pagination, page});
+            }}
+            onPageSizeChange={(pageSize) => {
+              setPagination({...pagination, limit: pageSize, page: 1});
+            }}
+            pageSizeOptions={[10, 20, 50]}
+            showPageSizeSelector={true}
+          />
         )}
       </div>
 

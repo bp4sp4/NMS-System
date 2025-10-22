@@ -17,6 +17,9 @@ export default function Navigation() {
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   const [userAvatar, setUserAvatar] = useState<string | null>(null);
   const [isCustomerDropdownOpen, setIsCustomerDropdownOpen] = useState(false);
+  const [isWorkDropdownOpen, setIsWorkDropdownOpen] = useState(false);
+  const [isApprovalDropdownOpen, setIsApprovalDropdownOpen] = useState(false);
+  const [isCooperationDropdownOpen, setIsCooperationDropdownOpen] = useState(false);
 
   // 프리랜서 여부 확인
   const isFreelancer = user?.positions?.name === "프리랜서" || user?.position === "프리랜서";
@@ -150,57 +153,95 @@ export default function Navigation() {
               >
                 랭킹
               </Link>
-              <Link
-                href="/board"
-                className={`${styles.menuLink} ${
-                  pathname.startsWith("/board") ? styles.menuLinkActive : styles.menuLinkInactive
-                }`}
-              >
-                게시판
-              </Link>
-              <Link
-                href="/sales-consultations"
-                className={`${styles.menuLink} ${
-                  pathname.startsWith("/sales-consultations") ? styles.menuLinkActive : styles.menuLinkInactive
-                }`}
-              >
-                상담게시판
-              </Link>
-              <Link
-                href="/meeting-rooms"
-                className={`${styles.menuLink} ${
-                  pathname.startsWith("/meeting-rooms") ? styles.menuLinkActive : styles.menuLinkInactive
-                }`}
-              >
-                회의실 예약
-              </Link>
-              <Link
-                href="/approval"
-                className={`${styles.menuLink} ${
-                  pathname.startsWith("/approval") ? styles.menuLinkActive : styles.menuLinkInactive
-                }`}
-              >
-                전자결재
-              </Link>
-              <Link
-                href="/contracts"
-                className={`${styles.menuLink} ${
-                  pathname.startsWith("/contracts") ? styles.menuLinkActive : styles.menuLinkInactive
-                }`}
-              >
-                전자계약
-              </Link>
-
-              {!isFreelancer && (
-                <Link
-                  href="/work-cooperation"
-                  className={`${styles.menuLink} ${
-                    pathname.startsWith("/work-cooperation") ? styles.menuLinkActive : styles.menuLinkInactive
-                  }`}
+              
+              {/* 업무관리 드롭다운 */}
+              <div className={styles.dropdownContainer}>
+                <button
+                  className={`${styles.menuLink} ${styles.menuLinkInactive} ${styles.dropdownButton}`}
+                  onClick={() => setIsWorkDropdownOpen(!isWorkDropdownOpen)}
+                  onMouseEnter={() => setIsWorkDropdownOpen(true)}
                 >
-                  업무협조요청
-                </Link>
-              )}
+                  업무관리
+                  <ChevronDown
+                    className={`${styles.dropdownIcon} ${
+                      isWorkDropdownOpen ? styles.dropdownIconRotated : ""
+                    }`}
+                  />
+                </button>
+                {isWorkDropdownOpen && (
+                  <div
+                    className={styles.dropdownMenu}
+                    onMouseLeave={() => setIsWorkDropdownOpen(false)}
+                  >
+                    <Link href="/board" className={styles.dropdownItem}>
+                      게시판
+                    </Link>
+                    <Link href="/meeting-rooms" className={styles.dropdownItem}>
+                      회의실 예약
+                    </Link>
+                  </div>
+                )}
+              </div>
+
+              {/* 전자결재 드롭다운 */}
+              <div className={styles.dropdownContainer}>
+                <button
+                  className={`${styles.menuLink} ${styles.menuLinkInactive} ${styles.dropdownButton}`}
+                  onClick={() => setIsApprovalDropdownOpen(!isApprovalDropdownOpen)}
+                  onMouseEnter={() => setIsApprovalDropdownOpen(true)}
+                >
+                  전자결재
+                  <ChevronDown
+                    className={`${styles.dropdownIcon} ${
+                      isApprovalDropdownOpen ? styles.dropdownIconRotated : ""
+                    }`}
+                  />
+                </button>
+                {isApprovalDropdownOpen && (
+                  <div
+                    className={styles.dropdownMenu}
+                    onMouseLeave={() => setIsApprovalDropdownOpen(false)}
+                  >
+                    <Link href="/approval" className={styles.dropdownItem}>
+                      결재관리
+                    </Link>
+                    <Link href="/contracts" className={styles.dropdownItem}>
+                      전자계약
+                    </Link>
+                  </div>
+                )}
+              </div>
+
+              {/* 협업관리 드롭다운 */}
+              <div className={styles.dropdownContainer}>
+                <button
+                  className={`${styles.menuLink} ${styles.menuLinkInactive} ${styles.dropdownButton}`}
+                  onClick={() => setIsCooperationDropdownOpen(!isCooperationDropdownOpen)}
+                  onMouseEnter={() => setIsCooperationDropdownOpen(true)}
+                >
+                  협업관리
+                  <ChevronDown
+                    className={`${styles.dropdownIcon} ${
+                      isCooperationDropdownOpen ? styles.dropdownIconRotated : ""
+                    }`}
+                  />
+                </button>
+                {isCooperationDropdownOpen && (
+                  <div
+                    className={styles.dropdownMenu}
+                    onMouseLeave={() => setIsCooperationDropdownOpen(false)}
+                  >
+                    {!isFreelancer && (
+                      <Link href="/work-cooperation" className={styles.dropdownItem}>
+                        업무협조요청
+                      </Link>
+                    )}
+                    <Link href="/sales-consultations" className={styles.dropdownItem}>
+                      상담게시판
+                    </Link>
+                  </div>
+                )}
+              </div>
               {isSuperAdmin ? (
                 <Link
                   href="/admin"
@@ -376,37 +417,83 @@ export default function Navigation() {
           >
             랭킹
           </Link>
-          <Link 
-            href="/board" 
-            className={`${styles.mobileMenuItem} ${
-              pathname.startsWith("/board") ? styles.mobileMenuItemActive : ""
-            }`}
-          >
-            게시판
-          </Link>
-          <Link 
-            href="/sales-consultations" 
-            className={`${styles.mobileMenuItem} ${
-              pathname.startsWith("/sales-consultations") ? styles.mobileMenuItemActive : ""
-            }`}
-          >
-            상담게시판
-          </Link>
-          <Link href="/meeting-rooms" className={styles.mobileMenuItem}>
-            회의실 예약
-          </Link>
-          <Link href="/approval" className={styles.mobileMenuItem}>
-            전자결재
-          </Link>
-          <Link href="/contracts" className={styles.mobileMenuItem}>
-            전자계약
-          </Link>
+          
+          {/* 모바일 업무관리 드롭다운 */}
+          <div className={styles.mobileDropdownContainer}>
+            <button
+              className={styles.mobileDropdownButton}
+              onClick={() => setIsWorkDropdownOpen(!isWorkDropdownOpen)}
+            >
+              업무관리
+              <ChevronDown
+                className={`${styles.mobileDropdownIcon} ${
+                  isWorkDropdownOpen ? styles.dropdownIconRotated : ""
+                }`}
+              />
+            </button>
+            {isWorkDropdownOpen && (
+              <div className={styles.mobileDropdownMenu}>
+                <Link href="/board" className={styles.mobileDropdownItem}>
+                  게시판
+                </Link>
+                <Link href="/meeting-rooms" className={styles.mobileDropdownItem}>
+                  회의실 예약
+                </Link>
+              </div>
+            )}
+          </div>
 
-          {!isFreelancer && (
-            <Link href="/work-cooperation" className={styles.mobileMenuItem}>
-              업무협조요청
-            </Link>
-          )}
+          {/* 모바일 전자결재 드롭다운 */}
+          <div className={styles.mobileDropdownContainer}>
+            <button
+              className={styles.mobileDropdownButton}
+              onClick={() => setIsApprovalDropdownOpen(!isApprovalDropdownOpen)}
+            >
+              전자결재
+              <ChevronDown
+                className={`${styles.mobileDropdownIcon} ${
+                  isApprovalDropdownOpen ? styles.dropdownIconRotated : ""
+                }`}
+              />
+            </button>
+            {isApprovalDropdownOpen && (
+              <div className={styles.mobileDropdownMenu}>
+                <Link href="/approval" className={styles.mobileDropdownItem}>
+                  결재관리
+                </Link>
+                <Link href="/contracts" className={styles.mobileDropdownItem}>
+                  전자계약
+                </Link>
+              </div>
+            )}
+          </div>
+
+          {/* 모바일 협업관리 드롭다운 */}
+          <div className={styles.mobileDropdownContainer}>
+            <button
+              className={styles.mobileDropdownButton}
+              onClick={() => setIsCooperationDropdownOpen(!isCooperationDropdownOpen)}
+            >
+              협업관리
+              <ChevronDown
+                className={`${styles.mobileDropdownIcon} ${
+                  isCooperationDropdownOpen ? styles.dropdownIconRotated : ""
+                }`}
+              />
+            </button>
+            {isCooperationDropdownOpen && (
+              <div className={styles.mobileDropdownMenu}>
+                {!isFreelancer && (
+                  <Link href="/work-cooperation" className={styles.mobileDropdownItem}>
+                    업무협조요청
+                  </Link>
+                )}
+                <Link href="/sales-consultations" className={styles.mobileDropdownItem}>
+                  상담게시판
+                </Link>
+              </div>
+            )}
+          </div>
           {isSuperAdmin ? (
             <Link href="/admin" className={styles.mobileMenuItem}>
               슈퍼 어드민

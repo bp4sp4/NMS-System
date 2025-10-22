@@ -42,6 +42,7 @@ export async function GET(request: NextRequest) {
     const assignedTo = url.searchParams.get('assigned_to');
     const category = url.searchParams.get('category');
     const authorId = url.searchParams.get('author_id');
+    const search = url.searchParams.get('search');
     const page = parseInt(url.searchParams.get('page') || '1');
     const limit = parseInt(url.searchParams.get('limit') || '10');
     const offset = (page - 1) * limit;
@@ -78,6 +79,11 @@ export async function GET(request: NextRequest) {
     if (category) {
       query = query.eq('category', category);
     }
+    
+    // 검색 기능 추가
+    if (search && search.trim()) {
+      query = query.or(`title.ilike.%${search}%,content.ilike.%${search}%`);
+    }
 
     const { data: consultations, error } = await query;
     
@@ -97,6 +103,9 @@ export async function GET(request: NextRequest) {
     }
     if (category) {
       countQuery = countQuery.eq('category', category);
+    }
+    if (search && search.trim()) {
+      countQuery = countQuery.or(`title.ilike.%${search}%,content.ilike.%${search}%`);
     }
 
     const { count } = await countQuery;

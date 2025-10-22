@@ -47,6 +47,8 @@ export const getSalesConsultationRequests = async (userId: string): Promise<Sale
       `)
       .eq('assigned_to', userId)
       .in('status', ['pending', 'in_progress'])
+      .neq('status', 'completed')
+      .neq('status', 'closed')
       .order('created_at', { ascending: false })
       .limit(5);
 

@@ -1,4 +1,4 @@
-import { supabase } from "./supabase";
+import { supabase, supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
 
 export interface UserAnnualLeave {
@@ -18,7 +18,7 @@ export interface AnnualLeaveStats {
   remainingDays: number;
 }
 
-// 사용자의 연차 정보 조회
+// 사용자의 연차 정보 조회 (API 호출 방식)
 export async function getUserAnnualLeave(
   userId: string,
   year?: number
@@ -28,43 +28,31 @@ export async function getUserAnnualLeave(
     
     logger.log(`연차 정보 조회 시작: userId=${userId}, year=${targetYear}`);
 
-    const { data, error } = await supabase
-      .from("user_annual_leaves")
-      .select("*")
-      .eq("user_id", userId)
-      .eq("year", targetYear)
-      .single()
-      .abortSignal(AbortSignal.timeout(5000)); // 5초 타임아웃
-
-    logger.log(`연차 정보 조회 결과:`, { data, error });
-
-    if (error) {
-      // 406 오류나 테이블이 없는 경우 기본값 반환
-      if (error.code === "PGRST116" || error.code === "PGRST301" || error.message?.includes("406")) {
-        logger.log(
-          `${userId} 사용자의 ${targetYear}년 연차 정보가 없습니다. 기본값을 반환합니다.`
-        );
-        
-        // 기본 연차 정보 반환 (12일)
-        return {
-          totalDays: 12,
-          usedDays: 0,
-          remainingDays: 12,
-        };
-      }
-
-      logger.error("연차 정보 조회 오류:", error);
-      return null;
+    // API 엔드포인트를 통해 연차 정보 조회
+    const response = await fetch(`/api/annual-leave?userId=${userId}&year=${targetYear}`);
+    
+    if (!response.ok) {
+      logger.error(`연차 정보 API 오류: ${response.status}`);
+      return {
+        totalDays: 12,
+        usedDays: 0,
+        remainingDays: 12,
+      };
     }
 
-    const result = {
-      totalDays: data.total_days,
-      usedDays: data.used_days,
-      remainingDays: data.remaining_days,
-    };
+    const result = await response.json();
     
-    logger.log(`연차 정보 조회 성공:`, result);
-    return result;
+    if (!result.success) {
+      logger.error("연차 정보 API 실패:", result.error);
+      return {
+        totalDays: 12,
+        usedDays: 0,
+        remainingDays: 12,
+      };
+    }
+
+    logger.log(`연차 정보 조회 성공:`, result.data);
+    return result.data;
   } catch (error) {
     logger.error("연차 정보 조회 오류:", error);
     // 에러가 발생해도 기본값 반환

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin, supabase } from '@/lib/supabase';
 import { logger } from '@/lib/logger';
+import { deductAnnualLeave } from '@/lib/annualLeave.server';
 
 // GET: 특정 상담게시판 조회
 export async function GET(
@@ -112,6 +113,39 @@ export async function PUT(
     if (is_public !== undefined) updateData.is_public = is_public;
 
     console.log('업데이트 데이터:', updateData);
+
+    // 상태가 'completed'로 변경되는 경우 연차 차감 처리
+    if (status === 'completed') {
+      try {
+        // 기존 상담게시판 정보 조회
+        const { data: existingConsultation, error: fetchError } = await supabaseAdmin
+          .from('sales_consultations')
+          .select('author_id, status')
+          .eq('id', id)
+          .single();
+
+        if (!fetchError && existingConsultation) {
+          // 기존 상태가 'completed'가 아닌 경우에만 연차 차감
+          if (existingConsultation.status !== 'completed') {
+            logger.log('상담게시판 완료 처리 - 연차 차감 시작:', {
+              consultationId: id,
+              authorId: existingConsultation.author_id
+            });
+
+            const deductResult = await deductAnnualLeave(existingConsultation.author_id, 1);
+            
+            if (deductResult.success) {
+              logger.log('연차 차감 성공:', deductResult.message);
+            } else {
+              logger.warn('연차 차감 실패:', deductResult.message);
+            }
+          }
+        }
+      } catch (error) {
+        logger.error('연차 차감 처리 중 오류:', error);
+        // 연차 차감 실패해도 상담게시판 상태 변경은 계속 진행
+      }
+    }
 
     // RLS를 우회하기 위해 supabaseAdmin 사용
     const { data: consultation, error } = await supabaseAdmin

@@ -689,6 +689,11 @@ export default function SalesConsultationsPage() {
         // 선택된 상담 정보도 업데이트
         const updatedConsultation = { ...selectedConsultation, status: newStatus as any };
         setSelectedConsultation(updatedConsultation);
+        
+        // 완료 상태로 변경된 경우 연차 차감 알림
+        if (newStatus === 'completed') {
+          alert('상담이 완료 처리되었습니다. 연차가 1일 차감되었습니다.');
+        }
       } else {
         const errorData = await response.json();
         setError(errorData.error || '상태 변경에 실패했습니다.');

@@ -639,13 +639,6 @@ export default function ConsultationDetailPage({ params }: { params: Promise<{ i
                     <CheckCircle size={16} />
                     해결됨
                   </button>
-                  <button
-                    className={`${styles.statusOption} ${consultation.status === 'closed' ? styles.active : ''}`}
-                    onClick={() => handleStatusChange('closed')}
-                  >
-                    <XCircle size={16} />
-                    종료됨
-                  </button>
                 </div>
               </div>
             )}

@@ -1550,13 +1550,6 @@ export default function SalesConsultationsPage() {
                             <CheckCircle size={16} />
                             해결됨
                           </button>
-                          <button
-                            className={`${styles.statusOption} ${selectedConsultation.status === 'closed' ? styles.active : ''}`}
-                            onClick={() => handleStatusChange('closed')}
-                          >
-                            <XCircle size={16} />
-                            종료됨
-                          </button>
                         </div>
                       </div>
                     )}

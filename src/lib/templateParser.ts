@@ -115,7 +115,7 @@ export function generateVariableLabel(variableName: string): string {
     'industrial_accident_insurance': '산재보험',
     'national_pension': '국민연금',
     // 영어 변수들을 한글로 매핑
-    'year': '년',
+    'year': '년도',
     'month': '월',
     'day': '일',
     'workplace': '담당업무',

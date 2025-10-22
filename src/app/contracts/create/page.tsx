@@ -65,10 +65,8 @@ export default function CreateContractNewPage() {
 
   // 템플릿 선택
   const handleTemplateSelect = (template: Template) => {
-    console.log('🔥🔥🔥 템플릿 선택됨:', template.name);
     setSelectedTemplate(template);
     const parsed = parseTemplate(template.content);
-    console.log('🔥🔥🔥 파싱된 템플릿:', parsed);
     setParsedTemplate(parsed);
     
     // 서명 변수 확인
@@ -302,15 +300,12 @@ export default function CreateContractNewPage() {
 
       // Supabase 클라이언트에서 토큰 가져오기
       const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-      console.log('세션 정보:', { session, sessionError });
       
       if (sessionError) {
-        console.error('세션 오류:', sessionError);
         throw new Error('세션을 가져오는 중 오류가 발생했습니다.');
       }
       
       if (!session?.access_token) {
-        console.log('세션이 없음, 사용자 정보 확인:', user);
         // AuthContext의 user 정보가 있다면 사용
         if (!user) {
           throw new Error('로그인이 필요합니다.');
@@ -339,12 +334,6 @@ export default function CreateContractNewPage() {
         router.push('/contracts');
       } else {
         const errorData = await response.json();
-        console.error('API 오류 응답:', errorData);
-        console.error('오류 세부사항:', {
-          message: errorData.details,
-          code: errorData.code,
-          hint: errorData.hint
-        });
         throw new Error(errorData.details || errorData.error || '계약서 저장에 실패했습니다.');
       }
     } catch (error) {
@@ -495,9 +484,7 @@ export default function CreateContractNewPage() {
                 <div className={styles.inputSection}>
                   <h3 className={styles.formSectionTitle}>계약 정보 입력</h3>
                   <div className={styles.formFields}>
-                    {parsedTemplate?.variables.map((variable) => {
-                      console.log('🔥🔥🔥 변수 렌더링:', variable.name, '타입:', variable.type);
-                      return (
+                    {parsedTemplate?.variables.map((variable) => (
                       <div key={variable.name} className={styles.formField}>
                         <label className={styles.fieldLabel}>
                           {variable.label}
@@ -511,49 +498,38 @@ export default function CreateContractNewPage() {
                               placeholder="2024"
                               value={formData[`${variable.name}_year`] || ''}
                               onChange={(e) => {
-                                console.log('🔥🔥🔥 년도 onChange 시작:', e.target.value);
-                                console.log('🔥🔥🔥 현재 formData:', formData[`${variable.name}_year`]);
                                 let value = e.target.value.replace(/\D/g, '');
-                                console.log('🔥 숫자만 추출 후:', value);
                                 
                                 // 4자리 초과 방지
                                 if (value.length > 4) {
-                                  console.log('🔥 4자리 초과, 자르기 전:', value);
                                   value = value.slice(0, 4);
-                                  console.log('🔥 4자리 초과, 자른 후:', value);
                                 }
                                 
                                 // 실시간 유효성 검사
                                 if (value.length > 0) {
                                   const year = parseInt(value);
-                                  console.log('🔥 년도 유효성 검사:', year, '길이:', value.length);
                                   
                                   // 1자리: 1-2만 허용
                                   if (value.length === 1 && (year < 1 || year > 2)) {
-                                    console.log('🔥 1자리 유효하지 않은 년도, 차단');
                                     return; // 상태 업데이트 차단
                                   }
                                   
                                   // 2자리: 19-21만 허용
                                   if (value.length === 2 && (year < 19 || year > 21)) {
-                                    console.log('🔥 2자리 유효하지 않은 년도, 차단');
                                     return; // 상태 업데이트 차단
                                   }
                                   
                                   // 3자리: 190-210만 허용
                                   if (value.length === 3 && (year < 190 || year > 210)) {
-                                    console.log('🔥 3자리 유효하지 않은 년도, 차단');
                                     return; // 상태 업데이트 차단
                                   }
                                   
                                   // 4자리: 1900-2100만 허용
                                   if (value.length === 4 && (year < 1900 || year > 2100)) {
-                                    console.log('🔥 4자리 유효하지 않은 년도, 차단');
                                     return; // 상태 업데이트 차단
                                   }
                                 }
                                 
-                                console.log('🔥 년도 최종 값:', value);
                                 // 값이 변경된 경우에만 업데이트
                                 if (formData[`${variable.name}_year`] !== value) {
                                   handleFormDataChange(`${variable.name}_year`, value);
@@ -577,36 +553,28 @@ export default function CreateContractNewPage() {
                               placeholder="01"
                               value={formData[`${variable.name}_month`] || ''}
                               onChange={(e) => {
-                                console.log('🔥 월 onChange 시작:', e.target.value);
                                 let value = e.target.value.replace(/\D/g, '');
-                                console.log('🔥 월 숫자만 추출 후:', value);
                                 
                                 // 2자리 초과 방지
                                 if (value.length > 2) {
-                                  console.log('🔥 월 2자리 초과, 자르기 전:', value);
                                   value = value.slice(0, 2);
-                                  console.log('🔥 월 2자리 초과, 자른 후:', value);
                                 }
                                 
                                 // 실시간 유효성 검사
                                 if (value.length > 0) {
                                   const month = parseInt(value);
-                                  console.log('🔥 월 유효성 검사:', month, '길이:', value.length);
                                   
                                   // 1자리: 0-1만 허용 (01-12를 위해)
                                   if (value.length === 1 && (month < 0 || month > 1)) {
-                                    console.log('🔥 1자리 유효하지 않은 월, 차단');
                                     return; // 상태 업데이트 차단
                                   }
                                   
                                   // 2자리: 01-12만 허용
                                   if (value.length === 2 && (month < 1 || month > 12)) {
-                                    console.log('🔥 2자리 유효하지 않은 월, 차단');
                                     return; // 상태 업데이트 차단
                                   }
                                 }
                                 
-                                console.log('🔥 월 최종 값:', value);
                                 // 값이 변경된 경우에만 업데이트
                                 if (formData[`${variable.name}_month`] !== value) {
                                   handleFormDataChange(`${variable.name}_month`, value);
@@ -630,36 +598,28 @@ export default function CreateContractNewPage() {
                               placeholder="01"
                               value={formData[`${variable.name}_day`] || ''}
                               onChange={(e) => {
-                                console.log('🔥 일 onChange 시작:', e.target.value);
                                 let value = e.target.value.replace(/\D/g, '');
-                                console.log('🔥 일 숫자만 추출 후:', value);
                                 
                                 // 2자리 초과 방지
                                 if (value.length > 2) {
-                                  console.log('🔥 일 2자리 초과, 자르기 전:', value);
                                   value = value.slice(0, 2);
-                                  console.log('🔥 일 2자리 초과, 자른 후:', value);
                                 }
                                 
                                 // 실시간 유효성 검사
                                 if (value.length > 0) {
                                   const day = parseInt(value);
-                                  console.log('🔥 일 유효성 검사:', day, '길이:', value.length);
                                   
                                   // 1자리: 0-3만 허용 (01-31을 위해)
                                   if (value.length === 1 && (day < 0 || day > 3)) {
-                                    console.log('🔥 1자리 유효하지 않은 일, 차단');
                                     return; // 상태 업데이트 차단
                                   }
                                   
                                   // 2자리: 01-31만 허용
                                   if (value.length === 2 && (day < 1 || day > 31)) {
-                                    console.log('🔥 2자리 유효하지 않은 일, 차단');
                                     return; // 상태 업데이트 차단
                                   }
                                 }
                                 
-                                console.log('🔥 일 최종 값:', value);
                                 // 값이 변경된 경우에만 업데이트
                                 if (formData[`${variable.name}_day`] !== value) {
                                   handleFormDataChange(`${variable.name}_day`, value);
@@ -678,48 +638,38 @@ export default function CreateContractNewPage() {
                             name={variable.name}
                             value={formData[variable.name] || ''}
                             onChange={(e) => {
-                              console.log('🔥🔥🔥 년도 onChange 시작:', e.target.value);
                               let value = e.target.value.replace(/\D/g, '');
-                              console.log('🔥 숫자만 추출 후:', value);
                               
                               // 4자리 초과 방지
                               if (value.length > 4) {
-                                console.log('🔥 4자리 초과, 자르기 전:', value);
                                 value = value.slice(0, 4);
-                                console.log('🔥 4자리 초과, 자른 후:', value);
                               }
                               
                               // 실시간 유효성 검사
                               if (value.length > 0) {
                                 const year = parseInt(value);
-                                console.log('🔥 년도 유효성 검사:', year, '길이:', value.length);
                                 
                                 // 1자리: 1-2만 허용
                                 if (value.length === 1 && (year < 1 || year > 2)) {
-                                  console.log('🔥 1자리 유효하지 않은 년도, 차단');
                                   return; // 상태 업데이트 차단
                                 }
                                 
                                 // 2자리: 19-21만 허용
                                 if (value.length === 2 && (year < 19 || year > 21)) {
-                                  console.log('🔥 2자리 유효하지 않은 년도, 차단');
                                   return; // 상태 업데이트 차단
                                 }
                                 
                                 // 3자리: 190-210만 허용
                                 if (value.length === 3 && (year < 190 || year > 210)) {
-                                  console.log('🔥 3자리 유효하지 않은 년도, 차단');
                                   return; // 상태 업데이트 차단
                                 }
                                 
                                 // 4자리: 1900-2100만 허용
                                 if (value.length === 4 && (year < 1900 || year > 2100)) {
-                                  console.log('🔥 4자리 유효하지 않은 년도, 차단');
                                   return; // 상태 업데이트 차단
                                 }
                               }
                               
-                              console.log('🔥 년도 최종 값:', value);
                               handleFormDataChange(variable.name, value);
                             }}
                             onFocus={() => handleInputFocus(variable.name)}
@@ -734,36 +684,28 @@ export default function CreateContractNewPage() {
                             name={variable.name}
                             value={formData[variable.name] || ''}
                             onChange={(e) => {
-                              console.log('🔥 월 onChange 시작:', e.target.value);
                               let value = e.target.value.replace(/\D/g, '');
-                              console.log('🔥 월 숫자만 추출 후:', value);
                               
                               // 2자리 초과 방지
                               if (value.length > 2) {
-                                console.log('🔥 월 2자리 초과, 자르기 전:', value);
                                 value = value.slice(0, 2);
-                                console.log('🔥 월 2자리 초과, 자른 후:', value);
                               }
                               
                               // 실시간 유효성 검사
                               if (value.length > 0) {
                                 const month = parseInt(value);
-                                console.log('🔥 월 유효성 검사:', month, '길이:', value.length);
                                 
                                 // 1자리: 0-1만 허용 (01-12를 위해)
                                 if (value.length === 1 && (month < 0 || month > 1)) {
-                                  console.log('🔥 1자리 유효하지 않은 월, 차단');
                                   return; // 상태 업데이트 차단
                                 }
                                 
                                 // 2자리: 01-12만 허용
                                 if (value.length === 2 && (month < 1 || month > 12)) {
-                                  console.log('🔥 2자리 유효하지 않은 월, 차단');
                                   return; // 상태 업데이트 차단
                                 }
                               }
                               
-                              console.log('🔥 월 최종 값:', value);
                               handleFormDataChange(variable.name, value);
                             }}
                             onFocus={() => handleInputFocus(variable.name)}
@@ -778,36 +720,28 @@ export default function CreateContractNewPage() {
                             name={variable.name}
                             value={formData[variable.name] || ''}
                             onChange={(e) => {
-                              console.log('🔥 일 onChange 시작:', e.target.value);
                               let value = e.target.value.replace(/\D/g, '');
-                              console.log('🔥 일 숫자만 추출 후:', value);
                               
                               // 2자리 초과 방지
                               if (value.length > 2) {
-                                console.log('🔥 일 2자리 초과, 자르기 전:', value);
                                 value = value.slice(0, 2);
-                                console.log('🔥 일 2자리 초과, 자른 후:', value);
                               }
                               
                               // 실시간 유효성 검사
                               if (value.length > 0) {
                                 const day = parseInt(value);
-                                console.log('🔥 일 유효성 검사:', day, '길이:', value.length);
                                 
                                 // 1자리: 0-3만 허용 (01-31을 위해)
                                 if (value.length === 1 && (day < 0 || day > 3)) {
-                                  console.log('🔥 1자리 유효하지 않은 일, 차단');
                                   return; // 상태 업데이트 차단
                                 }
                                 
                                 // 2자리: 01-31만 허용
                                 if (value.length === 2 && (day < 1 || day > 31)) {
-                                  console.log('🔥 2자리 유효하지 않은 일, 차단');
                                   return; // 상태 업데이트 차단
                                 }
                               }
                               
-                              console.log('🔥 일 최종 값:', value);
                               handleFormDataChange(variable.name, value);
                             }}
                             onFocus={() => handleInputFocus(variable.name)}
@@ -882,8 +816,7 @@ export default function CreateContractNewPage() {
                           {variable.required && <span className={styles.requiredText}>필수</span>}
                         </div>
                       </div>
-                      );
-                    })}
+                    ))}
                   </div>
                   
                   {/* 서명 패드 - 서명 변수가 있을 때만 표시 */}

@@ -35,6 +35,19 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
   // 로컬 스토리지에서 알림 기록 로드
   useEffect(() => {
     if (userId) {
+      // 지나간 항목 관련 로컬 스토리지 강제 클리어
+      const clearOverdueData = () => {
+        const keys = [
+          `notifiedNewRequests_${userId}`,
+          `lastDeadlineNotification_${userId}`,
+          `initialNotificationsShown_${userId}`
+        ];
+        keys.forEach(key => {
+          localStorage.removeItem(key);
+        });
+        logger.log("지나간 항목 관련 로컬 스토리지 클리어 완료");
+      };
+
       // 새 요청 알림 기록 로드
       const stored = localStorage.getItem(`notifiedNewRequests_${userId}`);
       if (stored) {
@@ -44,6 +57,7 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
           logger.log("저장된 새 요청 알림 기록 로드:", parsed.length, "개");
         } catch (error) {
           logger.error("새 요청 알림 기록 로드 오류:", error);
+          clearOverdueData(); // 오류 시 클리어
         }
       }
 
@@ -62,6 +76,7 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
           );
         } catch (error) {
           logger.error("마감임박 알림 기록 로드 오류:", error);
+          clearOverdueData(); // 오류 시 클리어
         }
       }
 
@@ -572,7 +587,15 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
     const deadline = new Date(alert.deadline_end);
     const isNotOverdue = deadline >= now;
     
-    return isNotOverdue && daysLeft >= 0 && daysLeft <= 3;
+    // 디버깅을 위한 로그
+    logger.log(`알림 필터링 - 제목: ${alert.title}, 마감일: ${alert.deadline_end}, 남은일수: ${daysLeft}, 지나지않음: ${isNotOverdue}`);
+    
+    const shouldShow = isNotOverdue && daysLeft >= 0 && daysLeft <= 3;
+    if (!shouldShow) {
+      logger.log(`제외된 항목: ${alert.title} (마감일: ${alert.deadline_end}, 남은일수: ${daysLeft})`);
+    }
+    
+    return shouldShow;
   });
 
   // console.log 제거 - 무한 로그 방지
@@ -604,6 +627,33 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
               onClick={() => setShowAlerts(false)}
             >
               ×
+            </button>
+            {/* 디버깅용 강제 클리어 버튼 */}
+            <button
+              onClick={() => {
+                if (userId) {
+                  const keys = [
+                    `notifiedNewRequests_${userId}`,
+                    `lastDeadlineNotification_${userId}`,
+                    `initialNotificationsShown_${userId}`
+                  ];
+                  keys.forEach(key => localStorage.removeItem(key));
+                  alert('로컬 스토리지 클리어 완료! 페이지를 새로고침하세요.');
+                  window.location.reload();
+                }
+              }}
+              style={{
+                background: 'red',
+                color: 'white',
+                border: 'none',
+                padding: '5px 10px',
+                borderRadius: '3px',
+                fontSize: '12px',
+                cursor: 'pointer',
+                marginLeft: '10px'
+              }}
+            >
+              캐시 클리어
             </button>
           </div>
 

@@ -255,7 +255,7 @@ export const createUserByAdmin = async (userData: {
         name: userData.name,
         branch: userData.branch,
         team: userData.team,
-        position_id: userData.position_id || 1, // 기본값: 사원
+        position_id: userData.position_id || 2, // 기본값: 사원
       })
       .select()
       .single();

@@ -34,7 +34,7 @@ export default function CreateUserPage() {
     name: "",
     branch: "",
     team: "",
-    position_id: 1,
+    position_id: 2, // 기본값을 사원으로 설정
   });
 
   // 팀이 없는 본부들

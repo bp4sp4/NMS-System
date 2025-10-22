@@ -490,13 +490,13 @@ export default function SuperAdminUsersPage() {
               >
                 <option value="전체">전체 직급</option>
                 <option value="프리랜서">프리랜서</option>
-                <option value="EC (사원)">EC (사원)</option>
+                <option value="사원(EC)">사원(EC)</option>
                 <option value="사원">사원</option>
-                <option value="SM (주임)">SM (주임)</option>
+                <option value="팀장(SM)">팀장(SM)</option>
                 <option value="주임">주임</option>
-                <option value="RM (대리)">RM (대리)</option>
+                <option value="지점장(RM)">지점장(RM)</option>
                 <option value="대리">대리</option>
-                <option value="BM (본부장)">BM (본부장)</option>
+                <option value="본부장(BM)">본부장(BM)</option>
                 <option value="실장">실장</option>
                 <option value="이사">이사</option>
                 <option value="대표이사">대표이사</option>

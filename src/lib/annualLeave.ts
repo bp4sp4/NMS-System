@@ -25,6 +25,8 @@ export async function getUserAnnualLeave(
 ): Promise<AnnualLeaveStats | null> {
   try {
     const targetYear = year || new Date().getFullYear();
+    
+    logger.log(`연차 정보 조회 시작: userId=${userId}, year=${targetYear}`);
 
     const { data, error } = await supabase
       .from("user_annual_leaves")
@@ -32,6 +34,8 @@ export async function getUserAnnualLeave(
       .eq("user_id", userId)
       .eq("year", targetYear)
       .single();
+
+    logger.log(`연차 정보 조회 결과:`, { data, error });
 
     if (error) {
       // 406 오류나 테이블이 없는 경우 기본값 반환
@@ -52,11 +56,14 @@ export async function getUserAnnualLeave(
       return null;
     }
 
-    return {
+    const result = {
       totalDays: data.total_days,
       usedDays: data.used_days,
       remainingDays: data.remaining_days,
     };
+    
+    logger.log(`연차 정보 조회 성공:`, result);
+    return result;
   } catch (error) {
     logger.error("연차 정보 조회 오류:", error);
     // 에러가 발생해도 기본값 반환

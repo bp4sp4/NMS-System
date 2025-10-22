@@ -339,8 +339,20 @@ export default function HomePage() {
         setWorkCooperationLoading(true);
         const result = await getWorkCooperationRequests(user.id);
         if (result.success && result.data) {
+          // 당일 기준으로 다음날이 되면 리스트가 안 뜨게 필터링
+          const today = new Date();
+          today.setHours(0, 0, 0, 0);
+          
+          const filteredRequests = result.data.filter((request) => {
+            const deadlineEnd = new Date(request.deadline_end);
+            deadlineEnd.setHours(0, 0, 0, 0);
+            
+            // 마감일이 오늘 이후인 것만 표시 (오늘 마감인 것도 포함)
+            return deadlineEnd >= today;
+          });
+          
           // 최근 3개만 표시
-          setWorkCooperationRequests(result.data.slice(0, 3));
+          setWorkCooperationRequests(filteredRequests.slice(0, 3));
         }
       } catch (error) {
         logger.error("업무협조요청 조회 오류:", error);

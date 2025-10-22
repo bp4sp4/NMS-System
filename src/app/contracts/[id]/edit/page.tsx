@@ -65,6 +65,11 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
         setContract(contractData);
         
         // 기존 데이터로 폼 초기화
+        console.log('로드된 form_data:', contractData.form_data);
+        console.log('ceo_name 값:', contractData.form_data?.ceo_name);
+        console.log('worker_signature 값:', contractData.form_data?.worker_signature);
+        console.log('signature 값:', contractData.form_data?.signature);
+        
         setFormData(contractData.form_data || {});
         setSignatureData(contractData.form_data?.signature || "");
         setRenderedContent(contractData.rendered_content || "");
@@ -81,7 +86,7 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
         }
         
         const parsed = parseTemplate(templateContent);
-        setParsedTemplate(parsed);
+          setParsedTemplate(parsed);
         
         // 서명 데이터 설정
         if (contractData.form_data?.signature) {
@@ -121,13 +126,60 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
     }
   };
 
-  // 렌더링된 내용 업데이트
+  // 렌더링된 내용 업데이트 (create 페이지와 동일)
   const updateRenderedContent = (data: { [key: string]: string }, template: ParsedTemplate | null) => {
     if (!template) return;
     
     // 서명 데이터를 포함한 데이터로 렌더링
-    const dataWithSignature = { ...data, signature: signatureData };
-    const rendered = renderTemplate(template.content, dataWithSignature);
+    const signatureMapping = getSignatureMapping();
+    const dataWithSignature = { ...data, ...signatureMapping };
+    
+    // 변수를 하이라이트된 형태로 렌더링
+    let rendered = template.content;
+    
+    // 서명 변수는 특별한 스타일 적용
+    rendered = rendered.replace(/\{\{(signature|worker_signature|ceo_name|employee_signature|company_signature|employer_signature|user_signature)\}\}/g, (match, variableName) => {
+      const value = dataWithSignature[variableName];
+      const isEmpty = !value || value.trim() === '';
+      const className = isEmpty ? 'signature-variable empty' : 'signature-variable';
+      
+      // 한글 라벨 매핑
+      const signatureLabels: { [key: string]: string } = {
+        'signature': '서명',
+        'ceo_name': '사용자이름'
+      };
+      
+      const displayValue = value ? 
+        `<img src="${value}" alt="${signatureLabels[variableName] || '서명'}" style="width: 100px !important; height: 30px !important; object-fit: contain !important;" />` : 
+        signatureLabels[variableName] || '서명';
+      
+      return `<span class="${className}" data-variable="${variableName}">${displayValue}</span>`;
+    });
+    
+    // 기존 siginaure__wrapper가 있는 경우 처리
+    rendered = rendered.replace(/<div class="siginaure__wrapper">(.*?)<\/div>/g, (match, content) => {
+      return `<div class="siginaure__wrapper ${styles.siginaureWrapper}">${content}</div>`;
+    });
+    
+    // 서명 변수들과 관련 변수들을 div로 감싸기
+    rendered = rendered.replace(/(<span class="(?:signature-variable|variable)[^>]*>.*?<\/span>\s*)+/g, (match) => {
+      return `<div class="signature-group" style="display: flex !important; justify-content: center !important; align-items: center !important; gap: 1rem !important; margin: 1rem 0 !important; flex-direction: row !important; flex-wrap: nowrap !important;">${match}</div>`;
+    });
+    
+    // 일반 변수에 하이라이트 스타일 적용 (서명 변수 제외)
+    rendered = rendered.replace(/\{\{([^}]+)\}\}/g, (match, variableName) => {
+      // 서명 변수는 이미 위에서 처리되었으므로 건너뛰기
+      if (['signature', 'worker_signature', 'ceo_name', 'employee_signature', 'company_signature', 'employer_signature', 'user_signature'].includes(variableName)) {
+        return match; // 원래 텍스트 그대로 반환
+      }
+      
+      const value = dataWithSignature[variableName];
+      const isEmpty = !value || value.trim() === '';
+      const className = isEmpty ? 'variable empty' : 'variable';
+      
+      return `<span class="${className}" data-variable="${variableName}">${value || variableName}</span>`;
+    });
+    
     setRenderedContent(rendered);
   };
 
@@ -136,6 +188,24 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
     setSignatureData(signature);
     // 서명이 변경되면 미리보기 업데이트
     updateRenderedContent(formData, parsedTemplate);
+  };
+
+  // 서명 변수 매핑 (create 페이지와 동일)
+  const getSignatureMapping = () => {
+    // 서명 데이터가 있을 때만 모든 서명 변수에 적용
+    if (signatureData && signatureData.trim() !== '') {
+      return {
+        signature: signatureData,
+        worker_signature: signatureData,
+        ceo_name: signatureData
+      };
+    }
+    // 서명 데이터가 없으면 빈 문자열
+    return {
+      signature: '',
+      worker_signature: '',
+      ceo_name: ''
+    };
   };
 
   // 계약서 저장
@@ -148,9 +218,10 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
     try {
       setLoading(true);
       
+      const signatureMapping = getSignatureMapping();
       const contractData = {
         title: contract.title,
-        form_data: { ...formData, signature: signatureData },
+        form_data: { ...formData, ...signatureMapping },
         rendered_content: renderedContent
       };
 

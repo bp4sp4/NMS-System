@@ -473,7 +473,7 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
           <div className={styles.formDataSection}>
             <h3 className={styles.sectionTitle}>입력된 정보</h3>
             <div className={styles.formDataGrid}>
-              {contract.form_data && Object.entries(contract.form_data).map(([key, value]) => {
+              {contract.form_data && (() => {
                 // 변수명을 한글로 변환하는 함수
                 const getKoreanLabel = (key: string): string => {
                   const labelMap: { [key: string]: string } = {
@@ -488,13 +488,13 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
                     'overtime_hours': '연장근무시간',
                     'over_time': '연장/야간/휴일',
                     'meal_allowance': '식대',
+                    'position_allowance': '직책수당',
                     'total__salary': '합계',
                     'birth_date': '생년월일',
                     'party_address': '주소',
                     'signature': '서명',
                     'worker_signature': '근로자 서명',
                     'company_signature': '회사 서명',
-                    'ceo_name': '사용자이름',
                     'employee_signature': '직원 서명',
                     'employer_signature': '고용주 서명',
                     'user_signature': '사용자 서명'
@@ -502,35 +502,54 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
                   return labelMap[key] || key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
                 };
 
-                // 서명 관련 변수들 처리
-                if ((key === 'signature' || key === 'worker_signature' || key === 'company_signature' || 
-                     key === 'employee_signature' || key === 'employer_signature' || key === 'user_signature') && value) {
+                // 표시할 순서 정의 (create 페이지와 동일)
+                const displayOrder = [
+                  'name', 'year', 'month', 'day', 'workplace', 'salary', 'basic_salary',
+                  'holiday_overtime_hours', 'overtime_hours', 'over_time', 'meal_allowance',
+                  'position_allowance', 'total__salary', 'party_address', 'birth_date',
+                  'signature', 'worker_signature', 'company_signature', 'employee_signature',
+                  'employer_signature', 'user_signature'
+                ];
+
+                // 순서대로 필터링하고 표시
+                const orderedEntries = displayOrder
+                  .filter(key => contract.form_data[key] !== undefined)
+                  .map(key => [key, contract.form_data[key]]);
+
+                return orderedEntries.map(([key, value]) => {
+                  // 사용자 이름 제외
+                  if (key === 'ceo_name') return null;
+
+                  // 서명 관련 변수들 처리
+                  if ((key === 'signature' || key === 'worker_signature' || key === 'company_signature' || 
+                       key === 'employee_signature' || key === 'employer_signature' || key === 'user_signature') && value) {
+                    return (
+                      <div key={key} className={styles.formDataItem}>
+                        <span className={styles.formDataKey}>{getKoreanLabel(key)}:</span>
+                        <span className={styles.formDataValue}>
+                          <img 
+                            src={value} 
+                            alt="서명" 
+                            className={styles.signatureImage}
+                          />
+                        </span>
+                      </div>
+                    );
+                  }
+                  
+                  // 긴 데이터는 잘라서 표시
+                  const displayValue = value && value.length > 100 
+                    ? `${value.substring(0, 100)}...` 
+                    : value;
+                  
                   return (
                     <div key={key} className={styles.formDataItem}>
                       <span className={styles.formDataKey}>{getKoreanLabel(key)}:</span>
-                      <span className={styles.formDataValue}>
-                        <img 
-                          src={value} 
-                          alt="서명" 
-                          className={styles.signatureImage}
-                        />
-                      </span>
+                      <span className={styles.formDataValue}>{displayValue}</span>
                     </div>
                   );
-                }
-                
-                // 긴 데이터는 잘라서 표시
-                const displayValue = value && value.length > 100 
-                  ? `${value.substring(0, 100)}...` 
-                  : value;
-                
-                return (
-                  <div key={key} className={styles.formDataItem}>
-                    <span className={styles.formDataKey}>{getKoreanLabel(key)}:</span>
-                    <span className={styles.formDataValue}>{displayValue}</span>
-                  </div>
-                );
-              })}
+                });
+              })()}
             </div>
           </div>
 

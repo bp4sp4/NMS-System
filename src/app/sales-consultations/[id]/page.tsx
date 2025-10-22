@@ -265,11 +265,6 @@ export default function ConsultationDetailPage({ params }: { params: Promise<{ i
 
       if (response.ok) {
         loadConsultation(); // 상담게시판 다시 로드
-        
-        // 완료 상태로 변경된 경우 연차 차감 알림
-        if (newStatus === 'completed') {
-          alert('상담이 완료 처리되었습니다. 연차가 1일 차감되었습니다.');
-        }
       } else {
         const errorData = await response.json();
         setError(errorData.error || '상태 변경에 실패했습니다.');

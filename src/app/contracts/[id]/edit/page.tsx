@@ -399,7 +399,27 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
             <div className={styles.inputSection}>
               <h3 className={styles.formSectionTitle}>계약 정보 수정</h3>
               <div className={styles.formFields}>
-                {parsedTemplate?.variables.map((variable) => (
+                {parsedTemplate?.variables
+                  .sort((a, b) => {
+                    // 표시할 순서 정의 (create 페이지와 동일)
+                    const displayOrder = [
+                      'name', 'year', 'month', 'day', 'workplace', 'salary', 'basic_salary',
+                      'holiday_overtime_hours', 'overtime_hours', 'over_time', 'meal_allowance',
+                      'position_allowance', 'total__salary', 'party_address', 'birth_date',
+                      'signature', 'worker_signature', 'company_signature', 'employee_signature',
+                      'employer_signature', 'user_signature', 'ceo_name'
+                    ];
+                    
+                    const indexA = displayOrder.indexOf(a.name);
+                    const indexB = displayOrder.indexOf(b.name);
+                    
+                    // 순서에 없는 변수는 맨 뒤로
+                    if (indexA === -1) return 1;
+                    if (indexB === -1) return -1;
+                    
+                    return indexA - indexB;
+                  })
+                  .map((variable) => (
                   <div key={variable.name} className={styles.formField}>
                     <label className={styles.fieldLabel}>
                       {variable.label}

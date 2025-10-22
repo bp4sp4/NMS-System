@@ -952,7 +952,7 @@ export default function ProspectRegisterPage() {
                             const selectedItem = currentData.find(item => selectedItems.has(item.id));
                             if (selectedItem) handleEdit(selectedItem);
                           }}
-                          className="bg-blue-700 text-white px-4 py-2 rounded-lg hover:bg-blue-800 transition-colors text-sm font-semibold shadow-sm"
+                          className="bg-blue-500 text-white px-4 py-2 rounded-lg hover:bg-blue-800 transition-colors text-sm font-semibold shadow-sm"
                         >
                           수정
                         </button>
@@ -961,7 +961,7 @@ export default function ProspectRegisterPage() {
                             const selectedItem = currentData.find(item => selectedItems.has(item.id));
                             if (selectedItem) handleShowHistory(selectedItem);
                           }}
-                          className="bg-green-700 text-white px-4 py-2 rounded-lg hover:bg-green-800 transition-colors text-sm font-semibold shadow-sm"
+                          className="bg-blue-500 text-white px-4 py-2 rounded-lg hover:bg-blue-800 transition-colors text-sm font-semibold shadow-sm"
                         >
                           상담이력
                         </button>

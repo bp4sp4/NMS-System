@@ -79,7 +79,7 @@
   border-radius: 0.25rem;
   padding: 0.25rem 0.5rem;
   margin: 0.25rem;
-  display: inline-block;
+  text-align: center;
 }
 
 .prospectTable tbody td.contactExisting .existingLabel {

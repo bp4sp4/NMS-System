@@ -187,7 +187,7 @@ export const signIn = async (
 
     localStorage.setItem("nms-user-session", JSON.stringify(userSession));
     
-    return { success: true, user: userSession as User };
+    return { success: true, user: userSession as unknown as User };
   } catch (error) {
     // 실패한 로그인 시도 기록
     try {

@@ -1,7 +1,7 @@
 // 템플릿 파싱 엔진
 export interface TemplateVariable {
   name: string;
-  type: 'text' | 'date' | 'number' | 'email' | 'phone';
+  type: 'text' | 'date' | 'number' | 'email' | 'phone' | 'select';
   label: string;
   placeholder?: string;
   required?: boolean;
@@ -39,7 +39,10 @@ export function detectVariableType(variableName: string): TemplateVariable['type
     return 'text'; // 타입은 text지만 라벨이 없어서 필드 생성 안됨
   }
   
-  if (name.includes('date') || name.includes('일자') || name.includes('날짜')) {
+  // 날짜 관련 변수들 (year, month, day는 text로 처리하되 특별한 처리를 위해 'date' 타입 유지)
+  if (name.includes('date') || name.includes('일자') || name.includes('날짜') || 
+      name === 'year' || name === 'month' || name === 'day' ||
+      name.includes('년') || name.includes('월') || name.includes('일')) {
     return 'date';
   }
   
@@ -51,8 +54,13 @@ export function detectVariableType(variableName: string): TemplateVariable['type
     return 'phone';
   }
   
-  if (name.includes('salary') || name.includes('급여') || name.includes('금액') || name.includes('가격')) {
+  if (name.includes('salary') || name.includes('급여') || name.includes('금액') || name.includes('가격') || name === 'basic_salary') {
     return 'number';
+  }
+  
+  // over_time은 선택 타입으로 처리
+  if (name === 'over_time') {
+    return 'select';
   }
   
   return 'text';
@@ -73,6 +81,7 @@ export function generateVariableLabel(variableName: string): string {
     'company_name': '회사명',
     'contract_date': '계약일자',
     'salary': '급여',
+    'basic_salary': '기본급',
     'start_date': '시작일',
     'end_date': '종료일',
     'phone': '전화번호',
@@ -504,13 +513,26 @@ export function parseTemplate(template: string): ParsedTemplate {
     variableName.toLowerCase() !== 'worker_signature'
   );
   
-  const templateVariables: TemplateVariable[] = filteredVariables.map(variableName => ({
-    name: variableName,
-    type: detectVariableType(variableName),
-    label: generateVariableLabel(variableName),
-    required: true,
-    placeholder: `${generateVariableLabel(variableName)}을(를) 입력하세요`
-  }));
+  const templateVariables: TemplateVariable[] = filteredVariables.map(variableName => {
+    const type = detectVariableType(variableName);
+    const baseVariable = {
+      name: variableName,
+      type,
+      label: generateVariableLabel(variableName),
+      required: true,
+      placeholder: `${generateVariableLabel(variableName)}을(를) 입력하세요`
+    };
+    
+    // over_time 변수에 옵션 추가
+    if (variableName === 'over_time') {
+      return {
+        ...baseVariable,
+        options: ['연장', '야간', '휴일']
+      };
+    }
+    
+    return baseVariable;
+  });
   
   // HTML 변환
   const html = convertToHtml(template, templateVariables);

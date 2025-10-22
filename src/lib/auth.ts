@@ -119,7 +119,15 @@ export const signIn = async (
     // 1. 사용자 정보 조회
     const { data: user, error: userError } = await supabase
       .from("users")
-      .select("id, email, name, branch, team, is_admin, is_super_admin")
+      .select(`
+        id, email, name, branch, team, is_admin, is_super_admin,
+        positions (
+          id,
+          name,
+          level,
+          description
+        )
+      `)
       .eq("email", email)
       .single();
 
@@ -173,6 +181,7 @@ export const signIn = async (
       team: user.team,
       is_admin: user.is_admin,
       is_super_admin: user.is_super_admin,
+      positions: user.positions,
       loggedInAt: new Date().toISOString(),
     };
 

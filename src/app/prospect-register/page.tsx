@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import Header from "@/components/Navigation";
 import { supabase } from "@/lib/supabase";
 import { formatPhoneNumber, unformatPhoneNumber } from "@/lib/utils";
+import styles from "./page.module.css";
 
 interface ProspectData {
   id: string;
@@ -38,6 +39,9 @@ export default function ProspectRegisterPage() {
     year: "2025",
     month: "전체",
   });
+
+  // 검색 상태
+  const [searchTerm, setSearchTerm] = useState("");
 
   const [formData, setFormData] = useState({
     courseType: "학점은행제",
@@ -183,7 +187,13 @@ export default function ProspectRegisterPage() {
       matchesMonth = itemMonth === targetMonth;
     }
 
-    return matchesYear && matchesMonth;
+    // 검색어 필터링
+    const matchesSearch = searchTerm === "" || 
+      item.customerName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      item.contact.includes(searchTerm) ||
+      item.institution.toLowerCase().includes(searchTerm.toLowerCase());
+
+    return matchesYear && matchesMonth && matchesSearch;
   });
 
   // 페이징 계산
@@ -203,7 +213,7 @@ export default function ProspectRegisterPage() {
   useEffect(() => {
     setCurrentPage(1);
     setSelectedItems(new Set()); // 필터 변경 시 선택 상태 초기화
-  }, [filters]);
+  }, [filters, searchTerm]);
 
   const handleInputChange = (field: string, value: string) => {
     if (field === "contact") {
@@ -646,8 +656,8 @@ export default function ProspectRegisterPage() {
         <div
           className={`fixed top-20 left-1/2 transform -translate-x-1/2 z-50 px-6 py-3 rounded-lg shadow-lg ${
             message.type === "success"
-              ? "bg-green-500 text-white"
-              : "bg-red-500 text-white"
+              ? "bg-gray-500 text-white"
+              : "bg-gray-500 text-white"
           }`}
         >
           {message.text}
@@ -856,52 +866,75 @@ export default function ProspectRegisterPage() {
 
         {/* 오른쪽 메인 콘텐츠 - 가망고객 리스트 */}
         <div className="flex-1 p-4 overflow-y-auto min-w-0">
-          <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+          <div className="overflow-hidden">
             {/* 헤더 */}
-            <div className="bg-blue-600 px-6 py-4">
-              <h1 className="text-2xl font-bold text-white">가망고객 목록</h1>
-              <p className="text-green-100 mt-2">
-                등록된 가망고객 목록을 확인할 수 있습니다.
-              </p>
+            <div className="px-6 py-4 bg-white">
+              <h1 className="text-2xl font-bold text-gray-900">가망고객</h1>
             </div>
 
-            {/* 필터링 컨트롤 */}
-            <div className="px-6 py-3 bg-gray-50 border-b border-gray-200">
+            {/* 검색 및 필터링 컨트롤 */}
+            <div className="px-6 py-4">
               <div className="flex gap-4 items-center justify-between">
-                <div className="flex gap-4 items-center">
-                  <select
-                    className="bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
-                    value={filters.year}
-                    onChange={(e) =>
-                      setFilters({ ...filters, year: e.target.value })
-                    }
-                  >
-                    <option value="2024">2024</option>
-                    <option value="2025">2025</option>
-                    <option value="2026">2026</option>
-                  </select>
-                  <select
-                    className="bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
-                    value={filters.month}
-                    onChange={(e) =>
-                      setFilters({ ...filters, month: e.target.value })
-                    }
-                  >
-                    <option value="전체">전체</option>
-                    <option value="1월">1월</option>
-                    <option value="2월">2월</option>
-                    <option value="3월">3월</option>
-                    <option value="4월">4월</option>
-                    <option value="5월">5월</option>
-                    <option value="6월">6월</option>
-                    <option value="7월">7월</option>
-                    <option value="8월">8월</option>
-                    <option value="9월">9월</option>
-                    <option value="10월">10월</option>
-                    <option value="11월">11월</option>
-                    <option value="12월">12월</option>
-                  </select>
-                  <div className="text-sm text-gray-600">
+                <div className="flex gap-4 items-center flex-1">
+                  {/* 검색 입력 */}
+                  <div className="relative flex-1 max-w-md">
+                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                      <svg className="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                      </svg>
+                    </div>
+                    <input
+                      type="text"
+                      placeholder="고객명, 연락처, 기관명으로 검색..."
+                      className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-700 focus:ring-2 focus:ring-blue-600 focus:border-blue-600 transition-all shadow-sm bg-white"
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                    />
+                  </div>
+                  
+                  {/* 연도 선택 */}
+                  <div className="flex items-center gap-2">
+                    <label className="text-sm font-medium text-gray-700">연도:</label>
+                    <select
+                      className="bg-white border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-600 focus:border-blue-600 transition-all shadow-sm"
+                      value={filters.year}
+                      onChange={(e) =>
+                        setFilters({ ...filters, year: e.target.value })
+                      }
+                    >
+                      <option value="2024">2024</option>
+                      <option value="2025">2025</option>
+                      <option value="2026">2026</option>
+                    </select>
+                  </div>
+                  
+                  {/* 월 선택 */}
+                  <div className="flex items-center gap-2">
+                    <label className="text-sm font-medium text-gray-700">월:</label>
+                    <select
+                      className="bg-white border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-600 focus:border-blue-600 transition-all shadow-sm"
+                      value={filters.month}
+                      onChange={(e) =>
+                        setFilters({ ...filters, month: e.target.value })
+                      }
+                    >
+                      <option value="전체">전체</option>
+                      <option value="1월">1월</option>
+                      <option value="2월">2월</option>
+                      <option value="3월">3월</option>
+                      <option value="4월">4월</option>
+                      <option value="5월">5월</option>
+                      <option value="6월">6월</option>
+                      <option value="7월">7월</option>
+                      <option value="8월">8월</option>
+                      <option value="9월">9월</option>
+                      <option value="10월">10월</option>
+                      <option value="11월">11월</option>
+                      <option value="12월">12월</option>
+                    </select>
+                  </div>
+                  
+                  <div className="text-sm text-gray-800 py-1">
                     총 {filteredProspectData.length}명
                   </div>
                 </div>
@@ -909,7 +942,7 @@ export default function ProspectRegisterPage() {
                 {/* 선택된 항목 액션 버튼 */}
                 {selectedItems.size > 0 && (
                   <div className="flex items-center gap-2">
-                    <span className="text-sm text-gray-600">
+                    <span className="text-sm font-medium text-gray-800 bg-yellow-50 px-3 py-1 rounded-lg">
                       {selectedItems.size}명 선택됨
                     </span>
                     {selectedItems.size === 1 && (
@@ -919,7 +952,7 @@ export default function ProspectRegisterPage() {
                             const selectedItem = currentData.find(item => selectedItems.has(item.id));
                             if (selectedItem) handleEdit(selectedItem);
                           }}
-                          className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium"
+                          className="bg-blue-700 text-white px-4 py-2 rounded-lg hover:bg-blue-800 transition-colors text-sm font-semibold shadow-sm"
                         >
                           수정
                         </button>
@@ -928,7 +961,7 @@ export default function ProspectRegisterPage() {
                             const selectedItem = currentData.find(item => selectedItems.has(item.id));
                             if (selectedItem) handleShowHistory(selectedItem);
                           }}
-                          className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors text-sm font-medium"
+                          className="bg-green-700 text-white px-4 py-2 rounded-lg hover:bg-green-800 transition-colors text-sm font-semibold shadow-sm"
                         >
                           상담이력
                         </button>
@@ -937,7 +970,7 @@ export default function ProspectRegisterPage() {
                     <button
                       onClick={handleDeleteSelected}
                       disabled={isDeletingSelected}
-                      className="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition-colors text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="bg-red-700 text-white px-4 py-2 rounded-lg hover:bg-red-800 transition-colors text-sm font-semibold shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {isDeletingSelected ? "삭제 중..." : "선택 삭제"}
                     </button>
@@ -965,10 +998,10 @@ export default function ProspectRegisterPage() {
                 </div>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full border-collapse">
+                  <table className={styles.prospectTable}>
                     <thead>
-                      <tr className="bg-gray-50">
-                        <th className="px-3 py-2 text-center text-xs font-medium text-gray-500 uppercase tracking-wider border-b w-12">
+                      <tr>
+                        <th>
                           <input
                             type="checkbox"
                             checked={
@@ -976,86 +1009,52 @@ export default function ProspectRegisterPage() {
                               currentData.length > 0
                             }
                             onChange={handleSelectAll}
-                            className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                            className="rounded border-gray-300 text-blue-600"
                           />
                         </th>
-                        <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-b">
-                          과정유형
-                        </th>
-                        <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-b">
-                          과정
-                        </th>
-                        <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-b">
-                          기관
-                        </th>
-                        <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-b">
-                          고객명
-                        </th>
-                        <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-b">
-                          연락처
-                        </th>
-                        <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-b">
-                          교육수준
-                        </th>
-                        <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-b">
-                          제휴시설
-                        </th>
-                        <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-b">
-                          기타사항
-                        </th>
-                        <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-b">
-                          등록일
-                        </th>
+                        <th>과정유형</th>
+                        <th>과정</th>
+                        <th>기관</th>
+                        <th>고객명</th>
+                        <th>연락처</th>
+                        <th>교육수준</th>
+                        <th>제휴시설</th>
+                        <th>기타사항</th>
+                        <th>등록일</th>
                       </tr>
                     </thead>
-                    <tbody className="bg-white divide-y divide-gray-200">
+                    <tbody>
                       {currentData.map((item) => (
                         <tr 
                           key={item.id} 
-                          className={` cursor-pointer ${selectedItems.has(item.id) ? 'bg-blue-50' : ''}`}
+                          className={`cursor-pointer ${selectedItems.has(item.id) ? styles.selected : ''}`}
                           onClick={() => handleShowNotes(item)}
                         >
-                          <td className="px-3 py-2 whitespace-nowrap text-center" onClick={(e) => e.stopPropagation()}>
+                          <td onClick={(e) => e.stopPropagation()}>
                             <input
                               type="checkbox"
                               checked={selectedItems.has(item.id)}
                               onChange={() => handleSelectItem(item.id)}
-                              className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                              className="rounded border-gray-300 text-gray-900"
                             />
                           </td>
-                          <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">
-                            {item.courseType}
-                          </td>
-                          <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">
-                            {item.course}
-                          </td>
-                          <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">
-                            {item.institution}
-                          </td>
-                          <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">
-                            {item.customerName}
-                          </td>
+                          <td>{item.courseType}</td>
+                          <td>{item.course}</td>
+                          <td>{item.institution}</td>
+                          <td className={styles.customerName}>{item.customerName}</td>
                           <td
-                            className={`px-3 py-2 whitespace-nowrap text-sm ${
-                              customerContacts.has(item.contact)
-                                ? "text-blue-600 font-semibold bg-blue-50"
-                                : "text-gray-900"
-                            }`}
+                            className={customerContacts.has(item.contact) ? styles.contactExisting : ''}
                           >
                             {formatPhoneNumber(item.contact)}
                             {customerContacts.has(item.contact) && (
-                              <span className="ml-2 text-xs text-blue-500">
+                              <span className={styles.existingLabel}>
                                 (기존고객)
                               </span>
                             )}
                           </td>
-                          <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">
-                            {item.education}
-                          </td>
-                          <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">
-                            {item.inflowPath}
-                          </td>
-                          <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">
+                          <td>{item.education}</td>
+                          <td>{item.inflowPath}</td>
+                          <td>
                             {item.notes ? (
                               <span 
                                 className="text-2xl cursor-pointer" 
@@ -1071,9 +1070,7 @@ export default function ProspectRegisterPage() {
                               <span className="text-gray-400">-</span>
                             )}
                           </td>
-                          <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">
-                            {item.registrationDate}
-                          </td>
+                          <td>{item.registrationDate}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -1084,9 +1081,9 @@ export default function ProspectRegisterPage() {
 
             {/* 페이징 */}
             {totalPages > 1 && (
-              <div className="px-6 py-3 bg-gray-50 border-t border-gray-200">
+              <div className="px-6 py-4 bg-gray-100 border-t border-gray-300">
                 <div className="flex items-center justify-between">
-                  <div className="text-sm text-gray-600">
+                  <div className="text-sm font-medium text-gray-800">
                     {startIndex + 1}-
                     {Math.min(endIndex, filteredProspectData.length)} /{" "}
                     {filteredProspectData.length}명
@@ -1095,7 +1092,7 @@ export default function ProspectRegisterPage() {
                     <button
                       onClick={() => handlePageChange(currentPage - 1)}
                       disabled={currentPage === 1}
-                      className="px-3 py-1 text-sm border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="px-4 py-2 text-sm font-medium border border-gray-400 rounded-lg hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                     >
                       이전
                     </button>
@@ -1105,10 +1102,10 @@ export default function ProspectRegisterPage() {
                         <button
                           key={page}
                           onClick={() => handlePageChange(page)}
-                          className={`px-3 py-1 text-sm border rounded ${
+                          className={`px-4 py-2 text-sm font-semibold border rounded-lg transition-colors ${
                             currentPage === page
-                              ? "bg-blue-600 text-white border-blue-600"
-                              : "border-gray-300 hover:bg-gray-50"
+                              ? "bg-blue-700 text-white border-blue-700 shadow-sm"
+                              : "border-gray-400 hover:bg-gray-200 text-gray-700"
                           }`}
                         >
                           {page}
@@ -1119,7 +1116,7 @@ export default function ProspectRegisterPage() {
                     <button
                       onClick={() => handlePageChange(currentPage + 1)}
                       disabled={currentPage === totalPages}
-                      className="px-3 py-1 text-sm border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="px-4 py-2 text-sm font-medium border border-gray-400 rounded-lg hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                     >
                       다음
                     </button>

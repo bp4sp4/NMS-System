@@ -42,7 +42,6 @@ export default function WorkCooperationPage() {
     useState<WorkCooperationRequest | null>(null);
   const [filter, setFilter] = useState<"all" | "sent" | "received">("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [deadlineFilter, setDeadlineFilter] = useState<string>("all");
   const [searchTerm, setSearchTerm] = useState("");
 
   // 페이지네이션 상태
@@ -92,7 +91,7 @@ export default function WorkCooperationPage() {
   // 필터 변경 시 페이지를 1로 초기화
   useEffect(() => {
     setCurrentPage(1);
-  }, [filter, statusFilter, deadlineFilter, searchTerm]);
+  }, [filter, statusFilter, searchTerm]);
 
   // 수신자 드롭다운 외부 클릭 시 닫기
   useEffect(() => {
@@ -324,18 +323,6 @@ export default function WorkCooperationPage() {
       return false;
     if (statusFilter !== "all" && request.status !== statusFilter) return false;
 
-    // 데드라인 필터링
-    if (deadlineFilter !== "all") {
-      const deadlineStatus = getDeadlineStatus(request.deadline_end);
-      if (deadlineFilter === "overdue" && deadlineStatus.status !== "overdue")
-        return false;
-      if (deadlineFilter === "urgent" && deadlineStatus.status !== "urgent")
-        return false;
-      if (deadlineFilter === "today" && deadlineStatus.status !== "today")
-        return false;
-      if (deadlineFilter === "normal" && deadlineStatus.status !== "normal")
-        return false;
-    }
 
     // 검색
     if (
@@ -459,64 +446,6 @@ export default function WorkCooperationPage() {
           </div>
         </div>
 
-        {/* 데드라인 임박 알림 */}
-        {(() => {
-          const urgentRequests = requests.filter((request) => {
-            // 완료된 요청은 제외
-            if (request.status === "completed") return false;
-
-            const deadlineStatus = getDeadlineStatus(request.deadline_end);
-            return (
-              deadlineStatus.status === "overdue" ||
-              deadlineStatus.status === "today" ||
-              deadlineStatus.status === "urgent"
-            );
-          });
-
-          if (urgentRequests.length === 0) return null;
-
-          return (
-            <div className={styles.urgentAlert}>
-              <div className={styles.alertHeader}>
-                <AlertTriangle size={20} />
-                <h3 className={styles.alertTitle}>데드라인 임박 알림</h3>
-              </div>
-              <div className={styles.alertList}>
-                {urgentRequests.slice(0, 3).map((request) => {
-                  return (
-                    <div key={request.id} className={styles.alertItem}>
-                      <div className={styles.alertItemLeft}>
-                        <DeadlineBadge deadlineEnd={request.deadline_end} />
-                        <div>
-                          <p className={styles.alertItemTitle}>
-                            {request.title}
-                          </p>
-                          <p className={styles.alertItemMeta}>
-                            {request.requester_id === user?.id
-                              ? "받는 사람"
-                              : "보낸 사람"}
-                            :{" "}
-                            {request.requester_id === user?.id
-                              ? request.recipient_name
-                              : request.requester_name}
-                          </p>
-                        </div>
-                      </div>
-                      <div className={styles.alertItemDate}>
-                        마감: {formatDate(request.deadline_end)}
-                      </div>
-                    </div>
-                  );
-                })}
-                {urgentRequests.length > 3 && (
-                  <p className={styles.alertMore}>
-                    외 {urgentRequests.length - 3}개의 요청이 더 있습니다.
-                  </p>
-                )}
-              </div>
-            </div>
-          );
-        })()}
 
         {/* 필터 및 검색 */}
         <div className={styles.filterSection}>
@@ -563,17 +492,6 @@ export default function WorkCooperationPage() {
                 <option value="extended">연장</option>
               </select>
 
-              <select
-                value={deadlineFilter}
-                onChange={(e) => setDeadlineFilter(e.target.value)}
-                className={styles.filterSelect}
-              >
-                <option value="all">모든 데드라인</option>
-                <option value="overdue">마감됨</option>
-                <option value="today">오늘 마감</option>
-                <option value="urgent">3일 이내</option>
-                <option value="normal">여유 있음</option>
-              </select>
             </div>
 
             <div className={styles.searchWrapper}>

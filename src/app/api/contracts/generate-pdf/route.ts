@@ -123,6 +123,22 @@ export async function POST(request: NextRequest) {
     // 잘못된 인코딩 문자 제거
     safeContent = content.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '');
     
+    // PDF 다운로드를 위한 하이라이트 제거
+    // 모든 인라인 스타일 완전 제거
+    safeContent = safeContent.replace(/\s*style="[^"]*"/g, '');
+    
+    // 모든 클래스 속성 제거 (하이라이트 관련 클래스들)
+    safeContent = safeContent.replace(/\s*class="[^"]*"/g, '');
+    
+    // 특정 하이라이트 관련 태그나 속성들 제거
+    safeContent = safeContent.replace(/<span[^>]*>/g, '<span>');
+    safeContent = safeContent.replace(/<div[^>]*>/g, '<div>');
+    safeContent = safeContent.replace(/<p[^>]*>/g, '<p>');
+    
+    // 빈 태그 정리
+    safeContent = safeContent.replace(/\s+/g, ' ');
+    safeContent = safeContent.trim();
+    
     // HTML 태그가 없는 경우 기본 구조 추가
     if (!safeContent.includes('<') || !safeContent.includes('>')) {
       console.log('Content가 HTML 형태가 아님, 기본 구조로 감싸기');
@@ -154,11 +170,17 @@ export async function POST(request: NextRequest) {
       padding: 0;
       box-sizing: border-box;
       font-family: 'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Helvetica Neue', 'Helvetica', 'Arial', sans-serif !important;
+      background: transparent !important;
+      background-color: transparent !important;
+      
+      outline: none !important;
+      box-shadow: none !important;
+      color: #000000 !important;
     }
     body { 
       font-family: 'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Helvetica Neue', 'Helvetica', 'Arial', sans-serif !important; 
       line-height: 1.8; 
-      color: #000; 
+      color: #000000 !important; 
       font-size: 16px; 
       margin: 0; 
       padding: 20px; 
@@ -167,11 +189,14 @@ export async function POST(request: NextRequest) {
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
       font-display: swap;
+      background: white !important;
     }
     
-    /* 한글 텍스트 강제 폰트 적용 */
+    /* 한글 텍스트 강제 폰트 적용 및 색상 강제 설정 */
     p, div, span, h1, h2, h3, h4, h5, h6, strong, em, li, td, th {
       font-family: 'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Helvetica Neue', 'Helvetica', 'Arial', sans-serif !important;
+      color: #000000 !important;
+      background: transparent !important;
     }
     
     strong {
@@ -207,6 +232,7 @@ export async function POST(request: NextRequest) {
       transform: rotate(0.5deg) !important;
     }
 
+
     /* 일반 변수 스타일 */
     .siginaure__wrapper{
       display: flex !important;
@@ -218,8 +244,8 @@ export async function POST(request: NextRequest) {
       width: 100% !important;
     }
     table { width: 100%; border-collapse: collapse; margin: 1em 0; font-size: 14px; }
-    th, td { border: 1px solid #000; padding: 12px; text-align: left; }
-    th { background-color: #f5f5f5; font-weight: bold; }
+    th, td { border: 1px solid #000; padding: 12px; text-align: left; background: transparent !important; color: #000000 !important; }
+    th { background: transparent !important; background-color: transparent !important; font-weight: bold; color: #000000 !important; }
     img { max-width: 100%; height: auto; }
     .page-break { page-break-before: always; }
     @media print { 
@@ -311,11 +337,17 @@ export async function POST(request: NextRequest) {
       margin: 0;
       padding: 0;
       box-sizing: border-box;
+      background: transparent !important;
+      background-color: transparent !important;
+      
+      outline: none !important;
+      box-shadow: none !important;
+      color: #000000 !important;
     }
     body { 
       font-family: 'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Helvetica Neue', 'Helvetica', 'Arial', sans-serif; 
       line-height: 1.8; 
-      color: #000; 
+      color: #000000 !important; 
       font-size: 16px; 
       margin: 0; 
       padding: 0; 
@@ -324,6 +356,7 @@ export async function POST(request: NextRequest) {
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
       font-display: swap;
+      background: white !important;
     }
     h1, h2, h3 { color: #000; margin-top: 1.5em; margin-bottom: 0.5em; font-weight: bold; }
     h1 { font-size: 28px; border-bottom: 2px solid #000; padding-bottom: 10px; }
@@ -364,8 +397,8 @@ export async function POST(request: NextRequest) {
     }
 
     table { width: 100%; border-collapse: collapse; margin: 1em 0; font-size: 14px; }
-    th, td { border: 1px solid #000; padding: 12px; text-align: left; }
-    th { background-color: #f5f5f5; font-weight: bold; }
+    th, td { border: 1px solid #000; padding: 12px; text-align: left; background: transparent !important; color: #000000 !important; }
+    th { background: transparent !important; background-color: transparent !important; font-weight: bold; color: #000000 !important; }
     img { max-width: 100%; height: auto; }
     .page-break { page-break-before: always; }
     @media print { 
@@ -450,11 +483,17 @@ export async function POST(request: NextRequest) {
       margin: 0;
       padding: 0;
       box-sizing: border-box;
+      background: transparent !important;
+      background-color: transparent !important;
+      
+      outline: none !important;
+      box-shadow: none !important;
+      color: #000000 !important;
     }
     body { 
       font-family: 'Noto Sans KR', 'Malgun Gothic', sans-serif; 
       line-height: 1.8; 
-      color: #000; 
+      color: #000000 !important; 
       font-size: 16px; 
       margin: 0; 
       padding: 0; 
@@ -462,6 +501,7 @@ export async function POST(request: NextRequest) {
       width: 100%;
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
+      background: white !important;
     }
     h1, h2, h3 { color: #000; margin-top: 1.5em; margin-bottom: 0.5em; font-weight: bold; }
     h1 { font-size: 28px; border-bottom: 2px solid #000; padding-bottom: 10px; }
@@ -478,8 +518,8 @@ export async function POST(request: NextRequest) {
     .signature-box { width: 200px; text-align: center; }
     .signature-line { border-bottom: 1px solid #333; height: 50px; margin-bottom: 10px; }
     table { width: 100%; border-collapse: collapse; margin: 1em 0; font-size: 14px; }
-    th, td { border: 1px solid #000; padding: 12px; text-align: left; }
-    th { background-color: #f5f5f5; font-weight: bold; }
+    th, td { border: 1px solid #000; padding: 12px; text-align: left; background: transparent !important; color: #000000 !important; }
+    th { background: transparent !important; background-color: transparent !important; font-weight: bold; color: #000000 !important; }
     img { max-width: 100%; height: auto; }
     .page-break { page-break-before: always; }
     @media print { 

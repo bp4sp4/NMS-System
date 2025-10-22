@@ -112,7 +112,7 @@ export const validatePasswordStrength = (
 export const signIn = async (
   email: string,
   password: string
-): Promise<void> => {
+): Promise<{ success: boolean; user?: User; error?: string }> => {
   try {
     // 1. 사용자 정보 조회
     const { data: user, error: userError } = await supabase
@@ -173,6 +173,8 @@ export const signIn = async (
     };
 
     localStorage.setItem("nms-user-session", JSON.stringify(userSession));
+    
+    return { success: true, user: userSession as User };
   } catch (error) {
     // 실패한 로그인 시도 기록
     try {
@@ -186,7 +188,7 @@ export const signIn = async (
       // 로그인 실패 기록 실패는 치명적이지 않음
     }
 
-    throw error;
+    return { success: false, error: error instanceof Error ? error.message : "로그인에 실패했습니다." };
   }
 };
 

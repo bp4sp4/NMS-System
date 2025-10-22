@@ -82,17 +82,20 @@ export async function GET(
     // HTML을 PDF로 변환 (하이라이트 제거)
     let cleanContent = contract.rendered_content || '';
     
-    // 파란색 하이라이트 스타일 제거
-    cleanContent = cleanContent.replace(/style="[^"]*background-color:\s*#3b82f6[^"]*"/g, '');
-    cleanContent = cleanContent.replace(/class="highlighted-variable[^"]*"/g, '');
-    cleanContent = cleanContent.replace(/class="variable[^"]*"/g, '');
+    // 모든 인라인 스타일 완전 제거
+    cleanContent = cleanContent.replace(/\s*style="[^"]*"/g, '');
     
-    // 빈 변수 표시 제거 (점선 테두리 등)
-    cleanContent = cleanContent.replace(/style="[^"]*border:\s*1px\s+dashed[^"]*"/g, '');
-    cleanContent = cleanContent.replace(/style="[^"]*background-color:\s*#f3f4f6[^"]*"/g, '');
+    // 모든 클래스 속성 제거 (하이라이트 관련 클래스들)
+    cleanContent = cleanContent.replace(/\s*class="[^"]*"/g, '');
     
-    // 클릭 효과 제거
-    cleanContent = cleanContent.replace(/class="[^"]*clicked[^"]*"/g, '');
+    // 특정 하이라이트 관련 태그나 속성들 제거
+    cleanContent = cleanContent.replace(/<span[^>]*>/g, '<span>');
+    cleanContent = cleanContent.replace(/<div[^>]*>/g, '<div>');
+    cleanContent = cleanContent.replace(/<p[^>]*>/g, '<p>');
+    
+    // 빈 태그 정리
+    cleanContent = cleanContent.replace(/\s+/g, ' ');
+    cleanContent = cleanContent.trim();
     
     const htmlContent = `
       <!DOCTYPE html>
@@ -101,50 +104,91 @@ export async function GET(
         <meta charset="utf-8">
         <title>${contract.title || '계약서'}</title>
         <style>
+          /* 전체 리셋 */
+          * {
+            background: transparent !important;
+            background-color: transparent !important;
+            
+            outline: none !important;
+            box-shadow: none !important;
+            color: #000000 !important;
+          }
+          
           body {
             font-family: 'Noto Sans KR', sans-serif;
             line-height: 1.6;
             margin: 20px;
-            color: #333;
+            color: #000000 !important;
+            background: white !important;
           }
+          
           .contract-header {
             text-align: center;
             margin-bottom: 30px;
-            border-bottom: 2px solid #333;
+            border-bottom: 2px solid #000000 !important;
             padding-bottom: 20px;
+            background: transparent !important;
           }
+          
           .contract-content {
             margin: 20px 0;
+            background: transparent !important;
           }
+          
           .signature-section {
             margin-top: 50px;
             display: flex;
             justify-content: space-between;
             align-items: center;
+            background: transparent !important;
           }
+          
           .signature-box {
             text-align: center;
-            border: 1px solid #333;
+            border: 1px solid #000000 !important;
             padding: 20px;
             min-width: 150px;
+            background: transparent !important;
           }
+          
           .signature-line {
-            border-bottom: 1px solid #333;
+            border-bottom: 1px solid #000000 !important;
             margin: 20px 0 10px 0;
             height: 30px;
+            background: transparent !important;
           }
+          
           img {
             max-width: 100px;
             max-height: 50px;
             object-fit: contain;
           }
-          /* 하이라이트 스타일 제거 */
-          .highlighted-variable, .variable {
-            background: none !important;
-            color: inherit !important;
-            border: none !important;
-            padding: 0 !important;
-            margin: 0 !important;
+          
+          /* 모든 텍스트 요소를 검정색으로 강제 설정 */
+          h1, h2, h3, h4, h5, h6, p, span, div, td, th, li, a {
+            color: #000000 !important;
+            background: transparent !important;
+          }
+          
+          /* 테이블 스타일 - 테두리 강제 적용 */
+          table {
+            border-collapse: collapse !important;
+            border: 1px solid #000000 !important;
+            width: 100% !important;
+          }
+          
+          td, th {
+            border: 1px solid #000000 !important;
+            padding: 8px !important;
+            background: transparent !important;
+            color: #000000 !important;
+          }
+          
+          /* 테이블 헤더 배경색 제거 */
+          th {
+            background: transparent !important;
+            background-color: transparent !important;
+            font-weight: bold !important;
           }
         </style>
       </head>

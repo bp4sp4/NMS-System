@@ -1,6 +1,6 @@
 import { supabase } from "./supabase";
 import { logger } from "./logger";
-import type { User } from "@/types/user";
+import type { Position, User } from "@/types/user";
 
 // 사용자 프로필 조회 함수
 export const getUserProfile = async (userId: string): Promise<User | null> => {
@@ -132,7 +132,7 @@ export const signIn = async (
     }
 
     // 1-1. 직급 정보 별도 조회
-    let positions: any = null;
+    let positions: Position | null = null;
     if (user.position_id) {
       const { data: positionData, error: positionError } = await supabase
         .from("positions")

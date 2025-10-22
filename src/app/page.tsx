@@ -245,6 +245,10 @@ export default function HomePage() {
 
     if (user) {
       fetchAnnualLeave();
+      
+      // 연차 정보를 30초마다 새로고침 (휴가신청서 승인 시 실시간 반영)
+      const interval = setInterval(fetchAnnualLeave, 30000);
+      return () => clearInterval(interval);
     }
   }, [user]);
 

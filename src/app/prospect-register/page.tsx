@@ -16,6 +16,8 @@ interface ProspectData {
   customerName: string;
   contact: string;
   education: string;
+  inflowPath: string;
+  notes: string;
   registrationDate: string;
 }
 
@@ -44,6 +46,8 @@ export default function ProspectRegisterPage() {
     customerName: "",
     contact: "",
     education: "고등학교 졸업",
+    inflowPath: "기타",
+    notes: "",
   });
   const [editingItem, setEditingItem] = useState<ProspectData | null>(null);
   const [isEditing, setIsEditing] = useState(false);
@@ -55,6 +59,25 @@ export default function ProspectRegisterPage() {
   // 선택 삭제 상태
   const [selectedItems, setSelectedItems] = useState<Set<string>>(new Set());
   const [isDeletingSelected, setIsDeletingSelected] = useState(false);
+
+  // 상담이력 관련 상태
+  const [selectedProspect, setSelectedProspect] = useState<ProspectData | null>(null);
+  const [consultationHistory, setConsultationHistory] = useState<any[]>([]);
+  const [isLoadingHistory, setIsLoadingHistory] = useState(false);
+  const [showHistoryModal, setShowHistoryModal] = useState(false);
+  const [editingConsultation, setEditingConsultation] = useState<any | null>(null);
+  const [editConsultationData, setEditConsultationData] = useState({
+    title: "",
+    content: "",
+    category: "영업",
+  });
+
+  // 기타사항 팝업 상태
+  const [showNotesModal, setShowNotesModal] = useState(false);
+  const [selectedNotes, setSelectedNotes] = useState("");
+  const [selectedProspectForNotes, setSelectedProspectForNotes] = useState<ProspectData | null>(null);
+  const [isEditingNotes, setIsEditingNotes] = useState(false);
+  const [editNotes, setEditNotes] = useState("");
 
   // customer 테이블에서 연락처 번호들 가져오기
   const fetchCustomerContacts = async () => {
@@ -106,6 +129,8 @@ export default function ProspectRegisterPage() {
           customerName: item.customer_name || "",
           contact: item.contact || "",
           education: item.education || "",
+          inflowPath: item.inflow_path || "기타",
+          notes: item.notes || "",
           registrationDate: item.created_at?.split("T")[0] || "",
         })) || [];
 
@@ -208,6 +233,8 @@ export default function ProspectRegisterPage() {
             customer_name: formData.customerName,
             contact: unformatPhoneNumber(formData.contact),
             education: formData.education,
+            inflow_path: formData.inflowPath,
+            notes: formData.notes,
           })
           .eq("id", editingItem.id);
 
@@ -236,6 +263,8 @@ export default function ProspectRegisterPage() {
             customer_name: formData.customerName,
             contact: unformatPhoneNumber(formData.contact),
             education: formData.education,
+            inflow_path: formData.inflowPath,
+            notes: formData.notes,
           })
           .select()
           .single();
@@ -278,6 +307,172 @@ export default function ProspectRegisterPage() {
     }
   };
 
+  // 상담이력 조회 함수
+  const fetchConsultationHistory = async (prospectId: string) => {
+    setIsLoadingHistory(true);
+    try {
+      const { data, error } = await supabase
+        .from('sales_consultations')
+        .select(`
+          *,
+          author:users!sales_consultations_author_id_fkey(
+            id, name, email, branch, team
+          )
+        `)
+        .eq('prospect_id', prospectId)
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        logger.error("상담이력 조회 오류:", error);
+        return;
+      }
+
+      setConsultationHistory(data || []);
+    } catch (error) {
+      logger.error("상담이력 조회 오류:", error);
+    } finally {
+      setIsLoadingHistory(false);
+    }
+  };
+
+  // 상담이력 수정 함수
+  const updateConsultation = async () => {
+    if (!editingConsultation || !user?.id) return;
+
+    try {
+      const { error } = await supabase
+        .from("sales_consultations")
+        .update({
+          title: editConsultationData.title,
+          content: editConsultationData.content,
+          category: editConsultationData.category,
+        })
+        .eq("id", editingConsultation.id);
+
+      if (error) {
+        logger.error("상담이력 수정 오류:", error);
+        setMessage({
+          type: "error",
+          text: "상담이력 수정에 실패했습니다.",
+        });
+        return;
+      }
+
+      setMessage({
+        type: "success",
+        text: "상담이력이 성공적으로 수정되었습니다.",
+      });
+
+      // 상담이력 다시 조회
+      if (selectedProspect) {
+        await fetchConsultationHistory(selectedProspect.id);
+      }
+      
+      // 수정 모드 종료
+      setEditingConsultation(null);
+      setEditConsultationData({
+        title: "",
+        content: "",
+        category: "영업",
+      });
+
+      setTimeout(() => {
+        setMessage(null);
+      }, 3000);
+    } catch (error) {
+      logger.error("상담이력 수정 오류:", error);
+      setMessage({
+        type: "error",
+        text: "상담이력 수정 중 오류가 발생했습니다.",
+      });
+    }
+  };
+
+  // 상담이력 수정 모드 시작
+  const startEditConsultation = (consultation: any) => {
+    setEditingConsultation(consultation);
+    setEditConsultationData({
+      title: consultation.title,
+      content: consultation.content,
+      category: consultation.category,
+    });
+  };
+
+  // 상담이력 수정 취소
+  const cancelEditConsultation = () => {
+    setEditingConsultation(null);
+    setEditConsultationData({
+      title: "",
+      content: "",
+      category: "영업",
+    });
+  };
+
+  // 가망고객 선택 및 상담이력 조회
+  const handleShowHistory = async (prospect: ProspectData) => {
+    setSelectedProspect(prospect);
+    setShowHistoryModal(true);
+    await fetchConsultationHistory(prospect.id);
+  };
+
+  // 기타사항 팝업 보기
+  const handleShowNotes = (prospect: ProspectData) => {
+    setSelectedProspectForNotes(prospect);
+    setSelectedNotes(prospect.notes);
+    setEditNotes(prospect.notes);
+    setIsEditingNotes(true); // 바로 수정 모드로 시작
+    setShowNotesModal(true);
+  };
+
+  // 기타사항 수정 취소
+  const cancelEditNotes = () => {
+    setEditNotes(selectedNotes);
+    setShowNotesModal(false);
+  };
+
+  // 기타사항 저장
+  const saveNotes = async () => {
+    if (!selectedProspectForNotes) return;
+
+    try {
+      const { error } = await supabase
+        .from('prospects')
+        .update({ notes: editNotes })
+        .eq('id', selectedProspectForNotes.id);
+
+      if (error) {
+        logger.error("기타사항 수정 오류:", error);
+        setMessage({
+          type: "error",
+          text: "기타사항 수정에 실패했습니다.",
+        });
+        return;
+      }
+
+      setMessage({
+        type: "success",
+        text: "기타사항이 성공적으로 수정되었습니다.",
+      });
+
+      // 데이터 새로고침
+      await fetchProspectData();
+      
+      // 상태 업데이트
+      setSelectedNotes(editNotes);
+      setShowNotesModal(false);
+
+      setTimeout(() => {
+        setMessage(null);
+      }, 3000);
+    } catch (error) {
+      logger.error("기타사항 수정 오류:", error);
+      setMessage({
+        type: "error",
+        text: "기타사항 수정 중 오류가 발생했습니다.",
+      });
+    }
+  };
+
   // 폼 초기화 함수
   const resetForm = () => {
     setFormData({
@@ -287,6 +482,8 @@ export default function ProspectRegisterPage() {
       customerName: "",
       contact: "",
       education: "고등학교 졸업",
+      inflowPath: "기타",
+      notes: "",
     });
     setEditingItem(null);
     setIsEditing(false);
@@ -303,6 +500,8 @@ export default function ProspectRegisterPage() {
       customerName: item.customerName,
       contact: formatPhoneNumber(item.contact),
       education: item.education,
+      inflowPath: item.inflowPath,
+      notes: item.notes,
     });
   };
 
@@ -457,30 +656,30 @@ export default function ProspectRegisterPage() {
 
       <div className="flex h-screen">
         {/* 왼쪽 패널 */}
-        <div className="w-1/4 bg-gray-50 p-6 overflow-y-auto">
-          <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold text-gray-900">
+        <div className="w-1/4 bg-gray-50 p-4 overflow-y-auto">
+          <div className="bg-transparent rounded-xl p-4">
+            <div className="flex items-center justify-between mb-6">
+              <h3 className="text-[18px] font-bold text-gray-900">
                 {isEditing ? "가망고객 수정" : "가망고객 등록"}
               </h3>
               {isEditing && (
                 <button
                   type="button"
                   onClick={resetForm}
-                  className="text-sm text-gray-500 hover:text-gray-700"
+                  className="text-sm text-gray-500 hover:text-gray-700 px-3 py-1 border border-gray-300 rounded-lg"
                 >
                   취소
                 </button>
               )}
             </div>
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} className="space-y-5">
               {/* 과정 유형 */}
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">
+                <label className="block text-sm font-medium text-gray-900 mb-2">
                   과정 유형
                 </label>
                 <select
-                  className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                  className="w-full bg-white border border-gray-200 rounded-lg px-3 py-2.5 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all shadow-sm"
                   value={formData.courseType}
                   onChange={(e) =>
                     handleInputChange("courseType", e.target.value)
@@ -495,11 +694,11 @@ export default function ProspectRegisterPage() {
 
               {/* 과정 */}
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">
+                <label className="block text-sm font-medium text-gray-900 mb-2">
                   과정
                 </label>
                 <select
-                  className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                  className="w-full bg-white border border-gray-200 rounded-lg px-3 py-2.5 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all shadow-sm"
                   value={formData.course}
                   onChange={(e) => handleInputChange("course", e.target.value)}
                 >
@@ -515,11 +714,11 @@ export default function ProspectRegisterPage() {
 
               {/* 기관 */}
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">
+                <label className="block text-sm font-medium text-gray-900 mb-2">
                   기관
                 </label>
                 <select
-                  className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                  className="w-full bg-white border border-gray-200 rounded-lg px-3 py-2.5 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all shadow-sm"
                   value={formData.institution}
                   onChange={(e) =>
                     handleInputChange("institution", e.target.value)
@@ -533,13 +732,13 @@ export default function ProspectRegisterPage() {
 
               {/* 고객명 */}
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">
+                <label className="block text-sm font-medium text-gray-900 mb-2">
                   고객명
                 </label>
                 <input
                   type="text"
                   required
-                  className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                  className="w-full bg-white border border-gray-200 rounded-lg px-3 py-2.5 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all shadow-sm"
                   value={formData.customerName}
                   onChange={(e) =>
                     handleInputChange("customerName", e.target.value)
@@ -550,13 +749,13 @@ export default function ProspectRegisterPage() {
 
               {/* 연락처 */}
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">
+                <label className="block text-sm font-medium text-gray-900 mb-2">
                   연락처
                 </label>
                 <input
                   type="tel"
                   required
-                  className={`w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm ${
+                  className={`w-full bg-white border border-gray-200 rounded-lg px-3 py-2.5 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all shadow-sm ${
                     customerContacts.has(unformatPhoneNumber(formData.contact))
                       ? "ring-2 ring-blue-500 bg-blue-50"
                       : ""
@@ -576,11 +775,11 @@ export default function ProspectRegisterPage() {
 
               {/* 교육수준 */}
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">
+                <label className="block text-sm font-medium text-gray-900 mb-2">
                   교육수준
                 </label>
                 <select
-                  className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                  className="w-full bg-white border border-gray-200 rounded-lg px-3 py-2.5 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all shadow-sm"
                   value={formData.education}
                   onChange={(e) =>
                     handleInputChange("education", e.target.value)
@@ -593,12 +792,47 @@ export default function ProspectRegisterPage() {
                 </select>
               </div>
 
+              {/* 제휴시설 */}
+              <div>
+                <label className="block text-sm font-medium text-gray-900 mb-2">
+                  제휴시설
+                </label>
+                <select
+                  className="w-full bg-white border border-gray-200 rounded-lg px-3 py-2.5 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all shadow-sm"
+                  value={formData.inflowPath}
+                  onChange={(e) =>
+                    handleInputChange("inflowPath", e.target.value)
+                  }
+                >
+                  <option value="맘카페">맘카페</option>
+                  <option value="당근마켓">당근마켓</option>
+                  <option value="블로그">블로그</option>
+                  <option value="기타">기타</option>
+                </select>
+              </div>
+
+              {/* 기타사항 */}
+              <div>
+                <label className="block text-sm font-medium text-gray-900 mb-2">
+                  기타사항
+                </label>
+                <textarea
+                  className="w-full bg-white border border-gray-200 rounded-lg px-3 py-2.5 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all resize-none shadow-sm"
+                  rows={3}
+                  value={formData.notes}
+                  onChange={(e) =>
+                    handleInputChange("notes", e.target.value)
+                  }
+                  placeholder="특이사항이나 메모를 입력하세요"
+                />
+              </div>
+
               {/* 버튼 */}
               <div className="flex space-x-3 pt-6">
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="flex-1 bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-green-700 transition-colors text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="flex-1 bg-blue-600 text-white py-2.5 px-4 rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isSubmitting
                     ? isEditing
@@ -611,7 +845,7 @@ export default function ProspectRegisterPage() {
                 <button
                   type="button"
                   onClick={resetForm}
-                  className="flex-1 bg-gray-300 text-gray-700 py-2 px-4 rounded-lg hover:bg-gray-400 transition-colors text-sm font-medium"
+                  className="flex-1 bg-gray-100 text-gray-700 py-2.5 px-4 rounded-lg hover:bg-gray-200 transition-colors text-sm font-medium border border-gray-200"
                 >
                   초기화
                 </button>
@@ -621,10 +855,10 @@ export default function ProspectRegisterPage() {
         </div>
 
         {/* 오른쪽 메인 콘텐츠 - 가망고객 리스트 */}
-        <div className="flex-1 p-8 overflow-y-auto min-w-0">
+        <div className="flex-1 p-4 overflow-y-auto min-w-0">
           <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
             {/* 헤더 */}
-            <div className="bg-blue-600 px-8 py-6">
+            <div className="bg-blue-600 px-6 py-4">
               <h1 className="text-2xl font-bold text-white">가망고객 목록</h1>
               <p className="text-green-100 mt-2">
                 등록된 가망고객 목록을 확인할 수 있습니다.
@@ -632,7 +866,7 @@ export default function ProspectRegisterPage() {
             </div>
 
             {/* 필터링 컨트롤 */}
-            <div className="px-8 py-4 bg-gray-50 border-b border-gray-200">
+            <div className="px-6 py-3 bg-gray-50 border-b border-gray-200">
               <div className="flex gap-4 items-center justify-between">
                 <div className="flex gap-4 items-center">
                   <select
@@ -672,12 +906,34 @@ export default function ProspectRegisterPage() {
                   </div>
                 </div>
 
-                {/* 선택 삭제 버튼 */}
+                {/* 선택된 항목 액션 버튼 */}
                 {selectedItems.size > 0 && (
                   <div className="flex items-center gap-2">
                     <span className="text-sm text-gray-600">
                       {selectedItems.size}명 선택됨
                     </span>
+                    {selectedItems.size === 1 && (
+                      <>
+                        <button
+                          onClick={() => {
+                            const selectedItem = currentData.find(item => selectedItems.has(item.id));
+                            if (selectedItem) handleEdit(selectedItem);
+                          }}
+                          className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium"
+                        >
+                          수정
+                        </button>
+                        <button
+                          onClick={() => {
+                            const selectedItem = currentData.find(item => selectedItems.has(item.id));
+                            if (selectedItem) handleShowHistory(selectedItem);
+                          }}
+                          className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors text-sm font-medium"
+                        >
+                          상담이력
+                        </button>
+                      </>
+                    )}
                     <button
                       onClick={handleDeleteSelected}
                       disabled={isDeletingSelected}
@@ -712,7 +968,7 @@ export default function ProspectRegisterPage() {
                   <table className="w-full border-collapse">
                     <thead>
                       <tr className="bg-gray-50">
-                        <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider border-b w-12">
+                        <th className="px-3 py-2 text-center text-xs font-medium text-gray-500 uppercase tracking-wider border-b w-12">
                           <input
                             type="checkbox"
                             checked={
@@ -723,36 +979,43 @@ export default function ProspectRegisterPage() {
                             className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                           />
                         </th>
-                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-b">
+                        <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-b">
                           과정유형
                         </th>
-                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-b">
+                        <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-b">
                           과정
                         </th>
-                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-b">
+                        <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-b">
                           기관
                         </th>
-                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-b">
+                        <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-b">
                           고객명
                         </th>
-                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-b">
+                        <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-b">
                           연락처
                         </th>
-                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-b">
+                        <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-b">
                           교육수준
                         </th>
-                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-b">
-                          등록일
+                        <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-b">
+                          제휴시설
                         </th>
-                        <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider border-b">
-                          액션
+                        <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-b">
+                          기타사항
+                        </th>
+                        <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-b">
+                          등록일
                         </th>
                       </tr>
                     </thead>
                     <tbody className="bg-white divide-y divide-gray-200">
                       {currentData.map((item) => (
-                        <tr key={item.id} className="hover:bg-gray-50">
-                          <td className="px-4 py-4 whitespace-nowrap text-center">
+                        <tr 
+                          key={item.id} 
+                          className={` cursor-pointer ${selectedItems.has(item.id) ? 'bg-blue-50' : ''}`}
+                          onClick={() => handleShowNotes(item)}
+                        >
+                          <td className="px-3 py-2 whitespace-nowrap text-center" onClick={(e) => e.stopPropagation()}>
                             <input
                               type="checkbox"
                               checked={selectedItems.has(item.id)}
@@ -760,20 +1023,20 @@ export default function ProspectRegisterPage() {
                               className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                             />
                           </td>
-                          <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-900">
+                          <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">
                             {item.courseType}
                           </td>
-                          <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-900">
+                          <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">
                             {item.course}
                           </td>
-                          <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-900">
+                          <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">
                             {item.institution}
                           </td>
-                          <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-900">
+                          <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">
                             {item.customerName}
                           </td>
                           <td
-                            className={`px-4 py-4 whitespace-nowrap text-sm ${
+                            className={`px-3 py-2 whitespace-nowrap text-sm ${
                               customerContacts.has(item.contact)
                                 ? "text-blue-600 font-semibold bg-blue-50"
                                 : "text-gray-900"
@@ -786,27 +1049,30 @@ export default function ProspectRegisterPage() {
                               </span>
                             )}
                           </td>
-                          <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-900">
+                          <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">
                             {item.education}
                           </td>
-                          <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-900">
-                            {item.registrationDate}
+                          <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">
+                            {item.inflowPath}
                           </td>
-                          <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-900 text-center">
-                            <div className="flex space-x-2 justify-center">
-                              <button
-                                onClick={() => handleEdit(item)}
-                                className="text-blue-600 hover:text-blue-800 text-xs font-medium"
+                          <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">
+                            {item.notes ? (
+                              <span 
+                                className="text-2xl cursor-pointer" 
+                                title="기타사항 보기"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleShowNotes(item);
+                                }}
                               >
-                                수정
-                              </button>
-                              <button
-                                onClick={() => handleDelete(item.id)}
-                                className="text-red-600 hover:text-red-800 text-xs font-medium"
-                              >
-                                삭제
-                              </button>
-                            </div>
+                                📝
+                              </span>
+                            ) : (
+                              <span className="text-gray-400">-</span>
+                            )}
+                          </td>
+                          <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">
+                            {item.registrationDate}
                           </td>
                         </tr>
                       ))}
@@ -818,7 +1084,7 @@ export default function ProspectRegisterPage() {
 
             {/* 페이징 */}
             {totalPages > 1 && (
-              <div className="px-8 py-4 bg-gray-50 border-t border-gray-200">
+              <div className="px-6 py-3 bg-gray-50 border-t border-gray-200">
                 <div className="flex items-center justify-between">
                   <div className="text-sm text-gray-600">
                     {startIndex + 1}-
@@ -864,6 +1130,182 @@ export default function ProspectRegisterPage() {
           </div>
         </div>
       </div>
+
+      {/* 기타사항 팝업 모달 */}
+      {showNotesModal && selectedProspectForNotes && (
+        <div className="fixed inset-0 bg-[#00000070] bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-xl p-6 max-w-lg w-full mx-4">
+            <div className="flex items-center justify-between mb-6">
+              <h3 className="text-xl font-bold text-gray-900">
+                특이사항 / 기타사항
+              </h3>
+              <button
+                onClick={() => setShowNotesModal(false)}
+                className="text-gray-400 hover:text-gray-600"
+              >
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            
+            {/* 고객 정보 */}
+            <div className="mb-6 space-y-3">
+              <div className="text-sm">
+                <span className="font-medium text-gray-700">고객명:</span> 
+                <span className="ml-2 text-gray-900">{selectedProspectForNotes.customerName}</span>
+              </div>
+              <div className="text-sm">
+                <span className="font-medium text-gray-700">연락처:</span> 
+                <span className="ml-2 text-gray-900">{formatPhoneNumber(selectedProspectForNotes.contact)}</span>
+              </div>
+              <div className="text-sm">
+                <span className="font-medium text-gray-700">기관:</span> 
+                <span className="ml-2 text-gray-900">{selectedProspectForNotes.institution}</span>
+              </div>
+              <div className="text-sm">
+                <span className="font-medium text-gray-700">과정:</span> 
+                <span className="ml-2 text-gray-900">{selectedProspectForNotes.course}</span>
+              </div>
+            </div>
+
+            {/* 특이사항 / 기타사항 내용 */}
+            <div className="mb-6">
+              <h4 className="text-lg font-semibold text-gray-900 mb-3">특이사항 / 기타사항</h4>
+              <textarea
+                className="w-full bg-white border border-gray-200 rounded-lg p-4 min-h-[120px] text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all resize-none"
+                value={editNotes}
+                onChange={(e) => setEditNotes(e.target.value)}
+                placeholder="특이사항이나 메모를 입력하세요"
+              />
+            </div>
+
+            <div className="flex justify-end space-x-3">
+              <button
+                onClick={cancelEditNotes}
+                className="px-6 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
+              >
+                취소
+              </button>
+              <button
+                onClick={saveNotes}
+                className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+              >
+                저장
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 상담이력 모달 */}
+      {showHistoryModal && selectedProspect && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-xl p-6 max-w-4xl w-full mx-4 max-h-[80vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold text-gray-900">
+                {selectedProspect.customerName}님의 상담이력
+              </h3>
+              <button
+                onClick={() => setShowHistoryModal(false)}
+                className="text-gray-400 hover:text-gray-600"
+              >
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+
+            {/* 상담이력 목록 */}
+            <div>
+              <h4 className="text-md font-medium text-gray-900 mb-3">상담이력 목록</h4>
+              {isLoadingHistory ? (
+                <div className="flex items-center justify-center py-8">
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+                  <span className="ml-2 text-gray-600">로딩 중...</span>
+                </div>
+              ) : consultationHistory.length === 0 ? (
+                <div className="text-center py-8">
+                  <p className="text-gray-500">등록된 상담이력이 없습니다.</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {consultationHistory.map((consultation) => (
+                    <div key={consultation.id} className="border border-gray-200 rounded-lg p-4">
+                      {editingConsultation?.id === consultation.id ? (
+                        // 수정 모드
+                        <div className="space-y-3">
+                          <input
+                            type="text"
+                            placeholder="상담 제목"
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                            value={editConsultationData.title}
+                            onChange={(e) => setEditConsultationData({...editConsultationData, title: e.target.value})}
+                          />
+                          <select
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                            value={editConsultationData.category}
+                            onChange={(e) => setEditConsultationData({...editConsultationData, category: e.target.value})}
+                          >
+                            <option value="영업">영업</option>
+                            <option value="고객지원">고객지원</option>
+                            <option value="기술">기술</option>
+                            <option value="기타">기타</option>
+                          </select>
+                          <textarea
+                            placeholder="상담 내용"
+                            rows={3}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
+                            value={editConsultationData.content}
+                            onChange={(e) => setEditConsultationData({...editConsultationData, content: e.target.value})}
+                          />
+                          <div className="flex gap-2">
+                            <button
+                              onClick={updateConsultation}
+                              className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                            >
+                              수정 완료
+                            </button>
+                            <button
+                              onClick={cancelEditConsultation}
+                              className="px-4 py-2 bg-gray-300 text-gray-700 rounded-lg hover:bg-gray-400 transition-colors"
+                            >
+                              취소
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        // 보기 모드
+                        <div 
+                          className="cursor-pointer"
+                          onClick={() => startEditConsultation(consultation)}
+                        >
+                          <div className="flex items-center justify-between mb-2">
+                            <h5 className="font-medium text-gray-900">{consultation.title}</h5>
+                            <span className="text-xs text-gray-500">
+                              {new Date(consultation.created_at).toLocaleDateString()}
+                            </span>
+                          </div>
+                          <p className="text-sm text-gray-600 mb-2">{consultation.content}</p>
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs text-blue-600 bg-blue-50 px-2 py-1 rounded">
+                              {consultation.category}
+                            </span>
+                            <span className="text-xs text-gray-500">
+                              작성자: {consultation.author?.name}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -58,8 +58,8 @@ export default function CRMPage() {
   const { user, isLoading } = useAuth();
   const router = useRouter();
   const [filters, setFilters] = useState({
-    year: new Date().getFullYear().toString(),
-    month: (new Date().getMonth() + 1).toString() + "월",
+    year: "2025",
+    month: "1월",
   });
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
   const [selectAll, setSelectAll] = useState(false);
@@ -925,6 +925,15 @@ export default function CRMPage() {
     formData.subjectPracticeCount,
     user?.id,
   ]);
+
+  // 컴포넌트 마운트 시 현재 날짜로 필터 초기화
+  useEffect(() => {
+    const now = new Date();
+    setFilters({
+      year: now.getFullYear().toString(),
+      month: (now.getMonth() + 1).toString() + "월",
+    });
+  }, []);
 
   // 컴포넌트 마운트 시 데이터 가져오기
   useEffect(() => {

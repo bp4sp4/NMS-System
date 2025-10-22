@@ -329,6 +329,16 @@ export default function SalesConsultationsPage() {
     }
   };
 
+  const getStatusClass = (status: string) => {
+    switch (status) {
+      case 'pending': return styles.pending;
+      case 'in_progress': return styles.in_progress;
+      case 'completed': return styles.completed;
+      case 'closed': return styles.closed;
+      default: return styles.pending;
+    }
+  };
+
 
   // 모달 열기
   const openModal = () => {
@@ -965,7 +975,7 @@ export default function SalesConsultationsPage() {
                   </div>
                   
                   <div className={styles.cardBadges}>
-                    <div className={`${styles.statusBadge} ${styles[consultation.status]}`}>
+                    <div className={`${styles.statusBadge} ${getStatusClass(consultation.status)}`}>
                       {getStatusIcon(consultation.status)}
                       {getStatusText(consultation.status)}
                     </div>
@@ -1066,10 +1076,10 @@ export default function SalesConsultationsPage() {
                     required
                   >
                     <option value="">선택하세요</option>
-                    <option value="sales">영업</option>
-                    <option value="support">고객지원</option>
-                    <option value="technical">기술</option>
-                    <option value="other">기타</option>
+                    <option value="영업">영업</option>
+                    <option value="고객지원">고객지원</option>
+                    <option value="기술">기술</option>
+                    <option value="기타">기타</option>
                   </select>
                 </div>
 
@@ -1212,7 +1222,7 @@ export default function SalesConsultationsPage() {
               <div className={styles.detailTitleSection}>
                 <h2 className={styles.detailTitle}>{selectedConsultation.title}</h2>
                 <div className={styles.detailBadges}>
-                  <div className={`${styles.statusBadge} ${styles[selectedConsultation.status]}`}>
+                  <div className={`${styles.statusBadge} ${getStatusClass(selectedConsultation.status)}`}>
                     {getStatusIcon(selectedConsultation.status)}
                     {getStatusText(selectedConsultation.status)}
                   </div>

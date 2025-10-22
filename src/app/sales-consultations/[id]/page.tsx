@@ -297,6 +297,16 @@ export default function ConsultationDetailPage({ params }: { params: Promise<{ i
     }
   };
 
+  const getStatusClass = (status: string) => {
+    switch (status) {
+      case 'pending': return styles.pending;
+      case 'in_progress': return styles.in_progress;
+      case 'completed': return styles.completed;
+      case 'closed': return styles.closed;
+      default: return styles.pending;
+    }
+  };
+
   const getPriorityColor = (priority: string) => {
     switch (priority) {
       case 'urgent': return styles.priorityUrgent;
@@ -399,7 +409,7 @@ export default function ConsultationDetailPage({ params }: { params: Promise<{ i
             </div>
             
             <div className={styles.consultationStatus}>
-              <div className={`${styles.status} ${styles[consultation.status]}`}>
+              <div className={`${styles.status} ${getStatusClass(consultation.status)}`}>
                 {getStatusIcon(consultation.status)}
                 {getStatusText(consultation.status)}
               </div>

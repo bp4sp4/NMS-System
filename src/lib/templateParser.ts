@@ -227,7 +227,7 @@ export function generateVariableLabel(variableName: string): string {
     'service': '서비스',
     'customer_service': '고객 서비스',
     'client_service': '클라이언트 서비스',
-    'support': '지원',
+    'support': '고객지원',
     'assistance': '도움',
     'help': '도움',
     'guidance': '지도',

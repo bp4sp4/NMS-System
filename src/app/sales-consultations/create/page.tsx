@@ -310,10 +310,10 @@ export default function CreateConsultationPage() {
                   className={styles.select}
                 >
                   <option value="">카테고리 선택</option>
-                  <option value="sales">영업</option>
-                  <option value="support">고객지원</option>
-                  <option value="technical">기술</option>
-                  <option value="other">기타</option>
+                  <option value="영업">영업</option>
+                  <option value="고객지원">고객지원</option>
+                  <option value="기술">기술</option>
+                  <option value="기타">기타</option>
                 </select>
               </div>
 

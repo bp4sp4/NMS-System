@@ -217,7 +217,7 @@ export default function ContractsPage() {
       
       <div className={styles.content}>
         <div className={styles.header}>
-          <h1 className={styles.title}>📄 계약서 관리</h1>
+          <h1 className={styles.title}>계약서 관리</h1>
           <p className={styles.subtitle}>
             생성된 계약서를 확인하고 관리하세요
           </p>

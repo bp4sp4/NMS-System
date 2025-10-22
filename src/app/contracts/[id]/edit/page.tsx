@@ -68,8 +68,26 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
         setSignatureData(contractData.form_data?.signature || "");
         setRenderedContent(contractData.rendered_content || "");
         
-        // 템플릿 파싱
-        const parsed = parseTemplate(contractData.rendered_content);
+        // 디버깅: 계약서 데이터 확인
+        console.log('계약서 데이터:', contractData);
+        console.log('form_data:', contractData.form_data);
+        console.log('template_content:', contractData.template_content);
+        
+        // 템플릿 파싱 - template_content가 있으면 사용, 없으면 rendered_content에서 변수 추출
+        let templateContent = contractData.template_content || contractData.rendered_content;
+        
+        // template_content가 없고 rendered_content만 있는 경우, 변수 추출을 위해 원본 템플릿을 찾아야 함
+        // 일단 form_data에서 변수들을 추출하여 파싱
+        if (!contractData.template_content && contractData.form_data) {
+          // form_data의 키들을 사용하여 기본 템플릿 구조 생성
+          const variables = Object.keys(contractData.form_data).filter(key => key !== 'signature');
+          const mockTemplate = variables.map(variable => `{{${variable}}}`).join(' ');
+          templateContent = mockTemplate;
+          console.log('생성된 mockTemplate:', templateContent);
+        }
+        
+        const parsed = parseTemplate(templateContent);
+        console.log('파싱된 템플릿:', parsed);
         setParsedTemplate(parsed);
         
         // 서명 데이터 설정

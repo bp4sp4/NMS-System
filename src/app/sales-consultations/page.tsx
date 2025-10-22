@@ -88,7 +88,6 @@ export default function SalesConsultationsPage() {
   // 필터 상태
   const [filters, setFilters] = useState({
     status: '',
-    assigned_to: '',
     category: '',
     search: ''
   });
@@ -233,7 +232,6 @@ export default function SalesConsultationsPage() {
       // 쿼리 파라미터 구성
       const params = new URLSearchParams();
       if (filters.status) params.append('status', filters.status);
-      if (filters.assigned_to) params.append('assigned_to', filters.assigned_to);
       if (filters.category) params.append('category', filters.category);
       params.append('page', pagination.page.toString());
       params.append('limit', pagination.limit.toString());
@@ -837,6 +835,18 @@ export default function SalesConsultationsPage() {
               />
               <button className={styles.searchBtn}>
                 <Search size={16} />
+              </button>
+              <button 
+                type="button"
+                onClick={() => setFilters({
+                  status: '',
+                  category: '',
+                  search: ''
+                })}
+                className={styles.resetBtn}
+                title="필터 초기화"
+              >
+                <X size={16} />
               </button>
             </div>
           </div>

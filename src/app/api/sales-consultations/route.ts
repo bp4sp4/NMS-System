@@ -41,6 +41,7 @@ export async function GET(request: NextRequest) {
     const status = url.searchParams.get('status');
     const assignedTo = url.searchParams.get('assigned_to');
     const category = url.searchParams.get('category');
+    const authorId = url.searchParams.get('author_id');
     const page = parseInt(url.searchParams.get('page') || '1');
     const limit = parseInt(url.searchParams.get('limit') || '20');
     const offset = (page - 1) * limit;
@@ -66,15 +67,13 @@ export async function GET(request: NextRequest) {
         ),
         files:sales_consultation_files(id, file_name, file_path, file_type, file_category, created_at)
       `)
+      .or(`author_id.eq.${userId},assigned_to.eq.${userId}`)
       .order('created_at', { ascending: false })
       .range(offset, offset + limit - 1);
 
     // 필터링 적용
     if (status) {
       query = query.eq('status', status);
-    }
-    if (assignedTo) {
-      query = query.eq('assigned_to', assignedTo);
     }
     if (category) {
       query = query.eq('category', category);
@@ -90,13 +89,11 @@ export async function GET(request: NextRequest) {
     // 전체 개수 조회
     let countQuery = client
       .from('sales_consultations')
-      .select('id', { count: 'exact', head: true });
+      .select('id', { count: 'exact', head: true })
+      .or(`author_id.eq.${userId},assigned_to.eq.${userId}`);
 
     if (status) {
       countQuery = countQuery.eq('status', status);
-    }
-    if (assignedTo) {
-      countQuery = countQuery.eq('assigned_to', assignedTo);
     }
     if (category) {
       countQuery = countQuery.eq('category', category);

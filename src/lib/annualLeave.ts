@@ -40,11 +40,11 @@ export async function getUserAnnualLeave(
           `${userId} 사용자의 ${targetYear}년 연차 정보가 없습니다. 기본값을 반환합니다.`
         );
         
-        // 기본 연차 정보 반환 (15일)
+        // 기본 연차 정보 반환 (12일)
         return {
-          totalDays: 15,
+          totalDays: 12,
           usedDays: 0,
-          remainingDays: 15,
+          remainingDays: 12,
         };
       }
 
@@ -61,9 +61,9 @@ export async function getUserAnnualLeave(
     logger.error("연차 정보 조회 오류:", error);
     // 에러가 발생해도 기본값 반환
     return {
-      totalDays: 15,
+      totalDays: 12,
       usedDays: 0,
-      remainingDays: 15,
+      remainingDays: 12,
     };
   }
 }

@@ -32,13 +32,14 @@ export default function Navigation() {
         // 방법 1: 이메일 기반 확인
         const isAdminByEmail =
           user.email?.includes("admin") || user.email === "admin@korhrd.com";
+        const isSuperAdminByEmail = user.email === "admin@korhrd.com";
 
         // 방법 2: is_admin 컬럼 확인 (있는 경우)
         const isAdminByFlag = user.is_admin === true;
         const isSuperAdminByFlag = user.is_super_admin === true;
 
         setIsAdmin(isAdminByEmail || isAdminByFlag || isSuperAdminByFlag);
-        setIsSuperAdmin(isSuperAdminByFlag);
+        setIsSuperAdmin(isSuperAdminByEmail || isSuperAdminByFlag);
       };
 
       checkAdminStatus();

@@ -23,7 +23,10 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
     logger.log("Admin Layout - is_super_admin:", user?.is_super_admin);
     logger.log("Admin Layout - is_admin:", user?.is_admin);
 
-    if (!isLoading && (!user || !user.is_super_admin)) {
+    // 이메일 기반 슈퍼 어드민 확인 추가
+    const isSuperAdmin = user?.is_super_admin === true || user?.email === "admin@korhrd.com";
+
+    if (!isLoading && (!user || !isSuperAdmin)) {
       logger.log("Admin Layout - 권한 없음, 리다이렉트");
       router.push("/");
     }

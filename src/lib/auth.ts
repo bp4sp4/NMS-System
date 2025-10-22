@@ -44,6 +44,8 @@ export const getUserProfile = async (userId: string): Promise<User | null> => {
       address: userData.address,
       resident_number: userData.resident_number,
       emergency_contact: userData.emergency_contact,
+      is_admin: userData.is_admin,
+      is_super_admin: userData.is_super_admin,
       created_at: userData.created_at,
       updated_at: userData.updated_at,
     };
@@ -169,6 +171,8 @@ export const signIn = async (
       name: user.name,
       branch: user.branch,
       team: user.team,
+      is_admin: user.is_admin,
+      is_super_admin: user.is_super_admin,
       loggedInAt: new Date().toISOString(),
     };
 

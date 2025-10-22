@@ -33,7 +33,8 @@ export async function getUserAnnualLeave(
       .select("*")
       .eq("user_id", userId)
       .eq("year", targetYear)
-      .single();
+      .single()
+      .abortSignal(AbortSignal.timeout(5000)); // 5초 타임아웃
 
     logger.log(`연차 정보 조회 결과:`, { data, error });
 

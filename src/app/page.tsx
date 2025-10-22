@@ -846,6 +846,25 @@ export default function HomePage() {
                       <span className="text-sm font-medium text-gray-700">
                         남은 연차
                       </span>
+                      <button 
+                        onClick={async () => {
+                          if (!user?.id) return;
+                          setAnnualLeaveLoading(true);
+                          try {
+                            const leaveData = await getUserAnnualLeave(user.id);
+                            setAnnualLeave(leaveData);
+                            console.log('연차 정보 강제 새로고침:', leaveData);
+                          } catch (error) {
+                            console.error('연차 정보 새로고침 오류:', error);
+                          } finally {
+                            setAnnualLeaveLoading(false);
+                          }
+                        }}
+                        className="text-xs text-blue-500 hover:text-blue-700 cursor-pointer"
+                        title="연차 정보 새로고침"
+                      >
+                        🔄
+                      </button>
                     </div>
                     {annualLeaveLoading ? (
                       <div className="animate-pulse bg-blue-200 h-6 w-16 rounded"></div>

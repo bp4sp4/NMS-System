@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import Header from "@/components/Navigation";
 import { logger } from "@/lib/logger";
 import { parseTemplate, renderTemplate, type ParsedTemplate } from "@/lib/templateParser";
-import { Download, Save, ArrowLeft } from "lucide-react";
+import { Download, Save, ArrowLeft, FileText } from "lucide-react";
 import SignaturePad from "@/components/SignaturePad";
 import styles from "./page.module.css";
 
@@ -35,6 +35,9 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
   
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  
+  // 서명 변수 확인
+  const hasSignatureVariables = parsedTemplate?.variables.some(v => v.name === 'signature' || v.name === 'worker_signature' || v.name === 'company_signature' || v.name === 'employee_signature' || v.name === 'employer_signature' || v.name === 'user_signature');
   
   const resolvedParams = use(params);
 
@@ -65,12 +68,13 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
         setSignatureData(contractData.form_data?.signature || "");
         setRenderedContent(contractData.rendered_content || "");
         
-        // 템플릿 파싱 (템플릿 ID가 있다면)
-        if (contractData.template_id) {
-          // 템플릿 내용을 가져와서 파싱
-          // 실제로는 템플릿 API를 호출해야 함
-          const parsed = parseTemplate(contractData.rendered_content);
-          setParsedTemplate(parsed);
+        // 템플릿 파싱
+        const parsed = parseTemplate(contractData.rendered_content);
+        setParsedTemplate(parsed);
+        
+        // 서명 데이터 설정
+        if (contractData.form_data?.signature) {
+          setSignatureData(contractData.form_data.signature);
         }
       } else {
         const errorData = await response.json();
@@ -89,6 +93,21 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
     const newFormData = { ...formData, [variableName]: value };
     setFormData(newFormData);
     updateRenderedContent(newFormData, parsedTemplate);
+  };
+
+  // 입력 포커스 핸들러
+  const handleInputFocus = (variableName: string) => {
+    // 포커스 시 해당 변수 하이라이트 (선택사항)
+    console.log(`포커스된 변수: ${variableName}`);
+  };
+
+  // 변수 클릭 핸들러 (미리보기에서 변수 클릭 시)
+  const handleVariableClick = (variableName: string) => {
+    const inputElement = document.querySelector(`input[name="${variableName}"]`) as HTMLInputElement;
+    if (inputElement) {
+      inputElement.focus();
+      inputElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
   };
 
   // 렌더링된 내용 업데이트
@@ -298,31 +317,353 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
             <div className={styles.inputSection}>
               <h3 className={styles.formSectionTitle}>계약 정보 수정</h3>
               <div className={styles.formFields}>
-                {Object.entries(formData).map(([key, value]) => (
-                  <div key={key} className={styles.formField}>
+                {parsedTemplate?.variables.map((variable) => (
+                  <div key={variable.name} className={styles.formField}>
                     <label className={styles.fieldLabel}>
-                      {key}
-                      {key === 'signature' && <span className={styles.required}>*</span>}
+                      {variable.label}
+                      {variable.required && <span className={styles.required}>*</span>}
                     </label>
-                    {key === 'signature' ? (
-                      <SignaturePad 
-                        onSignatureChange={handleSignatureChange}
-                        width={400}
-                        height={150}
-                        className={styles.signaturePad}
+                    {variable.type === 'date' && variable.name !== 'year' && variable.name !== 'month' && variable.name !== 'day' ? (
+                      <div className={styles.dateInputGroup}>
+                        <input
+                          type="text"
+                          name={`${variable.name}_year`}
+                          placeholder="2024"
+                          value={formData[`${variable.name}_year`] || ''}
+                          onChange={(e) => {
+                            let value = e.target.value.replace(/\D/g, '');
+                            
+                            // 4자리 초과 방지
+                            if (value.length > 4) {
+                              value = value.slice(0, 4);
+                            }
+                            
+                            // 실시간 유효성 검사
+                            if (value.length > 0) {
+                              const year = parseInt(value);
+                              
+                              // 1자리: 1-2만 허용
+                              if (value.length === 1 && (year < 1 || year > 2)) {
+                                return; // 상태 업데이트 차단
+                              }
+                              
+                              // 2자리: 19-21만 허용
+                              if (value.length === 2 && (year < 19 || year > 21)) {
+                                return; // 상태 업데이트 차단
+                              }
+                              
+                              // 3자리: 190-210만 허용
+                              if (value.length === 3 && (year < 190 || year > 210)) {
+                                return; // 상태 업데이트 차단
+                              }
+                              
+                              // 4자리: 1900-2100만 허용
+                              if (value.length === 4 && (year < 1900 || year > 2100)) {
+                                return; // 상태 업데이트 차단
+                              }
+                            }
+                            
+                            // 값이 변경된 경우에만 업데이트
+                            if (formData[`${variable.name}_year`] !== value) {
+                              handleFormDataChange(`${variable.name}_year`, value);
+                            }
+                            
+                            // 년도가 4자리 입력되면 자동으로 월 필드로 포커스
+                            if (value.length === 4) {
+                              const monthInput = document.querySelector(`input[name="${variable.name}_month"]`) as HTMLInputElement;
+                              monthInput?.focus();
+                            }
+                          }}
+                          onFocus={() => handleInputFocus(variable.name)}
+                          className={styles.dateInput}
+                          required={variable.required}
+                          maxLength={4}
+                        />
+                        <span className={styles.dateSeparator}>년</span>
+                        <input
+                          type="text"
+                          name={`${variable.name}_month`}
+                          placeholder="01"
+                          value={formData[`${variable.name}_month`] || ''}
+                          onChange={(e) => {
+                            let value = e.target.value.replace(/\D/g, '');
+                            
+                            // 2자리 초과 방지
+                            if (value.length > 2) {
+                              value = value.slice(0, 2);
+                            }
+                            
+                            // 실시간 유효성 검사
+                            if (value.length > 0) {
+                              const month = parseInt(value);
+                              
+                              // 1자리: 0-1만 허용 (01-12를 위해)
+                              if (value.length === 1 && (month < 0 || month > 1)) {
+                                return; // 상태 업데이트 차단
+                              }
+                              
+                              // 2자리: 01-12만 허용
+                              if (value.length === 2 && (month < 1 || month > 12)) {
+                                return; // 상태 업데이트 차단
+                              }
+                            }
+                            
+                            // 값이 변경된 경우에만 업데이트
+                            if (formData[`${variable.name}_month`] !== value) {
+                              handleFormDataChange(`${variable.name}_month`, value);
+                            }
+                            
+                            // 월이 2자리 입력되면 자동으로 일 필드로 포커스
+                            if (value.length === 2) {
+                              const dayInput = document.querySelector(`input[name="${variable.name}_day"]`) as HTMLInputElement;
+                              dayInput?.focus();
+                            }
+                          }}
+                          onFocus={() => handleInputFocus(variable.name)}
+                          className={styles.dateInput}
+                          required={variable.required}
+                          maxLength={2}
+                        />
+                        <span className={styles.dateSeparator}>월</span>
+                        <input
+                          type="text"
+                          name={`${variable.name}_day`}
+                          placeholder="01"
+                          value={formData[`${variable.name}_day`] || ''}
+                          onChange={(e) => {
+                            let value = e.target.value.replace(/\D/g, '');
+                            
+                            // 2자리 초과 방지
+                            if (value.length > 2) {
+                              value = value.slice(0, 2);
+                            }
+                            
+                            // 실시간 유효성 검사
+                            if (value.length > 0) {
+                              const day = parseInt(value);
+                              
+                              // 1자리: 0-3만 허용 (01-31을 위해)
+                              if (value.length === 1 && (day < 0 || day > 3)) {
+                                return; // 상태 업데이트 차단
+                              }
+                              
+                              // 2자리: 01-31만 허용
+                              if (value.length === 2 && (day < 1 || day > 31)) {
+                                return; // 상태 업데이트 차단
+                              }
+                            }
+                            
+                            // 값이 변경된 경우에만 업데이트
+                            if (formData[`${variable.name}_day`] !== value) {
+                              handleFormDataChange(`${variable.name}_day`, value);
+                            }
+                          }}
+                          onFocus={() => handleInputFocus(variable.name)}
+                          className={styles.dateInput}
+                          required={variable.required}
+                          maxLength={2}
+                        />
+                        <span className={styles.dateSeparator}>일</span>
+                      </div>
+                    ) : variable.name === 'year' ? (
+                      <input
+                        type="text"
+                        name={variable.name}
+                        value={formData[variable.name] || ''}
+                        onChange={(e) => {
+                          let value = e.target.value.replace(/\D/g, '');
+                          
+                          // 4자리 초과 방지
+                          if (value.length > 4) {
+                            value = value.slice(0, 4);
+                          }
+                          
+                          // 실시간 유효성 검사
+                          if (value.length > 0) {
+                            const year = parseInt(value);
+                            
+                            // 1자리: 1-2만 허용
+                            if (value.length === 1 && (year < 1 || year > 2)) {
+                              return; // 상태 업데이트 차단
+                            }
+                            
+                            // 2자리: 19-21만 허용
+                            if (value.length === 2 && (year < 19 || year > 21)) {
+                              return; // 상태 업데이트 차단
+                            }
+                            
+                            // 3자리: 190-210만 허용
+                            if (value.length === 3 && (year < 190 || year > 210)) {
+                              return; // 상태 업데이트 차단
+                            }
+                            
+                            // 4자리: 1900-2100만 허용
+                            if (value.length === 4 && (year < 1900 || year > 2100)) {
+                              return; // 상태 업데이트 차단
+                            }
+                          }
+                          
+                          handleFormDataChange(variable.name, value);
+                        }}
+                        onFocus={() => handleInputFocus(variable.name)}
+                        className={styles.fieldInput}
+                        placeholder="2024"
+                        required={variable.required}
+                        maxLength={4}
+                      />
+                    ) : variable.name === 'month' ? (
+                      <input
+                        type="text"
+                        name={variable.name}
+                        value={formData[variable.name] || ''}
+                        onChange={(e) => {
+                          let value = e.target.value.replace(/\D/g, '');
+                          
+                          // 2자리 초과 방지
+                          if (value.length > 2) {
+                            value = value.slice(0, 2);
+                          }
+                          
+                          // 실시간 유효성 검사
+                          if (value.length > 0) {
+                            const month = parseInt(value);
+                            
+                            // 1자리: 0-1만 허용 (01-12를 위해)
+                            if (value.length === 1 && (month < 0 || month > 1)) {
+                              return; // 상태 업데이트 차단
+                            }
+                            
+                            // 2자리: 01-12만 허용
+                            if (value.length === 2 && (month < 1 || month > 12)) {
+                              return; // 상태 업데이트 차단
+                            }
+                          }
+                          
+                          handleFormDataChange(variable.name, value);
+                        }}
+                        onFocus={() => handleInputFocus(variable.name)}
+                        className={styles.fieldInput}
+                        placeholder="01"
+                        required={variable.required}
+                        maxLength={2}
+                      />
+                    ) : variable.name === 'day' ? (
+                      <input
+                        type="text"
+                        name={variable.name}
+                        value={formData[variable.name] || ''}
+                        onChange={(e) => {
+                          let value = e.target.value.replace(/\D/g, '');
+                          
+                          // 2자리 초과 방지
+                          if (value.length > 2) {
+                            value = value.slice(0, 2);
+                          }
+                          
+                          // 실시간 유효성 검사
+                          if (value.length > 0) {
+                            const day = parseInt(value);
+                            
+                            // 1자리: 0-3만 허용 (01-31을 위해)
+                            if (value.length === 1 && (day < 0 || day > 3)) {
+                              return; // 상태 업데이트 차단
+                            }
+                            
+                            // 2자리: 01-31만 허용
+                            if (value.length === 2 && (day < 1 || day > 31)) {
+                              return; // 상태 업데이트 차단
+                            }
+                          }
+                          
+                          handleFormDataChange(variable.name, value);
+                        }}
+                        onFocus={() => handleInputFocus(variable.name)}
+                        className={styles.fieldInput}
+                        placeholder="01"
+                        required={variable.required}
+                        maxLength={2}
+                      />
+                    ) : variable.type === 'select' ? (
+                      <select
+                        name={variable.name}
+                        value={formData[variable.name] || ''}
+                        onChange={(e) => handleFormDataChange(variable.name, e.target.value)}
+                        onFocus={() => handleInputFocus(variable.name)}
+                        className={styles.fieldInput}
+                        required={variable.required}
+                      >
+                        <option value="">선택하세요</option>
+                        {variable.options?.map((option) => (
+                          <option key={option} value={option}>
+                            {option}
+                          </option>
+                        ))}
+                      </select>
+                    ) : variable.type === 'email' ? (
+                      <input
+                        type="email"
+                        name={variable.name}
+                        value={formData[variable.name] || ''}
+                        onChange={(e) => handleFormDataChange(variable.name, e.target.value)}
+                        onFocus={() => handleInputFocus(variable.name)}
+                        className={styles.fieldInput}
+                        placeholder={variable.placeholder}
+                        required={variable.required}
+                      />
+                    ) : variable.type === 'phone' ? (
+                      <input
+                        type="tel"
+                        name={variable.name}
+                        value={formData[variable.name] || ''}
+                        onChange={(e) => handleFormDataChange(variable.name, e.target.value)}
+                        onFocus={() => handleInputFocus(variable.name)}
+                        className={styles.fieldInput}
+                        placeholder={variable.placeholder}
+                        required={variable.required}
+                      />
+                    ) : variable.type === 'number' ? (
+                      <input
+                        type="number"
+                        name={variable.name}
+                        value={formData[variable.name] || ''}
+                        onChange={(e) => handleFormDataChange(variable.name, e.target.value)}
+                        onFocus={() => handleInputFocus(variable.name)}
+                        className={styles.fieldInput}
+                        placeholder={variable.placeholder}
+                        required={variable.required}
                       />
                     ) : (
                       <input
                         type="text"
-                        value={value}
-                        onChange={(e) => handleFormDataChange(key, e.target.value)}
+                        name={variable.name}
+                        value={formData[variable.name] || ''}
+                        onChange={(e) => handleFormDataChange(variable.name, e.target.value)}
+                        onFocus={() => handleInputFocus(variable.name)}
                         className={styles.fieldInput}
-                        placeholder={`${key}을(를) 입력하세요`}
+                        placeholder={variable.placeholder}
+                        required={variable.required}
                       />
                     )}
+                    <div className={styles.fieldInfo}>
+                      <span className={styles.fieldType}>{variable.type}</span>
+                      {variable.required && <span className={styles.requiredText}>필수</span>}
+                    </div>
                   </div>
                 ))}
               </div>
+              
+              {/* 서명 패드 - 서명 변수가 있을 때만 표시 */}
+              {hasSignatureVariables && (
+                <div className={styles.signatureSection}>
+                  <h4 className={styles.signatureTitle}>서명</h4>
+                  <SignaturePad 
+                    onSignatureChange={handleSignatureChange}
+                    width={400}
+                    height={300}
+                    className={styles.signaturePad}
+                  />
+                </div>
+              )}
             </div>
 
             {/* 오른쪽: 실시간 미리보기 */}
@@ -331,6 +672,15 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
               <div 
                 className={styles.previewContent}
                 dangerouslySetInnerHTML={{ __html: renderedContent }}
+                onClick={(e) => {
+                  const target = e.target as HTMLElement;
+                  if (target.classList.contains('variable')) {
+                    const variableName = target.getAttribute('data-variable');
+                    if (variableName) {
+                      handleVariableClick(variableName);
+                    }
+                  }
+                }}
               />
             </div>
           </div>

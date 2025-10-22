@@ -1,6 +1,52 @@
+/* 새로운 전자계약 페이지 스타일 */
 .container {
   min-height: 100vh;
   background: #f8fafc;
+}
+
+/* 날짜 입력 그룹 스타일 */
+.dateInputGroup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dateInput {
+  width: 80px;
+  padding: 8px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 14px;
+  text-align: center;
+  transition: border-color 0.2s ease;
+}
+
+.dateInput:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.dateSeparator {
+  font-size: 14px;
+  color: #6b7280;
+  font-weight: 500;
+  min-width: 20px;
+  text-align: center;
+}
+
+/* 하이라이트 스타일 */
+.highlighted-variable {
+  background-color: #3b82f6 !important;
+  color: white !important;
+  padding: 2px 6px !important;
+  border-radius: 4px !important;
+  font-weight: bold !important;
+  cursor: pointer !important;
+  transition: all 0.2s ease !important;
+  display: inline-block !important;
+  margin: 0 2px !important;
 }
 
 .content {
@@ -214,8 +260,46 @@
   box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
 }
 
+.fieldInfo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.75rem;
+  color: #6b7280;
+}
+
+.fieldType {
+  background: #f3f4f6;
+  color: #374151;
+  padding: 0.125rem 0.375rem;
+  border-radius: 0.25rem;
+  font-weight: 500;
+}
+
+.requiredText {
+  color: #dc2626;
+  font-weight: 600;
+}
+
+/* 서명 섹션 */
+.signatureSection {
+  margin-top: 2rem;
+  padding-top: 2rem;
+  border-top: 1px solid #e5e7eb;
+}
+
+.signatureTitle {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #1f2937;
+  margin: 0 0 1rem 0;
+}
+
 .signaturePad {
   max-width: 100%;
+  border: 1px solid #d1d5db;
+  border-radius: 0.5rem;
+  background: white;
 }
 
 .previewTitle {

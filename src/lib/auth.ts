@@ -132,7 +132,7 @@ export const signIn = async (
     }
 
     // 1-1. 직급 정보 별도 조회
-    let positions = null;
+    let positions: any = null;
     if (user.position_id) {
       const { data: positionData, error: positionError } = await supabase
         .from("positions")

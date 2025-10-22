@@ -474,11 +474,39 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
             <h3 className={styles.sectionTitle}>입력된 정보</h3>
             <div className={styles.formDataGrid}>
               {contract.form_data && Object.entries(contract.form_data).map(([key, value]) => {
+                // 변수명을 한글로 변환하는 함수
+                const getKoreanLabel = (key: string): string => {
+                  const labelMap: { [key: string]: string } = {
+                    'name': '이름',
+                    'year': '년도',
+                    'month': '월',
+                    'day': '일',
+                    'workplace': '담당업무',
+                    'salary': '급여',
+                    'basic_salary': '기본급',
+                    'holiday_overtime_hours': '고정',
+                    'over_time': '연장/야간/휴일',
+                    'meal_allowance': '식대',
+                    'total__salary': '합계',
+                    'birth_date': '생년월일',
+                    'party_address': '주소',
+                    'signature': '서명',
+                    'worker_signature': '근로자 서명',
+                    'company_signature': '회사 서명',
+                    'ceo_name': '사용자이름',
+                    'employee_signature': '직원 서명',
+                    'employer_signature': '고용주 서명',
+                    'user_signature': '사용자 서명'
+                  };
+                  return labelMap[key] || key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+                };
+
                 // 서명 관련 변수들 처리
-                if ((key === 'signature' || key === 'worker_signature' || key === 'company_signature') && value) {
+                if ((key === 'signature' || key === 'worker_signature' || key === 'company_signature' || 
+                     key === 'employee_signature' || key === 'employer_signature' || key === 'user_signature') && value) {
                   return (
                     <div key={key} className={styles.formDataItem}>
-                      <span className={styles.formDataKey}>{key}:</span>
+                      <span className={styles.formDataKey}>{getKoreanLabel(key)}:</span>
                       <span className={styles.formDataValue}>
                         <img 
                           src={value} 
@@ -497,7 +525,7 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
                 
                 return (
                   <div key={key} className={styles.formDataItem}>
-                    <span className={styles.formDataKey}>{key}:</span>
+                    <span className={styles.formDataKey}>{getKoreanLabel(key)}:</span>
                     <span className={styles.formDataValue}>{displayValue}</span>
                   </div>
                 );

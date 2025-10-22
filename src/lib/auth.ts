@@ -119,15 +119,7 @@ export const signIn = async (
     // 1. 사용자 정보 조회
     const { data: user, error: userError } = await supabase
       .from("users")
-      .select(`
-        id, email, name, branch, team, is_admin, is_super_admin,
-        positions (
-          id,
-          name,
-          level,
-          description
-        )
-      `)
+      .select("id, email, name, branch, team, is_admin, is_super_admin, position_id")
       .eq("email", email)
       .single();
 
@@ -137,6 +129,20 @@ export const signIn = async (
 
     if (!user) {
       throw new Error("이메일 또는 비밀번호가 올바르지 않습니다.");
+    }
+
+    // 1-1. 직급 정보 별도 조회
+    let positions = null;
+    if (user.position_id) {
+      const { data: positionData, error: positionError } = await supabase
+        .from("positions")
+        .select("id, name, level, description")
+        .eq("id", user.position_id)
+        .single();
+      
+      if (!positionError && positionData) {
+        positions = positionData;
+      }
     }
 
     // 2. 비밀번호 확인
@@ -181,7 +187,7 @@ export const signIn = async (
       team: user.team,
       is_admin: user.is_admin,
       is_super_admin: user.is_super_admin,
-      positions: user.positions,
+      positions: positions,
       loggedInAt: new Date().toISOString(),
     };
 

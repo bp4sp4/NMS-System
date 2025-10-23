@@ -128,6 +128,7 @@
 /* 헤더 */
 .header {
   margin-bottom: 2rem;
+  margin-left: 4rem;
 }
 
 .headerTop {
@@ -202,7 +203,7 @@
 /* 모던 필터 섹션 */
 .tossFilterSection {
   padding-bottom: 1rem;
-  margin-left: 3rem;
+  margin-left: 4rem;
   position: relative;
   overflow: hidden;
   max-width: 1000px;
@@ -398,7 +399,7 @@
   background-color: #ffffff;
   max-width: 1000px;
   width: 100%;
-  margin-left: 3rem;
+  margin-left: 4rem;
   overflow: hidden;
   border-radius: 12px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
@@ -998,6 +999,7 @@
   justify-content: center;
   align-items: center;
   gap: 1rem;
+  margin-left: 4rem;
 }
 
 .paginationContainer {

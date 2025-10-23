@@ -224,7 +224,7 @@
 }
 
 .requestItem:hover {
-    background-color: #f8f9fa;
+    background-color: #eeeeee;
 }
 
 .requestHeader {
@@ -375,8 +375,7 @@
 
 .statusRejected {
     background-color: #ffebee;
-    color: #c62828;
-    border: 1px solid #ffcdd2;
+ 
 }
 
 .statusOnHold {
@@ -387,8 +386,7 @@
 
 .statusCompleted {
     background-color: #e3f2fd;
-    color: #1565c0;
-    border: 1px solid #bbdefb;
+
 }
 
 .statusExtended {
@@ -410,26 +408,22 @@
 
 .deadlineOverdue {
     background-color: #ffebee;
-    color: #c62828;
-    border: 1px solid #ffcdd2;
+
 }
 
 .deadlineToday {
     background-color: #fff3e0;
-    color: #e65100;
-    border: 1px solid #ffe0b2;
+ 
 }
 
 .deadlineUrgent {
     background-color: #fffde7;
-    color: #f57f17;
-    border: 1px solid #fff9c4;
+
 }
 
 .deadlineNormal {
     background-color: #f5f5f5;
-    color: #757575;
-    border: 1px solid #e0e0e0;
+  
 }
 
 /* 모달 */

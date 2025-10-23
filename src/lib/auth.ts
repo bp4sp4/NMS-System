@@ -271,8 +271,12 @@ export const createUserByAdmin = async (userData: {
       return { success: false, error: "이미 등록된 이메일입니다." };
     }
 
-    // 2. UUID 생성
-    const userId = crypto.randomUUID();
+    // 2. UUID 생성 (브라우저 호환성 고려)
+    const userId = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+      const r = Math.random() * 16 | 0;
+      const v = c == 'x' ? r : (r & 0x3 | 0x8);
+      return v.toString(16);
+    });
 
     // 3. 사용자 정보를 users 테이블에 저장
     const { data: savedUser, error: userError } = await supabase
@@ -328,7 +332,11 @@ export const createUserByAdmin = async (userData: {
 
     return { success: true, userId };
   } catch (error) {
-    return { success: false, error: "사용자 생성 중 오류가 발생했습니다." };
+    logger.error("사용자 생성 중 오류:", error);
+    return { 
+      success: false, 
+      error: `사용자 생성 중 오류가 발생했습니다: ${error instanceof Error ? error.message : String(error)}` 
+    };
   }
 };
 

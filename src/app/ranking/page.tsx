@@ -119,7 +119,7 @@ export default function RankingPage() {
   const [animatingItems, setAnimatingItems] = useState<{
     [key: string]: "up" | "down" | "new" | null;
   }>({});
-  const [lastUpdateTime, setLastUpdateTime] = useState<Date>(() => new Date());
+  const [lastUpdateTime, setLastUpdateTime] = useState<Date | null>(null);
   const [forceUpdate, setForceUpdate] = useState(0);
   const [managerLastUpdate, setManagerLastUpdate] = useState<{
     [key: string]: Date;
@@ -167,17 +167,17 @@ export default function RankingPage() {
   };
 
   const [individualFilters, setIndividualFilters] = useState<FilterState>({
-    year: new Date().getFullYear().toString(),
+    year: "",
     branch: "전체 지점",
-    month: (new Date().getMonth() + 1).toString(),
+    month: "",
     team: "전체",
     searchName: "",
   });
 
   const [branchFilters, setBranchFilters] = useState<FilterState>({
-    year: new Date().getFullYear().toString(),
+    year: "",
     branch: "전체 지점",
-    month: (new Date().getMonth() + 1).toString(),
+    month: "",
     team: "전체",
     searchName: "",
   });
@@ -185,6 +185,9 @@ export default function RankingPage() {
   const [branchPeriodFilter, setBranchPeriodFilter] = useState<
     "월" | "반기" | "년"
   >("월");
+  
+  // 년도 옵션 상태
+  const [yearOptions, setYearOptions] = useState<number[]>([]);
 
   // 슬라이딩 효과를 위한 ref
   const tabsRef = useRef<HTMLDivElement>(null);
@@ -328,6 +331,28 @@ export default function RankingPage() {
   useEffect(() => {
     // 초기 슬라이더 위치 설정
     updateSliderPosition(0);
+    
+    // 클라이언트에서만 현재 날짜로 초기화
+    if (typeof window !== "undefined") {
+      const now = new Date();
+      const currentYear = now.getFullYear();
+      
+      // 년도 옵션 생성
+      const years = Array.from({ length: 5 }, (_, i) => currentYear - i);
+      setYearOptions(years);
+      
+      setIndividualFilters(prev => ({
+        ...prev,
+        year: currentYear.toString(),
+        month: (now.getMonth() + 1).toString(),
+      }));
+      setBranchFilters(prev => ({
+        ...prev,
+        year: currentYear.toString(),
+        month: (now.getMonth() + 1).toString(),
+      }));
+      setLastUpdateTime(now);
+    }
   }, []);
 
   useEffect(() => {
@@ -875,9 +900,9 @@ export default function RankingPage() {
   const fetchRankingData = async () => {
     setIsUpdating(true);
     try {
-      // 년도와 월 필터 적용
-      const year = parseInt(individualFilters.year);
-      const month = parseInt(individualFilters.month);
+      // 년도와 월 필터 적용 (빈 문자열일 경우 현재 날짜 사용)
+      const year = parseInt(individualFilters.year) || new Date().getFullYear();
+      const month = parseInt(individualFilters.month) || (new Date().getMonth() + 1);
 
       // 현재 년월 확인
       const now = new Date();
@@ -1567,7 +1592,21 @@ export default function RankingPage() {
             {filteredBranchData.slice(0, 10).map((item, index) => (
               <div key={item.branch} className={styles.branchSalesItem}>
                 <div className={styles.branchRank}>
-                  #{item.rank}
+                  {item.rank === 1 ? (
+                    <img
+                      src="/images/goldmedal.png"
+                      alt="1등"
+                      className={styles.medalIcon}
+                    />
+                  ) : item.rank === 2 ? (
+                    <img
+                      src="/images/silvermedal.png"
+                      alt="2등"
+                      className={styles.medalIcon}
+                    />
+                  ) : (
+                    `#${item.rank}`
+                  )}
                 </div>
                 <div className={styles.branchInfo}>
                   <div className={styles.branchName}>{item.branch}</div>
@@ -1598,17 +1637,17 @@ export default function RankingPage() {
           {/* 헤더 */}
           <div className={styles.header}>
             <h1 className={styles.title}>
-              랭킹 {new Date().getMonth() + 1}월 기준
+              랭킹 {individualFilters.month || ""}월 기준
             </h1>
             <p className={styles.subtitle}>
               실시간 순위 변동을 확인하세요
               <br />
               <span className={styles.updateTime}>
                 마지막 업데이트:{" "}
-                {lastUpdateTime.toLocaleString("ko-KR", {
+                {lastUpdateTime ? lastUpdateTime.toLocaleString("ko-KR", {
                   hour: "2-digit",
                   minute: "2-digit",
-                })}
+                }) : "로딩 중..."}
                 <span
                   className={`${styles.connectionStatus} ${
                     realtimeConnected ? styles.online : styles.offline
@@ -1651,14 +1690,11 @@ export default function RankingPage() {
                     })
                   }
                 >
-                  {Array.from({ length: 5 }, (_, i) => {
-                    const year = new Date().getFullYear() - i;
-                    return (
-                      <option key={year} value={year.toString()}>
-                        {year}년
-                      </option>
-                    );
-                  })}
+                  {yearOptions.map((year) => (
+                    <option key={year} value={year.toString()}>
+                      {year}년
+                    </option>
+                  ))}
                 </select>
                 <select
                   className={styles.tossSelect}
@@ -1739,15 +1775,16 @@ export default function RankingPage() {
               <div className={styles.searchFilter}>
                 <button
                   className={styles.tossResetButton}
-                  onClick={() =>
+                  onClick={() => {
+                    const now = new Date();
                     setIndividualFilters({
-                      year: new Date().getFullYear().toString(),
+                      year: now.getFullYear().toString(),
                       branch: "전체 지점",
-                      month: (new Date().getMonth() + 1).toString(),
+                      month: (now.getMonth() + 1).toString(),
                       team: "전체",
                       searchName: "",
-                    })
-                  }
+                    });
+                  }}
                 >
                   초기화
                 </button>

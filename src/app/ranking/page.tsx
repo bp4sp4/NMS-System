@@ -1554,7 +1554,46 @@ export default function RankingPage() {
       <Header />
 
       <div className={styles.layout}>
-        {/* 왼쪽 메인 콘텐츠 */}
+        {/* 왼쪽 지점별 매출 패널 */}
+        <div className={styles.leftPanel}>
+          <div className={styles.panelHeader}>
+            <h2 className={styles.panelTitle}>지점별 매출</h2>
+            <p className={styles.panelSubtitle}>
+              {individualFilters.year}년 {individualFilters.month}월 기준
+            </p>
+          </div>
+          
+          <div className={styles.branchSalesList}>
+            {filteredBranchData.slice(0, 10).map((item, index) => (
+              <div key={item.branch} className={styles.branchSalesItem}>
+                <div className={styles.branchRank}>
+                  #{item.rank}
+                </div>
+                <div className={styles.branchInfo}>
+                  <div className={styles.branchName}>{item.branch}</div>
+                  <div className={styles.branchStats}>
+                    <span className={styles.branchAmount}>
+                      {item.totalPaymentAmount.toLocaleString()}원
+                    </span>
+                    <span className={styles.branchCustomers}>
+                      {item.customerCount}명
+                    </span>
+                  </div>
+                </div>
+                <div className={styles.branchProgress}>
+                  <div 
+                    className={styles.progressBar}
+                    style={{ 
+                      width: `${Math.min(100, (item.totalPaymentAmount / Math.max(...filteredBranchData.map(b => b.totalPaymentAmount))) * 100)}%` 
+                    }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* 오른쪽 메인 콘텐츠 */}
         <div className={styles.mainContent}>
           {/* 헤더 */}
           <div className={styles.header}>

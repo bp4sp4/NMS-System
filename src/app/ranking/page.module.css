@@ -10,13 +10,107 @@
   height: 100vh;
 }
 
-/* 왼쪽 메인 콘텐츠 (랭킹 리스트) */
+/* 왼쪽 지점별 매출 패널 */
+.leftPanel {
+  width: 350px;
+  background-color: #f9fafb;
+  padding: 1.5rem;
+  overflow-y: auto;
+  border-right: 1px solid #e5e7eb;
+}
+
+.panelHeader {
+  margin-bottom: 1.5rem;
+}
+
+.panelTitle {
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: #1f2937;
+  margin: 0 0 0.5rem 0;
+}
+
+.panelSubtitle {
+  font-size: 0.875rem;
+  color: #6b7280;
+  margin: 0;
+}
+
+.branchSalesList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.branchSalesItem {
+  background: white;
+  border-radius: 12px;
+  padding: 1rem;
+  border: 1px solid #e5e7eb;
+  transition: all 0.2s ease;
+}
+
+.branchSalesItem:hover {
+  border-color: #3b82f6;
+  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.1);
+}
+
+.branchRank {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #6b7280;
+  margin-bottom: 0.5rem;
+}
+
+.branchInfo {
+  margin-bottom: 0.75rem;
+}
+
+.branchName {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #1f2937;
+  margin-bottom: 0.25rem;
+}
+
+.branchStats {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.branchAmount {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #3b82f6;
+}
+
+.branchCustomers {
+  font-size: 0.75rem;
+  color: #6b7280;
+}
+
+.branchProgress {
+  width: 100%;
+  height: 4px;
+  background-color: #f3f4f6;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.progressBar {
+  height: 100%;
+  background: linear-gradient(90deg, #3b82f6, #1d4ed8);
+  border-radius: 2px;
+  transition: width 0.3s ease;
+}
+
+/* 오른쪽 메인 콘텐츠 (랭킹 리스트) */
 .mainContent {
   flex: 1;
   padding: 1.5rem;
   min-width: 0;
-  max-width: 1000px;
-  margin: 0 auto;
+  overflow-y: auto;
 }
 
 /* 오른쪽 사이드바 (지점순위) */

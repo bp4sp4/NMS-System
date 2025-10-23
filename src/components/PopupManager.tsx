@@ -32,7 +32,7 @@ export default function PopupManager({ onClose }: PopupManagerProps) {
 
   useEffect(() => {
     loadActivePopups();
-  }, []);
+  }, [pathname]);
 
   // 메인 페이지에서만 팝업 표시
   const isMainPage = pathname === '/';
@@ -59,7 +59,7 @@ export default function PopupManager({ onClose }: PopupManagerProps) {
 
   const loadActivePopups = async () => {
     try {
-      console.log('팝업 로드 시작...');
+      console.log('팝업 로드 시작...', '현재 경로:', pathname);
       const response = await fetch('/api/popups');
       console.log('팝업 API 응답:', response.status);
       
@@ -71,6 +71,9 @@ export default function PopupManager({ onClose }: PopupManagerProps) {
         setPopups(activePopups);
         
         // 메인 페이지에서만 팝업 표시
+        const isMainPage = pathname === '/';
+        console.log('메인 페이지 여부:', isMainPage);
+        
         if (activePopups.length > 0 && isMainPage) {
           // 오늘 하루 안보기 체크
           const visiblePopups = activePopups.filter(popup => shouldShowPopup(popup.id));
@@ -79,9 +82,11 @@ export default function PopupManager({ onClose }: PopupManagerProps) {
             setShowPopup(true);
           } else {
             console.log('오늘 하루 안보기로 설정된 팝업들');
+            setShowPopup(false);
           }
         } else {
           console.log('활성 팝업이 없거나 메인 페이지가 아닙니다.');
+          setShowPopup(false);
         }
       } else {
         console.error('팝업 API 오류:', response.status);

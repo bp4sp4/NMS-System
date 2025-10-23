@@ -108,10 +108,12 @@ export default function Navigation() {
                 <div className={styles.dropdownContainer}>
                   <button
                     className={`${styles.menuLink} ${styles.menuLinkInactive} ${styles.dropdownButton}`}
-                    onClick={() =>
-                      setIsCustomerDropdownOpen(!isCustomerDropdownOpen)
-                    }
-                    onMouseEnter={() => setIsCustomerDropdownOpen(true)}
+                    onClick={() => {
+                      setIsCustomerDropdownOpen(!isCustomerDropdownOpen);
+                      setIsWorkDropdownOpen(false);
+                      setIsApprovalDropdownOpen(false);
+                      setIsCooperationDropdownOpen(false);
+                    }}
                   >
                     CRM
                     <ChevronDown
@@ -121,11 +123,7 @@ export default function Navigation() {
                     />
                   </button>
                   {isCustomerDropdownOpen && (
-                    <div
-                      className={styles.dropdownMenu}
-                      onMouseLeave={() => setIsCustomerDropdownOpen(false)}
-                    >
-                      {" "}
+                    <div className={styles.dropdownMenu}>
                       <Link href="/sales" className={styles.dropdownItem}>
                         매출등록
                       </Link>
@@ -158,8 +156,12 @@ export default function Navigation() {
               <div className={styles.dropdownContainer}>
                 <button
                   className={`${styles.menuLink} ${styles.menuLinkInactive} ${styles.dropdownButton}`}
-                  onClick={() => setIsWorkDropdownOpen(!isWorkDropdownOpen)}
-                  onMouseEnter={() => setIsWorkDropdownOpen(true)}
+                  onClick={() => {
+                    setIsWorkDropdownOpen(!isWorkDropdownOpen);
+                    setIsCustomerDropdownOpen(false);
+                    setIsApprovalDropdownOpen(false);
+                    setIsCooperationDropdownOpen(false);
+                  }}
                 >
                   업무관리
                   <ChevronDown
@@ -169,10 +171,7 @@ export default function Navigation() {
                   />
                 </button>
                 {isWorkDropdownOpen && (
-                  <div
-                    className={styles.dropdownMenu}
-                    onMouseLeave={() => setIsWorkDropdownOpen(false)}
-                  >
+                  <div className={styles.dropdownMenu}>
                     <Link href="/board" className={styles.dropdownItem}>
                       게시판
                     </Link>
@@ -187,8 +186,12 @@ export default function Navigation() {
               <div className={styles.dropdownContainer}>
                 <button
                   className={`${styles.menuLink} ${styles.menuLinkInactive} ${styles.dropdownButton}`}
-                  onClick={() => setIsApprovalDropdownOpen(!isApprovalDropdownOpen)}
-                  onMouseEnter={() => setIsApprovalDropdownOpen(true)}
+                  onClick={() => {
+                    setIsApprovalDropdownOpen(!isApprovalDropdownOpen);
+                    setIsCustomerDropdownOpen(false);
+                    setIsWorkDropdownOpen(false);
+                    setIsCooperationDropdownOpen(false);
+                  }}
                 >
                   전자결재
                   <ChevronDown
@@ -198,10 +201,7 @@ export default function Navigation() {
                   />
                 </button>
                 {isApprovalDropdownOpen && (
-                  <div
-                    className={styles.dropdownMenu}
-                    onMouseLeave={() => setIsApprovalDropdownOpen(false)}
-                  >
+                  <div className={styles.dropdownMenu}>
                     <Link href="/approval" className={styles.dropdownItem}>
                       결재관리
                     </Link>
@@ -216,8 +216,12 @@ export default function Navigation() {
               <div className={styles.dropdownContainer}>
                 <button
                   className={`${styles.menuLink} ${styles.menuLinkInactive} ${styles.dropdownButton}`}
-                  onClick={() => setIsCooperationDropdownOpen(!isCooperationDropdownOpen)}
-                  onMouseEnter={() => setIsCooperationDropdownOpen(true)}
+                  onClick={() => {
+                    setIsCooperationDropdownOpen(!isCooperationDropdownOpen);
+                    setIsCustomerDropdownOpen(false);
+                    setIsWorkDropdownOpen(false);
+                    setIsApprovalDropdownOpen(false);
+                  }}
                 >
                   협업관리
                   <ChevronDown
@@ -227,10 +231,7 @@ export default function Navigation() {
                   />
                 </button>
                 {isCooperationDropdownOpen && (
-                  <div
-                    className={styles.dropdownMenu}
-                    onMouseLeave={() => setIsCooperationDropdownOpen(false)}
-                  >
+                  <div className={styles.dropdownMenu}>
                     {!isFreelancer && (
                       <Link href="/work-cooperation" className={styles.dropdownItem}>
                         업무협조요청
@@ -371,9 +372,12 @@ export default function Navigation() {
             <div className={styles.mobileDropdownContainer}>
               <button
                 className={styles.mobileDropdownButton}
-                onClick={() =>
-                  setIsCustomerDropdownOpen(!isCustomerDropdownOpen)
-                }
+                onClick={() => {
+                  setIsCustomerDropdownOpen(!isCustomerDropdownOpen);
+                  setIsWorkDropdownOpen(false);
+                  setIsApprovalDropdownOpen(false);
+                  setIsCooperationDropdownOpen(false);
+                }}
               >
                 CRM
                 <ChevronDown
@@ -387,7 +391,7 @@ export default function Navigation() {
                   <Link href="/sales" className={styles.mobileDropdownItem}>
                     매출등록
                   </Link>
-                  <Link href="/sales" className={styles.mobileDropdownItem}>
+                  <Link href="/crm" className={styles.mobileDropdownItem}>
                     학생관리
                   </Link>
                   <Link
@@ -401,9 +405,6 @@ export default function Navigation() {
                     className={styles.mobileDropdownItem}
                   >
                     실무교육
-                  </Link>
-                  <Link href="/sms" className={styles.mobileDropdownItem}>
-                    SMS 전송
                   </Link>
                 </div>
               )}
@@ -422,7 +423,12 @@ export default function Navigation() {
           <div className={styles.mobileDropdownContainer}>
             <button
               className={styles.mobileDropdownButton}
-              onClick={() => setIsWorkDropdownOpen(!isWorkDropdownOpen)}
+              onClick={() => {
+                setIsWorkDropdownOpen(!isWorkDropdownOpen);
+                setIsCustomerDropdownOpen(false);
+                setIsApprovalDropdownOpen(false);
+                setIsCooperationDropdownOpen(false);
+              }}
             >
               업무관리
               <ChevronDown
@@ -447,7 +453,12 @@ export default function Navigation() {
           <div className={styles.mobileDropdownContainer}>
             <button
               className={styles.mobileDropdownButton}
-              onClick={() => setIsApprovalDropdownOpen(!isApprovalDropdownOpen)}
+              onClick={() => {
+                setIsApprovalDropdownOpen(!isApprovalDropdownOpen);
+                setIsCustomerDropdownOpen(false);
+                setIsWorkDropdownOpen(false);
+                setIsCooperationDropdownOpen(false);
+              }}
             >
               전자결재
               <ChevronDown
@@ -472,7 +483,12 @@ export default function Navigation() {
           <div className={styles.mobileDropdownContainer}>
             <button
               className={styles.mobileDropdownButton}
-              onClick={() => setIsCooperationDropdownOpen(!isCooperationDropdownOpen)}
+              onClick={() => {
+                setIsCooperationDropdownOpen(!isCooperationDropdownOpen);
+                setIsCustomerDropdownOpen(false);
+                setIsWorkDropdownOpen(false);
+                setIsApprovalDropdownOpen(false);
+              }}
             >
               협업관리
               <ChevronDown

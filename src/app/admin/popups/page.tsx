@@ -670,12 +670,12 @@ export default function AdminPopupsPage() {
 
                 <div className={styles.formGroup}>
                   <label className={styles.label}>하단 부제목</label>
-                  <input
-                    type="text"
+                  <textarea
                     value={bottomSubtitle}
                     onChange={(e) => setBottomSubtitle(e.target.value)}
-                    placeholder="하단에 표시할 부제목을 입력하세요"
-                    className={styles.input}
+                    placeholder="하단에 표시할 부제목을 입력하세요 (두 줄 가능)"
+                    className={styles.textarea}
+                    rows={2}
                   />
                 </div>
 

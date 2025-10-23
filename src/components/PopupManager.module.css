@@ -162,6 +162,7 @@
   line-height: 1.6;
   opacity: 0.9;
   margin-left: 10px;
+  white-space: pre-line;
 }
 
 .navButton {

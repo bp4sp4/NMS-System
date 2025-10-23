@@ -18,6 +18,7 @@ interface Popup {
   bottom_title?: string;
   bottom_subtitle?: string;
   is_active: boolean;
+  display_order: number;
   created_at: string;
   updated_at: string;
 }
@@ -44,6 +45,7 @@ export default function AdminPopupsPage() {
   const [bottomTitle, setBottomTitle] = useState("");
   const [bottomSubtitle, setBottomSubtitle] = useState("");
   const [isActive, setIsActive] = useState(true);
+  const [displayOrder, setDisplayOrder] = useState(0);
   const [uploadingImage, setUploadingImage] = useState(false);
   
   // 미리보기 상태
@@ -233,7 +235,8 @@ export default function AdminPopupsPage() {
         center_image: finalCenterImage,
         bottom_title: bottomTitle,
         bottom_subtitle: bottomSubtitle,
-        is_active: isActive
+        is_active: isActive,
+        display_order: displayOrder
       };
 
       const url = editingPopup ? `/api/popups/${editingPopup.id}` : '/api/popups';
@@ -276,6 +279,7 @@ export default function AdminPopupsPage() {
     setBottomTitle("");
     setBottomSubtitle("");
     setIsActive(true);
+    setDisplayOrder(0);
     setShowPreview(false);
   };
 
@@ -303,6 +307,7 @@ export default function AdminPopupsPage() {
       bottom_title: bottomTitle,
       bottom_subtitle: bottomSubtitle,
       is_active: true,
+      display_order: displayOrder,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString()
     };
@@ -319,6 +324,7 @@ export default function AdminPopupsPage() {
     setBottomTitle(popup.bottom_title || "");
     setBottomSubtitle(popup.bottom_subtitle || "");
     setIsActive(popup.is_active);
+    setDisplayOrder(popup.display_order || 0);
     setShowCreateModal(true);
   };
 
@@ -674,6 +680,21 @@ export default function AdminPopupsPage() {
                 </div>
 
                 <div className={styles.formGroup}>
+                  <label className={styles.label}>표시 순서</label>
+                  <input
+                    type="number"
+                    value={displayOrder}
+                    onChange={(e) => setDisplayOrder(parseInt(e.target.value) || 0)}
+                    placeholder="팝업 표시 순서 (숫자가 작을수록 먼저 표시)"
+                    className={styles.input}
+                    min="0"
+                  />
+                  <small className={styles.helpText}>
+                    숫자가 작을수록 먼저 표시됩니다. (0이 가장 먼저)
+                  </small>
+                </div>
+
+                <div className={styles.formGroup}>
                   <label className={styles.checkboxLabel}>
                     <input
                       type="checkbox"
@@ -744,23 +765,29 @@ function PopupPreview({ popup }: { popup: Popup }) {
     switch (popup.template_type) {
       case "gradient":
         return {
-          background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'
+          backgroundImage: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          backgroundRepeat: 'no-repeat'
         };
       case "dark":
         return {
-          background: 'linear-gradient(135deg, #2c3e50 0%, #34495e 100%)'
+          backgroundImage: 'linear-gradient(135deg, #2c3e50 0%, #34495e 100%)',
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          backgroundRepeat: 'no-repeat'
         };
       case "custom":
         // 커스텀 템플릿이지만 이미지가 없는 경우 기본 배경
         return {
-          background: 'linear-gradient(135deg, #1e3a8a 0%, #1e40af 100%)',
+          backgroundImage: 'linear-gradient(135deg, #1e3a8a 0%, #1e40af 100%)',
           backgroundSize: 'cover',
           backgroundPosition: 'center',
           backgroundRepeat: 'no-repeat'
         };
       default:
         return {
-          background: 'linear-gradient(135deg, #1e3a8a 0%, #1e40af 100%)',
+          backgroundImage: 'linear-gradient(135deg, #1e3a8a 0%, #1e40af 100%)',
           backgroundSize: 'cover',
           backgroundPosition: 'center',
           backgroundRepeat: 'no-repeat'

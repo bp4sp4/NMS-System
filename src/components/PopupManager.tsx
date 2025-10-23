@@ -15,6 +15,7 @@ interface Popup {
   bottom_title?: string;
   bottom_subtitle?: string;
   is_active: boolean;
+  display_order: number;
   created_at: string;
   updated_at: string;
 }
@@ -132,7 +133,9 @@ export default function PopupManager({ onClose }: PopupManagerProps) {
           <div 
             className={`${styles.backgroundGradient} ${styles[`template-${currentPopup.template_type}`]}`}
             style={currentPopup.template_type === "custom" && currentPopup.template_image ? {
-              background: `url('${currentPopup.template_image}') no-repeat center center`,
+              backgroundImage: `url('${currentPopup.template_image}')`,
+              backgroundRepeat: 'no-repeat',
+              backgroundPosition: 'center center',
               backgroundSize: 'cover'
             } : {}}
           />

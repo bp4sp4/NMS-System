@@ -20,6 +20,7 @@ export async function GET() {
     const { data: popups, error } = await supabaseAdmin
       .from("popups")
       .select("*")
+      .order("display_order", { ascending: true })
       .order("created_at", { ascending: false });
 
     if (error) {
@@ -44,7 +45,7 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { name, description, template_type, template_image, center_image, bottom_title, bottom_subtitle, is_active } = body;
+    const { name, description, template_type, template_image, center_image, bottom_title, bottom_subtitle, is_active, display_order } = body;
 
     if (!name || !name.trim()) {
       return NextResponse.json(
@@ -66,7 +67,8 @@ export async function POST(request: NextRequest) {
           center_image: center_image?.trim() || null,
           bottom_title: bottom_title?.trim() || null,
           bottom_subtitle: bottom_subtitle?.trim() || null,
-          is_active: is_active !== false, 
+          is_active: is_active !== false,
+          display_order: display_order || 0,
         },
       ])
       .select()

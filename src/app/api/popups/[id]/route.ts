@@ -53,7 +53,7 @@ export async function PUT(
   try {
     const { id } = await params;
     const body = await request.json();
-    const { name, description, template_type, template_image, center_image, bottom_title, bottom_subtitle, is_active } = body;
+    const { name, description, template_type, template_image, center_image, bottom_title, bottom_subtitle, is_active, display_order } = body;
 
     // 부분 업데이트를 위한 객체 생성
     const updateData: any = {};
@@ -66,6 +66,7 @@ export async function PUT(
     if (bottom_title !== undefined) updateData.bottom_title = bottom_title?.trim() || null;
     if (bottom_subtitle !== undefined) updateData.bottom_subtitle = bottom_subtitle?.trim() || null;
     if (is_active !== undefined) updateData.is_active = is_active;
+    if (display_order !== undefined) updateData.display_order = display_order;
 
     const { data: popup, error } = await supabaseAdmin
       .from("popups")

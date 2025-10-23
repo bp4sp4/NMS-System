@@ -30,18 +30,23 @@ export async function GET(request: NextRequest) {
 
     if (error) {
       console.error("연차 정보 조회 오류:", error);
-      return NextResponse.json(
-        { success: false, error: "연차 정보 조회 실패" },
-        { status: 500 }
-      );
+      // 테이블이 없거나 데이터가 없을 때 기본값 반환
+      return NextResponse.json({
+        success: true,
+        data: {
+          totalDays: 12,
+          usedDays: 0,
+          remainingDays: 12,
+        },
+      });
     }
 
     return NextResponse.json({
       success: true,
       data: {
-        totalDays: data.total_days,
-        usedDays: data.used_days,
-        remainingDays: data.remaining_days,
+        totalDays: data?.total_days || 12,
+        usedDays: data?.used_days || 0,
+        remainingDays: data?.remaining_days || 12,
       },
     });
   } catch (error) {

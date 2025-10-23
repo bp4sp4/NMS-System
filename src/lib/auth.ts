@@ -5,28 +5,34 @@ import type { Position, User } from "@/types/user";
 // 사용자 프로필 조회 함수
 export const getUserProfile = async (userId: string): Promise<User | null> => {
   try {
+    // 1단계: 기본 사용자 정보 조회
     const { data: userData, error } = await supabase
       .from("users")
-      .select(
-        `
-        *,
-        positions (
-          id,
-          name,
-          level,
-          description
-        )
-      `
-      )
+      .select("*")
       .eq("id", userId)
       .single();
 
     if (error) {
+      logger.error("사용자 정보 조회 오류:", error);
       return null;
     }
 
     if (!userData) {
       return null;
+    }
+
+    // 2단계: 직급 정보 조회 (별도 쿼리)
+    let positions: Position | null = null;
+    if (userData.position_id) {
+      const { data: positionData, error: positionError } = await supabase
+        .from("positions")
+        .select("id, name, level, description")
+        .eq("id", userData.position_id)
+        .single();
+
+      if (!positionError && positionData) {
+        positions = positionData;
+      }
     }
 
     const user: User = {
@@ -37,7 +43,7 @@ export const getUserProfile = async (userId: string): Promise<User | null> => {
       team: userData.team,
       avatar: userData.avatar,
       position_id: userData.position_id,
-      positions: userData.positions,
+      positions: positions,
       hire_date: userData.hire_date,
       bank: userData.bank,
       bank_account: userData.bank_account,
@@ -52,6 +58,7 @@ export const getUserProfile = async (userId: string): Promise<User | null> => {
 
     return user;
   } catch (error) {
+    logger.error("사용자 프로필 조회 오류:", error);
     return null;
   }
 };

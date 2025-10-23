@@ -136,6 +136,12 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       description: "계약서 템플릿 관리",
       adminOnly: false, // 일반 관리자도 접근 가능
     },
+    {
+      name: "팝업 관리",
+      href: "/admin/popups",
+      description: "홈페이지 팝업 관리",
+      adminOnly: false, // 일반 관리자도 접근 가능
+    },
   ];
 
   return (

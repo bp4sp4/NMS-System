@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { AuthProvider } from "@/components/AuthContext";
+import PopupManager from "@/components/PopupManager";
 
 export const metadata: Metadata = {
   title: "한평생 eduvisor - 교육 관리 시스템",
@@ -16,7 +17,10 @@ export default function RootLayout({
     <html lang="ko">
       <head></head>
       <body className="antialiased">
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider>
+          {children}
+          <PopupManager />
+        </AuthProvider>
       </body>
     </html>
   );

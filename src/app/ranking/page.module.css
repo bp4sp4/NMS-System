@@ -111,6 +111,9 @@
   padding: 1.5rem;
   min-width: 0;
   overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
 /* 오른쪽 사이드바 (지점순위) */
@@ -125,20 +128,21 @@
 /* 헤더 */
 .header {
   margin-bottom: 2rem;
+  
 }
 
 .headerTop {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 0.5rem;
+  margin: 0 auto;
 }
 
 .title {
   font-size: 1.25rem;
   font-weight: 600;
   color: #1f2937;
-  margin: 0;
+  ;
 }
 
 .refreshButton {

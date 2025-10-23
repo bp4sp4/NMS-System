@@ -1040,61 +1040,86 @@ export default function ProfilePage() {
           )}
 
           {activeTab === "password" && (
-            <div className="max-w-md mx-auto">
-              <h3 className="text-lg font-semibold text-gray-900 mb-4">
-                비밀번호 변경
-              </h3>
-
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    새 비밀번호
-                  </label>
-                  <input
-                    type="password"
-                    value={formData.newPassword}
-                    onChange={(e) =>
-                      setFormData({ ...formData, newPassword: e.target.value })
-                    }
-                    placeholder="새 비밀번호를 입력하세요"
-                    className="w-full bg-gray-50 border-0 rounded-lg px-3 py-2 text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
-                  />
+            <div className="max-w-lg mx-auto">
+              <div className=" p-8">
+                <div className="text-left mb-8">
+                
+                  <h3 className="text-xl font-bold text-gray-900 mb-2">
+                    비밀번호 변경
+                  </h3>
+               
                 </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    새 비밀번호 확인
-                  </label>
-                  <input
-                    type="password"
-                    value={formData.confirmPassword}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        confirmPassword: e.target.value,
-                      })
-                    }
-                    placeholder="새 비밀번호를 다시 입력하세요"
-                    className="w-full bg-gray-50 border-0 rounded-lg px-3 py-2 text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
-                  />
-                </div>
+                <div className="space-y-6">
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-800 mb-3">
+                      새 비밀번호
+                    </label>
+                    <input
+                      type="password"
+                      value={formData.newPassword}
+                      onChange={(e) =>
+                        setFormData({ ...formData, newPassword: e.target.value })
+                      }
+                      placeholder="새 비밀번호를 입력하세요 (6자 이상)"
+                      className="w-full bg-white border-2 border-gray-200 rounded-xl px-4 py-3 text-gray-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 hover:border-gray-300"
+                    />
+                    {formData.newPassword && formData.newPassword.length < 6 && (
+                      <p className="text-red-500 text-sm mt-2">
+                        비밀번호는 6자 이상이어야 합니다
+                      </p>
+                    )}
+                  </div>
 
-                <button
-                  onClick={handleChangePassword}
-                  disabled={
-                    isChangingPassword ||
-                    !formData.newPassword ||
-                    !formData.confirmPassword
-                  }
-                  className="w-full bg-red-500 text-white px-6 py-2 rounded-lg hover:bg-red-600 transition-colors disabled:opacity-50 flex items-center justify-center"
-                >
-                  {isChangingPassword ? (
-                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                  ) : (
-                    <Lock className="w-4 h-4 mr-2" />
-                  )}
-                  {isChangingPassword ? "변경 중..." : "비밀번호 변경"}
-                </button>
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-800 mb-3">
+                      새 비밀번호 확인
+                    </label>
+                    <input
+                      type="password"
+                      value={formData.confirmPassword}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          confirmPassword: e.target.value,
+                        })
+                      }
+                      placeholder="새 비밀번호를 다시 입력하세요"
+                      className="w-full bg-white border-2 border-gray-200 rounded-xl px-4 py-3 text-gray-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 hover:border-gray-300"
+                    />
+                    {formData.confirmPassword && formData.newPassword !== formData.confirmPassword && (
+                      <p className="text-red-500 text-sm mt-2">
+                        비밀번호가 일치하지 않습니다
+                      </p>
+                    )}
+                    {formData.confirmPassword && formData.newPassword === formData.confirmPassword && formData.newPassword.length >= 6 && (
+                      <p className="text-green-500 text-sm mt-2">
+                        ✓ 비밀번호가 일치합니다
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="pt-4">
+                    <button
+                      onClick={handleChangePassword}
+                      disabled={
+                        isChangingPassword ||
+                        !formData.newPassword ||
+                        !formData.confirmPassword ||
+                        formData.newPassword !== formData.confirmPassword ||
+                        formData.newPassword.length < 6
+                      }
+                      className="w-full bg-red-500 text-white px-8 py-4 rounded-2xl hover:bg-red-600 transition-all duration-200 disabled:opacity-50 flex items-center justify-center font-bold shadow-xl hover:shadow-2xl transform hover:-translate-y-1 disabled:transform-none"
+                    >
+                      {isChangingPassword ? (
+                        <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-white mr-3"></div>
+                      ) : (
+                        <Lock className="w-6 h-6 mr-3" />
+                      )}
+                      {isChangingPassword ? "변경 중..." : "비밀번호 변경"}
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           )}

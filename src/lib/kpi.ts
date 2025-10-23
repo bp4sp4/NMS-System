@@ -115,7 +115,7 @@ export function getDefaultKPIData(
   // 실제 연간 매출이 없으면 0으로 설정
   const yearlyTotalSales = actualSales?.yearlyTotalSales || 0;
   const yearlyAioSales = actualSales?.yearlyBranchSales["AIO지점"] || 0;
-  const yearlyWidmeSales = actualSales?.yearlyBranchSales["위드업"] || 0;
+  const yearlyWidmeSales = actualSales?.yearlyBranchSales["위드업지점"] || 0;
 
   return [
     {
@@ -134,7 +134,7 @@ export function getDefaultKPIData(
     },
     {
       type: "branch",
-      name: "위드업",
+      name: "위드업지점",
       target_amount: 960000000, // 연간 목표
       current_amount: yearlyWidmeSales, // 연간 누적 매출
       year: currentYear,

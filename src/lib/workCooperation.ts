@@ -107,11 +107,26 @@ export async function getWorkCooperationRequests(userId: string): Promise<{
   data?: WorkCooperationRequest[];
 }> {
   try {
-    const { data, error } = await supabase
+    // 슈퍼 관리자 확인
+    const { data: userData } = await supabase
+      .from("users")
+      .select("is_super_admin")
+      .eq("id", userId)
+      .single();
+    
+    const isSuperAdmin = userData?.is_super_admin === true;
+    
+    let query = supabase
       .from("work_cooperation_requests")
       .select("*")
-      .or(`requester_id.eq.${userId},recipient_id.eq.${userId}`)
       .order("created_at", { ascending: false });
+    
+    // 슈퍼 관리자가 아니면 자신 관련 데이터만 조회
+    if (!isSuperAdmin) {
+      query = query.or(`requester_id.eq.${userId},recipient_id.eq.${userId}`);
+    }
+    
+    const { data, error } = await query;
 
     if (error) {
       logger.error("업무협조요청 조회 오류:", error);

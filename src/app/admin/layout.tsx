@@ -17,23 +17,42 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  // 슈퍼 어드민 권한 체크
+  // 어드민 권한 체크
   useEffect(() => {
+    logger.log("Admin Layout - isLoading:", isLoading);
     logger.log("Admin Layout - User:", user);
-    logger.log("Admin Layout - is_super_admin:", user?.is_super_admin);
-    logger.log("Admin Layout - is_admin:", user?.is_admin);
+    logger.log("Admin Layout - user?.is_super_admin:", user?.is_super_admin);
+    logger.log("Admin Layout - user?.is_admin:", user?.is_admin);
+    logger.log("Admin Layout - user?.email:", user?.email);
 
-    // 이메일 기반 슈퍼 어드민 확인 추가
-    const isSuperAdmin = user?.is_super_admin === true || user?.email === "admin@korhrd.com";
-    const isAdmin = user?.is_admin === true || isSuperAdmin;
+    if (isLoading) {
+      logger.log("Admin Layout - 로딩 중...");
+      return;
+    }
 
-    if (!isLoading && (!user || !isAdmin)) {
-      logger.log("Admin Layout - 권한 없음, 리다이렉트");
+    if (!user) {
+      logger.log("Admin Layout - 사용자 없음, 리다이렉트");
       router.push("/");
+      return;
+    }
+
+    // 어드민 권한 확인
+    const isAdmin = user.is_admin === true;
+    const isSuperAdmin = user.is_super_admin === true;
+
+    logger.log("Admin Layout - isAdmin:", isAdmin);
+    logger.log("Admin Layout - isSuperAdmin:", isSuperAdmin);
+
+    if (!isAdmin) {
+      logger.log("Admin Layout - 어드민 권한 없음, 리다이렉트");
+      router.push("/");
+    } else {
+      logger.log("Admin Layout - 어드민 권한 확인됨");
     }
   }, [user, isLoading, router]);
 
   if (isLoading) {
+    logger.log("Admin Layout - 로딩 중...");
     return (
       <div className="min-h-screen bg-white flex items-center justify-center">
         <div className="text-center">
@@ -44,10 +63,14 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
     );
   }
 
-  const isSuperAdmin = user?.is_super_admin === true || user?.email === "admin@korhrd.com";
-  const isAdmin = user?.is_admin === true || isSuperAdmin;
+  // 사용자 정보가 로드된 후 권한 확인
+  const isSuperAdmin = user?.is_super_admin === true;
+  const isAdmin = user?.is_admin === true;
+
+  logger.log("Admin Layout - 최종 권한 체크:", { user: !!user, isAdmin, isSuperAdmin });
 
   if (!user || !isAdmin) {
+    logger.log("Admin Layout - 권한 없음 화면 표시");
     return (
       <div className="min-h-screen bg-white flex items-center justify-center">
         <div className="text-center">
@@ -62,6 +85,8 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       </div>
     );
   }
+
+  logger.log("Admin Layout - 어드민 페이지 렌더링 시작");
 
   const menuItems = [
     {

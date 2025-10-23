@@ -17,6 +17,7 @@ export async function GET(request: NextRequest) {
     const cookies = request.headers.get('cookie');
     let userId: string | null = null;
     let userBranch: string | null = null;
+    let isSuperAdmin: boolean = false;
     
     if (cookies) {
       const cookieArray = cookies.split(';');
@@ -30,7 +31,18 @@ export async function GET(request: NextRequest) {
       }
     }
     
-    logger.log('상담게시판 조회 - 사용자 정보:', { userId, userBranch });
+    // 슈퍼 관리자 확인
+    if (userId) {
+      const { data: userData } = await client
+        .from('users')
+        .select('is_super_admin')
+        .eq('id', userId)
+        .single();
+      
+      isSuperAdmin = userData?.is_super_admin === true;
+    }
+    
+    logger.log('상담게시판 조회 - 사용자 정보:', { userId, userBranch, isSuperAdmin });
     
     if (!userId || !userBranch) {
       return NextResponse.json({ error: '사용자 정보가 없습니다.' }, { status: 401 });
@@ -68,9 +80,13 @@ export async function GET(request: NextRequest) {
         ),
         files:sales_consultation_files(id, file_name, file_path, file_type, file_category, created_at)
       `)
-      .or(`author_id.eq.${userId},assigned_to.eq.${userId}`)
       .order('created_at', { ascending: false })
       .range(offset, offset + limit - 1);
+    
+    // 슈퍼 관리자가 아니면 자신 관련 데이터만 조회
+    if (!isSuperAdmin) {
+      query = query.or(`author_id.eq.${userId},assigned_to.eq.${userId}`);
+    }
 
     // 필터링 적용
     if (status) {
@@ -92,11 +108,14 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: '상담게시판을 불러오는 중 오류가 발생했습니다.' }, { status: 500 });
     }
 
-    // 전체 개수 조회
+    // 전체 개수 조회 - 슈퍼 관리자는 모든 데이터, 일반 사용자는 자신 관련 데이터만
     let countQuery = client
       .from('sales_consultations')
-      .select('id', { count: 'exact', head: true })
-      .or(`author_id.eq.${userId},assigned_to.eq.${userId}`);
+      .select('id', { count: 'exact', head: true });
+    
+    if (!isSuperAdmin) {
+      countQuery = countQuery.or(`author_id.eq.${userId},assigned_to.eq.${userId}`);
+    }
 
     if (status) {
       countQuery = countQuery.eq('status', status);

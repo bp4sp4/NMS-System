@@ -134,7 +134,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-left: 2rem;
+  margin-left: 3rem;
 }
 
 .title {
@@ -142,7 +142,6 @@
   font-weight: 600;
   color: #1f2937;
   margin: 0;
-  margin-left: 2rem;
 }
 
 .refreshButton {
@@ -203,7 +202,7 @@
 /* 모던 필터 섹션 */
 .tossFilterSection {
   padding-bottom: 1rem;
-  margin-left: 2rem;
+  margin-left: 3rem;
   position: relative;
   overflow: hidden;
   max-width: 1000px;
@@ -399,7 +398,7 @@
   background-color: #ffffff;
   max-width: 1000px;
   width: 100%;
-  margin-left: 2rem;
+  margin-left: 3rem;
   overflow: hidden;
   border-radius: 12px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);

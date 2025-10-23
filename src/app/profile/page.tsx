@@ -6,7 +6,7 @@ import { useEffect, useState, useRef } from "react";
 import { supabase } from "@/lib/supabase";
 import { logger } from "@/lib/logger";
 import Header from "@/components/Navigation";
-import { Upload, Save, Lock, User, MessageSquare } from "lucide-react";
+import { Upload, Save, Lock, User, MessageSquare, Search } from "lucide-react";
 
 interface ProfileFormData {
   name: string;
@@ -16,6 +16,7 @@ interface ProfileFormData {
   bank: string;
   bankAccount: string;
   address: string;
+  detailAddress: string;
   residentNumber: string;
   emergencyContact: string;
   currentPassword: string;
@@ -36,6 +37,7 @@ export default function ProfilePage() {
     bank: "",
     bankAccount: "",
     address: "",
+    detailAddress: "",
     residentNumber: "",
     emergencyContact: "",
     currentPassword: "",
@@ -50,6 +52,164 @@ export default function ProfilePage() {
   const [isChangingPassword, setIsChangingPassword] = useState(false);
   const [message, setMessage] = useState({ type: "", text: "" });
   const [activeTab, setActiveTab] = useState("basic");
+  const [isSearchingAddress, setIsSearchingAddress] = useState(false);
+  const [addressResults, setAddressResults] = useState<any[]>([]);
+  const [showAddressResults, setShowAddressResults] = useState(false);
+  const [availableBranches, setAvailableBranches] = useState<string[]>([]);
+  const [availableTeams, setAvailableTeams] = useState<string[]>([]);
+
+  // 주민번호 포맷팅 함수
+  const formatResidentNumber = (value: string) => {
+    // 숫자만 추출
+    const numbers = value.replace(/[^0-9]/g, '');
+    
+    // 6자리까지는 그대로, 7자리부터는 하이픈 추가
+    if (numbers.length <= 6) {
+      return numbers;
+    } else {
+      return numbers.slice(0, 6) + '-' + numbers.slice(6, 13);
+    }
+  };
+
+  // 주민번호 표시용 함수 (뒷자리 마스킹)
+  const displayResidentNumber = (value: string) => {
+    if (value.length <= 6) {
+      return value;
+    } else if (value.length === 7) {
+      return value.slice(0, 6) + '-';
+    } else {
+      const front = value.slice(0, 6);
+      const back = value.slice(7);
+      if (back.length === 0) {
+        return front + '-';
+      } else {
+        // 입력 중일 때는 실제 값 표시, 완료 후에만 마스킹
+        // 7자리 미만이면 실제 값 표시, 7자리 이상이면 마스킹
+        if (back.length < 7) {
+          return front + '-' + back;
+        } else {
+          const maskedBack = '*'.repeat(7);
+          return front + '-' + maskedBack;
+        }
+      }
+    }
+  };
+
+  // 전화번호 포맷팅 함수
+  const formatPhoneNumber = (value: string) => {
+    // 숫자만 추출
+    const numbers = value.replace(/[^0-9]/g, '');
+    
+    // 010으로 시작하는 경우
+    if (numbers.startsWith('010')) {
+      if (numbers.length <= 3) {
+        return numbers;
+      } else if (numbers.length <= 7) {
+        return numbers.slice(0, 3) + '-' + numbers.slice(3);
+      } else {
+        return numbers.slice(0, 3) + '-' + numbers.slice(3, 7) + '-' + numbers.slice(7, 11);
+      }
+    } else {
+      // 다른 번호의 경우 (예: 02, 031 등)
+      if (numbers.length <= 2) {
+        return numbers;
+      } else if (numbers.length <= 6) {
+        return numbers.slice(0, 2) + '-' + numbers.slice(2);
+      } else {
+        return numbers.slice(0, 2) + '-' + numbers.slice(2, 6) + '-' + numbers.slice(6, 10);
+      }
+    }
+  };
+
+  // 지점과 팀 데이터 가져오기
+  const fetchBranchAndTeamData = async () => {
+    try {
+      // 지점 데이터 가져오기
+      const { data: branchData, error: branchError } = await supabase
+        .from("users")
+        .select("branch")
+        .not("branch", "is", null)
+        .neq("branch", "");
+
+      if (branchError) {
+        logger.error("지점 데이터 조회 오류:", branchError);
+      } else {
+        const uniqueBranches = [...new Set(branchData?.map(item => item.branch).filter(Boolean))];
+        setAvailableBranches(uniqueBranches.sort());
+      }
+
+      // 팀 데이터 가져오기
+      const { data: teamData, error: teamError } = await supabase
+        .from("users")
+        .select("team")
+        .not("team", "is", null)
+        .neq("team", "");
+
+      if (teamError) {
+        logger.error("팀 데이터 조회 오류:", teamError);
+      } else {
+        const uniqueTeams = [...new Set(teamData?.map(item => item.team).filter(Boolean))];
+        // IT팀 제외
+        const filteredTeams = uniqueTeams.filter(team => team !== "IT팀");
+        setAvailableTeams(filteredTeams.sort());
+      }
+    } catch (error) {
+      logger.error("지점/팀 데이터 조회 오류:", error);
+    }
+  };
+
+  // 주소 검색 함수
+  const searchAddress = async (keyword: string) => {
+    setIsSearchingAddress(true);
+    try {
+      // 다음 우편번호 서비스 스크립트가 이미 로드되었는지 확인
+      if (typeof window !== 'undefined' && (window as any).daum && (window as any).daum.Postcode) {
+        // 이미 로드된 경우 바로 실행
+        new (window as any).daum.Postcode({
+          oncomplete: (data: any) => {
+            const fullAddress = data.address;
+            const extraAddress = data.addressType === 'R' ? data.bname + data.buildingName : '';
+            const finalAddress = fullAddress + (extraAddress ? ' ' + extraAddress : '');
+            
+            setFormData({
+              ...formData,
+              address: finalAddress,
+            });
+            setIsSearchingAddress(false);
+          },
+          onclose: () => {
+            setIsSearchingAddress(false);
+          }
+        }).open();
+      } else {
+        // 스크립트가 로드되지 않은 경우 로드 후 실행
+        const script = document.createElement('script');
+        script.src = '//t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
+        script.onload = () => {
+          new (window as any).daum.Postcode({
+            oncomplete: (data: any) => {
+              const fullAddress = data.address;
+              const extraAddress = data.addressType === 'R' ? data.bname + data.buildingName : '';
+              const finalAddress = fullAddress + (extraAddress ? ' ' + extraAddress : '');
+              
+              setFormData({
+                ...formData,
+                address: finalAddress,
+              });
+              setIsSearchingAddress(false);
+            },
+            onclose: () => {
+              setIsSearchingAddress(false);
+            }
+          }).open();
+        };
+        document.head.appendChild(script);
+      }
+    } catch (error) {
+      console.error('주소 검색 오류:', error);
+      setIsSearchingAddress(false);
+    }
+  };
 
   useEffect(() => {
     if (isLoading) {
@@ -160,6 +320,7 @@ export default function ProfilePage() {
             bank: profileData?.bank || prevData.bank,
             bankAccount: profileData?.bank_account || prevData.bankAccount,
             address: profileData?.address || prevData.address,
+            detailAddress: profileData?.detail_address || prevData.detailAddress,
             residentNumber:
               profileData?.resident_number || prevData.residentNumber,
             emergencyContact:
@@ -185,6 +346,7 @@ export default function ProfilePage() {
       };
 
       fetchProfileData();
+      fetchBranchAndTeamData();
     }
   }, [user]);
 
@@ -348,6 +510,7 @@ export default function ProfilePage() {
         bank: formData.bank,
         bank_account: formData.bankAccount,
         address: formData.address,
+        detail_address: formData.detailAddress,
         resident_number: formData.residentNumber,
         emergency_contact: formData.emergencyContact,
         updated_at: new Date().toISOString(),
@@ -363,6 +526,7 @@ export default function ProfilePage() {
             bank: formData.bank,
             bank_account: formData.bankAccount,
             address: formData.address,
+            detail_address: formData.detailAddress,
             resident_number: formData.residentNumber,
             emergency_contact: formData.emergencyContact,
             updated_at: new Date().toISOString(),
@@ -395,6 +559,7 @@ export default function ProfilePage() {
         bank: formData.bank,
         bankAccount: formData.bankAccount,
         address: formData.address,
+        detailAddress: formData.detailAddress,
         residentNumber: formData.residentNumber,
         emergencyContact: formData.emergencyContact,
       }));
@@ -511,7 +676,7 @@ export default function ProfilePage() {
               >
                 <div className="flex items-center">
                   <User className="w-4 h-4 mr-2" />
-                  기본정보 수정
+                  <span className="text-sm font-semibold">기본정보 수정</span>
                 </div>
               </button>
               <button
@@ -524,7 +689,7 @@ export default function ProfilePage() {
               >
                 <div className="flex items-center">
                   <MessageSquare className="w-4 h-4 mr-2" />
-                  인사카드 기록
+                  <span className="text-sm font-semibold">인사카드 기록</span>
                 </div>
               </button>
               <button
@@ -537,7 +702,7 @@ export default function ProfilePage() {
               >
                 <div className="flex items-center">
                   <Lock className="w-4 h-4 mr-2" />
-                  비밀번호 변경
+                  <span className="text-sm font-semibold">비밀번호 변경</span>
                 </div>
               </button>
             </nav>
@@ -598,13 +763,13 @@ export default function ProfilePage() {
               </div>
 
               <div className="max-w-2xl mx-auto">
-                <h3 className="text-lg font-semibold text-gray-900 mb-4">
+                <h3 className="text-lg font-extrabold text-gray-900 mb-4">
                   기본 정보
                 </h3>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-sm font-semibold text-gray-800 mb-3">
                       이름
                     </label>
                     <input
@@ -613,69 +778,82 @@ export default function ProfilePage() {
                       onChange={(e) =>
                         setFormData({ ...formData, name: e.target.value })
                       }
-                      className="w-full bg-gray-50 border-0 rounded-lg px-3 py-2 text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
+                      className="w-full bg-white border-2 border-gray-200 rounded-xl px-4 py-3 text-gray-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 hover:border-gray-300"
+                      placeholder="이름을 입력하세요"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-sm font-semibold text-gray-800 mb-3">
                       지점
                     </label>
-                    <input
-                      type="text"
+                    <select
                       value={formData.branch}
                       onChange={(e) =>
                         setFormData({ ...formData, branch: e.target.value })
                       }
-                      className="w-full bg-gray-50 border-0 rounded-lg px-3 py-2 text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
-                    />
+                      className="w-full bg-white border-2 border-gray-200 rounded-xl px-4 py-3 text-gray-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 hover:border-gray-300"
+                    >
+                      <option value="">지점을 선택하세요</option>
+                      {availableBranches.map((branch) => (
+                        <option key={branch} value={branch}>
+                          {branch}
+                        </option>
+                      ))}
+                    </select>
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-sm font-semibold text-gray-800 mb-3">
                       팀
                     </label>
-                    <input
-                      type="text"
+                    <select
                       value={formData.team}
                       onChange={(e) =>
                         setFormData({ ...formData, team: e.target.value })
                       }
-                      className="w-full bg-gray-50 border-0 rounded-lg px-3 py-2 text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
-                    />
+                      className="w-full bg-white border-2 border-gray-200 rounded-xl px-4 py-3 text-gray-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 hover:border-gray-300"
+                    >
+                      <option value="">팀을 선택하세요</option>
+                      {availableTeams.map((team) => (
+                        <option key={team} value={team}>
+                          {team}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </div>
 
-                <button
-                  onClick={handleSaveProfile}
-                  disabled={isSaving}
-                  className="bg-blue-500 text-white px-6 py-2 rounded-lg hover:bg-blue-600 transition-colors disabled:opacity-50 flex items-center"
-                >
-                  {isSaving ? (
-                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                  ) : (
-                    <Save className="w-4 h-4 mr-2" />
-                  )}
-                  {isSaving ? "저장 중..." : "저장"}
-                </button>
+                <div className="flex justify-center">
+                  <button
+                    onClick={handleSaveProfile}
+                    disabled={isSaving}
+                    className="bg-blue-500 text-white px-8 py-3 rounded-xl hover:bg-blue-600 transition-all duration-200 disabled:opacity-50 flex items-center font-semibold shadow-lg hover:shadow-xl transform hover:-translate-y-0.5"
+                  >
+                    {isSaving ? (
+                      <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white mr-3"></div>
+                    ) : (
+                      <Save className="w-5 h-5 mr-3" />
+                    )}
+                    {isSaving ? "저장 중..." : "정보 저장"}
+                  </button>
+                </div>
               </div>
             </div>
           )}
 
           {activeTab === "greeting" && (
             <div className="max-w-4xl mx-auto">
-              <h3 className="text-lg font-semibold text-gray-900 mb-6">
+              <h3 className="text-lg font-extrabold text-gray-900 mb-6">
                 인사카드 기록
               </h3>
 
               <div className="space-y-6">
-                <div className="bg-gray-50 rounded-xl p-6">
-                  <h4 className="text-md font-medium text-gray-900 mb-4">
-                    기본 정보
-                  </h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="rounded-2xl mb-6">
+           
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                      <label className="block text-sm font-semibold text-gray-800 mb-3">
                         입사일자
                       </label>
                       <input
@@ -684,11 +862,11 @@ export default function ProfilePage() {
                         onChange={(e) =>
                           setFormData({ ...formData, hireDate: e.target.value })
                         }
-                        className="w-full bg-white border-0 rounded-lg px-3 py-2 text-gray-700 focus:ring-2 focus:ring-blue-500 transition-all"
+                        className="w-full bg-white border-2 border-gray-200 rounded-xl px-4 py-3 text-gray-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 hover:border-gray-300"
                       />
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                      <label className="block text-sm font-semibold text-gray-800 mb-3">
                         은행
                       </label>
                       <select
@@ -699,7 +877,7 @@ export default function ProfilePage() {
                             bank: e.target.value,
                           })
                         }
-                        className="w-full bg-white border-0 rounded-lg px-3 py-2 text-gray-700 focus:ring-2 focus:ring-blue-500 transition-all"
+                        className="w-full bg-white border-2 border-gray-200 rounded-xl px-4 py-3 text-gray-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 hover:border-gray-300"
                       >
                         <option value="">은행을 선택하세요</option>
                         <option value="KB국민은행">KB국민은행</option>
@@ -718,7 +896,7 @@ export default function ProfilePage() {
                       </select>
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                      <label className="block text-sm font-semibold text-gray-800 mb-3">
                         계좌번호
                       </label>
                       <input
@@ -731,71 +909,114 @@ export default function ProfilePage() {
                           })
                         }
                         placeholder="계좌번호를 입력하세요"
-                        className="w-full bg-white border-0 rounded-lg px-3 py-2 text-gray-700 focus:ring-2 focus:ring-blue-500 transition-all"
+                        className="w-full bg-white border-2 border-gray-200 rounded-xl px-4 py-3 text-gray-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 hover:border-gray-300"
                       />
                     </div>
                   </div>
                 </div>
 
-                <div className="bg-gray-50 rounded-xl p-6">
-                  <h4 className="text-md font-medium text-gray-900 mb-4">
-                    주소 정보
-                  </h4>
-                  <div className="space-y-4">
+                <div className="rounded-2xl  mb-6">
+              
+                  <div className="space-y-6">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                      <label className="block text-sm font-semibold text-gray-800 mb-3">
                         주소
                       </label>
+                      <div className="flex gap-3 mb-4">
+                        <input
+                          type="text"
+                          value={formData.address}
+                          onChange={(e) =>
+                            setFormData({ ...formData, address: e.target.value })
+                          }
+                          placeholder="주소를 입력하세요"
+                          className="flex-1 bg-white border-2 border-gray-200 rounded-xl px-4 py-3 text-gray-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 hover:border-gray-300"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => searchAddress('')}
+                          disabled={isSearchingAddress}
+                          className="px-6 py-3 bg-blue-500 text-white rounded-xl hover:bg-blue-600 transition-all duration-200 disabled:opacity-50 flex items-center gap-2 font-semibold shadow-lg hover:shadow-xl"
+                        >
+                          {isSearchingAddress ? (
+                            <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
+                          ) : (
+                            <Search className="w-5 h-5" />
+                          )}
+                          주소 찾기
+                        </button>
+                      </div>
                       <input
                         type="text"
-                        value={formData.address}
+                        value={formData.detailAddress}
                         onChange={(e) =>
-                          setFormData({ ...formData, address: e.target.value })
+                          setFormData({ ...formData, detailAddress: e.target.value })
                         }
-                        placeholder="주소를 입력하세요"
-                        className="w-full bg-white border-0 rounded-lg px-3 py-2 text-gray-700 focus:ring-2 focus:ring-blue-500 transition-all"
+                        placeholder="상세주소를 입력하세요 (동/호수, 건물명 등)"
+                        className="w-full bg-white border-2 border-gray-200 rounded-xl px-4 py-3 text-gray-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 hover:border-gray-300"
                       />
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                      <label className="block text-sm font-semibold text-gray-800 mb-3">
                         주민번호
                       </label>
                       <input
                         type="text"
-                        value={formData.residentNumber}
-                        onChange={(e) =>
+                        value={displayResidentNumber(formData.residentNumber)}
+                        onChange={(e) => {
+                          const formatted = formatResidentNumber(e.target.value);
                           setFormData({
                             ...formData,
-                            residentNumber: e.target.value,
-                          })
-                        }
+                            residentNumber: formatted,
+                          });
+                        }}
+                        onKeyDown={(e) => {
+                          // 백스페이스나 삭제 키는 허용
+                          if (e.key === 'Backspace' || e.key === 'Delete') {
+                            return;
+                          }
+                          // 숫자만 허용
+                          if (!/[0-9]/.test(e.key)) {
+                            e.preventDefault();
+                          }
+                        }}
                         placeholder="000000-0000000"
                         maxLength={14}
-                        className="w-full bg-white border-0 rounded-lg px-3 py-2 text-gray-700 focus:ring-2 focus:ring-blue-500 transition-all"
+                        className="w-full bg-white border-2 border-gray-200 rounded-xl px-4 py-3 text-gray-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 hover:border-gray-300"
                       />
                     </div>
                   </div>
                 </div>
 
-                <div className="bg-gray-50 rounded-xl p-6">
-                  <h4 className="text-md font-medium text-gray-900 mb-4">
-                    비상연락망
-                  </h4>
+                <div className=" rounded-2xl mb-6">
+              
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-sm font-semibold text-gray-800 mb-3">
                       비상연락망
                     </label>
                     <input
                       type="tel"
-                      value={formData.emergencyContact}
-                      onChange={(e) =>
+                      value={formatPhoneNumber(formData.emergencyContact)}
+                      onChange={(e) => {
+                        const formatted = formatPhoneNumber(e.target.value);
                         setFormData({
                           ...formData,
-                          emergencyContact: e.target.value,
-                        })
-                      }
+                          emergencyContact: formatted,
+                        });
+                      }}
+                      onKeyDown={(e) => {
+                        // 백스페이스나 삭제 키는 허용
+                        if (e.key === 'Backspace' || e.key === 'Delete') {
+                          return;
+                        }
+                        // 숫자만 허용
+                        if (!/[0-9]/.test(e.key)) {
+                          e.preventDefault();
+                        }
+                      }}
                       placeholder="010-0000-0000"
-                      className="w-full bg-white border-0 rounded-lg px-3 py-2 text-gray-700 focus:ring-2 focus:ring-blue-500 transition-all"
+                      maxLength={13}
+                      className="w-full bg-white border-2 border-gray-200 rounded-xl px-4 py-3 text-gray-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 hover:border-gray-300"
                     />
                   </div>
                 </div>
@@ -804,12 +1025,12 @@ export default function ProfilePage() {
                   <button
                     onClick={handleSaveProfile}
                     disabled={isSaving}
-                    className="bg-blue-500 text-white px-8 py-3 rounded-lg hover:bg-blue-600 transition-colors disabled:opacity-50 flex items-center mx-auto"
+                    className="bg-blue-500 text-white px-8 py-4 rounded-2xl hover:bg-blue-600 transition-all duration-200 disabled:opacity-50 flex items-center mx-auto font-bold shadow-xl hover:shadow-2xl transform hover:-translate-y-1"
                   >
                     {isSaving ? (
-                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                      <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-white mr-3"></div>
                     ) : (
-                      <Save className="w-4 h-4 mr-2" />
+                      <Save className="w-6 h-6 mr-3" />
                     )}
                     {isSaving ? "저장 중..." : "인사카드 정보 저장"}
                   </button>

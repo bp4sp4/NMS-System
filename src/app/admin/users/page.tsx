@@ -118,7 +118,7 @@ export default function SuperAdminUsersPage() {
             const { data: profileData, error: profileError } = await supabase
               .from("user_profiles")
               .select(
-                "hire_date, bank, bank_account, address, resident_number, emergency_contact"
+                "hire_date, bank, bank_account, address, detail_address, resident_number, emergency_contact"
               )
               .eq("user_id", user.id)
               .single();
@@ -148,6 +148,7 @@ export default function SuperAdminUsersPage() {
               bank: profileData?.bank || "",
               bank_account: profileData?.bank_account || "",
               address: profileData?.address || "",
+              detail_address: profileData?.detail_address || "",
               resident_number: profileData?.resident_number || "",
               emergency_contact: profileData?.emergency_contact || "",
             };

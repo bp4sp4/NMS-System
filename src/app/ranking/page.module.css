@@ -128,7 +128,7 @@
 /* 헤더 */
 .header {
   margin-bottom: 2rem;
-  margin-left: 4rem;
+  
 }
 
 .headerTop {
@@ -139,9 +139,9 @@
 }
 
 .title {
-  font-size: 1.25rem;
-  font-weight: 600;
-  color: #1f2937;
+  font-size: 2rem;
+  font-weight: 700;
+  color: #1e1e1e;
   margin: 0;
 }
 
@@ -176,13 +176,13 @@
 }
 
 .subtitle {
-  font-size: 0.75rem;
-  color: #6b7280;
+  font-size: 0.8rem;
+  color: #6b7280 ;
 
 }
 
 .updateTime {
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   color: #6b7280;
   font-weight: 500;
 }
@@ -203,10 +203,10 @@
 /* 모던 필터 섹션 */
 .tossFilterSection {
   padding-bottom: 1rem;
-  margin-left: 4rem;
+  
   position: relative;
   overflow: hidden;
-  max-width: 1000px;
+  
 }
 
 /* 필터 탭 */
@@ -257,7 +257,6 @@
   position: relative;
   z-index: 1;
 
-  margin-left: 5px;
 }
 
 .dateFilter,
@@ -397,9 +396,7 @@
 /* 랭킹 리스트 */
 .rankingList {
   background-color: #ffffff;
-  max-width: 1000px;
   width: 100%;
-  margin-left: 4rem;
   overflow: hidden;
   border-radius: 12px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
@@ -998,8 +995,8 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 1rem;
-  margin-left: 4rem;
+  padding-top: 1rem;
+  margin : 0 auto;
 }
 
 .paginationContainer {

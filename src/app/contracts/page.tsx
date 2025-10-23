@@ -8,6 +8,7 @@ import { logger } from "@/lib/logger";
 import { supabase } from "@/lib/supabase";
 import { FileText, Plus, Eye, Download, Trash2, Edit, ExternalLink } from "lucide-react";
 import styles from "./page.module.css";
+import Pagination from "@/components/Pagination";
 
 interface Contract {
   id: string;
@@ -28,6 +29,9 @@ export default function ContractsPage() {
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const pageSize = 6;
 
   useEffect(() => {
     if (!user && !isLoading) {
@@ -41,7 +45,7 @@ export default function ContractsPage() {
       console.log('사용자 인증 완료, 계약서 로드 시작');
       loadContracts();
     }
-  }, [user, isLoading]);
+  }, [user, isLoading, currentPage]);
 
   // 계약서 목록 로드
   const loadContracts = async () => {
@@ -69,7 +73,7 @@ export default function ContractsPage() {
         document.cookie = `userBranch=${encodeURIComponent(user.branch)}; path=/; max-age=3600`;
         
         // GET 요청으로 시도
-        const response = await fetch('/api/contracts', {
+        const response = await fetch(`/api/contracts?page=${currentPage}&pageSize=${pageSize}`, {
           method: 'GET',
           headers: {
             'Content-Type': 'application/json'
@@ -84,6 +88,7 @@ export default function ContractsPage() {
           console.log('API 응답 데이터 (GET):', data);
           console.log('계약서 개수 (GET):', data.contracts?.length || 0);
           setContracts(data.contracts || []);
+          setTotalCount(data.totalCount || 0);
         } else {
           const errorData = await response.json().catch(() => ({ error: '알 수 없는 오류' }));
           console.log('API 오류 응답 (GET):', errorData);
@@ -101,7 +106,7 @@ export default function ContractsPage() {
       console.log('API 호출 시작: /api/contracts (세션 있음)');
       
       // 세션이 있는 경우 GET 요청
-      const response = await fetch('/api/contracts', {
+      const response = await fetch(`/api/contracts?page=${currentPage}&pageSize=${pageSize}`, {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${session.access_token}`,
@@ -117,6 +122,7 @@ export default function ContractsPage() {
         console.log('API 응답 데이터:', data);
         console.log('계약서 개수:', data.contracts?.length || 0);
         setContracts(data.contracts || []);
+        setTotalCount(data.totalCount || 0);
       } else if (response.status === 401) {
         console.log('401 오류 - 인증 필요');
         setError('인증이 필요합니다.');
@@ -135,6 +141,17 @@ export default function ContractsPage() {
       setLoading(false);
       console.log('=== 계약서 로드 완료 ===');
     }
+  };
+
+  // 페이지 변경 핸들러
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+  };
+
+  // 계약서 제목 생성 함수
+  const generateContractTitle = (contract: Contract) => {
+    const name = contract.form_data?.name || contract.form_data?.worker_name || '근로자';
+    return `${name} 근로계약서`;
   };
 
   // 계약서 삭제
@@ -262,7 +279,7 @@ export default function ContractsPage() {
                     <FileText size={24} />
                   </div>
                   <div className={styles.contractInfo}>
-                    <h3 className={styles.contractName}>{contract.title || contract.template_name}</h3>
+                    <h3 className={styles.contractName}>{generateContractTitle(contract)}</h3>
                     <p className={styles.contractDate}>
                       {new Date(contract.created_at).toLocaleDateString('ko-KR', {
                         year: 'numeric',
@@ -324,6 +341,20 @@ export default function ContractsPage() {
                 </div>
               </div>
             ))}
+          </div>
+        )}
+
+        {/* 페이징 컴포넌트 */}
+        {contracts && contracts.length > 0 && (
+          <div className={styles.paginationContainer}>
+            <Pagination
+              currentPage={currentPage}
+              totalPages={Math.ceil(totalCount / pageSize)}
+              totalCount={totalCount}
+              pageSize={pageSize}
+              onPageChange={handlePageChange}
+              showPageSizeSelector={false}
+            />
           </div>
         )}
       </div>

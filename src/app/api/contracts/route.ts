@@ -8,6 +8,12 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Supabase admin client not available' }, { status: 500 });
     }
 
+    // URL 파라미터에서 페이징 정보 추출
+    const { searchParams } = new URL(request.url);
+    const page = parseInt(searchParams.get('page') || '1');
+    const pageSize = parseInt(searchParams.get('pageSize') || '6');
+    const offset = (page - 1) * pageSize;
+
     // 쿠키에서 사용자 정보 확인
     const cookies = request.headers.get('cookie');
     let userId: string | null = null;
@@ -26,6 +32,7 @@ export async function GET(request: NextRequest) {
     }
     
     logger.log('쿠키에서 사용자 정보 확인:', { userId, userBranch });
+    logger.log('페이징 정보:', { page, pageSize, offset });
     
     if (!userId || !userBranch) {
       return NextResponse.json({ error: '사용자 정보가 없습니다.' }, { status: 401 });
@@ -35,10 +42,31 @@ export async function GET(request: NextRequest) {
     const isManagementSupport = userBranch === '경영지원본부';
     logger.log('경영지원본부 여부:', isManagementSupport);
     
+    // 총 개수 조회
+    let countQuery = supabaseAdmin
+      .from('contracts')
+      .select('*', { count: 'exact', head: true });
+
+    if (!isManagementSupport) {
+      countQuery = countQuery.eq('applicant_id', userId);
+    }
+
+    const { count: totalCount, error: countError } = await countQuery;
+    
+    if (countError) {
+      logger.error('총 개수 조회 오류:', countError);
+      return NextResponse.json({ 
+        error: '총 개수 조회에 실패했습니다.',
+        details: countError.message 
+      }, { status: 500 });
+    }
+
+    // 페이징된 데이터 조회
     let query = supabaseAdmin
       .from('contracts')
       .select('*')
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      .range(offset, offset + pageSize - 1);
 
     if (!isManagementSupport) {
       // applicant_id로 본인이 생성한 계약서만 조회
@@ -52,6 +80,8 @@ export async function GET(request: NextRequest) {
     
     logger.log('=== 계약서 조회 결과 ===');
     logger.log('계약서 개수:', contracts?.length || 0);
+    logger.log('총 개수:', totalCount);
+    logger.log('페이지:', page, '페이지 크기:', pageSize);
     logger.log('오류:', error?.message);
     logger.log('경영지원본부 여부:', isManagementSupport);
     logger.log('사용자 ID:', userId);
@@ -79,7 +109,7 @@ export async function GET(request: NextRequest) {
       // created_by 컬럼이 없는 경우 빈 배열 반환
       if (error.message && error.message.includes('created_by does not exist')) {
         logger.log('created_by 컬럼이 없음 - 빈 배열 반환');
-        return NextResponse.json({ contracts: [] });
+        return NextResponse.json({ contracts: [], totalCount: 0 });
       }
       
       return NextResponse.json({ 
@@ -88,7 +118,10 @@ export async function GET(request: NextRequest) {
       }, { status: 500 });
     }
 
-    return NextResponse.json({ contracts: contracts || [] });
+    return NextResponse.json({ 
+      contracts: contracts || [], 
+      totalCount: totalCount || 0 
+    });
   } catch (error) {
     logger.error('계약서 조회 오류:', error);
     return NextResponse.json({ error: '서버 오류가 발생했습니다.' }, { status: 500 });

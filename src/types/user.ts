@@ -19,6 +19,7 @@ export interface User {
   bank?: string | null;
   bank_account?: string | null;
   address?: string | null;
+  detail_address?: string | null;
   resident_number?: string | null;
   emergency_contact?: string | null;
   is_admin?: boolean;

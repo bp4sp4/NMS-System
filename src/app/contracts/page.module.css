@@ -331,3 +331,10 @@
     flex: 1;
   }
 }
+
+/* 페이징 컨테이너 */
+.paginationContainer {
+  margin-top: 2rem;
+  display: flex;
+  justify-content: center;
+}

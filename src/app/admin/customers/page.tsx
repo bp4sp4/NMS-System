@@ -154,9 +154,9 @@ export default function SuperAdminCustomersPage() {
     institutions: [] as string[],
   });
 
-  // 슈퍼 어드민 권한 체크
+  // 어드민 권한 체크
   useEffect(() => {
-    if (!isLoading && (!user || !user.is_super_admin)) {
+    if (!isLoading && (!user || (!user.is_admin && !user.is_super_admin))) {
       router.push("/");
     }
   }, [user, isLoading, router]);
@@ -446,7 +446,7 @@ export default function SuperAdminCustomersPage() {
     );
   }
 
-  if (!user || !user.is_super_admin) {
+  if (!user || (!user.is_admin && !user.is_super_admin)) {
     return (
       <div className="min-h-screen bg-white flex items-center justify-center">
         <div className="text-center">

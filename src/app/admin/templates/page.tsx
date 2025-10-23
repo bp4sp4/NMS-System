@@ -42,7 +42,7 @@ export default function AdminTemplatesNewPage() {
   const [previewData, setPreviewData] = useState<{ [key: string]: string }>({});
 
   useEffect(() => {
-    if (!isLoading && (!user || !user.is_super_admin)) {
+    if (!isLoading && (!user || (!user.is_admin && !user.is_super_admin))) {
       router.push("/");
     }
   }, [user, isLoading, router]);

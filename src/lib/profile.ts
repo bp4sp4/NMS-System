@@ -31,6 +31,7 @@ export const getUserProfile = async (userId: string): Promise<User | null> => {
       bank: userData.bank,
       bank_account: userData.bank_account,
       address: userData.address,
+      detail_address: userData.detail_address,
       resident_number: userData.resident_number,
       emergency_contact: userData.emergency_contact,
       created_at: userData.created_at,
@@ -166,6 +167,7 @@ export const updateUserProfile = async (
     bank?: string;
     bank_account?: string;
     address?: string;
+    detail_address?: string;
     resident_number?: string;
     emergency_contact?: string;
   }

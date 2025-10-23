@@ -48,7 +48,7 @@ export default function AdminPracticalEducationPage() {
 
   // 권한 확인
   useEffect(() => {
-    if (!isLoading && (!user || !user.is_super_admin)) {
+    if (!isLoading && (!user || (!user.is_admin && !user.is_super_admin))) {
       router.push("/");
     }
   }, [user, isLoading, router]);

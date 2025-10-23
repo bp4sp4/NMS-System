@@ -32,7 +32,7 @@ export default function AdminKPIPage() {
 
   // 권한 확인
   useEffect(() => {
-    if (!isLoading && (!user || !user.is_super_admin)) {
+    if (!isLoading && (!user || (!user.is_admin && !user.is_super_admin))) {
       router.push("/");
     }
   }, [user, isLoading, router]);
@@ -295,7 +295,7 @@ export default function AdminKPIPage() {
     );
   }
 
-  if (!user || !user.is_super_admin) {
+  if (!user || (!user.is_admin && !user.is_super_admin)) {
     return (
       <div className=" max-w-6xl mx-auto min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">

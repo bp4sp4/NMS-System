@@ -36,14 +36,16 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       return;
     }
 
-    // 어드민 권한 확인
+    // 어드민 권한 확인 (일반 관리자 또는 슈퍼 관리자)
     const isAdmin = user.is_admin === true;
     const isSuperAdmin = user.is_super_admin === true;
+    const hasAdminAccess = isAdmin || isSuperAdmin;
 
     logger.log("Admin Layout - isAdmin:", isAdmin);
     logger.log("Admin Layout - isSuperAdmin:", isSuperAdmin);
+    logger.log("Admin Layout - hasAdminAccess:", hasAdminAccess);
 
-    if (!isAdmin) {
+    if (!hasAdminAccess) {
       logger.log("Admin Layout - 어드민 권한 없음, 리다이렉트");
       router.push("/");
     } else {
@@ -66,10 +68,11 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   // 사용자 정보가 로드된 후 권한 확인
   const isSuperAdmin = user?.is_super_admin === true;
   const isAdmin = user?.is_admin === true;
+  const hasAdminAccess = isAdmin || isSuperAdmin;
 
-  logger.log("Admin Layout - 최종 권한 체크:", { user: !!user, isAdmin, isSuperAdmin });
+  logger.log("Admin Layout - 최종 권한 체크:", { user: !!user, isAdmin, isSuperAdmin, hasAdminAccess });
 
-  if (!user || !isAdmin) {
+  if (!user || !hasAdminAccess) {
     logger.log("Admin Layout - 권한 없음 화면 표시");
     return (
       <div className="min-h-screen bg-white flex items-center justify-center">
@@ -106,7 +109,6 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
     {
       name: "전체 회원 관리",
       href: "/admin/users",
-
       description: "사용자 권한 관리",
       adminOnly: true, // 슈퍼 어드민만
     },
@@ -114,25 +116,25 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       name: "수당 관리",
       href: "/admin/commissions",
       description: "수당 관리",
-      adminOnly: true,
+      adminOnly: false, // 일반 관리자도 접근 가능
     },
     {
       name: "실무교육 관리",
       href: "/admin/practical-education",
       description: "출석 현황 및 참가자 관리",
-      adminOnly: true,
+      adminOnly: false, // 일반 관리자도 접근 가능
     },
     {
       name: "KPI 목표 관리",
       href: "/admin/kpi",
       description: "매출 목표 및 KPI 설정",
-      adminOnly: true,
+      adminOnly: false, // 일반 관리자도 접근 가능
     },
     {
       name: "템플릿 관리",
       href: "/admin/templates",
       description: "계약서 템플릿 관리",
-      adminOnly: true,
+      adminOnly: false, // 일반 관리자도 접근 가능
     },
   ];
 

@@ -248,13 +248,19 @@ export const createUserByAdmin = async (userData: {
     }
 
     // 1. 이메일 중복 확인
-    const { data: existingUser, error: checkError } = await supabase
+    const { data: existingUsers, error: checkError } = await supabase
       .from("users")
       .select("email")
-      .eq("email", userData.email)
-      .single();
+      .eq("email", userData.email);
 
-    if (existingUser) {
+    if (checkError) {
+      return {
+        success: false,
+        error: `이메일 확인 중 오류가 발생했습니다: ${checkError.message}`,
+      };
+    }
+
+    if (existingUsers && existingUsers.length > 0) {
       return { success: false, error: "이미 등록된 이메일입니다." };
     }
 

@@ -207,35 +207,37 @@ export default function Navigation() {
                 )}
               </div>
 
-              {/* 협업관리 드롭다운 - 모든 사용자 표시 */}
-              <div className={styles.dropdownContainer}>
-                <button
-                  className={`${styles.menuLink} ${styles.menuLinkInactive} ${styles.dropdownButton}`}
-                  onClick={() => {
-                    setIsCooperationDropdownOpen(!isCooperationDropdownOpen);
-                    setIsCustomerDropdownOpen(false);
-                    setIsWorkDropdownOpen(false);
-                    setIsApprovalDropdownOpen(false);
-                  }}
-                >
-                  협업관리
-                  <ChevronDown
-                    className={`${styles.dropdownIcon} ${
-                      isCooperationDropdownOpen ? styles.dropdownIconRotated : ""
-                    }`}
-                  />
-                </button>
-                {isCooperationDropdownOpen && (
-                  <div className={styles.dropdownMenu}>
-                    <Link href="/work-cooperation" className={styles.dropdownItem}>
-                      업무협조
-                    </Link>
-                    <Link href="/sales-consultations" className={styles.dropdownItem}>
-                      상담게시판
-                    </Link>
-                  </div>
-                )}
-              </div>
+              {/* 협업관리 드롭다운 - 관리자만 표시 */}
+              {(isSuperAdmin || isAdmin) && (
+                <div className={styles.dropdownContainer}>
+                  <button
+                    className={`${styles.menuLink} ${styles.menuLinkInactive} ${styles.dropdownButton}`}
+                    onClick={() => {
+                      setIsCooperationDropdownOpen(!isCooperationDropdownOpen);
+                      setIsCustomerDropdownOpen(false);
+                      setIsWorkDropdownOpen(false);
+                      setIsApprovalDropdownOpen(false);
+                    }}
+                  >
+                    협업관리
+                    <ChevronDown
+                      className={`${styles.dropdownIcon} ${
+                        isCooperationDropdownOpen ? styles.dropdownIconRotated : ""
+                      }`}
+                    />
+                  </button>
+                  {isCooperationDropdownOpen && (
+                    <div className={styles.dropdownMenu}>
+                      <Link href="/work-cooperation" className={styles.dropdownItem}>
+                        업무협조
+                      </Link>
+                      <Link href="/sales-consultations" className={styles.dropdownItem}>
+                        상담게시판
+                      </Link>
+                    </div>
+                  )}
+                </div>
+              )}
               {isSuperAdmin ? (
                 <Link
                   href="/admin"

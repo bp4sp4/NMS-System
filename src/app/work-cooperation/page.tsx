@@ -103,7 +103,24 @@ export default function WorkCooperationPage() {
   // 수정용 수신자 검색 상태
   const [editRecipientSearch, setEditRecipientSearch] = useState("");
   const [showEditRecipientDropdown, setShowEditRecipientDropdown] = useState(false);
-  const [editFilteredUsers, setEditFilteredUsers] = useState<Array<{id: string; name: string; email: string}>>([]);
+  
+  // 수정용 부서 검색 상태
+  const [editBranchSearch, setEditBranchSearch] = useState('');
+  const [showEditBranchDropdown, setShowEditBranchDropdown] = useState(false);
+  
+  // 수정용 필터링된 결과 계산
+  const editFilteredUsers = editRecipientSearch.trim() 
+    ? users.filter(user => 
+        user.name.toLowerCase().includes(editRecipientSearch.toLowerCase()) ||
+        user.email.toLowerCase().includes(editRecipientSearch.toLowerCase())
+      )
+    : users;
+    
+  const editFilteredBranches = editBranchSearch.trim()
+    ? branches.filter(branch => 
+        branch.toLowerCase().includes(editBranchSearch.toLowerCase())
+      )
+    : branches;
 
   useEffect(() => {
     if (isLoading) return;
@@ -116,11 +133,13 @@ export default function WorkCooperationPage() {
     loadData();
   }, [user, isLoading, router]);
 
-  // 수정 모달이 열릴 때 수신자 검색 초기화
+  // 수정 모달이 열릴 때 검색 초기화
   useEffect(() => {
     if (showEditModal && selectedRequest) {
       setEditRecipientSearch(selectedRequest.recipient_name || "");
-      setShowEditRecipientDropdown(false);
+      setEditBranchSearch(selectedRequest.department || "");
+      setShowEditRecipientDropdown(true);
+      setShowEditBranchDropdown(true);
     }
   }, [showEditModal, selectedRequest]);
 
@@ -131,9 +150,8 @@ export default function WorkCooperationPage() {
       if (!target.closest('[data-dropdown]')) {
         setShowRecipientDropdown(false);
         setShowBranchDropdown(false);
-      }
-      if (!target.closest('.recipientSearchContainer')) {
         setShowEditRecipientDropdown(false);
+        setShowEditBranchDropdown(false);
       }
     };
 
@@ -313,6 +331,7 @@ export default function WorkCooperationPage() {
       recipient_id: request.recipient_id,
     });
     setEditRecipientSearch(request.recipient_name || "");
+    setEditBranchSearch(request.department || "");
     setShowEditModal(true);
     setShowDetailModal(false);
   };
@@ -326,18 +345,18 @@ export default function WorkCooperationPage() {
   const handleEditRecipientSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
     setEditRecipientSearch(value);
-    setEditData({...editData, recipient_id: ""});
+    setShowEditRecipientDropdown(true);
     
-    if (value.trim()) {
-      const filtered = users.filter(user => 
-        user.name.toLowerCase().includes(value.toLowerCase()) ||
-        user.email.toLowerCase().includes(value.toLowerCase())
-      );
-      setEditFilteredUsers(filtered);
-      setShowEditRecipientDropdown(true);
-    } else {
-      setShowEditRecipientDropdown(false);
+    // 검색어가 비어있으면 선택된 수신자도 초기화
+    if (!value.trim()) {
+      setEditData({...editData, recipient_id: ''});
     }
+  };
+
+  const handleEditBranchSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    setEditBranchSearch(value);
+    setShowEditBranchDropdown(true);
   };
 
   const handleUpdateRequest = async () => {
@@ -1252,14 +1271,44 @@ export default function WorkCooperationPage() {
                 <label className={styles.formLabel}>
                   요청 부서 <span className={styles.required}>*</span>
                 </label>
-                <div className={styles.recipientSearchContainer}>
+                <div className={styles.recipientSearchContainer} data-dropdown>
                   <input
                     type="text"
-                    value={editData.department}
-                    onChange={(e) => setEditData({...editData, department: e.target.value})}
-                    className={styles.formInput}
+                    value={editBranchSearch}
+                    onChange={handleEditBranchSearch}
+                    onFocus={() => setShowEditBranchDropdown(true)}
+                    className={styles.recipientSearchInput}
                     placeholder="부서를 검색하세요"
                   />
+                  {showEditBranchDropdown && (
+                    <div className={styles.recipientDropdown}>
+                      {editFilteredBranches.length > 0 ? (
+                        editFilteredBranches.map((branch, index) => (
+                          <div
+                            key={index}
+                            className={styles.recipientOption}
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              setEditData({...editData, department: branch});
+                              setEditBranchSearch(branch);
+                              setShowEditBranchDropdown(false);
+                            }}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              setEditData({...editData, department: branch});
+                              setEditBranchSearch(branch);
+                              setShowEditBranchDropdown(false);
+                            }}
+                          >
+                            <div className={styles.recipientName}>{branch}</div>
+                          </div>
+                        ))
+                      ) : (
+                        <div className={styles.noResults}>검색 결과가 없습니다</div>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -1282,33 +1331,41 @@ export default function WorkCooperationPage() {
                 <label className={styles.formLabel}>
                   수신자 <span className={styles.required}>*</span>
                 </label>
-                <div className={styles.recipientSearchContainer}>
+                <div className={styles.recipientSearchContainer} data-dropdown>
                   <input
                     type="text"
                     value={editRecipientSearch}
                     onChange={handleEditRecipientSearch}
-                    onFocus={() => {
-                      if (editRecipientSearch.trim()) {
-                        setShowEditRecipientDropdown(true);
-                      }
-                    }}
-                    className={styles.formInput}
-                    placeholder="수신자를 검색하세요"
+                    onFocus={() => setShowEditRecipientDropdown(true)}
+                    className={styles.recipientSearchInput}
+                    placeholder="수신자 이름, 이메일로 검색..."
                   />
-                  {showEditRecipientDropdown && editFilteredUsers.length > 0 && (
+                  {showEditRecipientDropdown && (
                     <div className={styles.recipientDropdown}>
-                      {editFilteredUsers.map((user) => (
-                        <div
-                          key={user.id}
-                          className={styles.recipientOption}
-                          onClick={() => handleEditRecipientSelect(user)}
-                        >
-                          <div className={styles.recipientInfo}>
-                            <span className={styles.recipientName}>{user.name}</span>
-                            <span className={styles.recipientEmail}>{user.email}</span>
+                      {editFilteredUsers.length > 0 ? (
+                        editFilteredUsers.map((user) => (
+                          <div
+                            key={user.id}
+                            className={styles.recipientOption}
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              handleEditRecipientSelect(user);
+                            }}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              handleEditRecipientSelect(user);
+                            }}
+                          >
+                            <div className={styles.recipientName}>{user.name}</div>
+                            <div className={styles.recipientInfo}>
+                              {user.email}
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        ))
+                      ) : (
+                        <div className={styles.noResults}>검색 결과가 없습니다</div>
+                      )}
                     </div>
                   )}
                 </div>

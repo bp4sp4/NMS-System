@@ -798,7 +798,8 @@
 .heartIcon {
     width: 16px;
     height: 16px;
-    color: #6b7280;
+    color: #ef4444;
+    fill: #ef4444;
 }
 
 .likeCount {

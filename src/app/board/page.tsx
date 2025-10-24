@@ -354,9 +354,7 @@ export default function BoardPage() {
                     <span className={styles.commentInfo}>
                       댓글 {(post as any).comment_count || 0}개
                     </span>
-                    <span className={styles.likeInfo}>
-                      좋아요 누른 사람 {(post as any).like_count || 0} 명
-                    </span>
+                  
                   </div>
                   <div className={styles.likeButton}>
                     <Heart className={styles.heartIcon} />

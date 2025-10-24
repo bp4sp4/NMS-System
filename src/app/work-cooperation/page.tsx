@@ -69,7 +69,7 @@ export default function WorkCooperationPage() {
   >([]);
   const [creating, setCreating] = useState(false);
   
-  // 수신자 검색 관련 상태
+  // 담당자 검색 관련 상태
   const [recipientSearch, setRecipientSearch] = useState('');
   const [showRecipientDropdown, setShowRecipientDropdown] = useState(false);
   const [filteredUsers, setFilteredUsers] = useState<
@@ -100,7 +100,7 @@ export default function WorkCooperationPage() {
   });
   const [editing, setEditing] = useState(false);
   
-  // 수정용 수신자 검색 상태
+  // 수정용 담당자 검색 상태
   const [editRecipientSearch, setEditRecipientSearch] = useState("");
   const [showEditRecipientDropdown, setShowEditRecipientDropdown] = useState(false);
   
@@ -112,13 +112,13 @@ export default function WorkCooperationPage() {
   const editFilteredUsers = editRecipientSearch.trim() 
     ? users.filter(user => 
         user.branch === editData.department && // 요청 부서와 일치하는 사용자만
-        (!user.is_admin || user.id === '5cefa989-634d-4cc3-b61b-e5848baf25e8') && // 관리자 제외 (유현모 실장님은 예외)
+        (!user.is_admin || user.id === '5cefa989-634d-4cc3-b61b-e5848baf25e8') && 
         (user.name.toLowerCase().includes(editRecipientSearch.toLowerCase()) ||
          user.email.toLowerCase().includes(editRecipientSearch.toLowerCase()))
       )
     : users.filter(user => 
         user.branch === editData.department && // 요청 부서와 일치하는 사용자만
-        (!user.is_admin || user.id === '5cefa989-634d-4cc3-b61b-e5848baf25e8') // 관리자 제외 (유현모 실장님은 예외)
+        (!user.is_admin || user.id === '5cefa989-634d-4cc3-b61b-e5848baf25e8') 
       );
     
   const editFilteredBranches = editBranchSearch.trim()
@@ -148,7 +148,7 @@ export default function WorkCooperationPage() {
     }
   }, [showEditModal, selectedRequest]);
 
-  // 수정 모달에서 부서가 변경될 때 수신자 검색 초기화
+  // 수정 모달에서 부서가 변경될 때 담당자 검색 초기화
   useEffect(() => {
     if (showEditModal) {
       setEditRecipientSearch('');
@@ -179,7 +179,7 @@ export default function WorkCooperationPage() {
     setCurrentPage(1);
   }, [filter, statusFilter, searchTerm]);
 
-  // 수신자 드롭다운 외부 클릭 시 닫기
+  // 담당자 드롭다운 외부 클릭 시 닫기
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
@@ -197,7 +197,7 @@ export default function WorkCooperationPage() {
     }
   }, [showRecipientDropdown]);
 
-  // 수신자 검색 필터링 (관리자 제외, 유현모 실장님은 예외)
+  // 담당자 검색 필터링 (관리자 제외, 유현모 실장님은 예외)
   useEffect(() => {
     // 자신과 관리자들을 제외한 사용자만 필터링 (유현모 실장님은 예외)
     let baseUsers = users.filter(u => 
@@ -222,7 +222,7 @@ export default function WorkCooperationPage() {
     }
   }, [recipientSearch, users, user, selectedBranch]);
 
-  // 요청부서가 변경될 때 수신자 검색 초기화
+  // 요청부서가 변경될 때 담당자 검색 초기화
   useEffect(() => {
     if (selectedBranch) {
       setRecipientSearch('');
@@ -263,20 +263,20 @@ export default function WorkCooperationPage() {
     }
   };
 
-  // 수신자 선택 핸들러
+  // 담당자 선택 핸들러
   const handleRecipientSelect = (selectedUser: { id: string; name: string; email: string }) => {
     setNewRequest({...newRequest, recipient_id: selectedUser.id});
     setRecipientSearch(selectedUser.name);
     setShowRecipientDropdown(false);
   };
 
-  // 수신자 검색 핸들러
+  // 담당자 검색 핸들러
   const handleRecipientSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
     setRecipientSearch(value);
     setShowRecipientDropdown(true);
     
-    // 검색어가 비어있으면 선택된 수신자도 초기화
+    // 검색어가 비어있으면 선택된 담당자도 초기화
     if (!value.trim()) {
       setNewRequest({...newRequest, recipient_id: ''});
     }
@@ -360,7 +360,7 @@ export default function WorkCooperationPage() {
     setEditRecipientSearch(value);
     setShowEditRecipientDropdown(true);
     
-    // 검색어가 비어있으면 선택된 수신자도 초기화
+    // 검색어가 비어있으면 선택된 담당자도 초기화
     if (!value.trim()) {
       setEditData({...editData, recipient_id: ''});
     }
@@ -990,16 +990,16 @@ export default function WorkCooperationPage() {
                 </div>
 
                 <div className={styles.formGroup}>
-                  <label className={styles.formLabel}>
-                    수신자 <span className={styles.required}>*</span>
-                  </label>
+                <label className={styles.formLabel}>
+                  담당자 <span className={styles.required}>*</span>
+                </label>
                   <div className={styles.recipientSearchContainer} data-dropdown>
                     <input
                       type="text"
                       value={recipientSearch}
                       onChange={handleRecipientSearch}
                       onFocus={() => setShowRecipientDropdown(true)}
-                      placeholder="수신자 이름, 이메일로 검색..."
+                      placeholder="담당자 이름, 이메일로 검색..."
                       className={styles.recipientSearchInput}
                     />
                     {showRecipientDropdown && (
@@ -1342,7 +1342,7 @@ export default function WorkCooperationPage() {
 
               <div className={styles.formRow}>
                 <label className={styles.formLabel}>
-                  수신자 <span className={styles.required}>*</span>
+                  담당자 <span className={styles.required}>*</span>
                 </label>
                 <div className={styles.recipientSearchContainer} data-dropdown>
                   <input
@@ -1351,7 +1351,7 @@ export default function WorkCooperationPage() {
                     onChange={handleEditRecipientSearch}
                     onFocus={() => setShowEditRecipientDropdown(true)}
                     className={styles.recipientSearchInput}
-                    placeholder="수신자 이름, 이메일로 검색..."
+                    placeholder="담당자 이름, 이메일로 검색..."
                   />
                   {showEditRecipientDropdown && (
                     <div className={styles.recipientDropdown}>

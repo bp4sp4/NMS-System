@@ -41,47 +41,56 @@ export default function LoginPage() {
   return (
     <div className={styles.container}>
       {/* Header */}
-      <div className={styles.header}>
-        <div className={styles.logo}>
-          <span className={styles.logoText}>
-            <img src="/images/logo_white.png" alt="logo" />
-          </span>
-        </div>
-      </div>
+   
 
       <div className={styles.content}>
         {/* Main title */}
-        <div>
-          <h1 className={styles.title}>로그인</h1>
-        </div>
+        <div className="flex justify-center">
+          <img className="w-[271px] h-[40px] mb-6" src="/images/logo_white.png" alt="login_title" />
+        </div> 
 
         {/* Login container */}
         <div className={styles.loginContainer}>
           <form className={styles.form} onSubmit={handleSubmit}>
             {/* Input fields */}
             <div className={styles.inputGroup}>
-              <input
-                id="email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                required
-                className={styles.input}
-                placeholder="이메일을 입력하세요"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-              <input
-                id="password"
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                required
-                className={styles.input}
-                placeholder="비밀번호"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
+              <div className={styles.inputContainer}>
+                <input
+                  id="email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  className={styles.input}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+                <label 
+                  htmlFor="email" 
+                  className={`${styles.label} ${email ? styles.labelFloated : ''}`}
+                >
+                  이메일을 입력하세요
+                </label>
+                {/* Debug: {email ? 'has value' : 'no value'} */}
+              </div>
+              <div className={styles.inputContainer}>
+                <input
+                  id="password"
+                  name="password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  className={styles.input}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+                <label 
+                  htmlFor="password" 
+                  className={`${styles.label} ${password ? styles.labelFloated : ''}`}
+                >
+                  비밀번호
+                </label>
+              </div>
             </div>
 
             {/* Error Message */}

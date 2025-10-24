@@ -997,7 +997,7 @@ export default function CRMPage() {
 
   // 모든 과정분류 목록
   const getAllCourseTypes = () => {
-    return ["학점은행제", "민간자격증", "인터넷강의", "실습서비스"];
+    return ["학점은행제"]; // 임시로 학점은행제만 선택 가능
   };
 
   // 모든 지역 목록

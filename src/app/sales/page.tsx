@@ -275,8 +275,14 @@ export default function CRMPage() {
 
   // 자동완성 필터링 함수들
   const getFilteredInstitutions = () => {
-    if (!institutionSearchTerm) return institutionList;
-    return institutionList.filter((institution) =>
+    // 과정분류가 선택된 경우 해당 과정분류에 맞는 기관만 표시
+    let availableInstitutions = institutionList;
+    if (formData.courseType) {
+      availableInstitutions = getInstitutionsByCourseType(formData.courseType);
+    }
+    
+    if (!institutionSearchTerm) return availableInstitutions;
+    return availableInstitutions.filter((institution) =>
       institution.toLowerCase().includes(institutionSearchTerm.toLowerCase())
     );
   };
@@ -1306,6 +1312,45 @@ export default function CRMPage() {
     );
   };
 
+  // 과정분류별 기관 목록 (과정분류를 먼저 선택하고 기관을 보여주는 방식)
+  const getInstitutionsByCourseType = (courseType: string) => {
+    switch (courseType) {
+      case "학점은행제":
+        return [
+          "서사평",
+          "서사평대면", 
+          "올티칭",
+          "해밀",
+          "이젠에듀",
+          "이젠대면",
+          "케이스터디",
+          "드림한국어",
+          "이젠",
+          "이젠문헌정보"
+        ];
+      case "민간자격증":
+        return [
+          "올패스",
+          "에이스",
+          "뉴엠경찰",
+          "뉴엠소방",
+          "뉴엠전기",
+          "뉴엠컴퓨터"
+        ];
+      case "인터넷강의":
+        return [
+          "라인원격",
+          "드림원격"
+        ];
+      case "실습서비스":
+        return [
+          "드림미용"
+        ];
+      default:
+        return [];
+    }
+  };
+
   // 기관별 과목유형 목록 (기관을 먼저 선택하고 과목유형을 보여주는 방식)
   const getCourseTypesByInstitution = (institution: string) => {
     switch (institution) {
@@ -1403,8 +1448,22 @@ export default function CRMPage() {
     }
   };
 
-  if (!user) {
-    return null;
+  // Hydration 오류 방지를 위해 클라이언트에서만 렌더링
+  const [isClient, setIsClient] = useState(false);
+
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
+
+  if (!isClient || !user) {
+    return (
+      <div className="min-h-screen bg-white flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-blue-500 mx-auto"></div>
+          <p className="mt-4 text-gray-600">로딩 중...</p>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -1427,6 +1486,79 @@ export default function CRMPage() {
               </button>
             </div>
             <form onSubmit={handleSubmit} className="space-y-4">
+              {/* 과정분류 */}
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">
+                  과정분류 *
+                </label>
+                <div className="relative">
+                  <input
+                    type="text"
+                    className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                    value={formData.courseType}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      setFormData({
+                        ...formData,
+                        courseType: value,
+                        institution: "", // 과정분류 변경 시 기관 초기화
+                        course: "",
+                      });
+                      setCourseSearchTerm("");
+                      setCourseTypeSearchTerm(value);
+                      setInstitutionSearchTerm(""); // 기관 검색어도 초기화
+                      setShowCourseTypeDropdown(true);
+                      setCourseTypeSelectedIndex(-1);
+                    }}
+                    onFocus={() => {
+                      setShowCourseTypeDropdown(true);
+                      setCourseTypeSelectedIndex(-1);
+                    }}
+                    onBlur={() =>
+                      setTimeout(() => {
+                        setShowCourseTypeDropdown(false);
+                        setCourseTypeSelectedIndex(-1);
+                      }, 200)
+                    }
+                    onKeyDown={handleCourseTypeKeyDown}
+                    placeholder="과정분류를 입력하세요"
+                    disabled={false}
+                    required
+                  />
+                  {showCourseTypeDropdown &&
+                    getFilteredCourseTypes().length > 0 && (
+                      <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+                        {getFilteredCourseTypes().map((courseType, index) => (
+                          <div
+                            key={courseType}
+                            className={`px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 cursor-pointer ${
+                              index === courseTypeSelectedIndex
+                                ? "bg-blue-100 text-blue-800"
+                                : ""
+                            }`}
+                            onClick={() => {
+                              setFormData({
+                                ...formData,
+                                courseType: courseType,
+                                institution: "", // 과정분류 선택 시 기관 초기화
+                                course: "",
+                              });
+                              setCourseSearchTerm("");
+                              setCourseTypeSearchTerm(courseType);
+                              setInstitutionSearchTerm(""); // 기관 검색어도 초기화
+                              setShowCourseTypeDropdown(false);
+                              setCourseTypeSelectedIndex(-1);
+                            }}
+                          >
+                            {courseType}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                </div>
+              </div>
+
+
               {/* 기관 */}
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">
@@ -1442,10 +1574,8 @@ export default function CRMPage() {
                       setFormData({
                         ...formData,
                         institution: value,
-                        courseType: "",
                         course: "",
                       });
-                      setCourseTypeSearchTerm("");
                       setCourseSearchTerm("");
                       setInstitutionSearchTerm(value);
                       setShowInstitutionDropdown(true);
@@ -1480,10 +1610,8 @@ export default function CRMPage() {
                               setFormData({
                                 ...formData,
                                 institution: institution,
-                                courseType: "",
                                 course: "",
                               });
-                              setCourseTypeSearchTerm("");
                               setCourseSearchTerm("");
                               setInstitutionSearchTerm(institution);
                               setShowInstitutionDropdown(false);
@@ -1491,74 +1619,6 @@ export default function CRMPage() {
                             }}
                           >
                             {institution}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                </div>
-              </div>
-
-              {/* 과정분류 */}
-              <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">
-                  과정분류 *
-                </label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
-                    value={formData.courseType}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      setFormData({
-                        ...formData,
-                        courseType: value,
-                        course: "",
-                      });
-                      setCourseSearchTerm("");
-                      setCourseTypeSearchTerm(value);
-                      setShowCourseTypeDropdown(true);
-                      setCourseTypeSelectedIndex(-1);
-                    }}
-                    onFocus={() => {
-                      setShowCourseTypeDropdown(true);
-                      setCourseTypeSelectedIndex(-1);
-                    }}
-                    onBlur={() =>
-                      setTimeout(() => {
-                        setShowCourseTypeDropdown(false);
-                        setCourseTypeSelectedIndex(-1);
-                      }, 200)
-                    }
-                    onKeyDown={handleCourseTypeKeyDown}
-                    placeholder="과정분류를 입력하세요"
-                    disabled={false}
-                    required
-                  />
-                  {showCourseTypeDropdown &&
-                    getFilteredCourseTypes().length > 0 && (
-                      <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-48 overflow-y-auto">
-                        {getFilteredCourseTypes().map((courseType, index) => (
-                          <div
-                            key={courseType}
-                            className={`px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 cursor-pointer ${
-                              index === courseTypeSelectedIndex
-                                ? "bg-blue-100 text-blue-800"
-                                : ""
-                            }`}
-                            onClick={() => {
-                              setFormData({
-                                ...formData,
-                                courseType: courseType,
-                                course: "",
-                              });
-                              setCourseSearchTerm("");
-                              setCourseTypeSearchTerm(courseType);
-                              setShowCourseTypeDropdown(false);
-                              setCourseTypeSelectedIndex(-1);
-                            }}
-                          >
-                            {courseType}
                           </div>
                         ))}
                       </div>

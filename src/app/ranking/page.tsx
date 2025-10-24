@@ -1557,8 +1557,22 @@ export default function RankingPage() {
     return true;
   });
 
-  if (!user) {
-    return null;
+  // Hydration 오류 방지를 위해 클라이언트에서만 렌더링
+  const [isClient, setIsClient] = useState(false);
+
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
+
+  if (!isClient || !user) {
+    return (
+      <div className="min-h-screen bg-white flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-blue-500 mx-auto"></div>
+          <p className="mt-4 text-gray-600">로딩 중...</p>
+        </div>
+      </div>
+    );
   }
 
   const getBackgroundClass = () => {

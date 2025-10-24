@@ -156,6 +156,7 @@
 /* 액션 버튼 */
 .actionButtons {
   display: flex !important;
+  justify-content: flex-end;
   gap: 1rem;
   margin: 1rem 0;
   padding: 1rem 0;
@@ -176,23 +177,33 @@
   cursor: pointer;
   transition: all 0.2s;
   font-size: 0.875rem;
-  color: #64748b;
+  color: #ef4444;
   visibility: visible !important;
   opacity: 1 !important;
 }
 
 .actionButton:hover {
-  background: #e2e8f0;
-  color: #3b82f6;
+  background: #fef2f2;
+  color: #dc2626;
 }
 
 .actionButton.liked {
-  background: #dbeafe;
-  color: #3b82f6;
+  background: #ef4444;
+  color: white;
 }
 
 .actionButton.liked:hover {
-  background: #bfdbfe;
+  background: #dc2626;
+}
+
+/* 댓글 버튼 전용 스타일 */
+.actionButton.commentButton {
+  color: #64748b;
+}
+
+.actionButton.commentButton:hover {
+  background: #e2e8f0;
+  color: #3b82f6;
 }
 
 /* 수정/삭제 버튼 */

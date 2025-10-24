@@ -180,11 +180,9 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
-
-
-
+    padding: 0.5rem;
     border-radius: 0.5rem;
-    color: #6b7280;
+    color: #ef4444;
     font-size: 0.875rem;
     font-weight: 500;
     cursor: pointer;
@@ -192,8 +190,8 @@
 }
 
 .likeButton:hover:not(:disabled) {
-
-    color: #374151;
+    color: #dc2626;
+    background-color: #fef2f2;
 }
 
 .likeButton:disabled {
@@ -202,9 +200,8 @@
 }
 
 .likeButton.liked {
-
-
-    color: #dc2626;
+    color: #ef4444;
+    fill: #ef4444;
 }
 
 

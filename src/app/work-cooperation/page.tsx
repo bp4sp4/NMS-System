@@ -547,49 +547,6 @@ export default function WorkCooperationPage() {
     );
   };
 
-  // 데드라인 배지 컴포넌트
-  const DeadlineBadge = ({ deadlineEnd }: { deadlineEnd: string | null | undefined }) => {
-    const deadlineStatus = getDeadlineStatus(deadlineEnd);
-
-    const getBadgeContent = () => {
-      switch (deadlineStatus.status) {
-        case "overdue":
-          return (
-            <>
-              <AlertTriangle size={12} />
-              <span>마감됨 ({deadlineStatus.days}일 전)</span>
-            </>
-          );
-        case "today":
-          return (
-            <>
-              <Timer size={12} />
-              <span>오늘 마감</span>
-            </>
-          );
-        case "urgent":
-          return (
-            <>
-              <Clock size={12} />
-              <span>{deadlineStatus.days}일 남음</span>
-            </>
-          );
-        default:
-          return (
-            <>
-              <Calendar size={12} />
-              <span>{deadlineStatus.days}일 남음</span>
-            </>
-          );
-      }
-    };
-
-    return (
-      <span className={`${styles.deadlineBadge} ${deadlineStatus.className}`}>
-        {getBadgeContent()}
-      </span>
-    );
-  };
 
   if (isLoading) {
     return (
@@ -742,7 +699,6 @@ export default function WorkCooperationPage() {
                         </div>
                         <div className={styles.requestTagsSection}>
                           {getStatusBadge(request.status)}
-                          <DeadlineBadge deadlineEnd={request.deadline || request.deadline_end} />
                         </div>
                       </div>
                       
@@ -759,10 +715,27 @@ export default function WorkCooperationPage() {
                           <Calendar size={16} /> 마감일 :
                           <span>
                             {request.deadline
-                              ? new Date(request.deadline).toLocaleDateString("ko-KR")
+                              ? new Date(request.deadline).toLocaleDateString("ko-KR").replace(/\./g, ' -').replace(/-$/, '')
                               : request.deadline_end
-                              ? new Date(request.deadline_end).toLocaleDateString("ko-KR")
+                              ? new Date(request.deadline_end).toLocaleDateString("ko-KR").replace(/\./g, '-').replace(/-$/, '')
                               : "미설정"}
+                            {(() => {
+                              const deadlineEnd = request.deadline || request.deadline_end;
+                              if (!deadlineEnd) return null;
+                              
+                              const deadline = new Date(deadlineEnd);
+                              const now = new Date();
+                              const diffTime = deadline.getTime() - now.getTime();
+                              const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                              
+                              if (diffDays < 0) {
+                                return <span className={styles.deadlineText}> (마감됨)</span>;
+                              } else if (diffDays === 0) {
+                                return <span className={styles.deadlineText}> (D-0)</span>;
+                              } else {
+                                return <span className={styles.deadlineText}> (D-{diffDays})</span>;
+                              }
+                            })()}
                           </span>
                         </div>
                       </div>
@@ -1058,7 +1031,7 @@ export default function WorkCooperationPage() {
                 disabled={creating}
                 className={styles.submitButton}
               >
-                <Send size={16} />
+                
                 {creating ? "작성 중..." : "요청 제출"}
               </button>
             </div>
@@ -1149,20 +1122,16 @@ export default function WorkCooperationPage() {
             </div>
 
             <div className={styles.detailContent}>
-              {/* 제목과 상태 태그 */}
+              {/* 제목 */}
               <div className={styles.detailHeader}>
                 <h1 className={styles.detailTitle}>{selectedRequest.title}</h1>
-                <div className={styles.detailStatusTags}>
-                  {getStatusBadge(selectedRequest.status)}
-                  <DeadlineBadge deadlineEnd={selectedRequest.deadline || selectedRequest.deadline_end} />
-                </div>
               </div>
 
               {/* 요청 정보 */}
               <div className={styles.detailInfoGrid}>
                 <div className={styles.detailInfoItem}>
                   <div className={styles.detailInfoLabel}>
-                    <Building2 size={16} />
+                    
                     요청 부서
                   </div>
                   <div className={styles.detailInfoValue}>
@@ -1172,22 +1141,39 @@ export default function WorkCooperationPage() {
 
                 <div className={styles.detailInfoItem}>
                   <div className={styles.detailInfoLabel}>
-                    <Calendar size={16} />
+                    
                     마감일
                   </div>
                   <div className={styles.detailInfoValue}>
                     {selectedRequest.deadline 
-                      ? new Date(selectedRequest.deadline).toLocaleDateString("ko-KR")
+                      ? new Date(selectedRequest.deadline).toLocaleDateString("ko-KR").replace(/\./g, '-').replace(/-$/, '')
                       : selectedRequest.deadline_end 
-                      ? new Date(selectedRequest.deadline_end).toLocaleDateString("ko-KR")
+                      ? new Date(selectedRequest.deadline_end).toLocaleDateString("ko-KR").replace(/\./g, '-').replace(/-$/, '')
                       : "미설정"
                     }
+                    {(() => {
+                      const deadlineEnd = selectedRequest.deadline || selectedRequest.deadline_end;
+                      if (!deadlineEnd) return null;
+                      
+                      const deadline = new Date(deadlineEnd);
+                      const now = new Date();
+                      const diffTime = deadline.getTime() - now.getTime();
+                      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                      
+                      if (diffDays < 0) {
+                        return <span className={styles.deadlineText}> (마감됨)</span>;
+                      } else if (diffDays === 0) {
+                        return <span className={styles.deadlineText}> (D-0)</span>;
+                      } else {
+                        return <span className={styles.deadlineText}> (D-{diffDays})</span>;
+                      }
+                    })()}
                   </div>
                 </div>
 
                 <div className={styles.detailInfoItem}>
                   <div className={styles.detailInfoLabel}>
-                    <User size={16} />
+                    
                     담당자
                   </div>
                   <div className={styles.detailInfoValue}>

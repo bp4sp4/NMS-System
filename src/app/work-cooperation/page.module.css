@@ -184,58 +184,85 @@
 }
 
 .emptyState {
-    padding: 4rem 2rem;
+    padding: 6rem 2rem;
     text-align: center;
+    background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+    border-radius: 24px;
+    margin: 2rem 0;
+    position: relative;
+    overflow: hidden;
 }
 
 .emptyIcon {
     width: 64px;
     height: 64px;
-    margin: 0 auto 1rem;
+    
     color: #d1d6db;
 }
 
 .emptyTitle {
-    font-size: 1.25rem;
+    font-size: 1.5rem;
     font-weight: 700;
-    color: #191f28;
-    margin: 0 0 0.5rem 0;
+    color: #1e293b;
+    margin: 0 0 0.75rem 0;
+    background: linear-gradient(135deg, #1e293b 0%, #475569 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
 }
 
 .emptyDescription {
-    font-size: 1rem;
-    color: #6b7684;
-    margin: 0;
+    font-size: 1.1rem;
+    color: #64748b;
+    margin: 0 0 2rem 0;
     text-align: center;
-    max-width: 400px;
+    max-width: 500px;
+    line-height: 1.6;
+    margin-left: auto;
+    margin-right: auto;
 }
 
 .emptyIcons {
     display: flex;
-    gap: 1rem;
-    margin-bottom: 1.5rem;
+    gap: 1.5rem;
+    margin-bottom: 2rem;
     justify-content: center;
+    position: relative;
 }
 
 .emptyIconWrapper {
-    width: 4rem;
-    height: 4rem;
-    border-radius: 1rem;
-    background-color: #3b82f6;
+    width: 5rem;
+    height: 5rem;
+    border-radius: 20px;
     background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
     display: flex;
     align-items: center;
     justify-content: center;
     color: white;
-    opacity: 0.1;
+    opacity: 0.8;
     animation: float 3s ease-in-out infinite;
+    box-shadow: 0 8px 32px rgba(59, 130, 246, 0.2);
+    position: relative;
+    transition: all 0.3s ease;
+}
+
+.emptyIconWrapper:hover {
+    transform: translateY(-5px) scale(1.05);
+    box-shadow: 0 12px 40px rgba(59, 130, 246, 0.3);
+}
+
+.emptyIconWrapper:nth-child(1) {
+    background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+    animation-delay: 0s;
 }
 
 .emptyIconWrapper:nth-child(2) {
+    background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
     animation-delay: 0.5s;
 }
 
 .emptyIconWrapper:nth-child(3) {
+    background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%);
     animation-delay: 1s;
 }
 
@@ -244,32 +271,53 @@
         transform: translateY(0px);
     }
     50% {
-        transform: translateY(-10px);
+        transform: translateY(-12px);
     }
 }
 
 .emptyActionButton {
     display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
-    padding: 0.75rem 1.5rem;
-    background-color: #f8f9fa;
-    color: #374151;
-    border: 1px solid #e5e7eb;
-    border-radius: 2rem;
-    font-size: 0.875rem;
-    font-weight: 500;
+    gap: 0.75rem;
+    padding: 1rem 2rem;
+    background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+    color: white;
+    border: none;
+    border-radius: 50px;
+    font-size: 1rem;
+    font-weight: 600;
     cursor: pointer;
-    transition: all 0.2s;
-    margin-top: 1rem;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    margin-top: 1.5rem;
+    box-shadow: 0 8px 32px rgba(59, 130, 246, 0.3);
+    position: relative;
+    overflow: hidden;
+}
+
+.emptyActionButton::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+    transition: left 0.5s;
+}
+
+.emptyActionButton:hover::before {
+    left: 100%;
 }
 
 .emptyActionButton:hover {
-    background-color: #3b82f6;
-    color: white;
-    border-color: #3b82f6;
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+    transform: translateY(-2px);
+    box-shadow: 0 12px 40px rgba(59, 130, 246, 0.4);
+    background: linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%);
+}
+
+.emptyActionButton:active {
+    transform: translateY(0px);
+    box-shadow: 0 4px 20px rgba(59, 130, 246, 0.3);
 }
 
 .requestsList {
@@ -329,7 +377,7 @@
     gap: 1.5rem;
     margin-top: 1rem;
     padding-top: 1rem;
-    border-top: 1px solid #f3f4f6;
+ 
 }
 
 .metaItem {
@@ -563,7 +611,7 @@
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    padding: 1.5rem 1.5rem 0 1.5rem;
+    padding: 1.5rem;
     border-bottom: 1px solid #f2f4f6;
     margin-bottom: 0;
 }
@@ -739,14 +787,10 @@
     border: 3px solid #f2f4f6;
     border-top-color: #3182f6;
     border-radius: 50%;
-    animation: spin 0.8s linear infinite;
+
 }
 
-@keyframes spin {
-    to {
-        transform: rotate(360deg);
-    }
-}
+
 
 .loadingText {
     font-size: 1rem;
@@ -1069,11 +1113,11 @@
 
 .assigneeTag {
     display: inline-block;
-    background: #f3f4f6;
+    
     color: #374151;
-    padding: 0.25rem 0.75rem;
+    
     border-radius: 6px;
-    font-size: 0.875rem;
+    font-size: 1rem;
     font-weight: 500;
 }
 
@@ -1113,8 +1157,8 @@
 }
 
 .detailResponseBox {
-    background: #f0f9ff;
-    border: 1px solid #bae6fd;
+    
+    border: 1px solid #e5e7eb  ;
     border-radius: 8px;
     padding: 1rem;
     font-size: 0.875rem;
@@ -1126,29 +1170,29 @@
 
 /* 수정 버튼 스타일 */
 .editButton {
-    background: #1f2937;
+    background: #3b82f6;
     color: white;
     padding: 10px;
-    border: 1px solid #1f2937;
+    border: 1px solid #3b82f6;
     border-radius: 16px;
     font-size: 13px;
     font-weight: 500;
 }
 
 .editButton:hover {
-    background: #374151;
-    border-color: #374151;
+    background: #2563eb;
+    border-color: #2563eb;
 }
 
 /* 수정완료 버튼 스타일 */
 .submitButton {
-    background: #1f2937;
+    background: #3b82f6;
     color: white;
-    border: 1px solid #1f2937;
+    border: 1px solid #3b82f6;
     border-radius: 2rem;
 }
 
 .submitButton:hover {
-    background: #374151;
-    border-color: #374151;
+    background: #2563eb;
+    border-color: #2563eb;
 }

@@ -450,7 +450,7 @@ export default function BoardDetailModal({ isOpen, onClose, postId }: BoardDetai
                   <Heart size={16} fill={isLiked ? 'white' : 'none'} />
                   <span>{likeCount || 0}</span>
                 </button>
-                <button className={styles.actionButton}>
+                <button className={`${styles.actionButton} ${styles.commentButton}`}>
                   <MessageCircle size={16} />
                   <span>{comments.length}</span>
                 </button>

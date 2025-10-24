@@ -9,9 +9,20 @@
   overflow: hidden;
 }
 
-.prospectTable thead tr {
-  background-color: #f3f4f6;
+/* sales/CRM과 동일한 divide-y divide-gray-100 스타일 */
+.prospectTable tbody tr {
+  border-bottom: 1px solid #f3f4f6;
 }
+
+.prospectTable tbody tr:last-child {
+  border-bottom: none;
+}
+
+.prospectTable thead tr {
+  background-color: #f9fafb; /* bg-gray-50과 동일 */
+}
+
+
 
 .prospectTable thead th {
   padding: 0.75rem 1rem;
@@ -21,7 +32,7 @@
   color: #374151;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  border-bottom: 1px solid #d1d5db;
+  border-bottom: 1px solid #f3f4f6; /* divide-gray-100과 동일 */
   position: relative;
 }
 

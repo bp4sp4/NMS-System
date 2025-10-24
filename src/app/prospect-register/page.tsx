@@ -998,8 +998,8 @@ export default function ProspectRegisterPage() {
                 </div>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className={styles.prospectTable}>
-                    <thead>
+                  <table className={styles.prospectTable} style={{ borderCollapse: 'separate', borderSpacing: '0' }}>
+                    <thead >
                       <tr>
                         <th>
                           <input

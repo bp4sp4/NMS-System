@@ -35,8 +35,9 @@ export default function PopupManager({ onClose }: PopupManagerProps) {
     loadActivePopups();
   }, [pathname]);
 
-  // 메인 페이지에서만 팝업 표시
+  // 메인 페이지에서만 팝업 표시 (로그인 페이지 제외)
   const isMainPage = pathname === '/';
+  const isLoginPage = pathname === '/auth/login';
 
   // 오늘 하루 안보기 체크
   const shouldShowPopup = (popupId: string) => {
@@ -71,11 +72,12 @@ export default function PopupManager({ onClose }: PopupManagerProps) {
         console.log('활성 팝업:', activePopups);
         setPopups(activePopups);
         
-        // 메인 페이지에서만 팝업 표시
+        // 메인 페이지에서만 팝업 표시 (로그인 페이지 제외)
         const isMainPage = pathname === '/';
-        console.log('메인 페이지 여부:', isMainPage);
+        const isLoginPage = pathname === '/auth/login';
+        console.log('메인 페이지 여부:', isMainPage, '로그인 페이지 여부:', isLoginPage);
         
-        if (activePopups.length > 0 && isMainPage) {
+        if (activePopups.length > 0 && isMainPage && !isLoginPage) {
           // 오늘 하루 안보기 체크
           const visiblePopups = activePopups.filter(popup => shouldShowPopup(popup.id));
           if (visiblePopups.length > 0) {
@@ -121,7 +123,7 @@ export default function PopupManager({ onClose }: PopupManagerProps) {
     setCurrentPopupIndex((prev) => (prev - 1 + popups.length) % popups.length);
   };
 
-  if (loading || !showPopup || popups.length === 0) {
+  if (loading || !showPopup || popups.length === 0 || isLoginPage) {
     return null;
   }
 

@@ -623,6 +623,9 @@ export default function PostDetailPage() {
                           <span className={styles.commentAuthorName}>
                             {comment.user_name}
                           </span>
+                          <span className={styles.commentAuthorTag}>
+                            {comment.user_position}
+                          </span>
                         </div>
 
                         {/* 댓글 내용 */}

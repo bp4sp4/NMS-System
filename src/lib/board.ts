@@ -819,14 +819,31 @@ export const getPostById = async (postId: string): Promise<Post | null> => {
           // 각 댓글의 사용자 정보 개별 조회
           const { data: userData, error: userError } = await supabase
             .from("users")
-            .select(
-              `
-              name, branch, team,
-              user_profiles!user_profiles_user_id_fkey(avatar)
-            `
-            )
+            .select("name, branch, team, position_id")
             .eq("id", comment.user_id)
             .single();
+
+          // 사용자 프로필 정보 별도 조회
+          let avatarUrl = null;
+          if (!userError && userData) {
+            const { data: profileData } = await supabase
+              .from("user_profiles")
+              .select("avatar")
+              .eq("user_id", comment.user_id)
+              .single();
+            avatarUrl = profileData?.avatar || null;
+          }
+
+          // 직급 정보 조회
+          let positionName = "직급 미설정";
+          if (userData?.position_id) {
+            const { data: positionData } = await supabase
+              .from("positions")
+              .select("name")
+              .eq("id", userData.position_id)
+              .single();
+            positionName = positionData?.name || "직급 미설정";
+          }
 
           if (userError) {
             logger.warn(
@@ -835,23 +852,8 @@ export const getPostById = async (postId: string): Promise<Post | null> => {
             );
           } else {
             logger.log(`댓글 작성자 정보 (${comment.user_id}):`, userData);
-            logger.log(`댓글 작성자 user_profiles:`, userData?.user_profiles);
-            logger.log(
-              `댓글 작성자 user_profiles 타입:`,
-              typeof userData?.user_profiles
-            );
-            logger.log(
-              `댓글 작성자 user_profiles 길이:`,
-              userData?.user_profiles?.length
-            );
-            logger.log(
-              `댓글 작성자 user_profiles 객체:`,
-              userData?.user_profiles
-            );
-            logger.log(
-              `댓글 작성자 avatar:`,
-              (userData?.user_profiles as any)?.avatar
-            );
+            logger.log(`댓글 작성자 아바타:`, avatarUrl);
+            logger.log(`댓글 작성자 직급:`, positionName);
           }
 
           formattedComments.push({
@@ -862,8 +864,8 @@ export const getPostById = async (postId: string): Promise<Post | null> => {
             created_at: comment.created_at,
             updated_at: comment.updated_at,
             user_name: userData?.name || "알 수 없음",
-            user_avatar: (userData?.user_profiles as any)?.avatar || null,
-            user_position: "직급 미설정", // 임시로 고정
+            user_avatar: avatarUrl,
+            user_position: positionName,
             user_team: userData?.team || "팀 미설정",
           });
         } catch (error) {

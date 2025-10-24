@@ -297,6 +297,7 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
       const daysLeft = getDaysUntilDeadline(alert.deadline_end);
       // 추가로 현재 날짜와 직접 비교하여 확실히 지나간 항목 제거
       const now = new Date();
+      if (!alert.deadline_end) return; // deadline_end가 null이면 건너뛰기
       const deadline = new Date(alert.deadline_end);
       const isNotOverdue = deadline >= now;
 
@@ -418,9 +419,9 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
   const showNewRequestNotification = (request: WorkCooperationRequest) => {
     if ("Notification" in window && Notification.permission === "granted") {
       try {
-        const deadlineDate = new Date(request.deadline_end).toLocaleDateString(
-          "ko-KR"
-        );
+        const deadlineDate = request.deadline_end 
+          ? new Date(request.deadline_end).toLocaleDateString("ko-KR")
+          : "미정";
         const requesterName = request.requester_name || "알 수 없는 사용자";
         const notification = new Notification("📨 새로운 업무협조요청", {
           body: `"${request.title}" - ${requesterName}님이 요청했습니다. (마감: ${deadlineDate})`,
@@ -521,7 +522,8 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
     };
   }, []);
 
-  const getDaysUntilDeadline = (deadlineEnd: string) => {
+  const getDaysUntilDeadline = (deadlineEnd: string | null) => {
+    if (!deadlineEnd) return 999; // null이면 매우 큰 값 반환하여 필터링에서 제외
     const now = new Date();
     const deadline = new Date(deadlineEnd);
     const diffTime = deadline.getTime() - now.getTime();
@@ -580,6 +582,7 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
   }
 
   const urgentAlerts = alerts.filter((alert) => {
+    if (!alert.deadline_end) return false; // deadline_end가 null이면 제외
     const daysLeft = getDaysUntilDeadline(alert.deadline_end);
     // 마감일이 지나지 않은 항목만 표시 (0일 이상, 3일 이하)
     // 추가로 현재 날짜와 직접 비교하여 확실히 지나간 항목 제거
@@ -659,6 +662,7 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
 
           <div className={styles.alertList}>
             {urgentAlerts.map((alert) => {
+              if (!alert.deadline_end) return null; // deadline_end가 null이면 렌더링하지 않음
               const daysLeft = getDaysUntilDeadline(alert.deadline_end);
               const alertType = getAlertType(daysLeft);
               const alertText = getAlertText(daysLeft);

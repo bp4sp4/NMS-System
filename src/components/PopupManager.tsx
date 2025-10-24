@@ -42,12 +42,24 @@ export default function PopupManager({ onClose }: PopupManagerProps) {
   // 오늘 하루 안보기 체크
   const shouldShowPopup = (popupId: string) => {
     const hideUntil = localStorage.getItem(`popup_hide_${popupId}`);
+    console.log('팝업 숨김 체크:', { popupId, hideUntil });
+    
     if (hideUntil) {
       const hideDate = new Date(hideUntil);
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      return hideDate < today;
+      const now = new Date();
+      
+      console.log('날짜 비교:', { 
+        hideDate: hideDate.toISOString(), 
+        now: now.toISOString(),
+        shouldShow: hideDate > now 
+      });
+      
+      // 숨겨진 날짜가 현재 시간보다 크면 팝업을 보여주지 않음 (false 반환)
+      const shouldHide = hideDate > now;
+      console.log('최종 판단:', { shouldHide, hideDate: hideDate.getTime(), now: now.getTime() });
+      return !shouldHide; // shouldHide가 true면 false 반환 (팝업 숨김)
     }
+    console.log('숨김 설정 없음, 팝업 표시');
     return true;
   };
 
@@ -55,7 +67,15 @@ export default function PopupManager({ onClose }: PopupManagerProps) {
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
     tomorrow.setHours(0, 0, 0, 0);
-    localStorage.setItem(`popup_hide_${popupId}`, tomorrow.toISOString());
+    const hideUntil = tomorrow.toISOString();
+    
+    console.log('오늘 하루 안보기 설정:', { popupId, hideUntil });
+    
+    // 모든 활성 팝업에 대해 오늘 하루 안보기 설정
+    popups.forEach(popup => {
+      localStorage.setItem(`popup_hide_${popup.id}`, hideUntil);
+    });
+    
     setShowPopup(false);
   };
 

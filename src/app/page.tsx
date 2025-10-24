@@ -353,6 +353,7 @@ export default function HomePage() {
           today.setHours(0, 0, 0, 0);
           
           const filteredRequests = result.data.filter((request) => {
+            if (!request.deadline_end) return false;
             const deadlineEnd = new Date(request.deadline_end);
             deadlineEnd.setHours(0, 0, 0, 0);
             
@@ -975,17 +976,19 @@ export default function HomePage() {
                   </div>
                 ) : workCooperationRequests.length > 0 ? (
                   workCooperationRequests.map((request) => {
-                    const deadlineStart = new Date(
-                      request.deadline_start
-                    ).toLocaleDateString("ko-KR");
-                    const deadlineEnd = new Date(
-                      request.deadline_end
-                    ).toLocaleDateString("ko-KR");
-                    const daysLeft = Math.ceil(
-                      (new Date(request.deadline_end).getTime() -
-                        new Date().getTime()) /
-                        (1000 * 60 * 60 * 24)
-                    );
+                    const deadlineStart = request.deadline_start 
+                      ? new Date(request.deadline_start).toLocaleDateString("ko-KR")
+                      : "미설정";
+                    const deadlineEnd = request.deadline_end
+                      ? new Date(request.deadline_end).toLocaleDateString("ko-KR")
+                      : "미설정";
+                    const daysLeft = request.deadline_end
+                      ? Math.ceil(
+                          (new Date(request.deadline_end).getTime() -
+                            new Date().getTime()) /
+                            (1000 * 60 * 60 * 24)
+                        )
+                      : 0;
 
                     const getStatusColor = (status: string) => {
                       switch (status) {
@@ -1053,7 +1056,23 @@ export default function HomePage() {
                                 {getStatusText(request.status)}
                               </span>
                               {daysLeft <= 3 && daysLeft > 0 && (
-                                <span className="text-xs text-red-600 font-medium">
+                                <span 
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    width: '49px',
+                                    height: '22px',
+                                    borderRadius: '6px',
+                                    fontSize: '0.625rem',
+                                    fontWeight: '500',
+                                    letterSpacing: '-0.02em',
+                                    backgroundColor: '#fff8e1',
+                                    color: '#f57c00',
+                                    border: '1px solid #ffe0b2',
+                                    padding: '0 2px'
+                                  }}
+                                >
                                   {daysLeft}일 남음
                                 </span>
                               )}
@@ -1288,10 +1307,7 @@ export default function HomePage() {
 
                     return (
                       <div key={post.id}>
-                        {(() => {
-                          console.log("현재 카테고리:", selectedCategory, "게시글 카테고리:", post.category);
-                          return selectedCategory === "회사 알림";
-                        })() ? (
+                        {selectedCategory === "회사 알림" ? (
                           <div 
                             className="group cursor-pointer p-3 rounded-lg hover:bg-gray-50 transition-colors"
                             onClick={() => handlePostClick(post.id)}
@@ -1471,7 +1487,7 @@ export default function HomePage() {
               {vacationRequests.length > 0 && (
                 <div className="mt-4 pt-4 border-t border-gray-100">
                   <h4 className="text-sm font-medium text-gray-700 mb-3 flex items-center space-x-2">
-                    <User className="w-4 h-4" />
+                    
                     <span>전체 휴가 일정</span>
                   </h4>
                   <div className="space-y-2 ">

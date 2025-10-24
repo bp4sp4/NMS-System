@@ -836,13 +836,29 @@ export const getPostById = async (postId: string): Promise<Post | null> => {
 
           // 직급 정보 조회
           let positionName = "직급 미설정";
+          console.log(`댓글 ${comment.id} 사용자 직급 조회:`, {
+            user_id: comment.user_id,
+            userData: userData,
+            position_id: userData?.position_id,
+            hasPositionId: !!userData?.position_id
+          });
+          
           if (userData?.position_id) {
-            const { data: positionData } = await supabase
+            const { data: positionData, error: positionError } = await supabase
               .from("positions")
               .select("name")
               .eq("id", userData.position_id)
               .single();
+            
+            console.log(`댓글 ${comment.id} 직급 조회 결과:`, {
+              positionData,
+              positionError,
+              positionName: positionData?.name
+            });
+            
             positionName = positionData?.name || "직급 미설정";
+          } else {
+            console.log(`댓글 ${comment.id} position_id가 없음:`, userData?.position_id);
           }
 
           if (userError) {

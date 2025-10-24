@@ -177,9 +177,9 @@
 
 /* 요청 목록 */
 .requestsCard {
-    background-color: white;
+    
     border-radius: 16px;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    
     overflow: hidden;
 }
 
@@ -206,26 +206,87 @@
     font-size: 1rem;
     color: #6b7684;
     margin: 0;
+    text-align: center;
+    max-width: 400px;
+}
+
+.emptyIcons {
+    display: flex;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+    justify-content: center;
+}
+
+.emptyIconWrapper {
+    width: 4rem;
+    height: 4rem;
+    border-radius: 1rem;
+    background-color: #3b82f6;
+    background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    opacity: 0.1;
+    animation: float 3s ease-in-out infinite;
+}
+
+.emptyIconWrapper:nth-child(2) {
+    animation-delay: 0.5s;
+}
+
+.emptyIconWrapper:nth-child(3) {
+    animation-delay: 1s;
+}
+
+@keyframes float {
+    0%, 100% {
+        transform: translateY(0px);
+    }
+    50% {
+        transform: translateY(-10px);
+    }
+}
+
+.emptyActionButton {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1.5rem;
+    background-color: #f8f9fa;
+    color: #374151;
+    border: 1px solid #e5e7eb;
+    border-radius: 2rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-top: 1rem;
+}
+
+.emptyActionButton:hover {
+    background-color: #3b82f6;
+    color: white;
+    border-color: #3b82f6;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
 }
 
 .requestsList {
     display: flex;
     flex-direction: column;
+    gap: 1rem;
 }
 
 .requestItem {
-    padding: 2rem 1.5rem;
-    transition: all 0.2s;
-    border-bottom: 1px solid #f2f4f6;
+    padding: 3rem;
+    background: white;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    transition: all 0.2s ease;
 }
 
-.requestItem:last-child {
-    border-bottom: none;
-}
-
-.requestItem:hover {
-    background-color: #eeeeee;
-}
 
 .requestHeader {
     display: flex;
@@ -242,17 +303,53 @@
 .requestTitleRow {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 0.75rem;
     margin-bottom: 0.75rem;
     flex-wrap: wrap;
 }
 
+.requestTitleSection {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.requestTagsSection {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.requestMeta {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid #f3f4f6;
+}
+
+.metaItem {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.875rem;
+    color: #6b7280;
+}
+
+.metaItem svg {
+    color: #9ca3af;
+}
+
 .requestTitle {
-    font-size: 1.25rem;
+    font-size: 18px;
     font-weight: 700;
-    color: #191f28;
+    color: #1f2937;
     margin: 0;
-    line-height: 1.4;
+    line-height: 1.3;
 }
 
 .requestDescription {
@@ -354,116 +451,179 @@
 .statusBadge {
     display: inline-flex;
     align-items: center;
-    padding: 0.5rem 0.875rem;
-    border-radius: 8px;
-    font-size: 0.875rem;
-    font-weight: 600;
+    justify-content: center;
+    width: 49px;
+    height: 22px;
+    border-radius: 6px;
+    font-size: 0.75rem;
+    font-weight: 500;
     letter-spacing: -0.01em;
+    border: none;
+    transition: all 0.2s ease;
 }
 
 .statusPending {
     background-color: #fff8e1;
     color: #f57c00;
-    border: 1px solid #ffe0b2;
+    
 }
 
 .statusApproved {
     background-color: #e8f5e9;
     color: #2e7d32;
-    border: 1px solid #c8e6c9;
+    
 }
 
 .statusRejected {
-    background-color: #ffebee;
- 
+    background-color: #fee2e2;
+    color: #dc2626;
 }
 
 .statusOnHold {
-    background-color: #f5f5f5;
-    color: #616161;
-    border: 1px solid #e0e0e0;
+    background-color: #f3f4f6;
+    color: #6b7280;
 }
 
 .statusCompleted {
-    background-color: #e3f2fd;
-
+    background-color: #dbeafe;
+    color: #2563eb;
 }
 
 .statusExtended {
-    background-color: #f3e5f5;
-    color: #7b1fa2;
-    border: 1px solid #e1bee7;
+    background-color: #f3e8ff;
+    color: #7c3aed;
 }
 
 .deadlineBadge {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 0.375rem;
-    padding: 0.5rem 0.875rem;
+    height: 22px;
     border-radius: 8px;
-    font-size: 0.875rem;
+    font-size: 0.7rem;
     font-weight: 600;
     letter-spacing: -0.01em;
 }
 
 .deadlineOverdue {
-    background-color: #ffebee;
-
+    background-color: #f5f5f5;
 }
 
 .deadlineToday {
-    background-color: #fff3e0;
- 
+    background-color: #f5f5f5;
 }
 
 .deadlineUrgent {
-    background-color: #fffde7;
-
-}
-
-.deadlineNormal {
     background-color: #f5f5f5;
-  
 }
-
 /* 모달 */
 .modalOverlay {
     position: fixed;
     inset: 0;
-    background-color: rgba(0, 0, 0, 0.5);
+    background-color: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(8px);
     display: flex;
     align-items: center;
     justify-content: center;
     z-index: 50;
     padding: 1rem;
+    animation: fadeIn 0.3s ease-out;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
 }
 
 .modalContent {
     background-color: white;
     border-radius: 20px;
-    padding: 2rem;
     width: 100%;
-    max-width: 480px;
+    max-width: 600px;
     max-height: 90vh;
     overflow-y: auto;
-    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 32px 64px rgba(0, 0, 0, 0.2);
+    animation: slideUp 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    border: 1px solid rgba(59, 130, 246, 0.1);
+}
+
+@keyframes slideUp {
+    from { 
+        opacity: 0;
+        transform: translateY(20px) scale(0.95);
+    }
+    to { 
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
 }
 
 .modalHeader {
-    margin-bottom: 1.5rem;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    padding: 1.5rem 1.5rem 0 1.5rem;
+    border-bottom: 1px solid #f2f4f6;
+    margin-bottom: 0;
+}
+
+.modalTitleSection {
+    flex: 1;
 }
 
 .modalTitle {
     font-size: 1.5rem;
     font-weight: 700;
     color: #191f28;
+    margin: 0 0 0.5rem 0;
+}
+
+.modalSubtitle {
+    font-size: 0.875rem;
+    color: #6b7684;
     margin: 0;
+}
+
+.modalCloseButton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    background-color: #f8f9fa;
+    border: none;
+    color: #6b7684;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.modalCloseButton:hover {
+    background-color: #e5e7eb;
+    color: #374151;
 }
 
 .modalForm {
     display: flex;
     flex-direction: column;
     gap: 1.25rem;
+    padding: 1.5rem;
+}
+
+.formRow {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+}
+
+.required {
+    color: #ef4444;
+    margin-left: 0.25rem;
+}
+
+.selectContainer {
+    position: relative;
 }
 
 .formGroup {
@@ -484,7 +644,7 @@
     padding: 0.875rem 1rem;
     font-size: 1rem;
     color: #191f28;
-    background-color: #f8f9fa;
+    
     border: 1px solid #e5e8eb;
     border-radius: 10px;
     transition: all 0.2s;
@@ -513,45 +673,57 @@
 .modalActions {
     display: flex;
     gap: 0.75rem;
-    margin-top: 1.5rem;
-}
-
-.modalButton {
-    flex: 1;
-    padding: 0.875rem;
-    font-size: 1rem;
-    font-weight: 600;
-    border-radius: 10px;
-    border: none;
-    cursor: pointer;
-    transition: all 0.2s;
+    padding: 1.5rem;
+    border-radius: 0 0 20px 20px;
+    justify-content: flex-end;
 }
 
 .cancelButton {
-    background-color: #f2f4f6;
-    color: #4e5968;
+    flex: 1;
+    padding: 0.75rem 1.5rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    border-radius: 2rem;
+    border: 1px solid #e5e7eb;
+    background-color: white;
+    color: #374151;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
 }
 
 .cancelButton:hover {
-    background-color: #e5e8eb;
+    background-color: #f8f9fa;
+    border-color: #d1d5db;
 }
 
 .submitButton {
-    background-color: #3182f6;
+    flex: 1;
+    padding: 0.75rem 1.5rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    border-radius: 2rem;
+    border: none;
+    background-color: #3b82f6;
     color: white;
-    box-shadow: 0 2px 8px rgba(49, 130, 246, 0.25);
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    box-shadow: 0 2px 8px rgba(59, 130, 246, 0.25);
 }
 
-.submitButton:hover {
-    background-color: #1b64da;
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(49, 130, 246, 0.35);
-}
+
 
 .submitButton:disabled {
     opacity: 0.5;
     cursor: not-allowed;
     transform: none;
+    background-color: #9ca3af;
 }
 
 /* 로딩 */
@@ -837,4 +1009,147 @@
     .alertItemLeft {
         width: 100%;
     }
+}
+
+/* 상세 모달 스타일 */
+.detailContent {
+    max-height: 60vh;
+    overflow-y: auto;
+    padding: 1.5rem;
+}
+
+/* 제목과 상태 태그 */
+.detailHeader {
+    margin-bottom: 2rem;
+}
+
+.detailTitle {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #1f2937;
+    margin: 0 0 1rem 0;
+    line-height: 1.3;
+}
+
+.detailStatusTags {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+/* 요청 정보 그리드 */
+.detailInfoGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1.5rem;
+    margin-bottom: 2rem;
+}
+
+.detailInfoItem {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.detailInfoLabel {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: #6b7280;
+}
+
+.detailInfoValue {
+    font-size: 1rem;
+    color: #1f2937;
+    font-weight: 500;
+    margin: 0;
+}
+
+.assigneeTag {
+    display: inline-block;
+    background: #f3f4f6;
+    color: #374151;
+    padding: 0.25rem 0.75rem;
+    border-radius: 6px;
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+/* 요청 내용 섹션 */
+.detailDescriptionSection {
+    margin-bottom: 2rem;
+}
+
+.detailDescriptionTitle {
+    font-size: 1rem;
+    font-weight: 600;
+    color: #1f2937;
+    margin: 0 0 0.75rem 0;
+}
+
+.detailDescriptionBox {
+    background: #f9fafb;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 1rem;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    color: #6b7280;
+    white-space: pre-wrap;
+    min-height: 80px;
+}
+
+/* 응답 내용 섹션 */
+.detailResponseSection {
+    margin-bottom: 2rem;
+}
+
+.detailResponseTitle {
+    font-size: 1rem;
+    font-weight: 600;
+    color: #1f2937;
+    margin: 0 0 0.75rem 0;
+}
+
+.detailResponseBox {
+    background: #f0f9ff;
+    border: 1px solid #bae6fd;
+    border-radius: 8px;
+    padding: 1rem;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    color: #0c4a6e;
+    white-space: pre-wrap;
+    min-height: 80px;
+}
+
+/* 수정 버튼 스타일 */
+.editButton {
+    background: #1f2937;
+    color: white;
+    padding: 10px;
+    border: 1px solid #1f2937;
+    border-radius: 16px;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.editButton:hover {
+    background: #374151;
+    border-color: #374151;
+}
+
+/* 수정완료 버튼 스타일 */
+.submitButton {
+    background: #1f2937;
+    color: white;
+    border: 1px solid #1f2937;
+    border-radius: 2rem;
+}
+
+.submitButton:hover {
+    background: #374151;
+    border-color: #374151;
 }

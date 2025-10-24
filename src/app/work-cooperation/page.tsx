@@ -10,6 +10,7 @@ import {
   createWorkCooperationRequest,
   respondToWorkCooperationRequest,
   updateWorkCooperationRequestStatus,
+  updateWorkCooperationRequest,
   getUsers,
   type WorkCooperationRequest,
   type CreateWorkCooperationRequest,
@@ -28,6 +29,10 @@ import {
   Eye,
   AlertTriangle,
   Timer,
+  FileText,
+  Building2,
+  Send,
+  X,
 } from "lucide-react";
 import styles from "./page.module.css";
 
@@ -38,6 +43,8 @@ export default function WorkCooperationPage() {
   const [loading, setLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showResponseModal, setShowResponseModal] = useState(false);
+  const [showDetailModal, setShowDetailModal] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
   const [selectedRequest, setSelectedRequest] =
     useState<WorkCooperationRequest | null>(null);
   const [filter, setFilter] = useState<"all" | "sent" | "received">("all");
@@ -54,12 +61,11 @@ export default function WorkCooperationPage() {
   >({
     title: "",
     description: "",
-    deadline_start: "",
-    deadline_end: "",
+    deadline: "",
     recipient_id: "",
   });
   const [users, setUsers] = useState<
-    Array<{ id: string; name: string; email: string; is_admin?: boolean; is_super_admin?: boolean }>
+    Array<{ id: string; name: string; email: string; branch: string; is_admin?: boolean; is_super_admin?: boolean }>
   >([]);
   const [creating, setCreating] = useState(false);
   
@@ -67,8 +73,15 @@ export default function WorkCooperationPage() {
   const [recipientSearch, setRecipientSearch] = useState('');
   const [showRecipientDropdown, setShowRecipientDropdown] = useState(false);
   const [filteredUsers, setFilteredUsers] = useState<
-    Array<{ id: string; name: string; email: string; is_admin?: boolean; is_super_admin?: boolean }>
+    Array<{ id: string; name: string; email: string; branch: string; is_admin?: boolean; is_super_admin?: boolean }>
   >([]);
+
+  // 지점 검색 관련 상태
+  const [branches, setBranches] = useState<string[]>([]);
+  const [filteredBranches, setFilteredBranches] = useState<string[]>([]);
+  const [showBranchDropdown, setShowBranchDropdown] = useState(false);
+  const [branchSearch, setBranchSearch] = useState("");
+  const [selectedBranch, setSelectedBranch] = useState<string | null>(null);
 
   // 응답 상태
   const [responseData, setResponseData] = useState({
@@ -76,6 +89,21 @@ export default function WorkCooperationPage() {
     response_message: "",
   });
   const [responding, setResponding] = useState(false);
+
+  // 수정 상태
+  const [editData, setEditData] = useState({
+    title: "",
+    description: "",
+    department: "",
+    deadline: "",
+    recipient_id: "",
+  });
+  const [editing, setEditing] = useState(false);
+  
+  // 수정용 수신자 검색 상태
+  const [editRecipientSearch, setEditRecipientSearch] = useState("");
+  const [showEditRecipientDropdown, setShowEditRecipientDropdown] = useState(false);
+  const [editFilteredUsers, setEditFilteredUsers] = useState<Array<{id: string; name: string; email: string}>>([]);
 
   useEffect(() => {
     if (isLoading) return;
@@ -87,6 +115,33 @@ export default function WorkCooperationPage() {
 
     loadData();
   }, [user, isLoading, router]);
+
+  // 수정 모달이 열릴 때 수신자 검색 초기화
+  useEffect(() => {
+    if (showEditModal && selectedRequest) {
+      setEditRecipientSearch(selectedRequest.recipient_name || "");
+      setShowEditRecipientDropdown(false);
+    }
+  }, [showEditModal, selectedRequest]);
+
+  // 외부 클릭 시 드롭다운 닫기
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as HTMLElement;
+      if (!target.closest('[data-dropdown]')) {
+        setShowRecipientDropdown(false);
+        setShowBranchDropdown(false);
+      }
+      if (!target.closest('.recipientSearchContainer')) {
+        setShowEditRecipientDropdown(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, []);
 
   // 필터 변경 시 페이지를 1로 초기화
   useEffect(() => {
@@ -111,25 +166,38 @@ export default function WorkCooperationPage() {
     }
   }, [showRecipientDropdown]);
 
-  // 수신자 검색 필터링 (관리자 제외)
+  // 수신자 검색 필터링 (관리자 제외, 유현모 실장님은 예외)
   useEffect(() => {
-    // 관리자가 아닌 사용자만 필터링 (자신도 제외)
-    const nonAdminUsers = users.filter(u => 
+    // 자신과 관리자들을 제외한 사용자만 필터링 (유현모 실장님은 예외)
+    let baseUsers = users.filter(u => 
       u.id !== user?.id &&
-      u.is_admin !== true &&
+      (u.is_admin !== true || u.id === '5cefa989-634d-4cc3-b61b-e5848baf25e8') && 
       u.is_super_admin !== true
     );
     
+    // 요청부서가 선택된 경우 해당 부서의 사용자만 필터링
+    if (selectedBranch) {
+      baseUsers = baseUsers.filter(u => u.branch === selectedBranch);
+    }
+    
     if (recipientSearch.trim()) {
-      const filtered = nonAdminUsers.filter(u => 
+      const filtered = baseUsers.filter(u => 
         u.name.toLowerCase().includes(recipientSearch.toLowerCase()) ||
         u.email.toLowerCase().includes(recipientSearch.toLowerCase())
       );
       setFilteredUsers(filtered);
     } else {
-      setFilteredUsers(nonAdminUsers);
+      setFilteredUsers(baseUsers);
     }
-  }, [recipientSearch, users, user]);
+  }, [recipientSearch, users, user, selectedBranch]);
+
+  // 요청부서가 변경될 때 수신자 검색 초기화
+  useEffect(() => {
+    if (selectedBranch) {
+      setRecipientSearch('');
+      setNewRequest({...newRequest, recipient_id: ''});
+    }
+  }, [selectedBranch]);
 
   const loadData = async () => {
     if (!user) return;
@@ -147,6 +215,15 @@ export default function WorkCooperationPage() {
 
       if (usersResult.success) {
         setUsers(usersResult.data || []);
+        
+        // users에서 고유한 branch 값들을 추출 (대표이사 제외)
+        const uniqueBranches = Array.from(
+          new Set(usersResult.data?.map(user => user.branch).filter(Boolean))
+        ).filter(branch => branch !== '대표이사').sort();
+        
+        
+        setBranches(uniqueBranches);
+        setFilteredBranches(uniqueBranches);
       }
     } catch (error) {
       logger.error("데이터 로드 오류:", error);
@@ -179,7 +256,8 @@ export default function WorkCooperationPage() {
       !user ||
       !newRequest.title ||
       !newRequest.description ||
-      !newRequest.recipient_id
+      !newRequest.recipient_id ||
+      !newRequest.deadline
     ) {
       alert("모든 필드를 입력해주세요.");
       return;
@@ -192,9 +270,9 @@ export default function WorkCooperationPage() {
         recipient_id: newRequest.recipient_id!,
         title: newRequest.title!,
         description: newRequest.description!,
-        deadline_start: newRequest.deadline_start!,
-        deadline_end: newRequest.deadline_end!,
+        deadline: newRequest.deadline!,
         status: "pending",
+        department: newRequest.department,
       });
 
       if (result.success) {
@@ -203,8 +281,7 @@ export default function WorkCooperationPage() {
         setNewRequest({
           title: "",
           description: "",
-          deadline_start: "",
-          deadline_end: "",
+          deadline: "",
           recipient_id: "",
         });
         setRecipientSearch('');
@@ -218,6 +295,86 @@ export default function WorkCooperationPage() {
       alert("요청 생성 중 오류가 발생했습니다.");
     } finally {
       setCreating(false);
+    }
+  };
+
+  const handleViewDetail = (request: WorkCooperationRequest) => {
+    setSelectedRequest(request);
+    setShowDetailModal(true);
+  };
+
+  const handleEditRequest = (request: WorkCooperationRequest) => {
+    setSelectedRequest(request);
+    setEditData({
+      title: request.title,
+      description: request.description,
+      department: request.department || "",
+      deadline: request.deadline || request.deadline_end || "",
+      recipient_id: request.recipient_id,
+    });
+    setEditRecipientSearch(request.recipient_name || "");
+    setShowEditModal(true);
+    setShowDetailModal(false);
+  };
+
+  const handleEditRecipientSelect = (selectedUser: { id: string; name: string; email: string }) => {
+    setEditData({...editData, recipient_id: selectedUser.id});
+    setEditRecipientSearch(selectedUser.name);
+    setShowEditRecipientDropdown(false);
+  };
+
+  const handleEditRecipientSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    setEditRecipientSearch(value);
+    setEditData({...editData, recipient_id: ""});
+    
+    if (value.trim()) {
+      const filtered = users.filter(user => 
+        user.name.toLowerCase().includes(value.toLowerCase()) ||
+        user.email.toLowerCase().includes(value.toLowerCase())
+      );
+      setEditFilteredUsers(filtered);
+      setShowEditRecipientDropdown(true);
+    } else {
+      setShowEditRecipientDropdown(false);
+    }
+  };
+
+  const handleUpdateRequest = async () => {
+    if (!selectedRequest || !editData.title.trim() || !editData.description.trim()) {
+      alert("제목과 내용을 입력해주세요.");
+      return;
+    }
+
+    if (!user) {
+      alert("로그인이 필요합니다.");
+      return;
+    }
+
+    try {
+      setEditing(true);
+      
+      const result = await updateWorkCooperationRequest(
+        selectedRequest.id,
+        editData,
+        user.id
+      );
+
+      if (result.success) {
+        alert("요청이 수정되었습니다.");
+        setShowEditModal(false);
+        setShowDetailModal(false);
+        
+        // 데이터 새로고침
+        loadData();
+      } else {
+        alert(result.error || "요청 수정 중 오류가 발생했습니다.");
+      }
+    } catch (error) {
+      console.error("요청 수정 중 오류:", error);
+      alert("요청 수정 중 오류가 발생했습니다.");
+    } finally {
+      setEditing(false);
     }
   };
 
@@ -274,18 +431,41 @@ export default function WorkCooperationPage() {
   };
 
   // 날짜 포맷 함수
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString("ko-KR", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
+  const formatDate = (dateString: string | null | undefined) => {
+    if (!dateString) return "날짜 없음";
+    try {
+      return new Date(dateString).toLocaleDateString("ko-KR", {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+      });
+    } catch (error) {
+      return "날짜 오류";
+    }
   };
 
   // 데드라인 상태 계산
-  const getDeadlineStatus = (deadlineEnd: string) => {
+  const getDeadlineStatus = (deadlineEnd: string | null | undefined) => {
+    if (!deadlineEnd) {
+      return {
+        status: "normal",
+        days: 0,
+        className: styles.deadlineNormal,
+      };
+    }
+    
     const now = new Date();
     const deadline = new Date(deadlineEnd);
+    
+    // 유효하지 않은 날짜 체크
+    if (isNaN(deadline.getTime())) {
+      return {
+        status: "normal",
+        days: 0,
+        className: styles.deadlineNormal,
+      };
+    }
+    
     const diffTime = deadline.getTime() - now.getTime();
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 
@@ -368,7 +548,7 @@ export default function WorkCooperationPage() {
   };
 
   // 데드라인 배지 컴포넌트
-  const DeadlineBadge = ({ deadlineEnd }: { deadlineEnd: string }) => {
+  const DeadlineBadge = ({ deadlineEnd }: { deadlineEnd: string | null | undefined }) => {
     const deadlineStatus = getDeadlineStatus(deadlineEnd);
 
     const getBadgeContent = () => {
@@ -436,12 +616,14 @@ export default function WorkCooperationPage() {
           <div className={styles.headerTop}>
             <div className={styles.titleSection}>
               <h1 className={styles.title}>업무협조요청</h1>
+              <p className={styles.subtitle}>팀 간 협업을 위한 업무 요청을 관리하세요</p>
             </div>
             <button
               onClick={() => setShowCreateModal(true)}
               className={styles.createButton}
             >
-              <Plus size={18} />새 요청하기
+              <Plus size={18} />
+              새 요청 작성
             </button>
           </div>
         </div>
@@ -516,105 +698,76 @@ export default function WorkCooperationPage() {
             </div>
           ) : filteredRequests.length === 0 ? (
             <div className={styles.emptyState}>
-              <MessageSquare className={styles.emptyIcon} size={64} />
-              <h3 className={styles.emptyTitle}>요청이 없습니다</h3>
+              <div className={styles.emptyIcons}>
+                <div className={styles.emptyIconWrapper}>
+                  <FileText className={styles.emptyIcon} size={32} />
+                </div>
+                <div className={styles.emptyIconWrapper}>
+                  <Clock className={styles.emptyIcon} size={32} />
+                </div>
+                <div className={styles.emptyIconWrapper}>
+                  <User className={styles.emptyIcon} size={32} />
+                </div>
+              </div>
+              <h3 className={styles.emptyTitle}>아직 요청이 없습니다</h3>
               <p className={styles.emptyDescription}>
                 {filter === "sent"
-                  ? "보낸 요청이 없습니다."
+                  ? "새 요청 작성 버튼을 클릭하여 첫 번째 업무협조요청을 생성하세요"
                   : filter === "received"
                   ? "받은 요청이 없습니다."
-                  : "업무협조요청이 없습니다."}
+                  : "새 요청 작성 버튼을 클릭하여 첫 번째 업무협조요청을 생성하세요"}
               </p>
+              <button
+                onClick={() => setShowCreateModal(true)}
+                className={styles.emptyActionButton}
+              >
+                <Plus size={16} />
+                시작하기
+              </button>
             </div>
           ) : (
             <div className={styles.requestsList}>
               {currentRequests.map((request) => (
-                <div key={request.id} className={styles.requestItem}>
+                <div 
+                  key={request.id} 
+                  className={styles.requestItem}
+                  onClick={() => handleViewDetail(request)}
+                  style={{ cursor: 'pointer' }}
+                >
                   <div className={styles.requestHeader}>
                     <div className={styles.requestMain}>
                       <div className={styles.requestTitleRow}>
-                        <h3 className={styles.requestTitle}>{request.title}</h3>
-                        {getStatusBadge(request.status)}
-                        <DeadlineBadge deadlineEnd={request.deadline_end} />
+                        <div className={styles.requestTitleSection}>
+                          <h3 className={styles.requestTitle}>{request.title}</h3>
+                        </div>
+                        <div className={styles.requestTagsSection}>
+                          {getStatusBadge(request.status)}
+                          <DeadlineBadge deadlineEnd={request.deadline || request.deadline_end} />
+                        </div>
                       </div>
-
-                      <p className={styles.requestDescription}>
-                        {request.description}
-                      </p>
-
+                      
                       <div className={styles.requestMeta}>
                         <div className={styles.metaItem}>
-                          <User size={16} />
+                          <User size={16} />담당자 :
                           <span>
-                            {request.requester_id === user.id
-                              ? "받는 사람"
-                              : "보낸 사람"}
-                            :{" "}
                             {request.requester_id === user.id
                               ? request.recipient_name
                               : request.requester_name}
                           </span>
                         </div>
                         <div className={styles.metaItem}>
-                          <Calendar size={16} />
+                          <Calendar size={16} /> 마감일 :
                           <span>
-                            기간: {formatDate(request.deadline_start)} ~{" "}
-                            {formatDate(request.deadline_end)}
+                            {request.deadline
+                              ? new Date(request.deadline).toLocaleDateString("ko-KR")
+                              : request.deadline_end
+                              ? new Date(request.deadline_end).toLocaleDateString("ko-KR")
+                              : "미설정"}
                           </span>
                         </div>
-                        <div className={styles.metaItem}>
-                          <Clock size={16} />
-                          <span>생성일: {formatDate(request.created_at)}</span>
-                        </div>
                       </div>
-
-                      {request.response_message && (
-                        <div className={styles.responseBox}>
-                          <p className={styles.responseText}>
-                            <strong>응답:</strong> {request.response_message}
-                          </p>
-                        </div>
-                      )}
                     </div>
 
-                    <div className={styles.requestActions}>
-                      {request.recipient_id === user.id &&
-                        request.status === "pending" && (
-                          <button
-                            onClick={() => {
-                              setSelectedRequest(request);
-                              setShowResponseModal(true);
-                            }}
-                            className={styles.actionButton}
-                          >
-                            <MessageSquare size={14} />
-                            응답
-                          </button>
-                        )}
-
-                      {request.status === "approved" && (
-                        <>
-                          <button
-                            onClick={() =>
-                              handleStatusUpdate(request.id, "completed")
-                            }
-                            className={`${styles.actionButton} ${styles.completeButton}`}
-                          >
-                            <CheckCircle size={12} />
-                            완료
-                          </button>
-                          <button
-                            onClick={() =>
-                              handleStatusUpdate(request.id, "on_hold")
-                            }
-                            className={`${styles.actionButton} ${styles.holdButton}`}
-                          >
-                            <Pause size={12} />
-                            보류
-                          </button>
-                        </>
-                      )}
-                    </div>
                   </div>
                 </div>
               ))}
@@ -718,70 +871,166 @@ export default function WorkCooperationPage() {
 
       {/* 새 요청 생성 모달 */}
       {showCreateModal && (
-        <div className={styles.modalOverlay}>
-          <div className={styles.modalContent}>
+        <div className={styles.modalOverlay} onClick={() => setShowCreateModal(false)}>
+          <div className={styles.modalContent} onClick={(e) => e.stopPropagation()}>
             <div className={styles.modalHeader}>
-              <h3 className={styles.modalTitle}>새 업무협조요청</h3>
+              <div className={styles.modalTitleSection}>
+                <h3 className={styles.modalTitle}>새 요청 작성</h3>
+                <p className={styles.modalSubtitle}>업무협조가 필요한 내용을 작성해주세요</p>
+              </div>
+              <button 
+                className={styles.modalCloseButton}
+                onClick={() => setShowCreateModal(false)}
+              >
+                <X size={20} />
+              </button>
             </div>
 
             <div className={styles.modalForm}>
               <div className={styles.formGroup}>
-                <label className={styles.formLabel}>수신자</label>
-                <div className={styles.recipientSearchContainer}>
-                  <input
-                    type="text"
-                    value={recipientSearch}
-                    onChange={handleRecipientSearch}
-                    onFocus={() => setShowRecipientDropdown(true)}
-                    placeholder="수신자 이름, 이메일로 검색..."
-                    className={styles.recipientSearchInput}
-                  />
-                  {showRecipientDropdown && (
-                    <div className={styles.recipientDropdown}>
-                      {filteredUsers.length > 0 ? (
-                        filteredUsers.map((user) => (
-                          <div
-                            key={user.id}
-                            className={styles.recipientOption}
-                            onMouseDown={(e) => {
-                              e.preventDefault();
-                              handleRecipientSelect(user);
-                            }}
-                            onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              handleRecipientSelect(user);
-                            }}
-                          >
-                            <div className={styles.recipientName}>{user.name}</div>
-                            <div className={styles.recipientInfo}>
-                              {user.email}
-                            </div>
-                          </div>
-                        ))
-                      ) : (
-                        <div className={styles.noResults}>검색 결과가 없습니다</div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className={styles.formGroup}>
-                <label className={styles.formLabel}>제목</label>
+                <label className={styles.formLabel}>
+                  요청 제목 <span className={styles.required}>*</span>
+                </label>
                 <input
                   type="text"
                   value={newRequest.title || ""}
                   onChange={(e) =>
                     setNewRequest({ ...newRequest, title: e.target.value })
                   }
+                  placeholder="예: 마케팅 자료 검토 요청"
                   className={styles.formInput}
-                  placeholder="요청 제목을 입력하세요"
                 />
               </div>
 
+              <div className={styles.formRow}>
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>
+                    요청 부서 <span className={styles.required}>*</span>
+                  </label>
+                  <div className={styles.recipientSearchContainer} data-dropdown>
+                    <input
+                      type="text"
+                      value={branchSearch}
+                      onChange={(e) => {
+                        setBranchSearch(e.target.value);
+                        setFilteredBranches(
+                          branches.filter((branch) =>
+                            branch.toLowerCase().includes(e.target.value.toLowerCase())
+                          )
+                        );
+                      }}
+                      onFocus={() => setShowBranchDropdown(true)}
+                      placeholder="부서 이름으로 검색..."
+                      className={styles.recipientSearchInput}
+                    />
+                    {showBranchDropdown && (
+                      <div className={styles.recipientDropdown}>
+                        {filteredBranches.length > 0 ? (
+                          filteredBranches.map((branch, index) => (
+                            <div
+                              key={index}
+                              className={styles.recipientOption}
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                setSelectedBranch(branch);
+                                setNewRequest({
+                                  ...newRequest,
+                                  department: branch,
+                                });
+                                setBranchSearch(branch);
+                                setShowBranchDropdown(false);
+                              }}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setSelectedBranch(branch);
+                                setNewRequest({
+                                  ...newRequest,
+                                  department: branch,
+                                });
+                                setBranchSearch(branch);
+                                setShowBranchDropdown(false);
+                              }}
+                            >
+                              <div className={styles.recipientName}>{branch}</div>
+                            </div>
+                          ))
+                        ) : (
+                          <div className={styles.noResults}>검색 결과가 없습니다</div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+              </div>
+
+              <div className={styles.formRow}>
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>
+                    마감일 <span className={styles.required}>*</span>
+                  </label>
+                  <input
+                    type="date"
+                    value={newRequest.deadline || ""}
+                    onChange={(e) =>
+                      setNewRequest({
+                        ...newRequest,
+                        deadline: e.target.value,
+                      })
+                    }
+                    className={styles.formInput}
+                    min={new Date().toISOString().split('T')[0]}
+                  />
+                </div>
+
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>
+                    수신자 <span className={styles.required}>*</span>
+                  </label>
+                  <div className={styles.recipientSearchContainer} data-dropdown>
+                    <input
+                      type="text"
+                      value={recipientSearch}
+                      onChange={handleRecipientSearch}
+                      onFocus={() => setShowRecipientDropdown(true)}
+                      placeholder="수신자 이름, 이메일로 검색..."
+                      className={styles.recipientSearchInput}
+                    />
+                    {showRecipientDropdown && (
+                      <div className={styles.recipientDropdown}>
+                        {filteredUsers.length > 0 ? (
+                          filteredUsers.map((user) => (
+                            <div
+                              key={user.id}
+                              className={styles.recipientOption}
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                handleRecipientSelect(user);
+                              }}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                handleRecipientSelect(user);
+                              }}
+                            >
+                              <div className={styles.recipientName}>{user.name}</div>
+                              <div className={styles.recipientInfo}>
+                                {user.email}
+                              </div>
+                            </div>
+                          ))
+                        ) : (
+                          <div className={styles.noResults}>검색 결과가 없습니다</div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
               <div className={styles.formGroup}>
-                <label className={styles.formLabel}>설명</label>
+                <label className={styles.formLabel}>상세 내용</label>
                 <textarea
                   value={newRequest.description || ""}
                   onChange={(e) =>
@@ -790,58 +1039,27 @@ export default function WorkCooperationPage() {
                       description: e.target.value,
                     })
                   }
-                  rows={4}
+                  rows={3}
                   className={styles.formTextarea}
-                  placeholder="요청 내용을 상세히 입력하세요"
+                  placeholder="요청 내용을 자세히 작성해주세요"
                 />
-              </div>
-
-              <div className={styles.formRow}>
-                <div className={styles.formGroup}>
-                  <label className={styles.formLabel}>시작일</label>
-                  <input
-                    type="date"
-                    value={newRequest.deadline_start || ""}
-                    onChange={(e) =>
-                      setNewRequest({
-                        ...newRequest,
-                        deadline_start: e.target.value,
-                      })
-                    }
-                    className={styles.formInput}
-                  />
-                </div>
-
-                <div className={styles.formGroup}>
-                  <label className={styles.formLabel}>마감일</label>
-                  <input
-                    type="date"
-                    value={newRequest.deadline_end || ""}
-                    onChange={(e) =>
-                      setNewRequest({
-                        ...newRequest,
-                        deadline_end: e.target.value,
-                      })
-                    }
-                    className={styles.formInput}
-                  />
-                </div>
               </div>
             </div>
 
             <div className={styles.modalActions}>
               <button
                 onClick={() => setShowCreateModal(false)}
-                className={`${styles.modalButton} ${styles.cancelButton}`}
+                className={styles.cancelButton}
               >
                 취소
               </button>
               <button
                 onClick={handleCreateRequest}
                 disabled={creating}
-                className={`${styles.modalButton} ${styles.submitButton}`}
+                className={styles.submitButton}
               >
-                {creating ? "생성 중..." : "생성"}
+                <Send size={16} />
+                {creating ? "작성 중..." : "요청 제출"}
               </button>
             </div>
           </div>
@@ -905,6 +1123,238 @@ export default function WorkCooperationPage() {
                 className={`${styles.modalButton} ${styles.submitButton}`}
               >
                 {responding ? "처리 중..." : "응답"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 상세 내용 모달 */}
+      {showDetailModal && selectedRequest && (
+        <div className={styles.modalOverlay}>
+          <div className={styles.modalContent}>
+            <div className={styles.modalHeader}>
+              <div className={styles.modalTitleSection}>
+                <h2 className={styles.modalTitle}>요청 상세 내용</h2>
+                <p className={styles.modalSubtitle}>
+                  업무협조요청의 상세 정보를 확인하세요
+                </p>
+              </div>
+              <button
+                onClick={() => setShowDetailModal(false)}
+                className={styles.modalCloseButton}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className={styles.detailContent}>
+              {/* 제목과 상태 태그 */}
+              <div className={styles.detailHeader}>
+                <h1 className={styles.detailTitle}>{selectedRequest.title}</h1>
+                <div className={styles.detailStatusTags}>
+                  {getStatusBadge(selectedRequest.status)}
+                  <DeadlineBadge deadlineEnd={selectedRequest.deadline || selectedRequest.deadline_end} />
+                </div>
+              </div>
+
+              {/* 요청 정보 */}
+              <div className={styles.detailInfoGrid}>
+                <div className={styles.detailInfoItem}>
+                  <div className={styles.detailInfoLabel}>
+                    <Building2 size={16} />
+                    요청 부서
+                  </div>
+                  <div className={styles.detailInfoValue}>
+                    {selectedRequest.department || "미설정"}
+                  </div>
+                </div>
+
+                <div className={styles.detailInfoItem}>
+                  <div className={styles.detailInfoLabel}>
+                    <Calendar size={16} />
+                    마감일
+                  </div>
+                  <div className={styles.detailInfoValue}>
+                    {selectedRequest.deadline 
+                      ? new Date(selectedRequest.deadline).toLocaleDateString("ko-KR")
+                      : selectedRequest.deadline_end 
+                      ? new Date(selectedRequest.deadline_end).toLocaleDateString("ko-KR")
+                      : "미설정"
+                    }
+                  </div>
+                </div>
+
+                <div className={styles.detailInfoItem}>
+                  <div className={styles.detailInfoLabel}>
+                    <User size={16} />
+                    담당자
+                  </div>
+                  <div className={styles.detailInfoValue}>
+                    <span className={styles.assigneeTag}>{selectedRequest.recipient_name}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* 요청 내용 */}
+              <div className={styles.detailDescriptionSection}>
+                <h3 className={styles.detailDescriptionTitle}>요청 내용</h3>
+                <div className={styles.detailDescriptionBox}>
+                  {selectedRequest.description}
+                </div>
+              </div>
+
+              {/* 응답 내용 */}
+              {selectedRequest.response_message && (
+                <div className={styles.detailResponseSection}>
+                  <h3 className={styles.detailResponseTitle}>응답 내용</h3>
+                  <div className={styles.detailResponseBox}>
+                    {selectedRequest.response_message}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className={styles.modalActions}>
+              {selectedRequest.requester_id === user?.id && (
+                <button
+                  onClick={() => handleEditRequest(selectedRequest)}
+                  className={`${styles.modalButton} ${styles.editButton}`}
+                >
+                  수정하기
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 수정 모달 */}
+      {showEditModal && selectedRequest && (
+        <div className={styles.modalOverlay}>
+          <div className={styles.modalContent}>
+            <div className={styles.modalHeader}>
+              <div className={styles.modalTitleSection}>
+                <h2 className={styles.modalTitle}>요청 수정</h2>
+                <p className={styles.modalSubtitle}>
+                  업무협조요청을 수정하세요
+                </p>
+              </div>
+              <button
+                onClick={() => setShowEditModal(false)}
+                className={styles.modalCloseButton}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className={styles.modalForm}>
+              <div className={styles.formRow}>
+                <label className={styles.formLabel}>
+                  요청 제목 <span className={styles.required}>*</span>
+                </label>
+                <input
+                  type="text"
+                  value={editData.title}
+                  onChange={(e) => setEditData({...editData, title: e.target.value})}
+                  className={styles.formInput}
+                  placeholder="예: 마케팅 자료 검토 요청"
+                />
+              </div>
+
+              <div className={styles.formRow}>
+                <label className={styles.formLabel}>
+                  요청 부서 <span className={styles.required}>*</span>
+                </label>
+                <div className={styles.recipientSearchContainer}>
+                  <input
+                    type="text"
+                    value={editData.department}
+                    onChange={(e) => setEditData({...editData, department: e.target.value})}
+                    className={styles.formInput}
+                    placeholder="부서를 검색하세요"
+                  />
+                </div>
+              </div>
+
+              <div className={styles.formRow}>
+                <label className={styles.formLabel}>
+                  마감일 <span className={styles.required}>*</span>
+                </label>
+                <div className={styles.recipientSearchContainer}>
+                  <input
+                    type="date"
+                    value={editData.deadline}
+                    onChange={(e) => setEditData({...editData, deadline: e.target.value})}
+                    className={styles.formInput}
+                    min={new Date().toISOString().split('T')[0]}
+                  />
+                </div>
+              </div>
+
+              <div className={styles.formRow}>
+                <label className={styles.formLabel}>
+                  수신자 <span className={styles.required}>*</span>
+                </label>
+                <div className={styles.recipientSearchContainer}>
+                  <input
+                    type="text"
+                    value={editRecipientSearch}
+                    onChange={handleEditRecipientSearch}
+                    onFocus={() => {
+                      if (editRecipientSearch.trim()) {
+                        setShowEditRecipientDropdown(true);
+                      }
+                    }}
+                    className={styles.formInput}
+                    placeholder="수신자를 검색하세요"
+                  />
+                  {showEditRecipientDropdown && editFilteredUsers.length > 0 && (
+                    <div className={styles.recipientDropdown}>
+                      {editFilteredUsers.map((user) => (
+                        <div
+                          key={user.id}
+                          className={styles.recipientOption}
+                          onClick={() => handleEditRecipientSelect(user)}
+                        >
+                          <div className={styles.recipientInfo}>
+                            <span className={styles.recipientName}>{user.name}</span>
+                            <span className={styles.recipientEmail}>{user.email}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className={styles.formRow}>
+                <label className={styles.formLabel}>
+                  상세 내용
+                </label>
+                <textarea
+                  value={editData.description}
+                  onChange={(e) => setEditData({...editData, description: e.target.value})}
+                  rows={3}
+                  className={styles.formTextarea}
+                  placeholder="요청 내용을 자세히 작성해주세요"
+                />
+              </div>
+            </div>
+
+            <div className={styles.modalActions}>
+              <button
+                onClick={() => setShowEditModal(false)}
+                className={`${styles.modalButton} ${styles.cancelButton}`}
+              >
+                취소
+              </button>
+              <button
+                onClick={handleUpdateRequest}
+                disabled={editing}
+                className={`${styles.modalButton} ${styles.submitButton}`}
+              >
+                {editing ? "수정 중..." : "수정 완료"}
               </button>
             </div>
           </div>

@@ -304,6 +304,12 @@ export default function PostDetailPage() {
           logger.log("내용:", postData.content);
           logger.log("작성자 아바타:", (postData as any).user_avatar);
           logger.log("댓글 데이터:", postData.comments);
+          logger.log("댓글 상세 정보:", postData.comments?.map((comment: any) => ({
+            id: comment.id,
+            user_name: comment.user_name,
+            user_position: comment.user_position,
+            user_avatar: comment.user_avatar
+          })));
           setPost(postData);
           // 작성자 여부 확인
           setIsAuthor(user?.id === postData.user_id);
@@ -500,7 +506,10 @@ export default function PostDetailPage() {
                   post.user_name?.charAt(0) || "U"
                 )}
               </div>
-              <span className={styles.authorName}>{post.user_name}</span>
+              <div className={styles.authorDetails}>
+                <span className={styles.authorName}>{post.user_name}</span>
+                <span className={styles.authorPosition}>{post.user_position}</span>
+              </div>
             </div>
             <div className={styles.authorSection}>
               <div className={styles.postMeta}>

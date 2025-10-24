@@ -104,6 +104,15 @@ export default function PopupManager({ onClose }: PopupManagerProps) {
     onClose?.();
   };
 
+  // 외부 클릭으로 팝업 닫기
+  const handleOverlayClick = (e: React.MouseEvent) => {
+    console.log("팝업 외부 클릭 이벤트:", e.target, e.currentTarget);
+    if (e.target === e.currentTarget) {
+      console.log("외부 클릭으로 팝업 닫기");
+      handleClose();
+    }
+  };
+
   const handleNext = () => {
     setCurrentPopupIndex((prev) => (prev + 1) % popups.length);
   };
@@ -120,8 +129,8 @@ export default function PopupManager({ onClose }: PopupManagerProps) {
 
   return (
     <>
-      <div className={styles.popupOverlay}>
-        <div className={styles.popupContainer}>
+      <div className={styles.popupOverlay} onClick={handleOverlayClick}>
+        <div className={styles.popupContainer} onClick={(e) => e.stopPropagation()}>
           {/* 오늘 하루 안보기 버튼 - 팝업 컨테이너 내부 */}
           <button 
             className={styles.hideTodayButton} 

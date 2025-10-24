@@ -99,9 +99,21 @@
     flex-shrink: 0;
 }
 
+.authorDetails {
+    display: flex;
+    gap: 0.1rem;
+}
+
 .authorName {
     font-weight: 500;
+    font-size: 14px;
     color: #374151;
+}
+
+.authorPosition {
+    font-size: 0.875rem;
+    color: #374151;
+    font-weight: 500;
 }
 
 .postMeta {
@@ -350,7 +362,8 @@
 .commentAuthor {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    justify-content: left;
+    gap: 0.1rem;
 
 }
 
@@ -358,16 +371,15 @@
     font-weight: 600;
     color: #1e1e1e;
     font-size: 0.875rem;
-    margin-bottom: 4px;
+
 }
 
 .commentAuthorTag {
-    background-color: #10b981;
-    color: white;
-    padding: 0.125rem 0.5rem;
-    border-radius: 0.25rem;
-    font-size: 0.75rem;
+    color: #1e1e1e;
+
+    font-size: 14px;
     font-weight: 500;
+    
 }
 
 .commentContent {

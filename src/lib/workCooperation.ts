@@ -7,8 +7,9 @@ export interface WorkCooperationRequest {
   recipient_id: string;
   title: string;
   description: string;
-  deadline_start: string;
-  deadline_end: string;
+  deadline_start: string | null;
+  deadline_end: string | null;
+  deadline: string | null;
   status:
     | "pending"
     | "approved"
@@ -24,6 +25,7 @@ export interface WorkCooperationRequest {
   completed_at: string | null;
   requester_name?: string;
   recipient_name?: string;
+  department?: string;
 }
 
 export interface CreateWorkCooperationRequest {
@@ -31,9 +33,9 @@ export interface CreateWorkCooperationRequest {
   recipient_id: string;
   title: string;
   description: string;
-  deadline_start: string;
-  deadline_end: string;
+  deadline: string;
   status: "pending";
+  department?: string;
 }
 
 export interface UpdateWorkCooperationRequest {
@@ -46,6 +48,14 @@ export interface UpdateWorkCooperationRequest {
     | "extended";
   response_status?: "completed" | "on_hold" | "extended";
   response_message?: string;
+}
+
+export interface EditWorkCooperationRequest {
+  title?: string;
+  description?: string;
+  deadline?: string;
+  department?: string;
+  recipient_id?: string;
 }
 
 // 업무협조요청 생성
@@ -333,12 +343,12 @@ export async function updateWorkCooperationRequestStatus(
 export async function getUsers(): Promise<{
   success: boolean;
   error?: string;
-  data?: Array<{ id: string; name: string; email: string; is_admin?: boolean; is_super_admin?: boolean }>;
+  data?: Array<{ id: string; name: string; email: string; branch: string; is_admin?: boolean; is_super_admin?: boolean }>;
 }> {
   try {
     const { data, error } = await supabase
       .from("users")
-      .select("id, name, email, is_admin, is_super_admin")
+      .select("id, name, email, branch, is_admin, is_super_admin")
       .order("name");
 
     if (error) {
@@ -561,3 +571,87 @@ export async function getRecipientRequests(userId: string): Promise<{
     };
   }
 }
+
+// 업무협조요청 수정
+export async function updateWorkCooperationRequest(
+  requestId: string,
+  editData: EditWorkCooperationRequest,
+  currentUserId: string
+): Promise<{
+  success: boolean;
+  error?: string;
+  data?: WorkCooperationRequest;
+}> {
+  try {
+    logger.log("updateWorkCooperationRequest 호출됨:", {
+      requestId,
+      editData,
+      currentUserId,
+    });
+
+    // 먼저 요청이 존재하는지 확인
+    const { data: existingRequest, error: fetchError } = await supabase
+      .from("work_cooperation_requests")
+      .select("*")
+      .eq("id", requestId)
+      .single();
+
+    if (fetchError || !existingRequest) {
+      return {
+        success: false,
+        error: "요청을 찾을 수 없습니다.",
+      };
+    }
+
+    // 권한 확인: 요청자만 수정 가능
+    if (existingRequest.requester_id !== currentUserId) {
+      return {
+        success: false,
+        error: "수정 권한이 없습니다. 요청자만 수정할 수 있습니다.",
+      };
+    }
+
+    // 수정할 데이터 준비
+    const updateData: any = {};
+    
+    if (editData.title) updateData.title = editData.title;
+    if (editData.description) updateData.description = editData.description;
+    if (editData.deadline) updateData.deadline = editData.deadline;
+    if (editData.department) updateData.department = editData.department;
+    if (editData.recipient_id) updateData.recipient_id = editData.recipient_id;
+    
+    updateData.updated_at = new Date().toISOString();
+
+    logger.log("업데이트할 데이터:", updateData);
+
+    // 데이터베이스 업데이트
+    const { data, error } = await supabase
+      .from("work_cooperation_requests")
+      .update(updateData)
+      .eq("id", requestId)
+      .select("*")
+      .single();
+
+    if (error) {
+      logger.error("업무협조요청 수정 오류:", error);
+      return {
+        success: false,
+        error: "업무협조요청 수정 중 오류가 발생했습니다.",
+      };
+    }
+
+    logger.log("업무협조요청 수정 성공:", data);
+
+    return {
+      success: true,
+      data: data as WorkCooperationRequest,
+    };
+  } catch (error) {
+    logger.error("업무협조요청 수정 오류:", error);
+    return {
+      success: false,
+      error: "업무협조요청 수정 중 오류가 발생했습니다.",
+    };
+  }
+}
+

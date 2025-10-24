@@ -12,6 +12,7 @@ import { Heart } from "lucide-react";
 import styles from "./page.module.css";
 import { supabase } from "@/lib/supabase";
 import Image from "next/image";
+import BoardDetailModal from "@/components/BoardDetailModal";
 
 export default function BoardPage() {
   const { user, isLoading } = useAuth();
@@ -29,6 +30,10 @@ export default function BoardPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [searchType, setSearchType] = useState("전체");
   const [timeFilter, setTimeFilter] = useState("전체기간");
+  
+  // 게시판 모달 상태
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
 
   const categories = ["공지사항", "업무공지", "회사 알림"];
   const categoryMapping: { [key: string]: string } = {
@@ -114,7 +119,20 @@ export default function BoardPage() {
 
   // 게시글 클릭
   const handlePostClick = (postId: string) => {
-    router.push(`/board/${postId}`);
+    if (selectedCategory === "회사 알림") {
+      // 회사알림은 모달로 표시
+      setSelectedPostId(postId);
+      setIsModalOpen(true);
+    } else {
+      // 다른 카테고리는 상세페이지로 이동
+      router.push(`/board/${postId}`);
+    }
+  };
+
+  // 모달 닫기 핸들러
+  const handleModalClose = () => {
+    setIsModalOpen(false);
+    setSelectedPostId(null);
   };
 
   // 글쓰기 버튼 클릭
@@ -235,7 +253,15 @@ export default function BoardPage() {
         ) : selectedCategory === "회사 알림" ? (
           /* 회사 알림 - 카드 형태 */
           <div className={styles.cardList}>
-            {posts.map((post, index) => (
+            {posts.map((post, index) => {
+              console.log("게시글 데이터:", { 
+                id: post.id, 
+                user_name: post.user_name, 
+                user_avatar: post.user_avatar,
+                user_id: post.user_id,
+                author_id: (post as any).author_id
+              });
+              return (
               <div
                 key={post.id}
                 className={`${styles.postCard} ${
@@ -247,12 +273,24 @@ export default function BoardPage() {
                 <div className={styles.cardHeader}>
                   <div className={styles.authorInfo}>
                     <div className={styles.authorAvatar}>
-                      {post.user_avatar ? (
-                        <img
-                          src={post.user_avatar}
-                          alt={post.user_name}
-                          className={styles.avatarImage}
-                        />
+                      {post.user_avatar && post.user_avatar !== 'undefined' && post.user_avatar !== null ? (
+                        <>
+                          <img
+                            src={post.user_avatar.startsWith('http') ? post.user_avatar : `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/avatars/${post.user_avatar}`}
+                            alt={post.user_name}
+                            className={styles.avatarImage}
+                            onError={(e) => {
+                              console.log("이미지 로드 실패:", post.user_avatar);
+                              const target = e.target as HTMLImageElement;
+                              target.style.display = 'none';
+                              const placeholder = target.nextElementSibling as HTMLElement;
+                              if (placeholder) placeholder.style.display = 'flex';
+                            }}
+                          />
+                          <div className={styles.avatarPlaceholder} style={{ display: 'none' }}>
+                            {post.user_name?.charAt(0) || "U"}
+                          </div>
+                        </>
                       ) : (
                         <div className={styles.avatarPlaceholder}>
                           {post.user_name?.charAt(0) || "U"}
@@ -261,7 +299,7 @@ export default function BoardPage() {
                     </div>
                     <div className={styles.authorDetails}>
                       <div className={styles.authorName}>
-                        {post.user_name}
+                        {post.user_name} {post.user_position}
                         {post.is_pinned && (
                           <span className={styles.pinnedIcon}>
                             <Image
@@ -328,7 +366,8 @@ export default function BoardPage() {
                   </div>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         ) : (
           /* 다른 카테고리 - 테이블 형태 */
@@ -406,7 +445,9 @@ export default function BoardPage() {
                     </div>
                   </td>
                   <td className={`${styles.postCell} ${styles.postAuthor}`}>
-                    <div className={styles.authorName}>{post.user_name}</div>
+                    <div className={styles.authorName}>
+                      {post.user_name} {post.user_position}
+                    </div>
                   </td>
                   <td className={`${styles.postCell} ${styles.postDate}`}>
                     {new Date(post.created_at).toLocaleDateString("ko-KR", {
@@ -520,6 +561,13 @@ export default function BoardPage() {
           </div>
         )}
       </div>
+
+      {/* 게시판 상세 모달 */}
+      <BoardDetailModal
+        isOpen={isModalOpen}
+        onClose={handleModalClose}
+        postId={selectedPostId}
+      />
     </div>
   );
 }

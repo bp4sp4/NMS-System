@@ -324,7 +324,21 @@ export const getPostsWithPagination = async (
     //   logger.error("조회수 조회 오류:", viewsError);
     // }
 
-    // 7단계: 데이터 조합
+    // 7단계: 사용자 프로필 정보 조회 (아바타)
+    const profileAuthorIds = [...new Set(postsData.map((post) => post.author_id))];
+    const { data: profilesData, error: profilesError } = await supabase
+      .from("user_profiles")
+      .select("user_id, avatar")
+      .in("user_id", profileAuthorIds);
+
+    if (profilesError) {
+      logger.error("프로필 정보 조회 오류:", profilesError);
+    }
+
+    console.log("getPostsWithPagination - 프로필 데이터:", profilesData);
+    console.log("getPostsWithPagination - 프로필 데이터 길이:", profilesData?.length || 0);
+
+    // 8단계: 데이터 조합
     const usersMap = new Map(
       usersData?.map((user) => [
         user.id,
@@ -336,6 +350,9 @@ export const getPostsWithPagination = async (
         },
       ]) || []
     );
+
+    const profilesMap = new Map(profilesData?.map((profile) => [profile.user_id, profile]) || []);
+    console.log("getPostsWithPagination - profilesMap 크기:", profilesMap.size);
 
     const commentsCountMap = new Map<string, number>();
     commentsData?.forEach((comment) => {
@@ -357,12 +374,22 @@ export const getPostsWithPagination = async (
 
     const posts: Post[] = postsData.map((post) => {
       const user = usersMap.get(post.author_id);
+      const profile = profilesMap.get(post.author_id);
+      console.log(`getPostsWithPagination - 게시글 ${post.id} 매칭:`, {
+        author_id: post.author_id,
+        user: user,
+        profile: profile,
+        user_avatar: profile?.avatar
+      });
       return {
         ...post,
         user_name: user?.name || "알 수 없음",
         user_branch: user?.branch || "",
         user_team: user?.team || "",
         user_position: user?.position_name || "",
+        user_avatar: profile?.avatar || null,
+        user_id: post.author_id,
+        author_id: post.author_id,
         comment_count: commentsCountMap.get(post.id) || 0,
         like_count: likesCountMap.get(post.id) || 0,
         view_count: viewsCountMap.get(post.id) || 0,
@@ -432,6 +459,16 @@ export const getPosts = async (
       logger.error("직급 마스터 조회 오류:", masterError);
     }
 
+    // 4단계: 사용자 프로필 정보 조회 (아바타) - ID 페이지와 동일한 방식
+    const { data: profilesData, error: profilesError } = await supabase
+      .from("user_profiles")
+      .select("user_id, avatar")
+      .in("user_id", authorIds);
+
+    if (profilesError) {
+      logger.error("프로필 정보 조회 오류:", profilesError);
+    }
+
     // 5단계: 첨부파일 정보 조회
     const postIds = postsData.map((post) => post.id);
 
@@ -465,10 +502,21 @@ export const getPosts = async (
     }
 
     // 8단계: 데이터 매칭 및 변환
+    console.log("사용자 데이터:", usersData);
+    console.log("프로필 데이터:", profilesData);
+    console.log("작성자 ID들:", authorIds);
+    console.log("프로필 데이터 길이:", profilesData?.length || 0);
+    console.log("프로필 데이터 상세:", profilesData?.map(p => ({ user_id: p.user_id, avatar: p.avatar })));
+    
     const usersMap = new Map(usersData?.map((user) => [user.id, user]) || []);
+    const profilesMap = new Map(profilesData?.map((profile) => [profile.user_id, profile]) || []);
     const positionNamesMap = new Map(
       positionMaster?.map((pos) => [pos.id, pos.name]) || []
     );
+    
+    console.log("usersMap 크기:", usersMap.size);
+    console.log("profilesMap 크기:", profilesMap.size);
+    console.log("profilesMap 키들:", Array.from(profilesMap.keys()));
 
     // 댓글 개수 계산
     const commentCounts = new Map<string, number>();
@@ -491,6 +539,15 @@ export const getPosts = async (
 
     return postsData.map((post) => {
       const user = usersMap.get(post.author_id);
+      const profile = profilesMap.get(post.author_id);
+      console.log(`게시글 ${post.id}의 작성자 매칭:`, {
+        author_id: post.author_id,
+        user: user,
+        profile: profile,
+        user_avatar: profile?.avatar,
+        profilesMap_has_key: profilesMap.has(post.author_id),
+        profilesMap_keys: Array.from(profilesMap.keys())
+      });
       const positionId = user?.position_id;
       const positionName = positionId ? positionNamesMap.get(positionId) : null;
       const attachments =
@@ -513,9 +570,11 @@ export const getPosts = async (
         created_at: post.created_at,
         updated_at: post.updated_at,
         user_id: post.author_id,
+        author_id: post.author_id,
         user_name: user?.name || "알 수 없음",
         user_position: positionName || "직급 미설정",
         user_team: user?.team || "팀 미설정",
+        user_avatar: profile?.avatar || null,
         attachments: attachments,
         comments: [], // 댓글은 별도로 조회해야 함
         view_count: post.view_count || 0,
@@ -826,7 +885,20 @@ export const getPostById = async (postId: string): Promise<Post | null> => {
       }
     }
 
-    // 7단계: 조회수 증가
+    // 7단계: 좋아요 개수 조회
+    const { data: likesData, error: likesError } = await supabase
+      .from("post_likes")
+      .select("id")
+      .eq("post_id", postId);
+
+    if (likesError) {
+      logger.error("좋아요 조회 오류:", likesError);
+    }
+
+    const likeCount = likesData?.length || 0;
+    logger.log("좋아요 개수:", likeCount);
+
+    // 8단계: 조회수 증가
     const newViewCount = (postData.view_count || 0) + 1;
     await supabase
       .from("posts")
@@ -852,6 +924,8 @@ export const getPostById = async (postId: string): Promise<Post | null> => {
       attachments: attachmentsData || [],
       comments: formattedComments,
       view_count: newViewCount,
+      like_count: likeCount,
+      comment_count: formattedComments.length,
     } as Post;
   } catch (error) {
     logger.error("게시글 상세 조회 중 오류:", error);

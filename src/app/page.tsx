@@ -22,6 +22,7 @@ import { getUserAnnualLeave, type AnnualLeaveStats } from "@/lib/annualLeave";
 import type { MeetingReservation } from "@/lib/meetingRooms";
 import type { ApprovalDocument } from "@/types/approval";
 import type { WorkCooperationRequest } from "@/lib/workCooperation";
+import BoardDetailModal from "@/components/BoardDetailModal";
 import {
   Mail,
   FileText,
@@ -96,6 +97,10 @@ export default function HomePage() {
   const [calendarDate, setCalendarDate] = useState(new Date()); // 캘린더 표시용 날짜
   const [kpiData, setKpiData] = useState<KPIData[]>([]);
   const [kpiLoading, setKpiLoading] = useState(true);
+  
+  // 게시판 모달 상태
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
 
   // 프리랜서 여부 확인
   const isFreelancer = user?.position === "프리랜서";
@@ -692,6 +697,19 @@ export default function HomePage() {
     setSelectedCategory(category);
   };
 
+  // 게시글 클릭 핸들러
+  const handlePostClick = (postId: string) => {
+    console.log("회사알림 클릭됨:", postId);
+    setSelectedPostId(postId);
+    setIsModalOpen(true);
+  };
+
+  // 모달 닫기 핸들러
+  const handleModalClose = () => {
+    setIsModalOpen(false);
+    setSelectedPostId(null);
+  };
+
   // 카테고리별 게시글 필터링 (최대 5개만 표시)
   const filteredPosts = recentPosts
     .filter((post) => {
@@ -1269,30 +1287,68 @@ export default function HomePage() {
                     ).padStart(2, "0")}`;
 
                     return (
-                      <Link key={post.id} href={`/board/${post.id}`}>
-                        <div className="group cursor-pointer p-3 rounded-lg hover:bg-gray-50 transition-colors">
-                          <div className="flex items-start justify-between">
-                            <div className="flex-1 min-w-0">
-                              <h4 className="text-sm font-medium text-gray-900 group-hover:text-blue-600 transition-colors line-clamp-1 leading-relaxed mb-2">
-                                {selectedCategory === "회사 알림"
-                                  ? post.content
-                                      .replace(/<[^>]*>/g, "")
-                                      .substring(0, 100) +
-                                    (post.content.length > 100 ? "..." : "")
-                                  : post.title}
-                              </h4>
-                              <div className="flex items-center space-x-2 text-xs text-gray-500">
-                                <span className="font-medium text-gray-700">
-                                  {post.author}
-                                </span>
-                                <span className="text-gray-400">•</span>
-                                <span>{formattedDate}</span>
+                      <div key={post.id}>
+                        {(() => {
+                          console.log("현재 카테고리:", selectedCategory, "게시글 카테고리:", post.category);
+                          return selectedCategory === "회사 알림";
+                        })() ? (
+                          <div 
+                            className="group cursor-pointer p-3 rounded-lg hover:bg-gray-50 transition-colors"
+                            onClick={() => handlePostClick(post.id)}
+                          >
+                            <div className="flex items-start justify-between">
+                              <div className="flex-1 min-w-0">
+                                <h4 className="text-sm font-medium text-gray-900 group-hover:text-blue-600 transition-colors line-clamp-1 leading-relaxed mb-2">
+                                  {post.content
+                                    .replace(/<[^>]*>/g, "")
+                                    .substring(0, 100) +
+                                  (post.content.length > 100 ? "..." : "")}
+                                </h4>
+                                  <div className="flex items-center space-x-2 text-xs text-gray-500">
+                                    <span className="font-medium text-gray-700">
+                                      {post.author}
+                                    </span>
+                                    {post.position && (
+                                      <>
+                                        <span className="text-gray-400">•</span>
+                                        <span className="text-gray-600">{post.position}</span>
+                                      </>
+                                    )}
+                                    <span className="text-gray-400">•</span>
+                                    <span>{formattedDate}</span>
+                                  </div>
+                              </div>
+                              <ChevronRight className="w-4 h-4 text-gray-400 group-hover:text-blue-600 transition-colors flex-shrink-0 ml-2 mt-1" />
+                            </div>
+                          </div>
+                        ) : (
+                          <Link href={`/board/${post.id}`}>
+                            <div className="group cursor-pointer p-3 rounded-lg hover:bg-gray-50 transition-colors">
+                              <div className="flex items-start justify-between">
+                                <div className="flex-1 min-w-0">
+                                  <h4 className="text-sm font-medium text-gray-900 group-hover:text-blue-600 transition-colors line-clamp-1 leading-relaxed mb-2">
+                                    {post.title}
+                                  </h4>
+                                  <div className="flex items-center space-x-2 text-xs text-gray-500">
+                                    <span className="font-medium text-gray-700">
+                                      {post.author}
+                                    </span>
+                                    {post.position && (
+                                      <>
+                                        <span className="text-gray-400">•</span>
+                                        <span className="text-gray-600">{post.position}</span>
+                                      </>
+                                    )}
+                                    <span className="text-gray-400">•</span>
+                                    <span>{formattedDate}</span>
+                                  </div>
+                                </div>
+                                <ChevronRight className="w-4 h-4 text-gray-400 group-hover:text-blue-600 transition-colors flex-shrink-0 ml-2 mt-1" />
                               </div>
                             </div>
-                            <ChevronRight className="w-4 h-4 text-gray-400 group-hover:text-blue-600 transition-colors flex-shrink-0 ml-2 mt-1" />
-                          </div>
-                        </div>
-                      </Link>
+                          </Link>
+                        )}
+                      </div>
                     );
                   })
                 ) : (
@@ -1717,7 +1773,7 @@ export default function HomePage() {
                                 {branch.name}
                               </h5>
                               <span className="text-sm text-gray-500">
-                                {branch.name === "AIO지점" ? "2팀" : "3-1팀"}
+                                {branch.name === "AIO지점" ? "3팀" : "1팀"}
                               </span>
                             </div>
                             <div className="space-y-2">
@@ -1803,6 +1859,13 @@ export default function HomePage() {
           </div>
         </div>
       </div>
+
+      {/* 게시판 상세 모달 */}
+      <BoardDetailModal
+        isOpen={isModalOpen}
+        onClose={handleModalClose}
+        postId={selectedPostId}
+      />
     </div>
   );
 }

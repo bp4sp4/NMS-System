@@ -111,10 +111,15 @@ export default function WorkCooperationPage() {
   // 수정용 필터링된 결과 계산
   const editFilteredUsers = editRecipientSearch.trim() 
     ? users.filter(user => 
-        user.name.toLowerCase().includes(editRecipientSearch.toLowerCase()) ||
-        user.email.toLowerCase().includes(editRecipientSearch.toLowerCase())
+        user.branch === editData.department && // 요청 부서와 일치하는 사용자만
+        (!user.is_admin || user.id === '5cefa989-634d-4cc3-b61b-e5848baf25e8') && // 관리자 제외 (유현모 실장님은 예외)
+        (user.name.toLowerCase().includes(editRecipientSearch.toLowerCase()) ||
+         user.email.toLowerCase().includes(editRecipientSearch.toLowerCase()))
       )
-    : users;
+    : users.filter(user => 
+        user.branch === editData.department && // 요청 부서와 일치하는 사용자만
+        (!user.is_admin || user.id === '5cefa989-634d-4cc3-b61b-e5848baf25e8') // 관리자 제외 (유현모 실장님은 예외)
+      );
     
   const editFilteredBranches = editBranchSearch.trim()
     ? branches.filter(branch => 
@@ -142,6 +147,14 @@ export default function WorkCooperationPage() {
       setShowEditBranchDropdown(true);
     }
   }, [showEditModal, selectedRequest]);
+
+  // 수정 모달에서 부서가 변경될 때 수신자 검색 초기화
+  useEffect(() => {
+    if (showEditModal) {
+      setEditRecipientSearch('');
+      setEditData(prev => ({...prev, recipient_id: ''}));
+    }
+  }, [editData.department]);
 
   // 외부 클릭 시 드롭다운 닫기
   useEffect(() => {

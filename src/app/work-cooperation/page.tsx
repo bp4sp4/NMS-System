@@ -35,6 +35,7 @@ import {
   X,
 } from "lucide-react";
 import styles from "./page.module.css";
+import { ThemeWrapper } from "@/components/ThemeWrapper";
 
 export default function WorkCooperationPage() {
   const { user, isLoading } = useAuth();
@@ -596,10 +597,11 @@ export default function WorkCooperationPage() {
   }
 
   return (
-    <div className={styles.container}>
-      <Header />
+    <ThemeWrapper>
+      <div className={styles.container}>
+        <Header />
 
-      <div className={styles.contentWrapper}>
+        <div className={styles.contentWrapper}>
         {/* 헤더 */}
         <div className={styles.header}>
           <div className={styles.headerTop}>
@@ -1416,6 +1418,7 @@ export default function WorkCooperationPage() {
           </div>
         </div>
       )}
-    </div>
+      </div>
+    </ThemeWrapper>
   );
 }

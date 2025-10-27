@@ -18,6 +18,7 @@ import {
   Trash2,
 } from "lucide-react";
 import MeetingRoomBookingModal from "@/components/MeetingRoomBookingModal";
+import { ThemeWrapper } from "@/components/ThemeWrapper";
 import { getDepartmentColor } from "@/lib/utils";
 import { cleanupExpiredReservations } from "@/lib/meetingRooms";
 
@@ -323,11 +324,12 @@ export default function MeetingRoomsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <Header />
+    <ThemeWrapper>
+      <div className="min-h-screen bg-gray-50">
+        <Header />
 
-      <div className="flex h-screen">
-        {/* 왼쪽 사이드바 - 필터 및 통계 */}
+        <div className="flex h-screen">
+          {/* 왼쪽 사이드바 - 필터 및 통계 */}
         <div className="w-80 bg-white border-r border-gray-200 overflow-y-auto">
           <div className="p-6">
             {/* 헤더 */}
@@ -1239,7 +1241,9 @@ export default function MeetingRoomsPage() {
             </div>
           </div>
         </div>
+        
       )}
-    </div>
+      </div>
+    </ThemeWrapper>
   );
 }

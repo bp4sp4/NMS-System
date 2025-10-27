@@ -18,6 +18,7 @@ import {
   calculateCommission,
   getAllInstitutions,
 } from "@/lib/commission";
+import { ThemeWrapper } from "@/components/ThemeWrapper";
 import * as XLSX from "xlsx";
 import styles from "./page.module.css";
 
@@ -1467,20 +1468,21 @@ export default function CRMPage() {
   }
 
   return (
-    <div className="min-h-screen bg-white">
-      <Header />
+    <ThemeWrapper>
+      <div className="min-h-screen bg-white dark:bg-gray-900">
+        <Header />
 
-      <div className="flex h-screen">
-        {/* 왼쪽 패널 */}
-        <div className="w-1/4 bg-gray-50 p-6 overflow-y-auto relative form-container">
+        <div className="flex h-screen">
+          {/* 왼쪽 패널 */}
+        <div className="w-1/4 bg-gray-50 dark:bg-gray-800 p-6 overflow-y-auto relative form-container">
           {/* 고객 정보 입력 폼 */}
           <div className="mb-6 relative">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-gray-900">매출 등록</h3>
+              <h3 className="text-lg font-bold text-gray-900 dark:text-white">매출 등록</h3>
               <button
                 type="button"
                 onClick={resetForm}
-                className="px-3 py-1.5 text-sm font-medium text-[#64748b]  border border-[0.1] rounded-lg hover:bg-gray-300 hover:text-gray-700 transition-colors focus:outline-none focus:ring-2 focus:ring-gray-300 cursor-pointer"
+                className="px-3 py-1.5 text-sm font-medium text-[#64748b] dark:text-gray-300 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 hover:text-gray-700 dark:hover:text-white transition-colors focus:outline-none focus:ring-2 focus:ring-gray-300 dark:focus:ring-gray-500 cursor-pointer"
               >
                 초기화
               </button>
@@ -1488,13 +1490,14 @@ export default function CRMPage() {
             <form onSubmit={handleSubmit} className="space-y-4">
               {/* 과정분류 */}
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">
+                <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
                   과정분류 *
                 </label>
                 <div className="relative">
                   <input
                     type="text"
-                    className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                    className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
+                    style={{ backgroundColor: 'white !important' }}
                     value={formData.courseType}
                     onChange={(e) => {
                       const value = e.target.value;
@@ -1527,13 +1530,13 @@ export default function CRMPage() {
                   />
                   {showCourseTypeDropdown &&
                     getFilteredCourseTypes().length > 0 && (
-                      <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+                      <div className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg max-h-48 overflow-y-auto">
                         {getFilteredCourseTypes().map((courseType, index) => (
                           <div
                             key={courseType}
-                            className={`px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 cursor-pointer ${
+                            className={`px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600 cursor-pointer ${
                               index === courseTypeSelectedIndex
-                                ? "bg-blue-100 text-blue-800"
+                                ? "bg-gray-100 dark:bg-gray-600 text-gray-800 dark:text-gray-200"
                                 : ""
                             }`}
                             onClick={() => {
@@ -1561,13 +1564,13 @@ export default function CRMPage() {
 
               {/* 기관 */}
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">
+                <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
                   기관
                 </label>
                 <div className="relative">
                   <input
                     type="text"
-                    className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                    className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600 transition-all shadow-sm"
                     value={formData.institution}
                     onChange={(e) => {
                       const value = e.target.value;
@@ -1597,13 +1600,13 @@ export default function CRMPage() {
                   />
                   {showInstitutionDropdown &&
                     getFilteredInstitutions().length > 0 && (
-                      <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+                      <div className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg max-h-48 overflow-y-auto">
                         {getFilteredInstitutions().map((institution, index) => (
                           <div
                             key={institution}
-                            className={`px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 cursor-pointer ${
+                            className={`px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600 cursor-pointer ${
                               index === institutionSelectedIndex
-                                ? "bg-blue-100 text-blue-800"
+                                ? "bg-gray-100 dark:bg-gray-600 text-gray-800 dark:text-gray-200"
                                 : ""
                             }`}
                             onClick={() => {
@@ -1628,13 +1631,13 @@ export default function CRMPage() {
 
               {/* 세부과정 */}
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">
+                <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
                   세부과정 *
                 </label>
                 <div className="relative">
                   <input
                     type="text"
-                    className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                    className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
                     value={formData.course}
                     onChange={(e) => {
                       const value = e.target.value;
@@ -1664,13 +1667,13 @@ export default function CRMPage() {
                   {showCourseDropdown &&
                     formData.courseType &&
                     getFilteredCourses().length > 0 && (
-                      <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+                      <div className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg max-h-48 overflow-y-auto">
                         {getFilteredCourses().map((course, index) => (
                           <div
                             key={course}
-                            className={`px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 cursor-pointer ${
+                            className={`px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600 cursor-pointer ${
                               index === courseSelectedIndex
-                                ? "bg-blue-100 text-blue-800"
+                                ? "bg-gray-100 dark:bg-gray-600 text-gray-800 dark:text-gray-200"
                                 : ""
                             }`}
                             onClick={() => {
@@ -1693,12 +1696,12 @@ export default function CRMPage() {
 
               {/* 개강반 */}
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">
+                <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
                   개강반 *
                 </label>
                 <input
                   type="date"
-                  className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                  className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
                   value={formData.classStartDate}
                   onChange={(e) =>
                     setFormData({
@@ -1712,12 +1715,12 @@ export default function CRMPage() {
 
               {/* 학생아이디 */}
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">
+                <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
                   학생아이디
                 </label>
                 <input
                   type="text"
-                  className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                  className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
                   value={formData.studentId}
                   onChange={(e) =>
                     setFormData({
@@ -1731,12 +1734,12 @@ export default function CRMPage() {
 
               {/* 고객명 */}
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">
+                <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
                   고객명 *
                 </label>
                 <input
                   type="text"
-                  className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                  className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600 transition-all shadow-sm"
                   value={formData.customerName}
                   onChange={(e) =>
                     setFormData({ ...formData, customerName: e.target.value })
@@ -1747,12 +1750,12 @@ export default function CRMPage() {
 
               {/* 연락처 */}
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">
+                <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
                   연락처 *
                 </label>
                 <input
                   type="text"
-                  className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                  className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
                   value={formData.contact}
                   onChange={(e) => {
                     const formatted = formatPhoneNumber(e.target.value);
@@ -1766,11 +1769,11 @@ export default function CRMPage() {
 
               {/* 최종학력 */}
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">
+                <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
                   최종학력 *
                 </label>
                 <select
-                  className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                  className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
                   value={formData.education}
                   onChange={(e) =>
                     setFormData({ ...formData, education: e.target.value })
@@ -1790,12 +1793,12 @@ export default function CRMPage() {
               {/* 지역 */}
               <div className="grid grid-cols-2 gap-3">
                 <div className="relative">
-                  <label className="block text-xs font-medium text-gray-600 mb-1">
+                  <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
                     지역
                   </label>
                   <input
                     type="text"
-                    className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                    className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
                     placeholder="지역을 입력하세요"
                     value={regionSearchTerm}
                     onChange={(e) => {
@@ -1807,13 +1810,30 @@ export default function CRMPage() {
                     onKeyDown={handleRegionKeyDown}
                   />
                   {showRegionDropdown && getFilteredRegions().length > 0 && (
-                    <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+                    <div 
+                      className="absolute z-10 w-full mt-1 border border-gray-300 rounded-lg shadow-lg max-h-48 overflow-y-auto"
+                      style={{ backgroundColor: 'white' }}
+                    >
                       {getFilteredRegions().map((region, index) => (
                         <div
                           key={region}
-                          className={`px-3 py-2 text-sm cursor-pointer hover:bg-blue-50 ${
+                          className={`px-3 py-2 text-sm cursor-pointer ${
                             index === regionSelectedIndex ? "bg-blue-100" : ""
                           }`}
+                          style={{ 
+                            color: '#111827',
+                            backgroundColor: index === regionSelectedIndex ? '#dbeafe' : 'transparent'
+                          }}
+                          onMouseEnter={(e) => {
+                            if (index !== regionSelectedIndex) {
+                              e.currentTarget.style.backgroundColor = '#eff6ff';
+                            }
+                          }}
+                          onMouseLeave={(e) => {
+                            if (index !== regionSelectedIndex) {
+                              e.currentTarget.style.backgroundColor = 'transparent';
+                            }
+                          }}
                           onClick={() => {
                             setFormData({
                               ...formData,
@@ -1833,12 +1853,12 @@ export default function CRMPage() {
                   )}
                 </div>
                 <div className="relative">
-                  <label className="block text-xs font-medium text-gray-600 mb-1">
+                  <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
                     세부지역
                   </label>
                   <input
                     type="text"
-                    className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                    className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
                     placeholder="세부지역을 입력하세요"
                     value={subRegionSearchTerm}
                     onChange={(e) => {
@@ -1851,15 +1871,30 @@ export default function CRMPage() {
                   />
                   {showSubRegionDropdown &&
                     getFilteredSubRegions().length > 0 && (
-                      <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+                      <div 
+                        className="absolute z-10 w-full mt-1 border border-gray-300 rounded-lg shadow-lg max-h-48 overflow-y-auto"
+                        style={{ backgroundColor: 'white' }}
+                      >
                         {getFilteredSubRegions().map((subRegion, index) => (
                           <div
                             key={subRegion}
-                            className={`px-3 py-2 text-sm cursor-pointer hover:bg-blue-50 ${
-                              index === subRegionSelectedIndex
-                                ? "bg-blue-100"
-                                : ""
+                            className={`px-3 py-2 text-sm cursor-pointer ${
+                              index === subRegionSelectedIndex ? "bg-blue-100" : ""
                             }`}
+                            style={{ 
+                              color: '#111827',
+                              backgroundColor: index === subRegionSelectedIndex ? '#dbeafe' : 'transparent'
+                            }}
+                            onMouseEnter={(e) => {
+                              if (index !== subRegionSelectedIndex) {
+                                e.currentTarget.style.backgroundColor = '#eff6ff';
+                              }
+                            }}
+                            onMouseLeave={(e) => {
+                              if (index !== subRegionSelectedIndex) {
+                                e.currentTarget.style.backgroundColor = 'transparent';
+                              }
+                            }}
                             onClick={() => {
                               setFormData({
                                 ...formData,
@@ -1885,7 +1920,7 @@ export default function CRMPage() {
                 </label>
                 <input
                   type="date"
-                  className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                  className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
                   value={formData.paymentDate}
                   onChange={(e) =>
                     setFormData({
@@ -1898,12 +1933,12 @@ export default function CRMPage() {
 
               {/* 결제금액 */}
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">
+                <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
                   결제금액 *
                 </label>
                 <input
                   type="text"
-                  className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                  className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
                   value={formData.paymentAmount}
                   onChange={(e) => {
                     const value = e.target.value.replace(/[^0-9]/g, "");
@@ -2004,14 +2039,14 @@ export default function CRMPage() {
                 formData.courseType === "컴퓨터공학" ||
                 formData.courseType === "문헌정보학") && (
                 <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">
+                  <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
                     과목수 *
                   </label>
                   <input
                     type="number"
                     min="0"
                     max="8"
-                    className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                    className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
                     value={
                       formData.subjectTheoryCount +
                         formData.subjectFaceToFaceCount +
@@ -2048,11 +2083,11 @@ export default function CRMPage() {
 
               {/* 기타사항/특이사항 */}
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">
+                <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
                   기타사항/특이사항
                 </label>
                 <textarea
-                  className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm resize-none"
+                  className="w-full bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all shadow-sm resize-none"
                   value={formData.notes}
                   onChange={(e) =>
                     setFormData({ ...formData, notes: e.target.value })
@@ -2067,13 +2102,13 @@ export default function CRMPage() {
                 <button
                   type="button"
                   onClick={() => setIsBulkUploadOpen(true)}
-                  className="flex-1 bg-gray-100 text-gray-700 py-3 px-4 rounded-xl hover:bg-gray-200 transition-all font-semibold shadow-sm"
+                  className="flex-1 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 py-3 px-4 rounded-xl hover:bg-gray-200 dark:hover:bg-gray-600 transition-all font-semibold shadow-sm"
                 >
                   일괄등록
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 bg-[#2b7fff] text-white py-3 px-4 rounded-xl hover:bg-[#1e5bb8] transition-all font-semibold shadow-sm"
+                  className="flex-1 !bg-blue-600 dark:!bg-blue-700 text-white py-3 px-4 rounded-xl hover:!bg-blue-700 dark:hover:!bg-blue-800 transition-all font-semibold shadow-sm"
                 >
                   {editingItem ? "수정" : "등록"}
                 </button>
@@ -2083,11 +2118,11 @@ export default function CRMPage() {
         </div>
 
         {/* 오른쪽 메인 콘텐츠 */}
-        <div className="flex-1 p-8  min-w-0">
+        <div className="flex-1 p-8 bg-gray-50 dark:bg-gray-900 min-w-0">
           {/* 헤더 */}
           <div className="mb-6">
             <div className="flex justify-between items-center mb-6">
-              <h2 className="text-2xl font-bold text-gray-900">매출관리</h2>
+              <h2 className="text-2xl font-bold text-gray-900 dark:text-white">매출관리</h2>
             </div>
 
             <div className="flex items-center mb-6">
@@ -2096,7 +2131,7 @@ export default function CRMPage() {
                   <input
                     type="text"
                     placeholder="고객명, 연락처, 기관명으로 검색..."
-                    className="pl-10 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent w-80"
+                    className="pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:border-transparent w-80 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                   />
@@ -2117,11 +2152,11 @@ export default function CRMPage() {
                   </div>
                 </div>
                 <div className="flex items-center space-x-2">
-                  <label className="text-sm font-medium text-gray-700">
+                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
                     연도:
                   </label>
                   <select
-                    className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    className="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200"
                     value={filters.year}
                     onChange={(e) =>
                       setFilters({ ...filters, year: e.target.value })
@@ -2139,11 +2174,11 @@ export default function CRMPage() {
                   </select>
                 </div>
                 <div className="flex items-center space-x-2">
-                  <label className="text-sm font-medium text-gray-700">
+                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
                     월:
                   </label>
                   <select
-                    className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    className="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200"
                     value={filters.month}
                     onChange={(e) =>
                       setFilters({ ...filters, month: e.target.value })
@@ -2205,7 +2240,7 @@ export default function CRMPage() {
                     };
                     exportToExcel();
                   }}
-                  className="bg-[#2b7fff] text-white px-4 py-2 rounded-lg hover:bg-[#1e5bb8] transition-all font-semibold shadow-sm"
+                  className="!bg-blue-600 dark:!bg-blue-700 text-white px-4 py-2 rounded-lg hover:!bg-blue-700 dark:hover:!bg-blue-800 transition-all font-semibold shadow-sm"
                 >
                   엑셀 다운로드
                 </button>
@@ -2223,7 +2258,7 @@ export default function CRMPage() {
                       }}
                       className={`px-4 py-2 rounded-lg transition-all font-semibold shadow-sm ${
                         selectedItems.length === 1
-                          ? "bg-[#2b7fff] text-white hover:bg-[#1e5bb8]"
+                          ? "!bg-blue-600 dark:!bg-blue-700 text-white hover:!bg-blue-700 dark:hover:!bg-blue-800"
                           : "bg-gray-300 text-gray-500 cursor-not-allowed"
                       }`}
                       disabled={selectedItems.length !== 1}
@@ -2276,12 +2311,12 @@ export default function CRMPage() {
           </div>
 
           {/* 데이터 테이블 */}
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+          <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden">
             <div className="overflow-x-auto min-w-full">
-              <table className="min-w-full divide-y divide-gray-100">
-                <thead className="bg-gray-50">
+              <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-200">
+                <thead className="bg-gray-50 dark:bg-gray-700">
                   <tr>
-                    <th className="px-6 py-4 text-center text-xs font-semibold text-gray-700 uppercase tracking-wider">
+                    <th className="px-6 py-4 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 uppercase tracking-wider">
                       <input
                         type="checkbox"
                         checked={
@@ -2293,48 +2328,48 @@ export default function CRMPage() {
                         className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                       />
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       지점
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       팀
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       담당자
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       기관명
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       개강반
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       학생아이디
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       고객명
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       연락처
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       결제일자
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       결제금액
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       과목수
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       수수료
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       특이사항
                     </th>
                   </tr>
                 </thead>
-                <tbody className="bg-white divide-y divide-gray-100">
+                <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-200">
                   {displayData.map((item, index) => (
                     <tr
                       key={item.id}
@@ -2344,11 +2379,11 @@ export default function CRMPage() {
                       }}
                       className={`transition-colors cursor-pointer ${
                         item.refund_status === "completed"
-                          ? "bg-red-50 hover:bg-red-100"
-                          : "hover:bg-gray-50"
+                          ? "bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/30"
+                          : "hover:bg-gray-50 dark:hover:bg-gray-700"
                       }`}
                     >
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center" onClick={(e) => e.stopPropagation()}>
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center" onClick={(e) => e.stopPropagation()}>
                         <input
                           type="checkbox"
                           checked={selectedItems.includes(item.id)}
@@ -2360,16 +2395,16 @@ export default function CRMPage() {
                           className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                         />
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
                         {item.branch}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
                         {item.team}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
                         {item.manager}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
                         <div>
                           {highlightSearchTerm(
                             getInstitutionAbbreviation(item.institution),
@@ -2377,29 +2412,29 @@ export default function CRMPage() {
                           )}
                         </div>
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
                         {item.classStartDate || "-"}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
                         {item.studentId || "-"}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
                         <div>
                           {highlightSearchTerm(item.customerName, searchTerm)}
                         </div>
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
                         {highlightSearchTerm(item.contact, searchTerm)}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
                         {item.paymentDate || "-"}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
                         {item.paymentAmount
                           ? `${item.paymentAmount.toLocaleString()}원`
                           : "-"}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
                         {(() => {
                           const totalSubjects =
                             item.subjectTheoryCount +
@@ -2408,14 +2443,14 @@ export default function CRMPage() {
                           return totalSubjects > 0 ? totalSubjects : "-";
                         })()}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
                         <div className="text-blue-600 font-medium">
                           {item.commission
                             ? `${item.commission.toLocaleString()}원`
                             : "-"}
                         </div>
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
                         {item.notes ? "📝" : "➕"}
                       </td>
                     </tr>
@@ -2489,7 +2524,7 @@ export default function CRMPage() {
                     notes: e.target.value
                   });
                 }}
-                className="w-full h-32 p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
+                className="w-full h-32 p-3 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
                 placeholder="특이사항이나 기타사항을 입력하세요..."
               />
             </div>
@@ -2534,7 +2569,9 @@ export default function CRMPage() {
             </div>
           </div>
         </div>
+      
       )}
-    </div>
+      </div>
+    </ThemeWrapper>
   );
 }

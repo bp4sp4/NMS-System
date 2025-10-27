@@ -8,6 +8,7 @@ import Header from "@/components/Navigation";
 import { supabase } from "@/lib/supabase";
 import { formatPhoneNumber, unformatPhoneNumber } from "@/lib/utils";
 import styles from "./page.module.css";
+import { ThemeWrapper } from "@/components/ThemeWrapper";
 
 interface ProspectData {
   id: string;
@@ -648,11 +649,12 @@ export default function ProspectRegisterPage() {
   }
 
   return (
-    <div className="min-h-screen bg-white">
-      <Header />
+    <ThemeWrapper>
+      <div className="min-h-screen bg-white">
+        <Header />
 
-      {/* 메시지 표시 */}
-      {message && (
+        {/* 메시지 표시 */}
+        {message && (
         <div
           className={`fixed top-20 left-1/2 transform -translate-x-1/2 z-50 px-6 py-3 rounded-lg shadow-lg ${
             message.type === "success"
@@ -1303,6 +1305,7 @@ export default function ProspectRegisterPage() {
           </div>
         </div>
       )}
-    </div>
+      </div>
+    </ThemeWrapper>
   );
 }

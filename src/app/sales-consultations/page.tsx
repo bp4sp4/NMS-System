@@ -10,6 +10,7 @@ import { MessageSquare, Plus, Search, Filter, User as UserIcon, Clock, AlertCirc
 import { User } from "@/types/user";
 import Pagination from "@/components/Pagination";
 import styles from "./page.module.css";
+import { ThemeWrapper } from "@/components/ThemeWrapper";
 
 interface Consultation {
   id: string;
@@ -863,10 +864,11 @@ export default function SalesConsultationsPage() {
   }
 
   return (
-    <div className={styles.container}>
-      <Header />
-      
-      <div className={styles.content}>
+    <ThemeWrapper>
+      <div className={styles.container}>
+        <Header />
+        
+        <div className={styles.content}>
         <div className={styles.header}>
           <h1 className={styles.title}>상담게시판</h1>
           <p className={styles.subtitle}>
@@ -1725,6 +1727,7 @@ export default function SalesConsultationsPage() {
           </div>
         </div>
       )}
-    </div>
+      </div>
+    </ThemeWrapper>
   );
 }

@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabase";
 import { logger } from "@/lib/logger";
 import Header from "@/components/Navigation";
 import { Upload, Save, Lock, User, MessageSquare, Search } from "lucide-react";
+import { ThemeWrapper } from "@/components/ThemeWrapper";
 
 interface ProfileFormData {
   name: string;
@@ -640,10 +641,11 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="min-h-screen bg-white">
-      <Header />
+    <ThemeWrapper>
+      <div className="min-h-screen bg-white">
+        <Header />
 
-      <div className="max-w-4xl mx-auto px-4 py-8">
+        <div className="max-w-4xl mx-auto px-4 py-8">
         <div className="mb-8">
           <h1 className="text-2xl font-bold text-gray-900 mb-2">
             개인정보 수정
@@ -769,7 +771,7 @@ export default function ProfilePage() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
                   <div>
-                    <label className="block text-sm font-semibold text-gray-800 mb-3">
+                    <label className="block text-sm font-semibold text-gray-900 dark:text-gray-200 mb-3">
                       이름
                     </label>
                     <input
@@ -778,13 +780,13 @@ export default function ProfilePage() {
                       onChange={(e) =>
                         setFormData({ ...formData, name: e.target.value })
                       }
-                      className="w-full bg-white border-2 border-gray-200 rounded-xl px-4 py-3 text-gray-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 hover:border-gray-300"
+                      className="w-full bg-white dark:bg-gray-700 border-2 border-gray-200 dark:border-gray-600 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 hover:border-gray-300 dark:hover:border-gray-500"
                       placeholder="이름을 입력하세요"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-gray-800 mb-3">
+                    <label className="block text-sm font-semibold text-gray-900 dark:text-gray-200 mb-3">
                       지점
                     </label>
                     <select
@@ -792,7 +794,7 @@ export default function ProfilePage() {
                       onChange={(e) =>
                         setFormData({ ...formData, branch: e.target.value })
                       }
-                      className="w-full bg-white border-2 border-gray-200 rounded-xl px-4 py-3 text-gray-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 hover:border-gray-300"
+                      className="w-full bg-white dark:bg-gray-700 border-2 border-gray-200 dark:border-gray-600 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 hover:border-gray-300 dark:hover:border-gray-500"
                     >
                       <option value="">지점을 선택하세요</option>
                       {availableBranches.map((branch) => (
@@ -804,7 +806,7 @@ export default function ProfilePage() {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-gray-800 mb-3">
+                    <label className="block text-sm font-semibold text-gray-900 dark:text-gray-200 mb-3">
                       팀
                     </label>
                     <select
@@ -812,7 +814,7 @@ export default function ProfilePage() {
                       onChange={(e) =>
                         setFormData({ ...formData, team: e.target.value })
                       }
-                      className="w-full bg-white border-2 border-gray-200 rounded-xl px-4 py-3 text-gray-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 hover:border-gray-300"
+                      className="w-full bg-white dark:bg-gray-700 border-2 border-gray-200 dark:border-gray-600 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 hover:border-gray-300 dark:hover:border-gray-500"
                     >
                       <option value="">팀을 선택하세요</option>
                       {availableTeams.map((team) => (
@@ -828,7 +830,7 @@ export default function ProfilePage() {
                   <button
                     onClick={handleSaveProfile}
                     disabled={isSaving}
-                    className="bg-blue-500 text-white px-8 py-3 rounded-xl hover:bg-blue-600 transition-all duration-200 disabled:opacity-50 flex items-center font-semibold shadow-lg hover:shadow-xl transform hover:-translate-y-0.5"
+                    className="!bg-blue-600 dark:!bg-blue-700 text-white px-8 py-3 rounded-xl hover:!bg-blue-700 dark:hover:!bg-blue-800 transition-all duration-200 disabled:opacity-50 flex items-center font-semibold shadow-lg hover:shadow-xl transform hover:-translate-y-0.5"
                   >
                     {isSaving ? (
                       <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white mr-3"></div>
@@ -853,7 +855,7 @@ export default function ProfilePage() {
            
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                      <label className="block text-sm font-semibold text-gray-800 mb-3">
+                      <label className="block text-sm font-semibold text-gray-900 dark:text-gray-200 mb-3">
                         입사일자
                       </label>
                       <input
@@ -862,11 +864,11 @@ export default function ProfilePage() {
                         onChange={(e) =>
                           setFormData({ ...formData, hireDate: e.target.value })
                         }
-                        className="w-full bg-white border-2 border-gray-200 rounded-xl px-4 py-3 text-gray-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 hover:border-gray-300"
+                        className="w-full bg-white dark:bg-gray-700 border-2 border-gray-200 dark:border-gray-600 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 hover:border-gray-300 dark:hover:border-gray-500"
                       />
                     </div>
                     <div>
-                      <label className="block text-sm font-semibold text-gray-800 mb-3">
+                      <label className="block text-sm font-semibold text-gray-900 dark:text-gray-200 mb-3">
                         은행
                       </label>
                       <select
@@ -877,7 +879,7 @@ export default function ProfilePage() {
                             bank: e.target.value,
                           })
                         }
-                        className="w-full bg-white border-2 border-gray-200 rounded-xl px-4 py-3 text-gray-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 hover:border-gray-300"
+                        className="w-full bg-white dark:bg-gray-700 border-2 border-gray-200 dark:border-gray-600 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 hover:border-gray-300 dark:hover:border-gray-500"
                       >
                         <option value="">은행을 선택하세요</option>
                         <option value="KB국민은행">KB국민은행</option>
@@ -896,7 +898,7 @@ export default function ProfilePage() {
                       </select>
                     </div>
                     <div>
-                      <label className="block text-sm font-semibold text-gray-800 mb-3">
+                      <label className="block text-sm font-semibold text-gray-900 dark:text-gray-200 mb-3">
                         계좌번호
                       </label>
                       <input
@@ -909,7 +911,7 @@ export default function ProfilePage() {
                           })
                         }
                         placeholder="계좌번호를 입력하세요"
-                        className="w-full bg-white border-2 border-gray-200 rounded-xl px-4 py-3 text-gray-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 hover:border-gray-300"
+                        className="w-full bg-white dark:bg-gray-700 border-2 border-gray-200 dark:border-gray-600 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 hover:border-gray-300 dark:hover:border-gray-500"
                       />
                     </div>
                   </div>
@@ -919,7 +921,7 @@ export default function ProfilePage() {
               
                   <div className="space-y-6">
                     <div>
-                      <label className="block text-sm font-semibold text-gray-800 mb-3">
+                      <label className="block text-sm font-semibold text-gray-900 dark:text-gray-200 mb-3">
                         주소
                       </label>
                       <div className="flex gap-3 mb-4">
@@ -930,13 +932,13 @@ export default function ProfilePage() {
                             setFormData({ ...formData, address: e.target.value })
                           }
                           placeholder="주소를 입력하세요"
-                          className="flex-1 bg-white border-2 border-gray-200 rounded-xl px-4 py-3 text-gray-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 hover:border-gray-300"
+                          className="flex-1 bg-white dark:bg-gray-700 border-2 border-gray-200 dark:border-gray-600 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 hover:border-gray-300 dark:hover:border-gray-500"
                         />
                         <button
                           type="button"
                           onClick={() => searchAddress('')}
                           disabled={isSearchingAddress}
-                          className="px-6 py-3 bg-blue-500 text-white rounded-xl hover:bg-blue-600 transition-all duration-200 disabled:opacity-50 flex items-center gap-2 font-semibold shadow-lg hover:shadow-xl"
+                          className="px-6 py-3 !bg-blue-600 dark:!bg-blue-700 text-white rounded-xl hover:!bg-blue-700 dark:hover:!bg-blue-800 transition-all duration-200 disabled:opacity-50 flex items-center gap-2 font-semibold shadow-lg hover:shadow-xl"
                         >
                           {isSearchingAddress ? (
                             <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
@@ -953,11 +955,11 @@ export default function ProfilePage() {
                           setFormData({ ...formData, detailAddress: e.target.value })
                         }
                         placeholder="상세주소를 입력하세요 (동/호수, 건물명 등)"
-                        className="w-full bg-white border-2 border-gray-200 rounded-xl px-4 py-3 text-gray-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 hover:border-gray-300"
+                        className="w-full bg-white dark:bg-gray-700 border-2 border-gray-200 dark:border-gray-600 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 hover:border-gray-300 dark:hover:border-gray-500"
                       />
                     </div>
                     <div>
-                      <label className="block text-sm font-semibold text-gray-800 mb-3">
+                      <label className="block text-sm font-semibold text-gray-900 dark:text-gray-200 mb-3">
                         주민번호
                       </label>
                       <input
@@ -982,7 +984,7 @@ export default function ProfilePage() {
                         }}
                         placeholder="000000-0000000"
                         maxLength={14}
-                        className="w-full bg-white border-2 border-gray-200 rounded-xl px-4 py-3 text-gray-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 hover:border-gray-300"
+                        className="w-full bg-white dark:bg-gray-700 border-2 border-gray-200 dark:border-gray-600 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 hover:border-gray-300 dark:hover:border-gray-500"
                       />
                     </div>
                   </div>
@@ -991,7 +993,7 @@ export default function ProfilePage() {
                 <div className=" rounded-2xl mb-6">
               
                   <div>
-                    <label className="block text-sm font-semibold text-gray-800 mb-3">
+                    <label className="block text-sm font-semibold text-gray-900 dark:text-gray-200 mb-3">
                       비상연락망
                     </label>
                     <input
@@ -1016,7 +1018,7 @@ export default function ProfilePage() {
                       }}
                       placeholder="010-0000-0000"
                       maxLength={13}
-                      className="w-full bg-white border-2 border-gray-200 rounded-xl px-4 py-3 text-gray-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 hover:border-gray-300"
+                      className="w-full bg-white dark:bg-gray-700 border-2 border-gray-200 dark:border-gray-600 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 hover:border-gray-300 dark:hover:border-gray-500"
                     />
                   </div>
                 </div>
@@ -1025,7 +1027,7 @@ export default function ProfilePage() {
                   <button
                     onClick={handleSaveProfile}
                     disabled={isSaving}
-                    className="bg-blue-500 text-white px-8 py-4 rounded-2xl hover:bg-blue-600 transition-all duration-200 disabled:opacity-50 flex items-center mx-auto font-bold shadow-xl hover:shadow-2xl transform hover:-translate-y-1"
+                    className="!bg-blue-600 dark:!bg-blue-700 text-white px-8 py-4 rounded-2xl hover:!bg-blue-700 dark:hover:!bg-blue-800 transition-all duration-200 disabled:opacity-50 flex items-center mx-auto font-bold shadow-xl hover:shadow-2xl transform hover:-translate-y-1"
                   >
                     {isSaving ? (
                       <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-white mr-3"></div>
@@ -1052,7 +1054,7 @@ export default function ProfilePage() {
 
                 <div className="space-y-6">
                   <div>
-                    <label className="block text-sm font-semibold text-gray-800 mb-3">
+                    <label className="block text-sm font-semibold text-gray-900 dark:text-gray-200 mb-3">
                       새 비밀번호
                     </label>
                     <input
@@ -1062,7 +1064,7 @@ export default function ProfilePage() {
                         setFormData({ ...formData, newPassword: e.target.value })
                       }
                       placeholder="새 비밀번호를 입력하세요 (6자 이상)"
-                      className="w-full bg-white border-2 border-gray-200 rounded-xl px-4 py-3 text-gray-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 hover:border-gray-300"
+                      className="w-full bg-white dark:bg-gray-700 border-2 border-gray-200 dark:border-gray-600 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 hover:border-gray-300 dark:hover:border-gray-500"
                     />
                     {formData.newPassword && formData.newPassword.length < 6 && (
                       <p className="text-red-500 text-sm mt-2">
@@ -1072,7 +1074,7 @@ export default function ProfilePage() {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-gray-800 mb-3">
+                    <label className="block text-sm font-semibold text-gray-900 dark:text-gray-200 mb-3">
                       새 비밀번호 확인
                     </label>
                     <input
@@ -1085,7 +1087,7 @@ export default function ProfilePage() {
                         })
                       }
                       placeholder="새 비밀번호를 다시 입력하세요"
-                      className="w-full bg-white border-2 border-gray-200 rounded-xl px-4 py-3 text-gray-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 hover:border-gray-300"
+                      className="w-full bg-white dark:bg-gray-700 border-2 border-gray-200 dark:border-gray-600 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 hover:border-gray-300 dark:hover:border-gray-500"
                     />
                     {formData.confirmPassword && formData.newPassword !== formData.confirmPassword && (
                       <p className="text-red-500 text-sm mt-2">
@@ -1124,7 +1126,8 @@ export default function ProfilePage() {
             </div>
           )}
         </div>
+        </div>
       </div>
-    </div>
+    </ThemeWrapper>
   );
 }

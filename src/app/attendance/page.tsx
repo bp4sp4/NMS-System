@@ -14,6 +14,7 @@ import {
   TodayAttendanceData,
   UserEducationSchedule,
 } from "@/lib/attendance";
+import { ThemeWrapper } from "@/components/ThemeWrapper";
 
 export default function AttendancePage() {
   const { user, isLoading } = useAuth();
@@ -581,11 +582,12 @@ export default function AttendancePage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <Header />
+    <ThemeWrapper>
+      <div className="min-h-screen bg-gray-50">
+        <Header />
 
-      <div className="max-w-7xl mx-auto px-6 py-8">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className="max-w-7xl mx-auto px-6 py-8">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* 왼쪽 패널: 교육생 정보 & 출석 관리 */}
           <div className="lg:col-span-1 space-y-4">
             {/* 교육생 정보 - 가로 한 줄 배치 */}
@@ -724,8 +726,9 @@ export default function AttendancePage() {
             {/* 오후 퇴실 테이블 */}
             {renderScheduleTable(schedule2, "2회차 교육")}
           </div>
+          </div>
         </div>
       </div>
-    </div>
+    </ThemeWrapper>
   );
 }

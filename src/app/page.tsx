@@ -23,6 +23,7 @@ import type { MeetingReservation } from "@/lib/meetingRooms";
 import type { ApprovalDocument } from "@/types/approval";
 import type { WorkCooperationRequest } from "@/lib/workCooperation";
 import BoardDetailModal from "@/components/BoardDetailModal";
+import { ThemeWrapper } from "@/components/ThemeWrapper";
 import {
   Mail,
   FileText,
@@ -736,7 +737,7 @@ export default function HomePage() {
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <p className="text-gray-600">인증 상태 확인 중...</p>
+          <p className="text-gray-600 dark:text-gray-300">인증 상태 확인 중...</p>
         </div>
       </div>
     );
@@ -747,7 +748,7 @@ export default function HomePage() {
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <p className="text-gray-600">로그인 페이지로 이동 중...</p>
+          <p className="text-gray-600 dark:text-gray-300">로그인 페이지로 이동 중...</p>
         </div>
       </div>
     );
@@ -816,35 +817,36 @@ export default function HomePage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <Header />
+    <ThemeWrapper>
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 transition-colors duration-300">
+        <Header />
 
-      {/* 메시지 표시 */}
-      {message && (
-        <div
-          className={`fixed top-20 left-1/2 transform -translate-x-1/2 z-50 px-6 py-3 rounded-lg shadow-lg ${
-            message.type === "success"
-              ? "bg-green-500 text-white"
-              : "bg-red-500 text-white"
-          }`}
-        >
-          {message.text}
-        </div>
-      )}
+        {/* 메시지 표시 */}
+        {message && (
+          <div
+            className={`fixed top-20 left-1/2 transform -translate-x-1/2 z-50 px-6 py-3 rounded-lg shadow-lg ${
+              message.type === "success"
+                ? "bg-green-500 text-white"
+                : "bg-red-500 text-white"
+            }`}
+          >
+            {message.text}
+          </div>
+        )}
 
-      <div className="max-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="max-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="grid grid-cols-1 lg:grid-cols-7 gap-4 lg:gap-6">
           {/* 왼쪽 컬럼 - 사용자 정보 및 근태관리 */}
           <div className="lg:col-span-2 space-y-6">
             {/* 사용자 프로필 카드 */}
-            <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+            <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-gray-700">
               <div className="flex items-center space-x-4">
                 <ProfileAvatar user={user} size="lg" showStatus={true} />
                 <div className="flex-1">
-                  <h3 className="text-lg font-semibold text-gray-900">
+                  <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
                     {user.name} {user.positions?.name || user.position || "사원"}
                   </h3>
-                  <p className="text-sm text-gray-600">{user.branch}</p>
+                  <p className="text-sm text-gray-600 dark:text-gray-300">{user.branch}</p>
                   {user.team && (
                     <p className="text-xs text-gray-500 mt-1">{user.team}</p>
                   )}
@@ -889,10 +891,10 @@ export default function HomePage() {
                       <div className="animate-pulse bg-blue-200 h-6 w-16 rounded"></div>
                     ) : annualLeave ? (
                       <div className="flex items-baseline space-x-1">
-                        <span className="text-sm text-gray-600">
+                        <span className="text-sm text-gray-600 dark:text-gray-300">
                           {annualLeave.remainingDays}
                         </span>
-                        <span className="text-sm text-gray-600">
+                        <span className="text-sm text-gray-600 dark:text-gray-300">
                           / {annualLeave.totalDays}일
                         </span>
                       </div>
@@ -904,10 +906,10 @@ export default function HomePage() {
 
                 {/* 기존 메일/문서 정보 */}
                 <div className="flex justify-between items-center p-3">
-                  <div className="flex items-center space-x-2 text-sm text-gray-600">
+                  <div className="flex items-center space-x-2 text-sm text-gray-600 dark:text-gray-300">
                     <Mail className="w-4 h-4" />
                     <span>오늘 온 메일</span>
-                    <span className="font-semibold text-gray-900">
+                    <span className="font-semibold text-gray-900 dark:text-white">
                       {dashboardData.todayEmails}
                     </span>
                   </div>
@@ -925,7 +927,7 @@ export default function HomePage() {
                         ? "/approval?tab=pending-approvals"
                         : "/approval?tab=draft-box";
                     })()}
-                    className="flex items-center space-x-2 text-sm text-gray-600 hover:text-blue-600 transition-colors cursor-pointer"
+                    className="flex items-center space-x-2 text-sm text-gray-600 dark:text-gray-300 hover:text-blue-600 transition-colors cursor-pointer"
                   >
                     <FileText className="w-4 h-4" />
                     <span>결재할 문서</span>
@@ -933,7 +935,7 @@ export default function HomePage() {
                       className={`font-semibold ${
                         dashboardData.urgentDocuments > 0
                           ? "text-red-600"
-                          : "text-gray-900"
+                          : "text-gray-900 dark:text-white"
                       }`}
                     >
                       {dashboardData.pendingDocuments}
@@ -949,9 +951,9 @@ export default function HomePage() {
             </div>
 
             {/* 업무협조요청 카드 */}
-            <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+            <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-gray-700">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-                <h3 className="text-lg font-semibold text-gray-900">
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
                   업무협조요청
                 </h3>
                 <div className="flex items-center space-x-2 sm:space-x-3">
@@ -1035,7 +1037,7 @@ export default function HomePage() {
                       >
                         <div className="flex items-start justify-between">
                           <div className="flex-1 min-w-0">
-                            <h4 className="text-sm font-medium text-gray-900 group-hover:text-blue-600 transition-colors line-clamp-2 leading-relaxed mb-2">
+                            <h4 className="text-sm font-medium text-gray-900 dark:text-white group-hover:text-blue-600 transition-colors line-clamp-2 leading-relaxed mb-2">
                               {request.title}
                             </h4>
                             <div className="flex items-center space-x-2 text-xs text-gray-500 mb-1">
@@ -1097,9 +1099,9 @@ export default function HomePage() {
             </div>
 
             {/* 상담게시판 요청 카드 */}
-            <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+            <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-gray-700">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-semibold text-gray-900">
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
                   상담게시판 요청
                 </h3>
                 <Link
@@ -1145,9 +1147,9 @@ export default function HomePage() {
             </div>
 
             {/* 회의 알림 */}
-            <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+            <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-gray-700">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-semibold text-gray-900">
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
                   회의 알림
                 </h3>
                 <Link
@@ -1208,7 +1210,7 @@ export default function HomePage() {
                               📅
                             </div>
                             <div className="flex-1 min-w-0">
-                              <p className="text-sm text-gray-900 group-hover:text-blue-600 transition-colors line-clamp-2">
+                              <p className="text-sm text-gray-900 dark:text-white group-hover:text-blue-600 transition-colors line-clamp-2">
                                 [회의 예약] {reservation.title} -{" "}
                                 {reservation.meeting_rooms.name}
                               </p>
@@ -1243,10 +1245,10 @@ export default function HomePage() {
           {/* 중앙 컬럼 - 전사게시판 */}
           <div className="lg:col-span-3 space-y-6">
             {/* 전사게시판 */}
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-100">
-              <div className="p-6 border-b border-gray-100">
+            <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700">
+              <div className="p-6 border-b border-gray-100 dark:border-gray-700">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-lg font-semibold text-gray-900">
+                  <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
                     전사게시판 최근글
                   </h3>
                   <div className="flex items-center space-x-3">
@@ -1261,7 +1263,7 @@ export default function HomePage() {
               </div>
 
               {/* 탭 네비게이션 */}
-              <div className="flex border-b border-gray-100">
+              <div className="flex border-b border-gray-100 dark:border-gray-700">
                 {["공지사항", "업무공지", "회사 알림"].map((displayTab) => {
                   const actualTab =
                     displayTab === "업무공지" ? "업무 공지" : displayTab;
@@ -1272,7 +1274,7 @@ export default function HomePage() {
                       className={`flex-1 py-3 px-4 text-sm font-medium transition-colors relative ${
                         selectedCategory === actualTab
                           ? "text-blue-600 border-b-2 border-blue-600"
-                          : "text-gray-500 hover:text-gray-700"
+                          : "text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300"
                       }`}
                     >
                       {displayTab}
@@ -1289,7 +1291,7 @@ export default function HomePage() {
                 {postsLoading ? (
                   <div className="text-center py-8">
                     <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto mb-4"></div>
-                    <p className="text-gray-500 text-sm">
+                    <p className="text-gray-500 dark:text-gray-400 text-sm">
                       게시글을 불러오는 중...
                     </p>
                   </div>
@@ -1309,12 +1311,12 @@ export default function HomePage() {
                       <div key={post.id}>
                         {selectedCategory === "회사 알림" ? (
                           <div 
-                            className="group cursor-pointer p-3 rounded-lg hover:bg-gray-50 transition-colors"
+                            className="group cursor-pointer p-3 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
                             onClick={() => handlePostClick(post.id)}
                           >
                             <div className="flex items-start justify-between">
                               <div className="flex-1 min-w-0">
-                                <h4 className="text-sm font-medium text-gray-900 group-hover:text-blue-600 transition-colors line-clamp-1 leading-relaxed mb-2">
+                                <h4 className="text-sm font-medium text-gray-900 dark:text-white group-hover:text-blue-600 transition-colors line-clamp-1 leading-relaxed mb-2">
                                   {post.content
                                     .replace(/<[^>]*>/g, "")
                                     .substring(0, 100) +
@@ -1327,7 +1329,7 @@ export default function HomePage() {
                                     {post.position && (
                                       <>
                                         <span className="text-gray-400">•</span>
-                                        <span className="text-gray-600">{post.position}</span>
+                                        <span className="text-gray-600 dark:text-gray-300">{post.position}</span>
                                       </>
                                     )}
                                     <span className="text-gray-400">•</span>
@@ -1339,10 +1341,10 @@ export default function HomePage() {
                           </div>
                         ) : (
                           <Link href={`/board/${post.id}`}>
-                            <div className="group cursor-pointer p-3 rounded-lg hover:bg-gray-50 transition-colors">
+                            <div className="group cursor-pointer p-3 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
                               <div className="flex items-start justify-between">
                                 <div className="flex-1 min-w-0">
-                                  <h4 className="text-sm font-medium text-gray-900 group-hover:text-blue-600 transition-colors line-clamp-1 leading-relaxed mb-2">
+                                  <h4 className="text-sm font-medium text-gray-900 dark:text-white group-hover:text-blue-600 transition-colors line-clamp-1 leading-relaxed mb-2">
                                     {post.title}
                                   </h4>
                                   <div className="flex items-center space-x-2 text-xs text-gray-500">
@@ -1352,7 +1354,7 @@ export default function HomePage() {
                                     {post.position && (
                                       <>
                                         <span className="text-gray-400">•</span>
-                                        <span className="text-gray-600">{post.position}</span>
+                                        <span className="text-gray-600 dark:text-gray-300">{post.position}</span>
                                       </>
                                     )}
                                     <span className="text-gray-400">•</span>
@@ -1369,11 +1371,11 @@ export default function HomePage() {
                   })
                 ) : (
                   <div className="text-center py-8">
-                    <FileText className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-                    <p className="text-gray-500 text-sm">
+                    <FileText className="w-12 h-12 text-gray-300 dark:text-gray-600 mx-auto mb-3" />
+                    <p className="text-gray-500 dark:text-gray-400 text-sm">
                       {selectedCategory} 카테고리의 게시글이 없습니다.
                     </p>
-                    <p className="text-gray-400 text-xs mt-1">
+                    <p className="text-gray-400 dark:text-gray-500 text-xs mt-1">
                       첫 번째 게시글을 작성해보세요!
                     </p>
                   </div>
@@ -1382,10 +1384,10 @@ export default function HomePage() {
 
               {/* 더보기 버튼 */}
               {filteredPosts.length > 0 && (
-                <div className="p-4 border-t border-gray-100">
+                <div className="p-4 border-t border-gray-100 dark:border-gray-700">
                   <Link
                     href="/board"
-                    className="w-full bg-gray-50 hover:bg-gray-100 text-gray-700 py-3 px-4 rounded-xl text-sm font-medium transition-colors flex items-center justify-center space-x-2"
+                    className="w-full bg-gray-50 dark:bg-gray-700 hover:bg-gray-100 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300 py-3 px-4 rounded-xl text-sm font-medium transition-colors flex items-center justify-center space-x-2"
                   >
                     <span>더 많은 게시글 보기</span>
                     <ChevronRight className="w-4 h-4" />
@@ -1393,9 +1395,9 @@ export default function HomePage() {
                 </div>
               )}
             </div>
-            <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+            <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-gray-700">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-semibold text-gray-900 flex items-center space-x-2">
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center space-x-2">
                   <Calendar className="w-5 h-5" />
                   <span>
                     {calendarDate.getFullYear()}.
@@ -1405,13 +1407,13 @@ export default function HomePage() {
                 <div className="flex space-x-1">
                   <button
                     onClick={handlePrevMonth}
-                    className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center transition-colors"
+                    className="w-8 h-8 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center justify-center transition-colors"
                   >
                     ‹
                   </button>
                   <button
                     onClick={handleNextMonth}
-                    className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center transition-colors"
+                    className="w-8 h-8 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center justify-center transition-colors"
                   >
                     ›
                   </button>
@@ -1423,7 +1425,7 @@ export default function HomePage() {
                 {["일", "월", "화", "수", "목", "금", "토"].map((day) => (
                   <div
                     key={day}
-                    className="text-center text-xs font-medium text-gray-500 py-2"
+                    className="text-center text-xs font-medium text-gray-500 dark:text-gray-400 py-2"
                   >
                     {day}
                   </div>
@@ -1450,14 +1452,14 @@ export default function HomePage() {
                       key={i}
                       className={`rounded-lg flex flex-col items-center justify-center text-xs font-medium cursor-pointer transition-colors relative ${
                         isSelected
-                          ? "bg-gray-800 text-white"
+                          ? "bg-blue-500 dark:bg-gray-600 text-white"
                           : isToday
                           ? "bg-blue-500 text-white"
                           : isPastDate
-                          ? "text-gray-400"
+                          ? "text-gray-400 dark:text-gray-500"
                           : isCurrentMonth
-                          ? "text-gray-900 hover:bg-gray-100"
-                          : "text-gray-400"
+                          ? "text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-700"
+                          : "text-gray-400 dark:text-gray-500"
                       }`}
                       style={{ aspectRatio: "9 / 6 auto" }}
                       title={
@@ -1485,8 +1487,8 @@ export default function HomePage() {
                 })}
               </div>
               {vacationRequests.length > 0 && (
-                <div className="mt-4 pt-4 border-t border-gray-100">
-                  <h4 className="text-sm font-medium text-gray-700 mb-3 flex items-center space-x-2">
+                <div className="mt-4 pt-4 border-t border-gray-100 dark:border-gray-700">
+                  <h4 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3 flex items-center space-x-2">
                     
                     <span>전체 휴가 일정</span>
                   </h4>
@@ -1544,10 +1546,10 @@ export default function HomePage() {
                             key={index}
                             className={`flex items-center justify-between p-3 rounded-lg border ${
                               isCurrentVacation
-                                ? "bg-blue-50 border-blue-200"
+                                ? "bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-700"
                                 : isPastVacation
-                                ? "bg-gray-50 border-gray-200"
-                                : "bg-green-50 border-green-200"
+                                ? "bg-gray-50 dark:bg-gray-700 border-gray-200 dark:border-gray-600"
+                                : "bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-700"
                             }`}
                           >
                             <div className="flex items-center space-x-3">
@@ -1565,8 +1567,8 @@ export default function HomePage() {
                                   <span
                                     className={`text-sm font-medium ${
                                       isPastVacation
-                                        ? "text-gray-500"
-                                        : "text-gray-900"
+                                        ? "text-gray-500 dark:text-gray-400"
+                                        : "text-gray-900 dark:text-white"
                                     }`}
                                   >
                                     {vacation.applicant_name}
@@ -1574,10 +1576,10 @@ export default function HomePage() {
                                   <span
                                     className={`text-xs px-2 py-1 rounded ${
                                       isCurrentVacation
-                                        ? "bg-blue-100 text-blue-700"
+                                        ? "bg-blue-50 dark:bg-blue-800 text-blue-600 dark:text-blue-300"
                                         : isPastVacation
-                                        ? "bg-gray-100 text-gray-600"
-                                        : "bg-green-100 text-green-700"
+                                        ? "bg-gray-50 dark:bg-gray-600 text-gray-500 dark:text-gray-300"
+                                        : "bg-green-50 dark:bg-green-800 text-green-600 dark:text-green-300"
                                     }`}
                                   >
                                     {leaveType}
@@ -1586,11 +1588,11 @@ export default function HomePage() {
                               </div>
                             </div>
                             <div className="text-right">
-                              <div className="text-xs text-gray-500 mt-1">
+                              <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
                                 {startDate} ~ {endDate}
                               </div>
                               {isCurrentVacation && (
-                                <div className="text-xs text-blue-600 font-medium mt-1">
+                                <div className="text-xs text-blue-600 dark:text-blue-400 font-medium mt-1">
                                   진행중
                                 </div>
                               )}
@@ -1603,10 +1605,10 @@ export default function HomePage() {
               )}
               {/* 선택된 날짜의 일정 표시 */}
               {selectedDate && (
-                <div className="mt-4 pt-4 border-t border-gray-200">
+                <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700">
                   <div className="flex items-center space-x-2 mb-3">
                     <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
-                    <h4 className="text-sm font-medium text-gray-700">
+                    <h4 className="text-sm font-medium text-gray-700 dark:text-gray-300">
                       {selectedDate.getMonth() + 1}월 {selectedDate.getDate()}일
                       일정
                     </h4>
@@ -1623,14 +1625,14 @@ export default function HomePage() {
                           return (
                             <div
                               key={index}
-                              className="flex items-center justify-between py-2 px-3 bg-gray-50 rounded-lg"
+                              className="flex items-center justify-between py-2 px-3 bg-gray-50 dark:bg-gray-700 rounded-lg"
                             >
                               <div className="flex items-center space-x-2">
                                 <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                                <span className="text-sm font-medium text-gray-900">
+                                <span className="text-sm font-medium text-gray-900 dark:text-white">
                                   {vacation.applicant_name}
                                 </span>
-                                <span className="text-xs text-gray-500 bg-gray-200 px-2 py-1 rounded">
+                                <span className="text-xs text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-600 px-2 py-1 rounded">
                                   {leaveType}
                                 </span>
                               </div>
@@ -1640,7 +1642,7 @@ export default function HomePage() {
                       )}
                     </div>
                   ) : (
-                    <div className="text-center py-4 text-gray-500 text-sm">
+                    <div className="text-center py-4 text-gray-500 dark:text-gray-400 text-sm">
                       등록된 일정이 없습니다.
                     </div>
                   )}
@@ -1654,15 +1656,15 @@ export default function HomePage() {
           {/* 오른쪽 컬럼 - KPI 목표, 회의 알림 및 캘린더 */}
           <div className="lg:col-span-2 space-y-6">
             {/* KPI 목표 */}
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-100">
-              <div className="p-6 border-b border-gray-100">
+            <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700">
+              <div className="p-6 border-b border-gray-100 dark:border-gray-700">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-lg font-semibold text-gray-900">
+                  <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
                     KPI 목표
                   </h3>
                   <div className="flex items-center space-x-2">
                     <Target className="w-4 h-4 text-blue-600" />
-                    <span className="text-sm text-gray-600">
+                    <span className="text-sm text-gray-600 dark:text-gray-300">
                       {new Date().getFullYear()}년 연 목표
                     </span>
                   </div>
@@ -1671,17 +1673,17 @@ export default function HomePage() {
 
               <div className="p-6 space-y-6">
                 {/* 전체 매출 목표 */}
-                <div className="space-y-3 p-4 bg-gray-50 rounded-xl">
+                <div className="space-y-3 p-4 bg-gray-50 dark:bg-gray-700 rounded-xl">
                   <div className="flex items-center space-x-2">
                     <DollarSign className="w-4 h-4 text-green-600" />
-                    <span className="text-sm font-medium text-gray-700">
+                    <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
                       전체 매출
                     </span>
                   </div>
                   <div className="space-y-2">
                     <div className="flex justify-between text-sm">
-                      <span className="text-gray-600">연 목표</span>
-                      <span className="font-semibold text-gray-900">
+                      <span className="text-gray-600 dark:text-gray-300">연 목표</span>
+                      <span className="font-semibold text-gray-900 dark:text-white">
                         {kpiLoading ? (
                           <div className="animate-pulse bg-gray-200 h-4 w-24 rounded"></div>
                         ) : (
@@ -1692,7 +1694,7 @@ export default function HomePage() {
                         )}
                       </span>
                     </div>
-                    <div className="w-full bg-gray-200 rounded-full h-2">
+                    <div className="w-full bg-gray-200 dark:bg-gray-600 rounded-full h-2">
                       <div
                         className="bg-green-500 h-2 rounded-full transition-all duration-300"
                         style={{
@@ -1707,10 +1709,10 @@ export default function HomePage() {
                         }}
                       ></div>
                     </div>
-                    <div className="flex justify-between text-xs text-gray-500">
+                    <div className="flex justify-between text-xs text-gray-500 dark:text-gray-400">
                       <span>
                         {kpiLoading ? (
-                          <div className="animate-pulse bg-gray-200 h-3 w-20 rounded"></div>
+                          <div className="animate-pulse bg-gray-200 dark:bg-gray-600 h-3 w-20 rounded"></div>
                         ) : (
                           `${
                             kpiData[0]?.current_amount.toLocaleString(
@@ -1721,7 +1723,7 @@ export default function HomePage() {
                       </span>
                       <span>
                         {kpiLoading ? (
-                          <div className="animate-pulse bg-gray-200 h-3 w-8 rounded"></div>
+                          <div className="animate-pulse bg-gray-200 dark:bg-gray-600 h-3 w-8 rounded"></div>
                         ) : (
                           `${Math.min(
                             ((kpiData[0]?.current_amount || 0) /
@@ -1737,7 +1739,7 @@ export default function HomePage() {
 
                 {/* 지점별 매출 목표 */}
                 <div>
-                  <h4 className="text-md font-semibold text-gray-900 mb-4 flex items-center space-x-2">
+                  <h4 className="text-md font-semibold text-gray-900 dark:text-white mb-4 flex items-center space-x-2">
                     <TrendingUp className="w-4 h-4 text-purple-600" />
                     <span>지점별 매출</span>
                   </h4>
@@ -1745,31 +1747,31 @@ export default function HomePage() {
                     {kpiLoading ? (
                       // 로딩 상태
                       <>
-                        <div className="p-4 border border-gray-200 rounded-xl">
+                        <div className="p-4 border border-gray-200 dark:border-gray-600 rounded-xl">
                           <div className="animate-pulse space-y-3">
                             <div className="flex items-center justify-between">
-                              <div className="h-4 bg-gray-200 rounded w-16"></div>
-                              <div className="h-3 bg-gray-200 rounded w-8"></div>
+                              <div className="h-4 bg-gray-200 dark:bg-gray-600 rounded w-16"></div>
+                              <div className="h-3 bg-gray-200 dark:bg-gray-600 rounded w-8"></div>
                             </div>
-                            <div className="h-3 bg-gray-200 rounded w-full"></div>
-                            <div className="h-2 bg-gray-200 rounded w-full"></div>
+                            <div className="h-3 bg-gray-200 dark:bg-gray-600 rounded w-full"></div>
+                            <div className="h-2 bg-gray-200 dark:bg-gray-600 rounded w-full"></div>
                             <div className="flex justify-between">
-                              <div className="h-3 bg-gray-200 rounded w-20"></div>
-                              <div className="h-3 bg-gray-200 rounded w-8"></div>
+                              <div className="h-3 bg-gray-200 dark:bg-gray-600 rounded w-20"></div>
+                              <div className="h-3 bg-gray-200 dark:bg-gray-600 rounded w-8"></div>
                             </div>
                           </div>
                         </div>
-                        <div className="p-4 border border-gray-200 rounded-xl">
+                        <div className="p-4 border border-gray-200 dark:border-gray-600 rounded-xl">
                           <div className="animate-pulse space-y-3">
                             <div className="flex items-center justify-between">
-                              <div className="h-4 bg-gray-200 rounded w-20"></div>
-                              <div className="h-3 bg-gray-200 rounded w-8"></div>
+                              <div className="h-4 bg-gray-200 dark:bg-gray-600 rounded w-20"></div>
+                              <div className="h-3 bg-gray-200 dark:bg-gray-600 rounded w-8"></div>
                             </div>
-                            <div className="h-3 bg-gray-200 rounded w-full"></div>
-                            <div className="h-2 bg-gray-200 rounded w-full"></div>
+                            <div className="h-3 bg-gray-200 dark:bg-gray-600 rounded w-full"></div>
+                            <div className="h-2 bg-gray-200 dark:bg-gray-600 rounded w-full"></div>
                             <div className="flex justify-between">
-                              <div className="h-3 bg-gray-200 rounded w-20"></div>
-                              <div className="h-3 bg-gray-200 rounded w-8"></div>
+                              <div className="h-3 bg-gray-200 dark:bg-gray-600 rounded w-20"></div>
+                              <div className="h-3 bg-gray-200 dark:bg-gray-600 rounded w-8"></div>
                             </div>
                           </div>
                         </div>
@@ -1782,25 +1784,25 @@ export default function HomePage() {
                         .map((branch, index) => (
                           <div
                             key={index}
-                            className="p-4 border border-gray-200 rounded-xl"
+                            className="p-4 border border-gray-200 dark:border-gray-600 rounded-xl"
                           >
                             <div className="flex items-center justify-between mb-3">
-                              <h5 className="font-medium text-gray-900">
+                              <h5 className="font-medium text-gray-900 dark:text-white">
                                 {branch.name}
                               </h5>
-                              <span className="text-sm text-gray-500">
+                              <span className="text-sm text-gray-500 dark:text-gray-400">
                                 {branch.name === "AIO지점" ? "3팀" : "1팀"}
                               </span>
                             </div>
                             <div className="space-y-2">
                               <div className="flex justify-between text-sm">
-                                <span className="text-gray-600">매출 목표</span>
-                                <span className="font-semibold text-gray-900">
+                                <span className="text-gray-600 dark:text-gray-300">매출 목표</span>
+                                <span className="font-semibold text-gray-900 dark:text-white">
                                   {branch.target_amount.toLocaleString("ko-KR")}
                                   원
                                 </span>
                               </div>
-                              <div className="w-full bg-gray-200 rounded-full h-2">
+                              <div className="w-full bg-gray-200 dark:bg-gray-600 rounded-full h-2">
                                 <div
                                   className="bg-green-500 h-2 rounded-full transition-all duration-300"
                                   style={{
@@ -1813,7 +1815,7 @@ export default function HomePage() {
                                   }}
                                 ></div>
                               </div>
-                              <div className="flex justify-between text-xs text-gray-500">
+                              <div className="flex justify-between text-xs text-gray-500 dark:text-gray-400">
                                 <span>
                                   {branch.current_amount.toLocaleString(
                                     "ko-KR"
@@ -1838,21 +1840,21 @@ export default function HomePage() {
                 </div>
 
                 {/* 전체 진행률 요약 */}
-                <div className="p-4 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl border border-blue-100">
+                <div className="p-4 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-gray-700 dark:to-gray-600 rounded-xl border border-blue-100 dark:border-gray-600">
                   <div className="flex items-center justify-between">
                     <div>
-                      <h4 className="text-sm font-semibold text-gray-900">
+                      <h4 className="text-sm font-semibold text-gray-900 dark:text-white">
                         연간 목표 달성률
                       </h4>
-                      <p className="text-xs text-gray-600 mt-1">
+                      <p className="text-xs text-gray-600 dark:text-gray-300 mt-1">
                         {new Date().getFullYear()}년 1월 ~{" "}
                         {new Date().getMonth() + 1}월 누적
                       </p>
                     </div>
                     <div className="text-right">
-                      <div className="text-2xl font-bold text-blue-600">
+                      <div className="text-2xl font-bold text-blue-600 dark:text-blue-400">
                         {kpiLoading ? (
-                          <div className="animate-pulse bg-gray-200 h-8 w-12 rounded"></div>
+                          <div className="animate-pulse bg-gray-200 dark:bg-gray-600 h-8 w-12 rounded"></div>
                         ) : (
                           `${Math.min(
                             ((kpiData[0]?.current_amount || 0) /
@@ -1862,7 +1864,7 @@ export default function HomePage() {
                           ).toFixed(0)}%`
                         )}
                       </div>
-                      <div className="text-xs text-gray-500">
+                      <div className="text-xs text-gray-500 dark:text-gray-400">
                         연간 목표 대비 달성률
                       </div>
                     </div>
@@ -1876,12 +1878,13 @@ export default function HomePage() {
         </div>
       </div>
 
-      {/* 게시판 상세 모달 */}
-      <BoardDetailModal
-        isOpen={isModalOpen}
-        onClose={handleModalClose}
-        postId={selectedPostId}
-      />
-    </div>
+        {/* 게시판 상세 모달 */}
+        <BoardDetailModal
+          isOpen={isModalOpen}
+          onClose={handleModalClose}
+          postId={selectedPostId}
+        />
+      </div>
+    </ThemeWrapper>
   );
 }

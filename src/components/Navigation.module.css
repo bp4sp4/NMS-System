@@ -2,6 +2,12 @@
     background-color: white;
     box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
     border-bottom: 1px solid #e5e7eb;
+    transition: background-color 0.3s ease, border-color 0.3s ease;
+}
+
+.dark .header {
+    background-color: #1f2937;
+    border-bottom-color: #374151;
 }
 
 .container {
@@ -92,15 +98,27 @@
     color: #111827;
 }
 
+.dark .menuLinkActive {
+    color: #f9fafb;
+}
+
 .menuLinkInactive {
     color: #6b7280;
+}
+
+.dark .menuLinkInactive {
+    color: #9ca3af;
 }
 
 .menuLinkInactive:hover {
     color: #111827;
     background-color: #f3f4f6;
     border-radius: 0.375rem;
+}
 
+.dark .menuLinkInactive:hover {
+    color: #f9fafb;
+    background-color: #374151;
 }
 
 /* 드롭다운 스타일 */
@@ -152,9 +170,18 @@
     margin: 0.25rem;
 }
 
-.dropdownItem:hover {
-    color: #111827;
-    background-color: #f3f4f6;
+.dark .dropdownMenu {
+    background-color: #1f2937;
+    border-color: #374151;
+}
+
+.dark .dropdownItem {
+    color: #9ca3af;
+}
+
+.dark .dropdownItem:hover {
+    color: #f9fafb;
+    background-color: #374151;
 }
 
 .rightSection {
@@ -222,6 +249,11 @@
     font-size: 0.875rem;
     font-weight: 500;
     color: #111827;
+    transition: color 0.3s ease;
+}
+
+.dark .userName {
+    color: #f9fafb;
 }
 
 .logoutButton {
@@ -262,16 +294,27 @@
     transition: all 0.2s;
 }
 
-.mobileMenuButton:hover {
-    color: #6b7280;
-    background-color: #f3f4f6;
+.dark .logoutButton {
+    color: #9ca3af;
+}
+
+.dark .logoutButton:hover {
+    color: #f9fafb;
+    background-color: #374151;
+}
+
+.dark .mobileMenuButton {
+    color: #9ca3af;
+}
+
+.dark .mobileMenuButton:hover {
+    color: #f9fafb;
+    background-color: #374151;
 }
 
 .mobileMenuButton:focus {
     outline: none;
-    ring: 2px;
-    ring-inset: true;
-    ring-color: #3b82f6;
+    box-shadow: inset 0 0 0 2px #3b82f6;
 }
 
 .mobileMenuIcon {
@@ -474,9 +517,54 @@
     transition: all 0.2s;
 }
 
-.mobileUserAction:hover {
-    color: #111827;
-    background-color: #f3f4f6;
+.dark .mobileMenuItem:hover {
+    background-color: #374151;
+    border-left-color: #6b7280;
+    color: #f9fafb;
+}
+
+.dark .mobileMenuItemActive {
+    background-color: #1e3a8a;
+    border-left-color: #3b82f6;
+    color: #60a5fa;
+}
+
+.dark .mobileDropdownContainer {
+    border-bottom-color: #374151;
+}
+
+.dark .mobileDropdownButton:hover {
+    background-color: #374151;
+    border-left-color: #6b7280;
+    color: #f9fafb;
+}
+
+.dark .mobileDropdownMenu {
+    background-color: #374151;
+    border-top-color: #4b5563;
+}
+
+.dark .mobileDropdownItem:hover {
+    background-color: #4b5563;
+    border-left-color: #3b82f6;
+    color: #f9fafb;
+}
+
+.dark .mobileUserSection {
+    border-top-color: #374151;
+}
+
+.dark .mobileUserName {
+    color: #f9fafb;
+}
+
+.dark .mobileUserEmail {
+    color: #9ca3af;
+}
+
+.dark .mobileUserAction:hover {
+    color: #f9fafb;
+    background-color: #374151;
 }
 
 .mobileLoginButton {

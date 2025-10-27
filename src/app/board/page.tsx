@@ -13,6 +13,7 @@ import styles from "./page.module.css";
 import { supabase } from "@/lib/supabase";
 import Image from "next/image";
 import BoardDetailModal from "@/components/BoardDetailModal";
+import { ThemeWrapper } from "@/components/ThemeWrapper";
 
 export default function BoardPage() {
   const { user, isLoading } = useAuth();
@@ -203,10 +204,11 @@ export default function BoardPage() {
   }
 
   return (
-    <div className="min-h-screen ">
-      <Header />
+    <ThemeWrapper>
+      <div>
+        <Header />
 
-      <div className={styles.container}>
+        <div className={styles.container}>
         {/* 헤더 */}
         <div className={styles.header}>
           <h1 className={styles.title}>게시판</h1>
@@ -560,12 +562,13 @@ export default function BoardPage() {
         )}
       </div>
 
-      {/* 게시판 상세 모달 */}
-      <BoardDetailModal
-        isOpen={isModalOpen}
-        onClose={handleModalClose}
-        postId={selectedPostId}
-      />
-    </div>
+        {/* 게시판 상세 모달 */}
+        <BoardDetailModal
+          isOpen={isModalOpen}
+          onClose={handleModalClose}
+          postId={selectedPostId}
+        />
+      </div>
+    </ThemeWrapper>
   );
 }

@@ -7,10 +7,14 @@ import { useAuth } from "./AuthContext";
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { User, ChevronDown } from "lucide-react";
+import ThemeToggle from "./ThemeToggle";
 import styles from "./Navigation.module.css";
+import { useTheme } from "./ThemeContext";
 
 export default function Navigation() {
   const { user, signOut } = useAuth();
+  const themeContext = useTheme();
+  const isDark = themeContext?.theme === "dark";
   const pathname = usePathname();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -76,33 +80,35 @@ export default function Navigation() {
   };
 
   return (
-    <header className={styles.header}>
-      <div className={styles.container}>
-        <nav className={styles.nav}>
-          <div className={styles.leftSection}>
-            <Link href="/" className={styles.logoSection}>
-              <div className={styles.logo}>
+    <header className="bg-white dark:bg-gray-800 shadow-sm border-b border-gray-200 dark:border-gray-700 transition-colors duration-300">
+      <div className="max-w-full mx-auto px-4 sm:px-6 lg:px-8">
+        <nav className="flex justify-between items-center h-16">
+          <div className="flex items-center">
+            <Link href="/" className="flex-shrink-0 flex items-center text-decoration-none cursor-pointer transition-all duration-200">
+              <div className="rounded-lg flex items-center justify-center mr-3">
                 <img
-                  src="/images/logo2.png"
+                  src={isDark ? "/images/logo_white.png" : "/images/logo2.png"}
                   alt="logo"
-                  className={styles.logoImage}
+                  className="h-6"
                 />
               </div>
             </Link>
-            <div className={styles.menuItems}>
+            <div className="hidden md:flex ml-4 gap-1">
               <Link
                 href="/"
-                className={`${styles.menuLink} ${
-                  pathname === "/" ? styles.menuLinkActive : styles.menuLinkInactive
+                className={`inline-flex items-center px-4 py-2 border-b-2 border-transparent text-sm font-medium text-decoration-none transition-all duration-200 ${
+                  pathname === "/" 
+                    ? "border-blue-500 text-gray-900 dark:text-gray-100" 
+                    : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md"
                 }`}
               >
                 홈
               </Link>
               {/* 고객관리 드롭다운 - 모든 부서 표시 */}
               {
-                <div className={styles.dropdownContainer}>
+                <div className="relative">
                   <button
-                    className={`${styles.menuLink} ${styles.menuLinkInactive} ${styles.dropdownButton}`}
+                    className="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-all duration-200 border-none bg-none cursor-pointer gap-1"
                     onClick={() => {
                       setIsCustomerDropdownOpen(!isCustomerDropdownOpen);
                       setIsWorkDropdownOpen(false);
@@ -112,26 +118,26 @@ export default function Navigation() {
                   >
                     CRM
                     <ChevronDown
-                      className={`${styles.dropdownIcon} ${
-                        isCustomerDropdownOpen ? styles.dropdownIconRotated : ""
+                      className={`w-4 h-4 transition-transform duration-200 ${
+                        isCustomerDropdownOpen ? "rotate-180" : ""
                       }`}
                     />
                   </button>
                   {isCustomerDropdownOpen && (
-                    <div className={styles.dropdownMenu}>
-                      <Link href="/sales" className={styles.dropdownItem}>
+                    <div className="absolute top-full left-0 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg min-w-32 z-50 mt-1">
+                      <Link href="/sales" className="block px-4 py-2 text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded transition-all duration-200 m-1">
                         매출등록
                       </Link>
-                      <Link href="/crm" className={styles.dropdownItem}>
+                      <Link href="/crm" className="block px-4 py-2 text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded transition-all duration-200 m-1">
                         학생관리
                       </Link>
                       <Link
                         href="/prospect-register"
-                        className={styles.dropdownItem}
+                        className="block px-4 py-2 text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded transition-all duration-200 m-1"
                       >
                         가망등록
                       </Link>
-                      <Link href="/attendance" className={styles.dropdownItem}>
+                      <Link href="/attendance" className="block px-4 py-2 text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded transition-all duration-200 m-1">
                         실무교육
                       </Link>
                     </div>
@@ -140,8 +146,10 @@ export default function Navigation() {
               }
               <Link
                 href="/ranking"
-                className={`${styles.menuLink} ${
-                  pathname === "/ranking" ? styles.menuLinkActive : styles.menuLinkInactive
+                className={`inline-flex items-center px-4 py-2 border-b-2 border-transparent text-sm font-medium text-decoration-none transition-all duration-200 ${
+                  pathname === "/ranking" 
+                    ? "border-blue-500 text-gray-900 dark:text-gray-100" 
+                    : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md"
                 }`}
               >
                 랭킹
@@ -259,56 +267,54 @@ export default function Navigation() {
           </div>
 
           {/* Desktop Menu */}
-          <div className={styles.rightSection}>
+          <div className="flex items-center gap-4">
             {user ? (
-              <div className={styles.userInfo}>
-                <span className={styles.userName}>
+              <div className="flex items-center gap-4">
+                {/* 다크모드 토글 - 관리자만 표시 */}
+                {isAdmin && <ThemeToggle />}
+                <span className="text-sm font-medium text-gray-900 dark:text-gray-100 transition-colors duration-300">
                   {user.name || "사용자"} ({user.email})
                 </span>
 
                 {/* 프로필 사진 */}
-                <div className={styles.userProfile}>
-                  <div className={styles.userAvatarPlaceholder}>
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-full bg-blue-500 text-white flex items-center justify-center text-sm font-semibold border-2 border-gray-200 dark:border-gray-600">
                     {userAvatar ? (
                       <img
                         src={userAvatar}
                         alt="Profile"
-                        className={styles.userAvatar}
+                        className="w-full h-full rounded-full object-cover"
                       />
                     ) : (
                       <User className="w-4 h-4 text-gray-400" />
                     )}
                   </div>
-                  <Link href="/profile" className={styles.userNameLink}>
+                  <Link href="/profile" className="text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 transition-colors duration-200">
                     프로필
                   </Link>
                 </div>
 
-                <button onClick={handleLogout} className={styles.logoutButton}>
+                <button onClick={handleLogout} className="flex items-center px-3 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-all duration-200 border-none bg-none cursor-pointer">
                   로그아웃
                 </button>
               </div>
             ) : (
-              <Link href="/auth/login" className={styles.userNameLink}>
+              <Link href="/auth/login" className="text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 transition-colors duration-200">
                 로그인
               </Link>
             )}
           </div>
 
           {/* Mobile menu button */}
-          <div className={styles.mobileMenuContainer}>
+          <div className="md:hidden">
             <button
               onClick={() => setIsMenuOpen(!isMenuOpen)}
-              className={styles.mobileMenuButton}
+              className="flex items-center justify-center p-2 rounded-md text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-all duration-200 border-none bg-none cursor-pointer"
             >
-              <span className={styles.srOnly}>메뉴 열기</span>
+              <span className="sr-only">메뉴 열기</span>
               {/* Hamburger icon */}
               <svg
-                className={`${styles.mobileMenuIcon} ${
-                  isMenuOpen
-                    ? styles.mobileMenuIconHidden
-                    : styles.mobileMenuIconVisible
-                }`}
+                className={`w-6 h-6 ${isMenuOpen ? "hidden" : "block"}`}
                 xmlns="http://www.w3.org/2000/svg"
                 fill="none"
                 viewBox="0 0 24 24"
@@ -323,11 +329,7 @@ export default function Navigation() {
               </svg>
               {/* Close icon */}
               <svg
-                className={`${styles.mobileMenuIcon} ${
-                  isMenuOpen
-                    ? styles.mobileMenuIconVisible
-                    : styles.mobileMenuIconHidden
-                }`}
+                className={`w-6 h-6 ${isMenuOpen ? "block" : "hidden"}`}
                 xmlns="http://www.w3.org/2000/svg"
                 fill="none"
                 viewBox="0 0 24 24"
@@ -348,23 +350,25 @@ export default function Navigation() {
       {/* Mobile menu */}
       <div
         className={`${
-          isMenuOpen ? styles.mobileMenuVisible : styles.mobileMenuHidden
-        } ${styles.mobileMenuContainer}`}
+          isMenuOpen ? "block" : "hidden"
+        } md:hidden bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700`}
       >
-        <div className={styles.mobileMenuItems}>
+        <div className="pt-2 pb-3 flex flex-col gap-1">
           <Link 
             href="/" 
-            className={`${styles.mobileMenuItem} ${
-              pathname === "/" ? styles.mobileMenuItemActive : ""
+            className={`block px-3 py-2 text-base font-medium text-decoration-none transition-all duration-200 ${
+              pathname === "/" 
+                ? "bg-blue-50 dark:bg-blue-900/20 border-l-4 border-blue-500 text-blue-700 dark:text-blue-300 font-semibold" 
+                : "text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:border-l-4 hover:border-gray-300 dark:hover:border-gray-600 hover:text-gray-900 dark:hover:text-gray-100"
             }`}
           >
             홈
           </Link>
           {/* 모바일에서도 드롭다운 메뉴 - 모든 부서 표시 */}
           {
-            <div className={styles.mobileDropdownContainer}>
+            <div className="border-b border-gray-200 dark:border-gray-700">
               <button
-                className={styles.mobileDropdownButton}
+                className="flex items-center justify-between w-full px-3 py-2 text-base font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:border-l-4 hover:border-gray-300 dark:hover:border-gray-600 hover:text-gray-900 dark:hover:text-gray-100 transition-all duration-200 border-l-4 border-transparent bg-none border-none cursor-pointer"
                 onClick={() => {
                   setIsCustomerDropdownOpen(!isCustomerDropdownOpen);
                   setIsWorkDropdownOpen(false);
@@ -374,28 +378,28 @@ export default function Navigation() {
               >
                 CRM
                 <ChevronDown
-                  className={`${styles.mobileDropdownIcon} ${
-                    isCustomerDropdownOpen ? styles.dropdownIconRotated : ""
+                  className={`w-4 h-4 transition-transform duration-200 ${
+                    isCustomerDropdownOpen ? "rotate-180" : ""
                   }`}
                 />
               </button>
               {isCustomerDropdownOpen && (
-                <div className={styles.mobileDropdownMenu}>
-                  <Link href="/sales" className={styles.mobileDropdownItem}>
+                <div className="bg-gray-50 dark:bg-gray-700 border-t border-gray-200 dark:border-gray-600">
+                  <Link href="/sales" className="block px-3 py-2 pl-8 text-sm font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-600 hover:border-l-4 hover:border-blue-500 hover:text-gray-900 dark:hover:text-gray-100 transition-all duration-200 border-l-4 border-transparent">
                     매출등록
                   </Link>
-                  <Link href="/crm" className={styles.mobileDropdownItem}>
+                  <Link href="/crm" className="block px-3 py-2 pl-8 text-sm font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-600 hover:border-l-4 hover:border-blue-500 hover:text-gray-900 dark:hover:text-gray-100 transition-all duration-200 border-l-4 border-transparent">
                     학생관리
                   </Link>
                   <Link
                     href="/prospect-register"
-                    className={styles.mobileDropdownItem}
+                    className="block px-3 py-2 pl-8 text-sm font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-600 hover:border-l-4 hover:border-blue-500 hover:text-gray-900 dark:hover:text-gray-100 transition-all duration-200 border-l-4 border-transparent"
                   >
                     가망고객
                   </Link>
                   <Link
                     href="/attendance"
-                    className={styles.mobileDropdownItem}
+                    className="block px-3 py-2 pl-8 text-sm font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-600 hover:border-l-4 hover:border-blue-500 hover:text-gray-900 dark:hover:text-gray-100 transition-all duration-200 border-l-4 border-transparent"
                   >
                     실무교육
                   </Link>
@@ -405,8 +409,10 @@ export default function Navigation() {
           }
           <Link 
             href="/ranking" 
-            className={`${styles.mobileMenuItem} ${
-              pathname === "/ranking" ? styles.mobileMenuItemActive : ""
+            className={`block px-3 py-2 text-base font-medium text-decoration-none transition-all duration-200 ${
+              pathname === "/ranking" 
+                ? "bg-blue-50 dark:bg-blue-900/20 border-l-4 border-blue-500 text-blue-700 dark:text-blue-300 font-semibold" 
+                : "text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:border-l-4 hover:border-gray-300 dark:hover:border-gray-600 hover:text-gray-900 dark:hover:text-gray-100"
             }`}
           >
             랭킹
@@ -513,46 +519,46 @@ export default function Navigation() {
             </Link>
           ) : null}
         </div>
-        <div className={styles.mobileUserSection}>
+        <div className="pt-4 pb-3 border-t border-gray-200 dark:border-gray-700">
           {user ? (
-            <div className={styles.mobileUserInfo}>
-              <div className={styles.mobileUserHeader}>
-                <div className={styles.mobileUserProfile}>
+            <div className="flex flex-col gap-2">
+              <div className="px-4">
+                <div className="flex items-center gap-3">
                   {/* 모바일 프로필 사진 */}
-                  <div className={styles.mobileUserAvatar}>
+                  <div className="w-6 h-6 rounded-full overflow-hidden bg-gray-200 dark:bg-gray-600 flex items-center justify-center">
                     {userAvatar ? (
                       <img
                         src={userAvatar}
                         alt="Profile"
-                        className={styles.mobileUserAvatarImage}
+                        className="w-full h-full object-cover"
                       />
                     ) : (
                       <User className="w-4 h-4 text-gray-400" />
                     )}
                   </div>
-                  <div className={styles.mobileUserDetails}>
-                    <div className={styles.mobileUserName}>
+                  <div className="flex flex-col">
+                    <div className="text-base font-medium text-gray-900 dark:text-gray-100">
                       {user.name || "사용자"}
                     </div>
-                    <div className={styles.mobileUserEmail}>{user.email}</div>
+                    <div className="text-sm font-medium text-gray-600 dark:text-gray-400">{user.email}</div>
                   </div>
                 </div>
               </div>
-              <div className={styles.mobileUserActions}>
-                <Link href="/profile" className={styles.mobileUserAction}>
+              <div className="flex flex-col gap-1">
+                <Link href="/profile" className="block w-full text-left px-4 py-2 text-base font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-700 transition-all duration-200">
                   프로필
                 </Link>
                 <button
                   onClick={handleLogout}
-                  className={styles.mobileUserAction}
+                  className="block w-full text-left px-4 py-2 text-base font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-700 transition-all duration-200 border-none bg-none cursor-pointer"
                 >
                   로그아웃
                 </button>
               </div>
             </div>
           ) : (
-            <div className={styles.mobileUserHeader}>
-              <Link href="/auth/login" className={styles.mobileLoginButton}>
+            <div className="px-4">
+              <Link href="/auth/login" className="block w-full text-center px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-md text-decoration-none transition-all duration-200">
                 로그인
               </Link>
             </div>

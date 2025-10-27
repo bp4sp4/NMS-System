@@ -1,6 +1,6 @@
 .container {
     min-height: 100vh;
-    background: linear-gradient(to bottom, #2b7fff, #1e40af, #000000);
+    background: linear-gradient(to bottom, #2b7fff, #1e40af, #000000) !important;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -61,7 +61,7 @@
 .loginContainer {
     width: 404px;
     margin: 0 auto;
-    background-color: #1f2937;
+    background-color: #1f2937 !important;
     border-radius: 0.5rem;
     padding: 2rem;
     box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
@@ -84,8 +84,8 @@
     position: relative;
     width: 100%;
     height: 60px;
-    background-color: #374151;
-    border: 1px solid #4b5563;
+    background-color: #374151 !important;
+    border: 1px solid #4b5563 !important;
     border-radius: 0.5rem;
 }
 
@@ -93,9 +93,9 @@
     width: 100%;
     height: 100%;
     padding: 17px 12px 8px;
-    background-color: transparent;
+    background-color: transparent !important;
     border: none;
-    color: white;
+    color: white !important;
     font-size: 1rem;
     transition: all 0.3s ease;
     outline: none;
@@ -178,11 +178,11 @@
     left: 1rem;
     top: 50%;
     transform: translateY(-50%);
-    color:#ffffff;
+    color:#ffffff !important;
     font-size: 1rem;
     transition: all 0.15s ease-out;
     pointer-events: none;
-    background-color: #374151;
+    background-color: #374151 !important;
     padding: 0 0.25rem;
     transform-origin: left center;
     white-space: nowrap;

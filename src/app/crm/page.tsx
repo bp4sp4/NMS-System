@@ -18,6 +18,7 @@ import {
   calculateCommission,
   getAllInstitutions,
 } from "@/lib/commission";
+import { ThemeWrapper } from "@/components/ThemeWrapper";
 import * as XLSX from "xlsx";
 import styles from "./page.module.css";
 
@@ -1446,16 +1447,17 @@ export default function CRMDBPage() {
   }
 
   return (
-    <div className="min-h-screen bg-white">
-      <Header />
+    <ThemeWrapper>
+      <div className="min-h-screen bg-white dark:bg-gray-900">
+        <Header />
 
-      <div className="flex h-screen">
-        {/* 왼쪽 패널 - 매출 등록 폼 */}
-        <div className="w-1/4 bg-gray-50 p-6 overflow-y-auto relative form-container">
+        <div className="flex h-screen">
+          {/* 왼쪽 패널 - 매출 등록 폼 */}
+          <div className="w-1/4 bg-gray-50 dark:bg-gray-800 p-6 overflow-y-auto relative form-container border-r border-gray-200 dark:border-gray-700">
           {/* 고객 정보 입력 폼 */}
           <div className="mb-6 relative">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-gray-900">학생 등록</h3>
+              <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100">학생 등록</h3>
               <button
                 type="button"
                 onClick={() => {
@@ -1500,7 +1502,7 @@ export default function CRMDBPage() {
                 <div className="relative">
                   <input
                     type="text"
-                    className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                    className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
                     value={formData.institution}
                     onChange={(e) => {
                       const value = e.target.value;
@@ -1532,13 +1534,13 @@ export default function CRMDBPage() {
                   />
                   {showInstitutionDropdown &&
                     getFilteredInstitutions().length > 0 && (
-                      <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+                      <div className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg max-h-48 overflow-y-auto">
                         {getFilteredInstitutions().map((institution, index) => (
                           <div
                             key={institution}
-                            className={`px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 cursor-pointer ${
+                            className={`px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600 cursor-pointer ${
                               index === institutionSelectedIndex
-                                ? "bg-blue-100 text-blue-800"
+                                ? "bg-gray-100 dark:bg-gray-600 text-gray-800 dark:text-gray-200"
                                 : ""
                             }`}
                             onClick={() => {
@@ -1571,7 +1573,7 @@ export default function CRMDBPage() {
                 <div className="relative">
                   <input
                     type="text"
-                    className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                    className="w-full bg-white border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600 transition-all shadow-sm"
                     value={formData.courseType}
                     onChange={(e) => {
                       const value = e.target.value;
@@ -1602,13 +1604,13 @@ export default function CRMDBPage() {
                   />
                   {showCourseTypeDropdown &&
                     getFilteredCourseTypes().length > 0 && (
-                      <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+                      <div className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg max-h-48 overflow-y-auto">
                         {getFilteredCourseTypes().map((courseType, index) => (
                           <div
                             key={courseType}
-                            className={`px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 cursor-pointer ${
+                            className={`px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600 cursor-pointer ${
                               index === courseTypeSelectedIndex
-                                ? "bg-blue-100 text-blue-800"
+                                ? "bg-gray-100 dark:bg-gray-600 text-gray-800 dark:text-gray-200"
                                 : ""
                             }`}
                             onClick={() => {
@@ -1639,7 +1641,7 @@ export default function CRMDBPage() {
                 <div className="relative">
                   <input
                     type="text"
-                    className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                    className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
                     value={formData.course}
                     onChange={(e) => {
                       const value = e.target.value;
@@ -1669,13 +1671,13 @@ export default function CRMDBPage() {
                   {showCourseDropdown &&
                     formData.courseType &&
                     getFilteredCourses().length > 0 && (
-                      <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+                      <div className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg max-h-48 overflow-y-auto">
                         {getFilteredCourses().map((course, index) => (
                           <div
                             key={course}
-                            className={`px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 cursor-pointer ${
+                            className={`px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600 cursor-pointer ${
                               index === courseSelectedIndex
-                                ? "bg-blue-100 text-blue-800"
+                                ? "bg-gray-100 dark:bg-gray-600 text-gray-800 dark:text-gray-200"
                                 : ""
                             }`}
                             onClick={() => {
@@ -1703,7 +1705,7 @@ export default function CRMDBPage() {
                 </label>
                 <input
                   type="date"
-                  className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                  className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
                   value={formData.classStartDate}
                   onChange={(e) =>
                     setFormData({
@@ -1722,7 +1724,7 @@ export default function CRMDBPage() {
                 </label>
                 <input
                   type="text"
-                  className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                  className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
                   value={formData.studentId}
                   onChange={(e) =>
                     setFormData({
@@ -1741,7 +1743,7 @@ export default function CRMDBPage() {
                 </label>
                 <input
                   type="text"
-                  className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                  className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
                   value={formData.customerName}
                   onChange={(e) =>
                     setFormData({ ...formData, customerName: e.target.value })
@@ -1757,7 +1759,7 @@ export default function CRMDBPage() {
                 </label>
                 <input
                   type="text"
-                  className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                  className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
                   value={formData.contact}
                   onChange={(e) => {
                     const formatted = formatPhoneNumber(e.target.value);
@@ -1775,7 +1777,7 @@ export default function CRMDBPage() {
                   최종학력 *
                 </label>
                 <select
-                  className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                  className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
                   value={formData.education}
                   onChange={(e) =>
                     setFormData({ ...formData, education: e.target.value })
@@ -1800,7 +1802,7 @@ export default function CRMDBPage() {
                   </label>
                   <input
                     type="text"
-                    className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                    className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
                     placeholder="지역을 입력하세요"
                     value={regionSearchTerm}
                     onChange={(e) => {
@@ -1816,8 +1818,8 @@ export default function CRMDBPage() {
                       {getFilteredRegions().map((region, index) => (
                         <div
                           key={region}
-                          className={`px-3 py-2 text-sm cursor-pointer hover:bg-blue-50 ${
-                            index === regionSelectedIndex ? "bg-blue-100" : ""
+                          className={`px-3 py-2 text-sm cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-600 ${
+                            index === regionSelectedIndex ? "bg-gray-100 dark:bg-gray-600" : ""
                           }`}
                           onClick={() => {
                             setFormData({
@@ -1843,7 +1845,9 @@ export default function CRMDBPage() {
                   </label>
                   <input
                     type="text"
-                    className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                    className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600 
+                    
+                    transition-all shadow-sm"
                     placeholder="세부지역을 입력하세요"
                     value={subRegionSearchTerm}
                     onChange={(e) => {
@@ -1856,13 +1860,13 @@ export default function CRMDBPage() {
                   />
                   {showSubRegionDropdown &&
                     getFilteredSubRegions().length > 0 && (
-                      <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+                      <div className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg max-h-48 overflow-y-auto">
                         {getFilteredSubRegions().map((subRegion, index) => (
                           <div
                             key={subRegion}
-                            className={`px-3 py-2 text-sm cursor-pointer hover:bg-blue-50 ${
+                            className={`px-3 py-2 text-sm cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-600 ${
                               index === subRegionSelectedIndex
-                                ? "bg-blue-100"
+                                ? "bg-gray-100 dark:bg-gray-600"
                                 : ""
                             }`}
                             onClick={() => {
@@ -1890,7 +1894,9 @@ export default function CRMDBPage() {
                 </label>
                 <input
                   type="date"
-                  className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                  className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600 
+                  
+                  transition-all shadow-sm"
                   value={formData.paymentDate}
                   onChange={(e) =>
                     setFormData({
@@ -1908,7 +1914,7 @@ export default function CRMDBPage() {
                 </label>
                 <input
                   type="text"
-                  className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                  className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600 transition-all shadow-sm"
                   value={formData.paymentAmount}
                   onChange={(e) => {
                     const value = e.target.value.replace(/[^0-9]/g, "");
@@ -2016,9 +2022,9 @@ export default function CRMDBPage() {
                     type="number"
                     min="0"
                     max="8"
-                    className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                    className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
                     value={
-                      formData.subjectTheoryCount +
+                      formData.subjectTheoryCount + 
                         formData.subjectFaceToFaceCount +
                         formData.subjectPracticeCount || ""
                     }
@@ -2057,7 +2063,7 @@ export default function CRMDBPage() {
                   기타사항/특이사항
                 </label>
                 <textarea
-                  className="w-full bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm resize-none"
+                  className="w-full bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all shadow-sm resize-none"
                   value={formData.notes}
                   onChange={(e) =>
                     setFormData({ ...formData, notes: e.target.value })
@@ -2072,13 +2078,13 @@ export default function CRMDBPage() {
                 <button
                   type="button"
                   onClick={() => setIsBulkUploadOpen(true)}
-                  className="flex-1 bg-gray-100 text-gray-700 py-3 px-4 rounded-xl hover:bg-gray-200 transition-all font-semibold shadow-sm"
+                  className="flex-1 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 py-3 px-4 rounded-xl hover:bg-gray-200 dark:hover:bg-gray-600 transition-all font-semibold shadow-sm"
                 >
                   일괄등록
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 bg-[#2b7fff] text-white py-3 px-4 rounded-xl hover:bg-[#1e5bb8] transition-all font-semibold shadow-sm"
+                  className="flex-1 !bg-blue-600 dark:!bg-blue-700 text-white py-3 px-4 rounded-xl hover:!bg-blue-700 dark:hover:!bg-blue-800 transition-all font-semibold shadow-sm"
                 >
                   {editingItem ? "수정" : "등록"}
                 </button>
@@ -2092,7 +2098,7 @@ export default function CRMDBPage() {
           {/* 헤더 */}
           <div className="mb-6">
             <div className="flex justify-between items-center mb-6">
-              <h2 className="text-2xl font-bold text-gray-900">학생 관리</h2>
+              <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">학생 관리</h2>
             </div>
 
             <div className="flex items-center mb-6">
@@ -2101,13 +2107,13 @@ export default function CRMDBPage() {
                   <input
                     type="text"
                     placeholder="고객명, 연락처, 기관명으로 검색..."
-                    className="pl-10 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent w-80"
+                    className="pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 dark:text-gray-100 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent w-80"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                   />
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                     <svg
-                      className="h-4 w-4 text-gray-400"
+                      className="h-4 w-4 text-gray-400 dark:text-gray-500"
                       fill="none"
                       stroke="currentColor"
                       viewBox="0 0 24 24"
@@ -2122,11 +2128,11 @@ export default function CRMDBPage() {
                   </div>
                 </div>
                 <div className="flex items-center space-x-2">
-                  <label className="text-sm font-medium text-gray-700">
+                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
                     연도:
                   </label>
                   <select
-                    className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    className="px-3 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 dark:text-gray-100 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     value={filters.year}
                     onChange={(e) =>
                       setFilters({ ...filters, year: e.target.value })
@@ -2144,11 +2150,11 @@ export default function CRMDBPage() {
                   </select>
                 </div>
                 <div className="flex items-center space-x-2">
-                  <label className="text-sm font-medium text-gray-700">
+                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
                     월:
                   </label>
                   <select
-                    className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    className="px-3 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 dark:text-gray-100 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     value={filters.month}
                     onChange={(e) =>
                       setFilters({ ...filters, month: e.target.value })
@@ -2170,11 +2176,11 @@ export default function CRMDBPage() {
                   </select>
                 </div>
                 <div className="flex items-center space-x-2">
-                  <label className="text-sm font-medium text-gray-700">
+                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
                     표시:
                   </label>
                   <select
-                    className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    className="px-3 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 dark:text-gray-100 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     value={itemsPerPage}
                     onChange={(e) => setItemsPerPage(Number(e.target.value))}
                   >
@@ -2188,7 +2194,7 @@ export default function CRMDBPage() {
               <div className="flex items-center space-x-6 px-6">
                 <button
                   onClick={handleExcelDownload}
-                  className="bg-[#2b7fff] text-white px-4 py-2 rounded-lg hover:bg-[#1e5bb8] transition-all font-semibold shadow-sm"
+                  className="!bg-blue-600 dark:!bg-blue-700 text-white px-4 py-2 rounded-lg hover:!bg-blue-700 dark:hover:!bg-blue-800 transition-all font-semibold shadow-sm"
                 >
                   엑셀 다운로드
                 </button>
@@ -2206,7 +2212,7 @@ export default function CRMDBPage() {
                       }}
                       className={`px-4 py-2 rounded-lg transition-all font-semibold shadow-sm ${
                         selectedItems.length === 1
-                          ? "bg-[#2b7fff] text-white hover:bg-[#1e5bb8]"
+                          ? "!bg-blue-600 dark:!bg-blue-700 text-white hover:!bg-blue-700 dark:hover:!bg-blue-800"
                           : "bg-gray-300 text-gray-500 cursor-not-allowed"
                       }`}
                       disabled={selectedItems.length !== 1}
@@ -2225,7 +2231,7 @@ export default function CRMDBPage() {
             </div>
 
             <div className="flex justify-between items-center mb-4 mr-2">
-              <div className="text-sm text-gray-600">
+              <div className="text-sm text-gray-600 dark:text-gray-400">
                 총 {displayData.length}건의 데이터
                 {selectedItems.length > 0 && (
                   <span className="ml-2 text-[#2b7fff] font-medium">
@@ -2243,10 +2249,10 @@ export default function CRMDBPage() {
             minHeight: '300px'
           }}>
             <div className="h-full" style={{ overflowX: 'scroll', overflowY: 'auto', scrollbarWidth: 'thin' }}>
-              <table className="min-w-full divide-y divide-gray-100" style={{ minWidth: '1400px' }}>
-                <thead className="bg-gray-50 sticky top-0 z-10">
+              <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-200" style={{ minWidth: '1400px' }}>
+                <thead className="bg-gray-50 dark:bg-gray-800 sticky top-0 z-10">
                   <tr>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 uppercase tracking-wider">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 uppercase tracking-wider">
                       <input
                         type="checkbox"
                         checked={
@@ -2266,60 +2272,60 @@ export default function CRMDBPage() {
                         className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                       />
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       지점
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       팀
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       담당자
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       과정분류
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       세부과정
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       기관명
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       개강반
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       학생아이디
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       고객명
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       연락처
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       최종학력
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       지역
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       세부지역
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       결제일자
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       결제금액
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       과목수
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       특이사항
                     </th>
                   </tr>
                 </thead>
-                <tbody className="bg-white divide-y divide-gray-100">
+                <tbody className="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-200">
                   {displayData.map((item, index) => (
                     <tr
                       key={item.id}
@@ -2329,11 +2335,11 @@ export default function CRMDBPage() {
                       }}
                       className={`transition-colors cursor-pointer ${
                         item.refund_status === "completed"
-                          ? "bg-red-50 hover:bg-red-100"
-                          : "hover:bg-gray-50"
+                          ? "bg-red-50 dark:bg-red-900/20 hover:bg-red-100 dark:hover:bg-red-900/30"
+                          : "hover:bg-gray-50 dark:hover:bg-gray-800"
                       }`}
                     >
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center" onClick={(e) => e.stopPropagation()}>
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 text-center" onClick={(e) => e.stopPropagation()}>
                         <input
                           type="checkbox"
                           checked={selectedItems.includes(item.id)}
@@ -2345,22 +2351,22 @@ export default function CRMDBPage() {
                           className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                         />
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 text-center">
                         {item.branch}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 text-center">
                         {item.team}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 text-center">
                         {item.manager}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 text-center">
                         {item.courseType || "-"}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 text-center">
                         {item.course || "-"}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 text-center">
                         <div>
                           {highlightSearchTerm(
                             getInstitutionAbbreviation(item.institution),
@@ -2368,38 +2374,38 @@ export default function CRMDBPage() {
                           )}
                         </div>
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 text-center">
                         {item.classStartDate || "-"}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 text-center">
                         {item.studentId || "-"}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 text-center">
                         <div>
                           {highlightSearchTerm(item.customerName, searchTerm)}
                         </div>
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 text-center">
                         {highlightSearchTerm(item.contact, searchTerm)}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 text-center">
                         {item.education || "-"}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 text-center">
                         {item.region || "-"}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 text-center">
                         {item.subRegion || "-"}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 text-center">
                         {item.paymentDate || "-"}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 text-center">
                         {item.paymentAmount
                           ? `${item.paymentAmount.toLocaleString()}원`
                           : "-"}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 text-center">
                         {(() => {
                           const totalSubjects =
                             item.subjectTheoryCount +
@@ -2408,7 +2414,7 @@ export default function CRMDBPage() {
                           return totalSubjects > 0 ? totalSubjects : "-";
                         })()}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center">
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 text-center">
                         {item.notes ? "📝" : "➕"}
                       </td>
                     </tr>
@@ -2489,7 +2495,7 @@ export default function CRMDBPage() {
         <div className="fixed inset-0 bg-[#00000070] bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-2xl p-6 w-full max-w-2xl mx-4">
             <div className="flex justify-between items-center mb-4">
-              <h3 className="text-lg font-bold text-gray-900">
+              <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100">
                 특이사항 / 기타사항
               </h3>
               <button
@@ -2509,19 +2515,19 @@ export default function CRMDBPage() {
               <div className="grid grid-cols-2 gap-4 text-sm">
                 <div>
                   <span className="font-medium text-gray-600">고객명:</span>
-                  <span className="ml-2 text-gray-900">{selectedNotesItem.customerName}</span>
+                  <span className="ml-2 text-gray-900 dark:text-gray-100">{selectedNotesItem.customerName}</span>
                 </div>
                 <div>
                   <span className="font-medium text-gray-600">연락처:</span>
-                  <span className="ml-2 text-gray-900">{selectedNotesItem.contact}</span>
+                  <span className="ml-2 text-gray-900 dark:text-gray-100">{selectedNotesItem.contact}</span>
                 </div>
                 <div>
                   <span className="font-medium text-gray-600">기관:</span>
-                  <span className="ml-2 text-gray-900">{selectedNotesItem.institution}</span>
+                  <span className="ml-2 text-gray-900 dark:text-gray-100">{selectedNotesItem.institution}</span>
                 </div>
                 <div>
                   <span className="font-medium text-gray-600">과정:</span>
-                  <span className="ml-2 text-gray-900">{selectedNotesItem.course}</span>
+                  <span className="ml-2 text-gray-900 dark:text-gray-100">{selectedNotesItem.course}</span>
                 </div>
               </div>
             </div>
@@ -2538,7 +2544,7 @@ export default function CRMDBPage() {
                     notes: e.target.value
                   });
                 }}
-                className="w-full h-32 p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
+                className="w-full h-32 p-3 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
                 placeholder="특이사항이나 기타사항을 입력하세요..."
               />
             </div>
@@ -2584,6 +2590,7 @@ export default function CRMDBPage() {
           </div>
         </div>
       )}
-    </div>
+      </div>
+    </ThemeWrapper>
   );
 }

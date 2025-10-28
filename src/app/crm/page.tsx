@@ -63,7 +63,7 @@ export default function CRMDBPage() {
     year: "", // 전체 연도
     month: "전체", // 전체 월
   });
-  const [itemsPerPage, setItemsPerPage] = useState(10); // 페이지당 항목 수
+  const itemsPerPage = 10; // 페이지당 항목 수 고정
   const [currentPage, setCurrentPage] = useState(1); // 현재 페이지
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
   const [selectAll, setSelectAll] = useState(false);
@@ -271,7 +271,7 @@ export default function CRMDBPage() {
   // 페이지 변경 시 첫 페이지로 이동
   useEffect(() => {
     setCurrentPage(1);
-  }, [itemsPerPage, searchTerm, filters.year, filters.month]);
+  }, [searchTerm, filters.year, filters.month]);
 
   // 개별 선택 기능
   const handleItemSelect = (itemId: string, checked: boolean) => {
@@ -2174,20 +2174,6 @@ export default function CRMDBPage() {
                     <option value="12월">12월</option>
                   </select>
                 </div>
-                <div className="flex items-center space-x-2">
-                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                    표시:
-                  </label>
-                  <select
-                    className="px-3 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 dark:text-gray-100 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    value={itemsPerPage}
-                    onChange={(e) => setItemsPerPage(Number(e.target.value))}
-                  >
-                    <option value={10}>10개</option>
-                    <option value={50}>50개</option>
-                    <option value={100}>100개</option>
-                  </select>
-                </div>
               </div>
 
               <div className="flex items-center space-x-6 px-6">
@@ -2242,14 +2228,10 @@ export default function CRMDBPage() {
           </div>
 
           {/* 데이터 테이블 */}
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden" style={{ 
-            height: itemsPerPage === 10 ? '500px' : itemsPerPage === 50 ? '1200px' : '2200px',
-            maxHeight: 'calc(100vh - 280px)',
-            minHeight: '300px'
-          }}>
-            <div className="h-full" style={{ overflowX: 'scroll', overflowY: 'auto', scrollbarWidth: 'thin' }}>
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+            <div className="overflow-x-auto">
               <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-200" style={{ minWidth: '1400px' }}>
-                <thead className="bg-gray-50 dark:bg-gray-800 sticky top-0 z-10">
+                <thead className="bg-gray-50 dark:bg-gray-800">
                   <tr>
                     <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 uppercase tracking-wider">
                       <input
@@ -2427,11 +2409,8 @@ export default function CRMDBPage() {
               currentPage={currentPage}
               totalPages={totalPages}
               totalCount={filteredData.length}
-              pageSize={itemsPerPage}
+              pageSize={10}
               onPageChange={setCurrentPage}
-              onPageSizeChange={setItemsPerPage}
-              pageSizeOptions={[10, 20, 50, 100]}
-              showPageSizeSelector={true}
               className="mt-4"
             />
           </div>

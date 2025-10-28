@@ -107,6 +107,9 @@ export default function CRMPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
 
+  // 필터 조작 여부 (사용자가 팀/담당자 필터를 한번이라도 조작했는지)
+  const [hasFilterInteraction, setHasFilterInteraction] = useState(false);
+
 
   // 필터 초기화 함수
   const resetFilters = () => {
@@ -118,6 +121,7 @@ export default function CRMPage() {
       manager: "",
     });
     setSearchTerm("");
+    setHasFilterInteraction(false);
   };
 
   // 검색 텍스트 하이라이트 함수
@@ -219,28 +223,56 @@ export default function CRMPage() {
     };
   }, []);
 
-  // 필터링된 데이터 계산 (권한에 따라 필터 소스 결정)
+  // 권한 확인을 위한 상태
+  const [userPermission, setUserPermission] = useState<string | null>(null);
+
+  // 사용자 권한 확인
+  useEffect(() => {
+    const checkUserPermission = async () => {
+      if (!user?.id) return;
+      
+      try {
+        const { data: permissionData } = await supabase
+          .from('user_permissions')
+          .select('permission_type')
+          .eq('user_id', user.id)
+          .single();
+        
+        setUserPermission(permissionData?.permission_type || null);
+        console.log('User permission:', permissionData?.permission_type);
+      } catch (error) {
+        console.error('Permission check error:', error);
+      }
+    };
+    
+    checkUserPermission();
+  }, [user?.id]);
+
+  // 필터링된 데이터 계산 (기본은 자신의 매출, 필터 적용 시 권한별 소스)
   const getFilteredDataSource = () => {
     if (!user) return crmData;
     
-    // 필터가 적용된 경우에만 권한별로 다른 소스 사용
-    if (filters.team !== "" || filters.manager !== "") {
-      // 권한 체크를 위해 userDataAccess 사용
-      if (userDataAccess?.canViewAll || userDataAccess?.canViewBranch) {
-        // Master Admin, Branch Manager - 전체 데이터에서 필터링
+    // 필터가 적용된 경우(또는 조작 후 전체로 되돌린 경우) 권한별 소스 사용
+    if (hasFilterInteraction) {
+      // 권한 체크를 위해 user_permissions 테이블의 권한 사용 (기본값 처리)
+      if (userPermission === 'master_admin') {
+        // Master Admin - 전체 데이터에서 필터링
         return allCrmData;
-      } else if (userDataAccess?.canViewTeam) {
+      } else if (userPermission === 'branch_manager') {
+        // Branch Manager - 전체 데이터에서 필터링
+        return allCrmData;
+      } else if (userPermission === 'team_leader' && user.team) {
         // Team Leader - 팀 내 데이터에서 필터링
         return allCrmData.filter(item => 
           item.team === user.team && item.branch === user.branch
         );
       } else {
-        // Employee, Freelancer - 자신의 매출에서 필터링
+        // Employee, Freelancer 또는 권한 로딩 중 - 자신의 매출에서 필터링
         return allCrmData.filter(item => item.manager === user.name);
       }
     }
     
-    // 필터가 없으면 기본 데이터 사용
+    // 필터가 없으면 기본 데이터 사용 (자신의 매출)
     return crmData;
   };
   
@@ -269,8 +301,9 @@ export default function CRMPage() {
       filters.month === "전체" ||
       (filters.month !== "전체" && itemMonth === parseInt(filters.month));
 
-    // 팀 필터링
-    const teamMatch = filters.team === "" || item.team === filters.team;
+    // 팀 필터링 (프리랜서 처리 포함)
+    const teamMatch = filters.team === "" || 
+      (filters.team === '프리랜서' ? !item.team : item.team === filters.team);
     
     // 담당자 필터링
     const managerMatch = filters.manager === "" || item.manager === filters.manager;
@@ -288,9 +321,6 @@ export default function CRMPage() {
     teamCount: 0,
     showTeamData: false,
   });
-
-  // 권한 정보를 위한 상태
-  const [userDataAccess, setUserDataAccess] = useState<any>(null);
 
   // 권한에 따른 매출 계산
   useEffect(() => {
@@ -312,8 +342,7 @@ export default function CRMPage() {
         const permissionManager = new PermissionManager();
         const dataAccess = await permissionManager.getUserDataAccessPermission(user);
         
-        // 권한 정보 저장
-        setUserDataAccess(dataAccess);
+        // 권한 정보는 userPermission 상태로 관리
         
         // 개인 매출 (모든 사용자 공통)
         const personalData = crmData.filter((item) => item.manager === user.name);
@@ -426,11 +455,12 @@ export default function CRMPage() {
     }
   };
 
-  // 필터 변경 시 선택 초기화
+  // 팀 변경 시 담당자 필터 초기화
   useEffect(() => {
-    setSelectedItems([]);
-    setSelectAll(false);
-  }, [searchTerm, filters.year, filters.month, filters.team, filters.manager]);
+    if (filters.team === "") {
+      setFilters(prev => ({ ...prev, manager: "" }));
+    }
+  }, [filters.team]);
 
   // 자동완성 필터링 함수들
   const getFilteredInstitutions = () => {
@@ -735,30 +765,8 @@ export default function CRMPage() {
       // 전체 데이터 저장
       setAllCrmData(convertedData);
 
-      // 권한에 따라 기본 표시 데이터 결정
-      let defaultData = convertedData;
-      
-      if (user) {
-        const permissionManager = new PermissionManager();
-        const dataAccess = await permissionManager.getUserDataAccessPermission(user);
-        
-        if (dataAccess.canViewAll) {
-          // Master Admin - 모든 데이터 표시
-          defaultData = convertedData;
-        } else if (dataAccess.canViewBranch) {
-          // Branch Manager - 모든 데이터 표시
-          defaultData = convertedData;
-        } else if (dataAccess.canViewTeam) {
-          // Team Leader - 팀 내 모든 데이터 표시
-          defaultData = convertedData.filter(item => 
-            item.team === user.team && item.branch === user.branch
-          );
-        } else {
-          // Employee, Freelancer - 자신이 등록한 매출만 표시
-          defaultData = convertedData.filter(item => item.manager === user.name);
-        }
-      }
-      
+      // 기본 표시는 모든 사용자가 자신의 매출만
+      const defaultData = user ? convertedData.filter(item => item.manager === user.name) : convertedData;
       setCrmData(defaultData);
 
       logger.log(`데이터 로드 완료: 전체 ${convertedData.length}건 / 기본표시 ${defaultData.length}건`);
@@ -1597,7 +1605,9 @@ export default function CRMPage() {
           "사회복지사2급",
           "보육교사2급",
           "평생교육사2급",
-          "한국어교원2급",
+        "한국어교원2급",
+        "아동학",
+        "아동가족",
         ];
       case "민간자격증":
         return [
@@ -1607,7 +1617,9 @@ export default function CRMPage() {
           "사회복지사2급",
           "보육교사2급",
           "평생교육사2급",
-          "한국어교원2급",
+        "한국어교원2급",
+        "아동학",
+        "아동가족",
         ];
       case "인터넷강의":
         return [
@@ -1617,6 +1629,8 @@ export default function CRMPage() {
           "한국어교원2급",
           "컴퓨터공학과",
           "정보통신공학과",
+        "아동학",
+        "아동가족",
         ];
       case "실습서비스":
         return [
@@ -1627,7 +1641,7 @@ export default function CRMPage() {
           "메이크업아티스트",
         ];
       default:
-        return ["사회복지사2급"];
+      return ["사회복지사2급", "아동학", "아동가족"];
     }
   };
 
@@ -2389,14 +2403,34 @@ export default function CRMPage() {
                   <select
                     className="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200"
                     value={filters.team}
-                    onChange={(e) =>
-                      setFilters({ ...filters, team: e.target.value })
-                    }
+                    onChange={(e) => {
+                      setFilters({ ...filters, team: e.target.value });
+                      setHasFilterInteraction(true);
+                    }}
                   >
                     <option value="">전체</option>
-                    {Array.from(new Set(allCrmData.map(item => item.team).filter(team => team && team.trim() !== ""))).map(team => (
-                      <option key={team} value={team}>{team}</option>
-                    ))}
+                    {(() => {
+                      console.log('User info:', { 
+                        is_super_admin: user?.is_super_admin, 
+                        is_admin: user?.is_admin, 
+                        team: user?.team,
+                        name: user?.name,
+                        permission: userPermission
+                      });
+                      console.log('All teams:', Array.from(new Set(allCrmData.map(item => item.team))));
+                      
+                      const teams = Array.from(new Set(
+                        ((userPermission === 'master_admin' || userPermission === 'branch_manager')
+                          ? allCrmData.map(item => item.team || '프리랜서')
+                          : allCrmData.filter(item => item.team === user?.team).map(item => item.team || '프리랜서')
+                        )
+                      )).filter(team => team && team.trim() !== "");
+                      
+                      console.log('Filtered teams:', teams);
+                      return teams.map(team => (
+                        <option key={team} value={team}>{team}</option>
+                      ));
+                    })()}
                   </select>
                 </div>
                 <div className="flex items-center space-x-2">
@@ -2406,12 +2440,22 @@ export default function CRMPage() {
                   <select
                     className="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200"
                     value={filters.manager}
-                    onChange={(e) =>
-                      setFilters({ ...filters, manager: e.target.value })
-                    }
+                    onChange={(e) => {
+                      setFilters({ ...filters, manager: e.target.value });
+                      setHasFilterInteraction(true);
+                    }}
                   >
                     <option value="">전체</option>
-                    {Array.from(new Set(allCrmData.map(item => item.manager).filter(manager => manager && manager.trim() !== ""))).map(manager => (
+                    {Array.from(new Set(
+                      (filters.team
+                        ? (filters.team === '프리랜서' 
+                            ? allCrmData.filter(item => !item.team).map(item => item.manager)
+                            : allCrmData.filter(item => item.team === filters.team).map(item => item.manager))
+                        : ((userPermission === 'master_admin' || userPermission === 'branch_manager')
+                            ? allCrmData.map(item => item.manager)
+                            : allCrmData.filter(item => item.team === user?.team).map(item => item.manager))
+                      ).filter(manager => manager && manager.trim() !== "")
+                    )).map(manager => (
                       <option key={manager} value={manager}>{manager}</option>
                     ))}
                   </select>
@@ -2532,17 +2576,17 @@ export default function CRMPage() {
                 {personalSummaryData.showTeamData && (
                   <>
                     <div className="text-gray-600">
-                      {userDataAccess?.canViewAll ? "전체 매출" : 
-                       userDataAccess?.canViewBranch ? "전체 매출" :
-                       userDataAccess?.canViewTeam ? `${user.team} 매출` : "팀 매출"}:{" "}
+                      {userPermission === 'master_admin' ? "전체 매출" : 
+                       userPermission === 'branch_manager' ? "전체 매출" :
+                       userPermission === 'team_leader' ? `${user.team} 매출` : "팀 매출"}:{" "}
                       <span className="font-semibold text-blue-600">
                         {personalSummaryData.teamSales.toLocaleString()}원
                       </span>
                     </div>
                     <div className="text-gray-600">
-                      {userDataAccess?.canViewAll ? "전체 수수료" : 
-                       userDataAccess?.canViewBranch ? "전체 수수료" :
-                       userDataAccess?.canViewTeam ? `${user.team} 수수료` : "팀 수수료"}:{" "}
+                      {userPermission === 'master_admin' ? "전체 수수료" : 
+                       userPermission === 'branch_manager' ? "전체 수수료" :
+                       userPermission === 'team_leader' ? `${user.team} 수수료` : "팀 수수료"}:{" "}
                       <span className="font-semibold text-blue-600">
                         {personalSummaryData.teamCommission.toLocaleString()}원
                       </span>

@@ -19,7 +19,7 @@ import {
   getAllInstitutions,
 } from "@/lib/commission";
 import { ThemeWrapper } from "@/components/ThemeWrapper";
-import { filterCRMDataByPermission, getUserDataAccessPermission } from "@/lib/permission";
+import { filterCRMDataByPermission, getUserDataAccessPermission, PermissionManager } from "@/lib/permission";
 import Pagination from "@/components/Pagination";
 import * as XLSX from "xlsx";
 import styles from "./page.module.css";
@@ -231,7 +231,85 @@ export default function CRMPage() {
     return searchMatch && yearMatch && monthMatch;
   });
 
-  // 총 수당과 매출 계산 (useMemo 사용)
+  // 권한에 따른 개인별 매출과 수수료 계산을 위한 상태
+  const [personalSummaryData, setPersonalSummaryData] = useState({
+    personalCommission: 0,
+    personalSales: 0,
+    personalCount: 0,
+    title: "내 매출",
+  });
+
+  // 권한에 따른 매출 계산
+  useEffect(() => {
+    const calculatePersonalSummary = async () => {
+      if (!user) {
+        setPersonalSummaryData({
+          personalCommission: 0,
+          personalSales: 0,
+          personalCount: 0,
+          title: "내 매출",
+        });
+        return;
+      }
+
+      try {
+        const permissionManager = new PermissionManager();
+        const dataAccess = await permissionManager.getUserDataAccessPermission(user);
+        
+        let personalData;
+        let title;
+
+        if (dataAccess.canViewAll) {
+          // Master Admin 또는 Branch Manager - 모든 데이터
+          personalData = crmData;
+          title = "전체 매출";
+        } else if (dataAccess.canViewBranch) {
+          // Branch Manager - 지점 내 모든 데이터
+          personalData = crmData.filter((item) => item.branch === user.branch);
+          title = `${user.branch} 매출`;
+        } else if (dataAccess.canViewTeam) {
+          // Team Leader - 팀 내 모든 데이터
+          personalData = crmData.filter((item) => item.team === user.team && item.branch === user.branch);
+          title = `${user.team} 매출`;
+        } else {
+          // Employee/Freelancer - 본인 데이터만
+          personalData = crmData.filter((item) => item.manager === user.name);
+          title = "내 매출";
+        }
+
+        const personalCommission = personalData.reduce(
+          (sum, item) => sum + (item.commission || 0),
+          0
+        );
+        const personalSales = personalData.reduce(
+          (sum, item) => sum + (item.paymentAmount || 0),
+          0
+        );
+        const personalCount = personalData.length;
+
+        setPersonalSummaryData({
+          personalCommission,
+          personalSales,
+          personalCount,
+          title,
+        });
+      } catch (error) {
+        logger.error("권한 기반 매출 계산 오류:", error);
+        // 오류 시 기본값 반환
+        const personalData = crmData.filter((item) => item.manager === user.name);
+        setPersonalSummaryData({
+          personalCommission: personalData.reduce((sum, item) => sum + (item.commission || 0), 0),
+          personalSales: personalData.reduce((sum, item) => sum + (item.paymentAmount || 0), 0),
+          personalCount: personalData.length,
+          title: "내 매출",
+        });
+      }
+    };
+
+    calculatePersonalSummary();
+  }, [crmData, user]);
+
+  // 총 수당과 매출 계산 (필터링된 데이터 기준)
   const summaryData = useMemo(() => {
     const totalCommission = filteredData.reduce(
       (sum, item) => sum + (item.commission || 0),
@@ -2139,6 +2217,51 @@ export default function CRMPage() {
           <div className="mb-6">
             <div className="flex justify-between items-center mb-6">
               <h2 className="text-2xl font-bold text-gray-900 dark:text-white">매출관리</h2>
+            </div>
+
+            {/* 개인별 매출 요약 카드 */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+              <div className="bg-gradient-to-r from-blue-500 to-blue-600 rounded-xl p-6 text-white shadow-lg">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-blue-100 text-sm font-medium">{personalSummaryData.title} 고객</p>
+                    <p className="text-2xl font-bold">{personalSummaryData.personalCount}명</p>
+                  </div>
+                  <div className="bg-blue-400 bg-opacity-30 rounded-full p-3">
+                    <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 20 20">
+                      <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-gradient-to-r from-green-500 to-green-600 rounded-xl p-6 text-white shadow-lg">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-green-100 text-sm font-medium">{personalSummaryData.title}</p>
+                    <p className="text-2xl font-bold">{personalSummaryData.personalSales.toLocaleString()}원</p>
+                  </div>
+                  <div className="bg-green-400 bg-opacity-30 rounded-full p-3">
+                    <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 20 20">
+                      <path fillRule="evenodd" d="M4 4a2 2 0 00-2 2v4a2 2 0 002 2V6h10a2 2 0 00-2-2H4zm2 6a2 2 0 012-2h8a2 2 0 012 2v4a2 2 0 01-2 2H8a2 2 0 01-2-2v-4zm6 4a2 2 0 100-4 2 2 0 000 4z" clipRule="evenodd" />
+                    </svg>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-gradient-to-r from-purple-500 to-purple-600 rounded-xl p-6 text-white shadow-lg">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-purple-100 text-sm font-medium">{personalSummaryData.title} 수수료</p>
+                    <p className="text-2xl font-bold">{personalSummaryData.personalCommission.toLocaleString()}원</p>
+                  </div>
+                  <div className="bg-purple-400 bg-opacity-30 rounded-full p-3">
+                    <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 20 20">
+                      <path fillRule="evenodd" d="M4 4a2 2 0 00-2 2v4a2 2 0 002 2V6h10a2 2 0 00-2-2H4zm2 6a2 2 0 012-2h8a2 2 0 012 2v4a2 2 0 01-2 2H8a2 2 0 01-2-2v-4zm6 4a2 2 0 100-4 2 2 0 000 4z" clipRule="evenodd" />
+                    </svg>
+                  </div>
+                </div>
+              </div>
             </div>
 
             <div className="flex items-center mb-6">

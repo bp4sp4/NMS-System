@@ -61,10 +61,10 @@ export default function CRMPage() {
   const { user, isLoading } = useAuth();
   const router = useRouter();
   const [filters, setFilters] = useState({
-    year: "2025",
-    month: "1월",
-    team: "",
-    manager: "",
+    years: [] as string[], // 다중 연도 선택
+    months: [] as string[], // 다중 월 선택
+    teams: [] as string[], // 다중 팀 선택
+    managers: [] as string[], // 다중 담당자 선택
   });
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
   const [selectAll, setSelectAll] = useState(false);
@@ -107,18 +107,133 @@ export default function CRMPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
 
+  // 다중 선택 상태 관리
+  const [isYearDropdownOpen, setIsYearDropdownOpen] = useState(false);
+  const [isMonthDropdownOpen, setIsMonthDropdownOpen] = useState(false);
+  const [isTeamDropdownOpen, setIsTeamDropdownOpen] = useState(false);
+  const [isManagerDropdownOpen, setIsManagerDropdownOpen] = useState(false);
+
   // 필터 조작 여부 (사용자가 팀/담당자 필터를 한번이라도 조작했는지)
   const [hasFilterInteraction, setHasFilterInteraction] = useState(false);
+
+  // 드롭다운 외부 클릭 시 닫기
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as HTMLElement;
+      if (!target.closest('.relative')) {
+        setIsYearDropdownOpen(false);
+        setIsMonthDropdownOpen(false);
+        setIsTeamDropdownOpen(false);
+        setIsManagerDropdownOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, []);
+
+  // 커스텀 다중 선택 컴포넌트
+  const MultiSelectDropdown = ({ 
+    label, 
+    options, 
+    selectedValues, 
+    onSelectionChange, 
+    isOpen, 
+    onToggle,
+    placeholder = "선택하세요"
+  }: {
+    label: string;
+    options: { value: string; label: string }[];
+    selectedValues: string[];
+    onSelectionChange: (values: string[]) => void;
+    isOpen: boolean;
+    onToggle: () => void;
+    placeholder?: string;
+  }) => {
+    const handleOptionClick = (value: string) => {
+      if (selectedValues.includes(value)) {
+        onSelectionChange(selectedValues.filter(v => v !== value));
+      } else {
+        onSelectionChange([...selectedValues, value]);
+      }
+    };
+
+    return (
+      <div className="relative">
+        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+          {label}:
+        </label>
+        <div className="relative">
+          <button
+            type="button"
+            onClick={onToggle}
+            className="w-full px-3 py-2 text-left bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
+          >
+            <span className="block truncate">
+              {selectedValues.length === 0 
+                ? placeholder 
+                : selectedValues.length === 1 
+                  ? options.find(opt => opt.value === selectedValues[0])?.label
+                  : `${selectedValues.length}개 선택됨`
+              }
+            </span>
+            <span className="absolute inset-y-0 right-0 flex items-center pr-2 pointer-events-none">
+              <svg
+                className={`w-4 h-4 text-gray-400 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+              </svg>
+            </span>
+          </button>
+          
+          {isOpen && (
+            <div className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg max-h-60 overflow-y-auto">
+              {options.map((option) => (
+                <div
+                  key={option.value}
+                  className={`px-3 py-2 text-sm cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-600 flex items-center ${
+                    selectedValues.includes(option.value) 
+                      ? 'bg-blue-50 dark:bg-blue-900 text-blue-700 dark:text-blue-300' 
+                      : 'text-gray-900 dark:text-gray-200'
+                  }`}
+                  onClick={() => handleOptionClick(option.value)}
+                >
+                  <div className="flex items-center">
+                    <div className={`w-4 h-4 border rounded mr-2 flex items-center justify-center ${
+                      selectedValues.includes(option.value)
+                        ? 'bg-blue-600 border-blue-600'
+                        : 'border-gray-300 dark:border-gray-500'
+                    }`}>
+                      {selectedValues.includes(option.value) && (
+                        <svg className="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20">
+                          <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                        </svg>
+                      )}
+                    </div>
+                    <span>{option.label}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
 
 
   // 필터 초기화 함수
   const resetFilters = () => {
-    const now = new Date();
     setFilters({
-      year: now.getFullYear().toString(),
-      month: (now.getMonth() + 1).toString() + "월",
-      team: "",
-      manager: "",
+      years: [],
+      months: [],
+      teams: [],
+      managers: [],
     });
     setSearchTerm("");
     setHasFilterInteraction(false);
@@ -253,16 +368,16 @@ export default function CRMPage() {
     if (!user) return crmData;
     
     // 필터가 적용된 경우(또는 조작 후 전체로 되돌린 경우) 권한별 소스 사용
-    if (hasFilterInteraction) {
+    if (hasFilterInteraction || filters.years.length > 0 || filters.months.length > 0 || filters.teams.length > 0 || filters.managers.length > 0) {
       // 권한 체크를 위해 user_permissions 테이블의 권한 사용 (기본값 처리)
       if (userPermission === 'master_admin') {
         // Master Admin - 전체 데이터에서 필터링
         return allCrmData;
       } else if (userPermission === 'branch_manager') {
-        // Branch Manager - 전체 데이터에서 필터링
+        // Branch Manager - 전체 데이터에서 필터링 (필터 사용 시에만)
         return allCrmData;
       } else if (userPermission === 'team_leader' && user.team) {
-        // Team Leader - 팀 내 데이터에서 필터링
+        // Team Leader - 팀 내 데이터에서 필터링 (필터 사용 시에만)
         return allCrmData.filter(item => 
           item.team === user.team && item.branch === user.branch
         );
@@ -296,17 +411,20 @@ export default function CRMPage() {
     const itemYear = registrationDate.getFullYear().toString();
     const itemMonth = registrationDate.getMonth() + 1;
 
-    const yearMatch = filters.year === "" || itemYear === filters.year;
-    const monthMatch =
-      filters.month === "전체" ||
-      (filters.month !== "전체" && itemMonth === parseInt(filters.month));
-
-    // 팀 필터링 (프리랜서 처리 포함)
-    const teamMatch = filters.team === "" || 
-      (filters.team === '프리랜서' ? !item.team : item.team === filters.team);
+    // 연도 필터링 (다중 선택)
+    const yearMatch = filters.years.length === 0 || filters.years.includes(itemYear);
     
-    // 담당자 필터링
-    const managerMatch = filters.manager === "" || item.manager === filters.manager;
+    // 월 필터링 (다중 선택)
+    const monthMatch = filters.months.length === 0 || filters.months.includes(itemMonth.toString());
+
+    // 팀 필터링 (다중 선택, 프리랜서 처리 포함)
+    const teamMatch = filters.teams.length === 0 || 
+      filters.teams.some(team => 
+        team === '프리랜서' ? !item.team : item.team === team
+      );
+    
+    // 담당자 필터링 (다중 선택)
+    const managerMatch = filters.managers.length === 0 || filters.managers.includes(item.manager);
 
     return searchMatch && yearMatch && monthMatch && teamMatch && managerMatch;
   });
@@ -344,8 +462,11 @@ export default function CRMPage() {
         
         // 권한 정보는 userPermission 상태로 관리
         
+        // 현재 필터링된 데이터 기준으로 매출 계산
+        const currentData = hasFilterInteraction ? getFilteredDataSource() : crmData;
+        
         // 개인 매출 (모든 사용자 공통)
-        const personalData = crmData.filter((item) => item.manager === user.name);
+        const personalData = currentData.filter((item) => item.manager === user.name);
         const personalCommission = personalData.reduce((sum, item) => sum + (item.commission || 0), 0);
         const personalSales = personalData.reduce((sum, item) => sum + (item.paymentAmount || 0), 0);
         const personalCount = personalData.length;
@@ -355,11 +476,11 @@ export default function CRMPage() {
 
         if (dataAccess.canViewAll) {
           // Master Admin - 전체 데이터
-          teamData = crmData;
+          teamData = currentData;
           showTeamData = true;
         } else if (dataAccess.canViewBranch) {
           // Branch Manager - 전체 데이터 (본부장은 전체 매출도 볼 수 있음)
-          teamData = crmData;
+          teamData = currentData;
           showTeamData = true;
         } else {
           // Team Leader, Employee, Freelancer - 자신의 매출만 표시
@@ -397,7 +518,7 @@ export default function CRMPage() {
     };
 
     calculateSummaryData();
-  }, [crmData, user]);
+  }, [crmData, user, filters.years, filters.months, filters.teams, filters.managers, hasFilterInteraction]);
 
   // 총 수당과 매출 계산 (필터링된 데이터 기준)
   const summaryData = useMemo(() => {
@@ -432,7 +553,7 @@ export default function CRMPage() {
   // 페이지 변경 시 첫 페이지로 이동
   useEffect(() => {
     setCurrentPage(1);
-  }, [pageSize, searchTerm, filters.year, filters.month, filters.team, filters.manager]);
+  }, [pageSize, searchTerm, filters.years, filters.months, filters.teams, filters.managers]);
 
   // 전체선택 기능
   const handleSelectAll = (checked: boolean) => {
@@ -457,10 +578,10 @@ export default function CRMPage() {
 
   // 팀 변경 시 담당자 필터 초기화
   useEffect(() => {
-    if (filters.team === "") {
-      setFilters(prev => ({ ...prev, manager: "" }));
+    if (filters.teams.length === 0) {
+      setFilters(prev => ({ ...prev, managers: [] }));
     }
-  }, [filters.team]);
+  }, [filters.teams]);
 
   // 자동완성 필터링 함수들
   const getFilteredInstitutions = () => {
@@ -765,8 +886,38 @@ export default function CRMPage() {
       // 전체 데이터 저장
       setAllCrmData(convertedData);
 
-      // 기본 표시는 모든 사용자가 자신의 매출만
-      const defaultData = user ? convertedData.filter(item => item.manager === user.name) : convertedData;
+      // 권한에 따라 기본 표시 데이터 결정
+      let defaultData = convertedData;
+      if (user) {
+        // 권한 확인을 위해 user_permissions 테이블에서 직접 확인
+        try {
+          const { data: permissionData } = await supabase
+            .from('user_permissions')
+            .select('permission_type')
+            .eq('user_id', user.id)
+            .single();
+          
+          const permission = permissionData?.permission_type;
+          
+          if (permission === 'master_admin') {
+            // Master Admin - 전체 데이터 표시
+            defaultData = convertedData;
+          } else if (permission === 'branch_manager') {
+            // Branch Manager - 자신의 매출만 표시 (매출 등록 필요)
+            defaultData = convertedData.filter(item => item.manager === user.name);
+          } else if (permission === 'team_leader' && user.team) {
+            // Team Leader - 자신의 매출만 표시 (매출 등록 필요)
+            defaultData = convertedData.filter(item => item.manager === user.name);
+          } else {
+            // Employee, Freelancer - 자신이 등록한 매출만 표시
+            defaultData = convertedData.filter(item => item.manager === user.name);
+          }
+        } catch (error) {
+          // 권한 확인 실패 시 기본적으로 자신의 매출만 표시
+          defaultData = convertedData.filter(item => item.manager === user.name);
+        }
+      }
+      
       setCrmData(defaultData);
 
       logger.log(`데이터 로드 완료: 전체 ${convertedData.length}건 / 기본표시 ${defaultData.length}건`);
@@ -1123,12 +1274,11 @@ export default function CRMPage() {
 
   // 컴포넌트 마운트 시 현재 날짜로 필터 초기화
   useEffect(() => {
-    const now = new Date();
     setFilters({
-      year: now.getFullYear().toString(),
-      month: (now.getMonth() + 1).toString() + "월",
-      team: "",
-      manager: "",
+      years: [],
+      months: [],
+      teams: [],
+      managers: [],
     });
   }, []);
 
@@ -2348,118 +2498,80 @@ export default function CRMPage() {
                     </svg>
                   </div>
                 </div>
-                <div className="flex items-center space-x-2">
-                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                    연도:
-                  </label>
-                  <select
-                    className="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200"
-                    value={filters.year}
-                    onChange={(e) =>
-                      setFilters({ ...filters, year: e.target.value })
-                    }
-                  >
-                    <option value="">전체</option>
-                    <option value="2020">2020</option>
-                    <option value="2021">2021</option>
-                    <option value="2022">2022</option>
-                    <option value="2023">2023</option>
-                    <option value="2024">2024</option>
-                    <option value="2025">2025</option>
-                    <option value="2026">2026</option>
-                    <option value="2027">2027</option>
-                  </select>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                    월:
-                  </label>
-                  <select
-                    className="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200"
-                    value={filters.month}
-                    onChange={(e) =>
-                      setFilters({ ...filters, month: e.target.value })
-                    }
-                  >
-                    <option value="전체">전체</option>
-                    <option value="1월">1월</option>
-                    <option value="2월">2월</option>
-                    <option value="3월">3월</option>
-                    <option value="4월">4월</option>
-                    <option value="5월">5월</option>
-                    <option value="6월">6월</option>
-                    <option value="7월">7월</option>
-                    <option value="8월">8월</option>
-                    <option value="9월">9월</option>
-                    <option value="10월">10월</option>
-                    <option value="11월">11월</option>
-                    <option value="12월">12월</option>
-                  </select>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                    팀:
-                  </label>
-                  <select
-                    className="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200"
-                    value={filters.team}
-                    onChange={(e) => {
-                      setFilters({ ...filters, team: e.target.value });
-                      setHasFilterInteraction(true);
-                    }}
-                  >
-                    <option value="">전체</option>
-                    {(() => {
-                      console.log('User info:', { 
-                        is_super_admin: user?.is_super_admin, 
-                        is_admin: user?.is_admin, 
-                        team: user?.team,
-                        name: user?.name,
-                        permission: userPermission
-                      });
-                      console.log('All teams:', Array.from(new Set(allCrmData.map(item => item.team))));
-                      
-                      const teams = Array.from(new Set(
-                        ((userPermission === 'master_admin' || userPermission === 'branch_manager')
-                          ? allCrmData.map(item => item.team || '프리랜서')
-                          : allCrmData.filter(item => item.team === user?.team).map(item => item.team || '프리랜서')
-                        )
-                      )).filter(team => team && team.trim() !== "");
-                      
-                      console.log('Filtered teams:', teams);
-                      return teams.map(team => (
-                        <option key={team} value={team}>{team}</option>
-                      ));
-                    })()}
-                  </select>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                    담당자:
-                  </label>
-                  <select
-                    className="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200"
-                    value={filters.manager}
-                    onChange={(e) => {
-                      setFilters({ ...filters, manager: e.target.value });
-                      setHasFilterInteraction(true);
-                    }}
-                  >
-                    <option value="">전체</option>
-                    {Array.from(new Set(
-                      (filters.team
-                        ? (filters.team === '프리랜서' 
-                            ? allCrmData.filter(item => !item.team).map(item => item.manager)
-                            : allCrmData.filter(item => item.team === filters.team).map(item => item.manager))
-                        : ((userPermission === 'master_admin' || userPermission === 'branch_manager')
-                            ? allCrmData.map(item => item.manager)
-                            : allCrmData.filter(item => item.team === user?.team).map(item => item.manager))
-                      ).filter(manager => manager && manager.trim() !== "")
-                    )).map(manager => (
-                      <option key={manager} value={manager}>{manager}</option>
-                    ))}
-                  </select>
-                </div>
+                <MultiSelectDropdown
+                  label="연도"
+                  options={[
+                    { value: "2023", label: "2023년" },
+                    { value: "2024", label: "2024년" },
+                    { value: "2025", label: "2025년" },
+                    { value: "2026", label: "2026년" }
+                  ]}
+                  selectedValues={filters.years}
+                  onSelectionChange={(years) => {
+                    setFilters(prev => ({ ...prev, years }));
+                    setHasFilterInteraction(true);
+                  }}
+                  isOpen={isYearDropdownOpen}
+                  onToggle={() => setIsYearDropdownOpen(!isYearDropdownOpen)}
+                  placeholder="연도 선택"
+                />
+                <MultiSelectDropdown
+                  label="월"
+                  options={Array.from({ length: 12 }, (_, i) => ({ 
+                    value: (i + 1).toString(), 
+                    label: `${i + 1}월` 
+                  }))}
+                  selectedValues={filters.months}
+                  onSelectionChange={(months) => {
+                    setFilters(prev => ({ ...prev, months }));
+                    setHasFilterInteraction(true);
+                  }}
+                  isOpen={isMonthDropdownOpen}
+                  onToggle={() => setIsMonthDropdownOpen(!isMonthDropdownOpen)}
+                  placeholder="월 선택"
+                />
+                <MultiSelectDropdown
+                  label="팀"
+                  options={(() => {
+                    const teams = Array.from(new Set(
+                      ((userPermission === 'master_admin' || userPermission === 'branch_manager')
+                        ? allCrmData.map(item => item.team || '프리랜서')
+                        : allCrmData.filter(item => item.team === user?.team).map(item => item.team || '프리랜서')
+                      )
+                    )).filter(team => team && team.trim() !== "");
+                    
+                    return teams.map(team => ({ value: team, label: team }));
+                  })()}
+                  selectedValues={filters.teams}
+                  onSelectionChange={(teams) => {
+                    setFilters(prev => ({ ...prev, teams }));
+                    setHasFilterInteraction(true);
+                  }}
+                  isOpen={isTeamDropdownOpen}
+                  onToggle={() => setIsTeamDropdownOpen(!isTeamDropdownOpen)}
+                  placeholder="팀 선택"
+                />
+                <MultiSelectDropdown
+                  label="담당자"
+                  options={Array.from(new Set(
+                    (filters.teams.length > 0
+                      ? (filters.teams.includes('프리랜서') 
+                          ? allCrmData.filter(item => !item.team).map(item => item.manager)
+                          : allCrmData.filter(item => filters.teams.includes(item.team || '프리랜서')).map(item => item.manager))
+                      : ((userPermission === 'master_admin' || userPermission === 'branch_manager')
+                          ? allCrmData.map(item => item.manager)
+                          : allCrmData.filter(item => item.team === user?.team).map(item => item.manager))
+                    ).filter(manager => manager && manager.trim() !== "")
+                  )).map(manager => ({ value: manager, label: manager }))}
+                  selectedValues={filters.managers}
+                  onSelectionChange={(managers) => {
+                    setFilters(prev => ({ ...prev, managers }));
+                    setHasFilterInteraction(true);
+                  }}
+                  isOpen={isManagerDropdownOpen}
+                  onToggle={() => setIsManagerDropdownOpen(!isManagerDropdownOpen)}
+                  placeholder="담당자 선택"
+                />
                 <button
                   onClick={resetFilters}
                   className="px-4 py-2 bg-gray-500 hover:bg-gray-600 text-white rounded-lg text-sm font-medium transition-colors"

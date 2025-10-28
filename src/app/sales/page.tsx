@@ -219,8 +219,32 @@ export default function CRMPage() {
     };
   }, []);
 
-  // 필터링된 데이터 계산 (기본은 내 데이터, 팀/담당자 필터 적용 시 전체에서 필터)
-  const filteredDataSource = (filters.team === "" && filters.manager === "") ? crmData : allCrmData;
+  // 필터링된 데이터 계산 (권한에 따라 필터 소스 결정)
+  const getFilteredDataSource = () => {
+    if (!user) return crmData;
+    
+    // 필터가 적용된 경우에만 권한별로 다른 소스 사용
+    if (filters.team !== "" || filters.manager !== "") {
+      // 권한 체크를 위해 userDataAccess 사용
+      if (userDataAccess?.canViewAll || userDataAccess?.canViewBranch) {
+        // Master Admin, Branch Manager - 전체 데이터에서 필터링
+        return allCrmData;
+      } else if (userDataAccess?.canViewTeam) {
+        // Team Leader - 팀 내 데이터에서 필터링
+        return allCrmData.filter(item => 
+          item.team === user.team && item.branch === user.branch
+        );
+      } else {
+        // Employee, Freelancer - 자신의 매출에서 필터링
+        return allCrmData.filter(item => item.manager === user.name);
+      }
+    }
+    
+    // 필터가 없으면 기본 데이터 사용
+    return crmData;
+  };
+  
+  const filteredDataSource = getFilteredDataSource();
   const filteredData = filteredDataSource.filter((item) => {
     // 검색 필터링
     const normalizeContact = (contact: string) => contact.replace(/[-\s]/g, "");
@@ -711,8 +735,30 @@ export default function CRMPage() {
       // 전체 데이터 저장
       setAllCrmData(convertedData);
 
-      // 기본 표시는 "내 매출만"
-      const defaultData = user ? convertedData.filter(item => item.manager === user.name) : convertedData;
+      // 권한에 따라 기본 표시 데이터 결정
+      let defaultData = convertedData;
+      
+      if (user) {
+        const permissionManager = new PermissionManager();
+        const dataAccess = await permissionManager.getUserDataAccessPermission(user);
+        
+        if (dataAccess.canViewAll) {
+          // Master Admin - 모든 데이터 표시
+          defaultData = convertedData;
+        } else if (dataAccess.canViewBranch) {
+          // Branch Manager - 모든 데이터 표시
+          defaultData = convertedData;
+        } else if (dataAccess.canViewTeam) {
+          // Team Leader - 팀 내 모든 데이터 표시
+          defaultData = convertedData.filter(item => 
+            item.team === user.team && item.branch === user.branch
+          );
+        } else {
+          // Employee, Freelancer - 자신이 등록한 매출만 표시
+          defaultData = convertedData.filter(item => item.manager === user.name);
+        }
+      }
+      
       setCrmData(defaultData);
 
       logger.log(`데이터 로드 완료: 전체 ${convertedData.length}건 / 기본표시 ${defaultData.length}건`);

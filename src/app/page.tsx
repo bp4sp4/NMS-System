@@ -1062,7 +1062,7 @@ export default function HomePage() {
                     return (
                       <div
                         key={request.id}
-                        className="group cursor-pointer p-3 rounded-lg hover:bg-gray-50 transition-colors"
+                        className="group cursor-pointer p-3 rounded-lg border border-gray-200 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
                       >
                         <div className="flex items-start justify-between">
                           <div className="flex-1 min-w-0">
@@ -1075,7 +1075,7 @@ export default function HomePage() {
                               </span>
                               <span className="text-gray-400">•</span>
                               <span>
-                                데드라인 {deadlineStart}~{deadlineEnd}
+                                데드라인 {deadlineStart === "미설정" && deadlineEnd !== "미설정" ? deadlineEnd : `${deadlineStart}~${deadlineEnd}`}
                               </span>
                             </div>
                             <div className="flex items-center space-x-2">

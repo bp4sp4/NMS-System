@@ -109,7 +109,13 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
     {
       name: "전체 회원 관리",
       href: "/admin/users",
-      description: "사용자 권한 관리",
+      description: "사용자 계정 관리",
+      adminOnly: true, // 슈퍼 어드민만
+    },
+    {
+      name: "권한 관리",
+      href: "/admin/permissions",
+      description: "사용자별 데이터 접근 권한 관리",
       adminOnly: true, // 슈퍼 어드민만
     },
     {

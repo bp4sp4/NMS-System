@@ -183,9 +183,7 @@ html:not(.dark) .bg-gray-700 {
 }
 
 /* 라이트모드에서 그라데이션 강제 설정 */
-html:not(.dark) .bg-gradient-to-r {
-  background: linear-gradient(to right, #eff6ff, #e0e7ff) !important;
-}
+
 
 html:not(.dark) .from-blue-50 {
   background-color: #eff6ff !important;
@@ -305,10 +303,6 @@ html:not(.dark) .space-y-2 {
   background-color: #ffffff !important;
 }
 
-/* 연간 목표 달성률 카드 강제 라이트모드 */
-html:not(.dark) .bg-gradient-to-r {
-  background: linear-gradient(to right, #eff6ff, #e0e7ff) !important;
-}
 
 html:not(.dark) .from-blue-50 {
   background-color: #eff6ff !important;
@@ -330,7 +324,6 @@ html:not(.dark) .text-blue-600 {
 html:not(.dark) .p-4.bg-gradient-to-r {
   background: linear-gradient(to right, #eff6ff, #e0e7ff) !important;
 }
-
 
 
 /* 다크모드에서 프로필 카드 호버 문제 해결 */

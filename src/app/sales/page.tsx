@@ -19,6 +19,8 @@ import {
   getAllInstitutions,
 } from "@/lib/commission";
 import { ThemeWrapper } from "@/components/ThemeWrapper";
+import { filterCRMDataByPermission, getUserDataAccessPermission } from "@/lib/permission";
+import Pagination from "@/components/Pagination";
 import * as XLSX from "xlsx";
 import styles from "./page.module.css";
 
@@ -97,6 +99,10 @@ export default function CRMPage() {
     number | null
   >(null);
   const [commissionMessage, setCommissionMessage] = useState<string>("");
+  
+  // 페이지네이션 상태
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
 
   // 검색 텍스트 하이라이트 함수
   const highlightSearchTerm = (text: string, searchTerm: string) => {
@@ -244,8 +250,21 @@ export default function CRMPage() {
     };
   }, [filteredData]);
 
-  // 모든 데이터 표시 (페이징 제거)
-  const displayData = filteredData;
+  // 페이지네이션된 데이터
+  const paginatedData = filteredData.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize
+  );
+
+  const totalPages = Math.ceil(filteredData.length / pageSize);
+
+  // 페이지네이션된 데이터 표시
+  const displayData = paginatedData;
+
+  // 페이지 변경 시 첫 페이지로 이동
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [pageSize, searchTerm, filters.year, filters.month]);
 
   // 전체선택 기능
   const handleSelectAll = (checked: boolean) => {
@@ -522,24 +541,17 @@ export default function CRMPage() {
     }
   };
 
-  // 데이터베이스에서 CRM 데이터 가져오기
+  // 데이터베이스에서 CRM 데이터 가져오기 (권한 시스템 적용)
   const fetchCRMData = useCallback(async () => {
     if (!user?.name) return;
 
     try {
-      // 브랜드마케팅본부는 모든 데이터 조회 가능, 다른 부서는 본인 담당 고객만
-      let query = supabase
+      // 모든 CRM 데이터를 먼저 가져온 후 권한에 따라 필터링
+      const { data, error } = await supabase
         .from("customers")
         .select("*")
         .eq("customer_type", "계약고객") // CRM에서는 계약고객만 표시
         .order("created_at", { ascending: false });
-
-      // 브랜드마케팅본부가 아닌 경우 담당자 필터 추가
-      if (user.branch !== "브랜드마케팅본부") {
-        query = query.eq("manager", user.name);
-      }
-
-      const { data, error } = await query;
 
       if (error) {
         logger.error("CRM 데이터 가져오기 오류:", error);
@@ -581,7 +593,11 @@ export default function CRMPage() {
           notes: item.notes || "",
         })) || [];
 
-      setCrmData(convertedData);
+      // 권한에 따라 데이터 필터링
+      const filteredData = await filterCRMDataByPermission(convertedData, user);
+      setCrmData(filteredData);
+      
+      logger.log(`권한 필터링 결과: 전체 ${convertedData.length}건 → 접근 가능 ${filteredData.length}건`);
     } catch (error) {
       logger.error("CRM 데이터 가져오기 오류:", error);
     }
@@ -2118,7 +2134,7 @@ export default function CRMPage() {
         </div>
 
         {/* 오른쪽 메인 콘텐츠 */}
-        <div className="flex-1 p-8 bg-gray-50 dark:bg-gray-900 min-w-0">
+        <div className="flex-1 p-8  min-w-0">
           {/* 헤더 */}
           <div className="mb-6">
             <div className="flex justify-between items-center mb-6">
@@ -2458,6 +2474,19 @@ export default function CRMPage() {
                 </tbody>
               </table>
             </div>
+            
+            {/* 페이지네이션 */}
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalCount={filteredData.length}
+              pageSize={pageSize}
+              onPageChange={setCurrentPage}
+              onPageSizeChange={setPageSize}
+              pageSizeOptions={[10, 20, 50, 100]}
+              showPageSizeSelector={true}
+              className="mt-4"
+            />
           </div>
         </div>
       </div>

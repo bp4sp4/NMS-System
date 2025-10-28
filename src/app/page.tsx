@@ -507,8 +507,8 @@ export default function HomePage() {
     }
   };
 
-  // 실제 매출 데이터 계산 (어드민과 동일)
-  const calculateActualSales = async (year: number) => {
+  // 실제 매출 데이터 계산 (상반기/하반기)
+  const calculateActualSales = async (year: number, period: "first_half" | "second_half") => {
     try {
       const { data: salesData, error } = await supabase
         .from("customers")
@@ -521,27 +521,33 @@ export default function HomePage() {
         return null;
       }
 
-      const currentYearSales =
-        salesData?.filter((item) => {
-          const createdDate = new Date(item.created_at);
-          return createdDate.getFullYear() === year;
-        }) || [];
+      // 상반기/하반기 데이터 필터링
+      const periodSales = salesData?.filter((item) => {
+        const createdDate = new Date(item.created_at);
+        const month = createdDate.getMonth() + 1; // 1-12월
+        
+        if (period === "first_half") {
+          return createdDate.getFullYear() === year && month >= 1 && month <= 6;
+        } else {
+          return createdDate.getFullYear() === year && month >= 7 && month <= 12;
+        }
+      }) || [];
 
-      const yearlyTotalSales = currentYearSales.reduce(
+      const periodTotalSales = periodSales.reduce(
         (sum, item) => sum + (item.payment_amount || 0),
         0
       );
 
-      const yearlyBranchSales: { [key: string]: number } = {};
-      currentYearSales.forEach((item) => {
+      const periodBranchSales: { [key: string]: number } = {};
+      periodSales.forEach((item) => {
         const branch = item.branch || "미분류";
-        yearlyBranchSales[branch] =
-          (yearlyBranchSales[branch] || 0) + (item.payment_amount || 0);
+        periodBranchSales[branch] =
+          (periodBranchSales[branch] || 0) + (item.payment_amount || 0);
       });
 
       return {
-        yearlyTotalSales,
-        yearlyBranchSales,
+        periodTotalSales,
+        periodBranchSales,
       };
     } catch (error) {
       logger.error("매출 계산 오류:", error);
@@ -549,15 +555,20 @@ export default function HomePage() {
     }
   };
 
-  // KPI 데이터 가져오기 (어드민과 동일한 방식)
+  // KPI 데이터 가져오기 (상반기/하반기)
   useEffect(() => {
     const fetchKPIData = async () => {
       try {
         setKpiLoading(true);
 
+        // 현재 기간 감지 (10월 28일이므로 하반기)
+        const currentMonth = new Date().getMonth() + 1;
+        const currentPeriod = currentMonth <= 6 ? "first_half" : "second_half";
+
         // 실제 매출 데이터 계산
         const actualSales = await calculateActualSales(
-          new Date().getFullYear()
+          new Date().getFullYear(),
+          currentPeriod
         );
 
         // 어드민과 동일한 쿼리 방식
@@ -565,43 +576,46 @@ export default function HomePage() {
           .from("kpi_targets")
           .select("*")
           .eq("year", new Date().getFullYear())
+          .eq("period", currentPeriod)
           .order("type", { ascending: false }) // total이 먼저 오도록
           .order("name");
 
         if (error) {
           logger.error("KPI 데이터 조회 오류:", error);
           // 테이블이 없을 경우 기본 데이터 생성
-          const defaultData = await getDefaultKPIData(actualSales);
+          const defaultData = await getDefaultKPIData(actualSales, currentPeriod);
           setKpiData(defaultData);
           setKpiLoading(false);
           return;
         }
 
         if (data && data.length > 0) {
-          // 실제 연간 매출 데이터로 current_amount 업데이트
+          // 실제 상반기/하반기 매출 데이터로 current_amount 업데이트
           const updatedData = data.map((item) => {
             if (actualSales) {
               if (item.type === "total") {
                 return {
                   ...item,
-                  current_amount: actualSales.yearlyTotalSales,
+                  current_amount: actualSales.periodTotalSales,
                 };
               } else if (item.type === "branch") {
-                const yearlyBranchSales =
-                  actualSales.yearlyBranchSales[item.name] || 0;
+                const periodBranchSales =
+                  actualSales.periodBranchSales[item.name] || 0;
                 return {
                   ...item,
-                  current_amount: yearlyBranchSales,
+                  current_amount: periodBranchSales,
                 };
               }
             }
             return item;
           });
           setKpiData(updatedData);
+          logger.log("메인 페이지 KPI 데이터 로드됨 (DB에서):", updatedData);
         } else {
           // 데이터가 없을 경우 기본 데이터 반환
-          const defaultData = await getDefaultKPIData(actualSales);
+          const defaultData = await getDefaultKPIData(actualSales, currentPeriod);
           setKpiData(defaultData);
+          logger.log("메인 페이지 KPI 데이터 로드됨 (기본값):", defaultData);
         }
       } catch (error) {
         logger.error("KPI 데이터 가져오기 오류:", error);
@@ -1673,7 +1687,7 @@ export default function HomePage() {
 
               <div className="p-6 space-y-6">
                 {/* 전체 매출 목표 */}
-                <div className="space-y-3 p-4 bg-gray-50 dark:bg-gray-700 rounded-xl">
+                <div className="space-y-3 p-4 bg-gray-50 dark:bg-gray-700 rounded-xl border border-gray-200 dark:border-gray-600">
                   <div className="flex items-center space-x-2">
                     <DollarSign className="w-4 h-4 text-green-600" />
                     <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -1741,7 +1755,7 @@ export default function HomePage() {
                 <div>
                   <h4 className="text-md font-semibold text-gray-900 dark:text-white mb-4 flex items-center space-x-2">
                     <TrendingUp className="w-4 h-4 text-purple-600" />
-                    <span>지점별 매출</span>
+                    <span>하반기 매출 합계</span>
                   </h4>
                   <div className="space-y-4">
                     {kpiLoading ? (
@@ -1777,28 +1791,35 @@ export default function HomePage() {
                         </div>
                       </>
                     ) : (
-                      // 실제 데이터 - 지점만 표시 (전체 매출 제외)
-                      kpiData
-                        .slice(1)
-                        .filter((branch) => branch.type === "branch")
-                        .map((branch, index) => (
-                          <div
-                            key={index}
-                            className="p-4 border border-gray-200 dark:border-gray-600 rounded-xl"
-                          >
+                      // 실제 데이터 - 지점별 매출을 하반기 매출로 합쳐서 표시
+                      (() => {
+                        const branchData = kpiData.slice(1).filter((branch) => branch.type === "branch");
+                        const totalBranchTarget = branchData.reduce((sum, branch) => sum + branch.target_amount, 0);
+                        const totalBranchCurrent = branchData.reduce((sum, branch) => sum + branch.current_amount, 0);
+                        
+                        logger.log("메인 페이지 하반기 매출 합계 계산:");
+                        logger.log("- 전체 kpiData:", kpiData);
+                        logger.log("- branchData:", branchData);
+                        logger.log("- branchData[0]:", branchData[0]);
+                        logger.log("- branchData[1]:", branchData[1]);
+                        logger.log("- totalBranchTarget:", totalBranchTarget.toLocaleString("ko-KR"), "원");
+                        logger.log("- totalBranchCurrent:", totalBranchCurrent.toLocaleString("ko-KR"), "원");
+                        
+                        return (
+                          <div className="p-4 border border-gray-200 dark:border-gray-600 rounded-xl">
                             <div className="flex items-center justify-between mb-3">
                               <h5 className="font-medium text-gray-900 dark:text-white">
-                                {branch.name}
+                                하반기 매출 합계
                               </h5>
                               <span className="text-sm text-gray-500 dark:text-gray-400">
-                                {branch.name === "AIO지점" ? "3팀" : "1팀"}
+                                AIO지점 + 위드업지점
                               </span>
                             </div>
                             <div className="space-y-2">
                               <div className="flex justify-between text-sm">
                                 <span className="text-gray-600 dark:text-gray-300">매출 목표</span>
                                 <span className="font-semibold text-gray-900 dark:text-white">
-                                  {branch.target_amount.toLocaleString("ko-KR")}
+                                  {totalBranchTarget.toLocaleString("ko-KR")}
                                   원
                                 </span>
                               </div>
@@ -1807,9 +1828,7 @@ export default function HomePage() {
                                   className="bg-green-500 h-2 rounded-full transition-all duration-300"
                                   style={{
                                     width: `${Math.min(
-                                      (branch.current_amount /
-                                        branch.target_amount) *
-                                        100,
+                                      (totalBranchCurrent / totalBranchTarget) * 100,
                                       100
                                     )}%`,
                                   }}
@@ -1817,16 +1836,12 @@ export default function HomePage() {
                               </div>
                               <div className="flex justify-between text-xs text-gray-500 dark:text-gray-400">
                                 <span>
-                                  {branch.current_amount.toLocaleString(
-                                    "ko-KR"
-                                  )}
+                                  {totalBranchCurrent.toLocaleString("ko-KR")}
                                   원
                                 </span>
                                 <span>
                                   {Math.min(
-                                    (branch.current_amount /
-                                      branch.target_amount) *
-                                      100,
+                                    (totalBranchCurrent / totalBranchTarget) * 100,
                                     100
                                   ).toFixed(0)}
                                   %
@@ -1834,7 +1849,8 @@ export default function HomePage() {
                               </div>
                             </div>
                           </div>
-                        ))
+                        );
+                      })()
                     )}
                   </div>
                 </div>

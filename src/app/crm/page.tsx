@@ -19,6 +19,7 @@ import {
   getAllInstitutions,
 } from "@/lib/commission";
 import { ThemeWrapper } from "@/components/ThemeWrapper";
+import Pagination from "@/components/Pagination";
 import * as XLSX from "xlsx";
 import styles from "./page.module.css";
 
@@ -63,6 +64,7 @@ export default function CRMDBPage() {
     month: "전체", // 전체 월
   });
   const [itemsPerPage, setItemsPerPage] = useState(10); // 페이지당 항목 수
+  const [currentPage, setCurrentPage] = useState(1); // 현재 페이지
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
   const [selectAll, setSelectAll] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -259,9 +261,6 @@ export default function CRMDBPage() {
       totalCount,
     };
   }, [filteredData]);
-
-  // 페이지네이션을 위한 state
-  const [currentPage, setCurrentPage] = useState(1);
 
   // 페이지네이션된 데이터 계산
   const totalPages = Math.ceil(filteredData.length / itemsPerPage);
@@ -2424,60 +2423,17 @@ export default function CRMDBPage() {
             </div>
             
             {/* 페이지네이션 */}
-            {totalPages > 1 && (
-              <div className="bg-white px-4 py-3 border-t border-gray-100 flex items-center justify-between">
-                <div className="flex items-center text-sm text-gray-700">
-                  <span>
-                    총 {filteredData.length}건 중 {startIndex + 1}-{Math.min(endIndex, filteredData.length)}건 표시
-                  </span>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <button
-                    onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
-                    disabled={currentPage === 1}
-                    className="px-3 py-1 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    이전
-                  </button>
-                  
-                  {/* 페이지 번호들 */}
-                  {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                    let pageNum;
-                    if (totalPages <= 5) {
-                      pageNum = i + 1;
-                    } else if (currentPage <= 3) {
-                      pageNum = i + 1;
-                    } else if (currentPage >= totalPages - 2) {
-                      pageNum = totalPages - 4 + i;
-                    } else {
-                      pageNum = currentPage - 2 + i;
-                    }
-                    
-                    return (
-                      <button
-                        key={pageNum}
-                        onClick={() => setCurrentPage(pageNum)}
-                        className={`px-3 py-1 text-sm border rounded-lg ${
-                          currentPage === pageNum
-                            ? 'bg-blue-500 text-white border-blue-500'
-                            : 'border-gray-300 hover:bg-gray-50'
-                        }`}
-                      >
-                        {pageNum}
-                      </button>
-                    );
-                  })}
-                  
-                  <button
-                    onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
-                    disabled={currentPage === totalPages}
-                    className="px-3 py-1 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    다음
-                  </button>
-                </div>
-              </div>
-            )}
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalCount={filteredData.length}
+              pageSize={itemsPerPage}
+              onPageChange={setCurrentPage}
+              onPageSizeChange={setItemsPerPage}
+              pageSizeOptions={[10, 20, 50, 100]}
+              showPageSizeSelector={true}
+              className="mt-4"
+            />
           </div>
         </div>
       </div>

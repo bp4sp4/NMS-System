@@ -63,6 +63,8 @@ export default function CRMPage() {
   const [filters, setFilters] = useState({
     year: "2025",
     month: "1월",
+    team: "",
+    manager: "",
   });
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
   const [selectAll, setSelectAll] = useState(false);
@@ -103,6 +105,7 @@ export default function CRMPage() {
   // 페이지네이션 상태
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
+
 
   // 검색 텍스트 하이라이트 함수
   const highlightSearchTerm = (text: string, searchTerm: string) => {
@@ -228,7 +231,13 @@ export default function CRMPage() {
       filters.month === "전체" ||
       (filters.month !== "전체" && itemMonth === parseInt(filters.month));
 
-    return searchMatch && yearMatch && monthMatch;
+    // 팀 필터링
+    const teamMatch = filters.team === "" || item.team === filters.team;
+    
+    // 담당자 필터링
+    const managerMatch = filters.manager === "" || item.manager === filters.manager;
+
+    return searchMatch && yearMatch && monthMatch && teamMatch && managerMatch;
   });
 
   // 권한에 따른 매출 정보를 위한 상태
@@ -356,7 +365,7 @@ export default function CRMPage() {
   // 페이지 변경 시 첫 페이지로 이동
   useEffect(() => {
     setCurrentPage(1);
-  }, [pageSize, searchTerm, filters.year, filters.month]);
+  }, [pageSize, searchTerm, filters.year, filters.month, filters.team, filters.manager]);
 
   // 전체선택 기능
   const handleSelectAll = (checked: boolean) => {
@@ -383,7 +392,7 @@ export default function CRMPage() {
   useEffect(() => {
     setSelectedItems([]);
     setSelectAll(false);
-  }, [searchTerm, filters.year, filters.month]);
+  }, [searchTerm, filters.year, filters.month, filters.team, filters.manager]);
 
   // 자동완성 필터링 함수들
   const getFilteredInstitutions = () => {
@@ -686,7 +695,29 @@ export default function CRMPage() {
         })) || [];
 
       // 권한에 따라 데이터 필터링
-      const filteredData = await filterCRMDataByPermission(convertedData, user);
+      let filteredData = convertedData;
+      
+      if (user) {
+        const permissionManager = new PermissionManager();
+        const dataAccess = await permissionManager.getUserDataAccessPermission(user);
+        
+        if (dataAccess.canViewAll) {
+          // Master Admin - 모든 데이터 표시
+          filteredData = convertedData;
+        } else if (dataAccess.canViewBranch) {
+          // Branch Manager - 모든 데이터 표시
+          filteredData = convertedData;
+        } else if (dataAccess.canViewTeam) {
+          // Team Leader - 팀 내 모든 데이터 표시
+          filteredData = convertedData.filter(item => 
+            item.team === user.team && item.branch === user.branch
+          );
+        } else {
+          // Employee, Freelancer - 자신이 등록한 매출만 표시
+          filteredData = convertedData.filter(item => item.manager === user.name);
+        }
+      }
+      
       setCrmData(filteredData);
       
       logger.log(`권한 필터링 결과: 전체 ${convertedData.length}건 → 접근 가능 ${filteredData.length}건`);
@@ -1047,6 +1078,8 @@ export default function CRMPage() {
     setFilters({
       year: now.getFullYear().toString(),
       month: (now.getMonth() + 1).toString() + "월",
+      team: "",
+      manager: "",
     });
   }, []);
 
@@ -2306,6 +2339,40 @@ export default function CRMPage() {
                     <option value="10월">10월</option>
                     <option value="11월">11월</option>
                     <option value="12월">12월</option>
+                  </select>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                    팀:
+                  </label>
+                  <select
+                    className="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200"
+                    value={filters.team}
+                    onChange={(e) =>
+                      setFilters({ ...filters, team: e.target.value })
+                    }
+                  >
+                    <option value="">전체</option>
+                    {Array.from(new Set(crmData.map(item => item.team))).map(team => (
+                      <option key={team} value={team}>{team}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                    담당자:
+                  </label>
+                  <select
+                    className="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200"
+                    value={filters.manager}
+                    onChange={(e) =>
+                      setFilters({ ...filters, manager: e.target.value })
+                    }
+                  >
+                    <option value="">전체</option>
+                    {Array.from(new Set(crmData.map(item => item.manager))).map(manager => (
+                      <option key={manager} value={manager}>{manager}</option>
+                    ))}
                   </select>
                 </div>
               </div>

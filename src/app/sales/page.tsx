@@ -96,7 +96,8 @@ export default function CRMPage() {
     notes: "", // 기타사항/특이사항
   });
 
-  const [crmData, setCrmData] = useState<CRMData[]>([]);
+  const [allCrmData, setAllCrmData] = useState<CRMData[]>([]); // 전체 데이터
+  const [crmData, setCrmData] = useState<CRMData[]>([]); // 테이블 표시용 데이터
   const [calculatedCommission, setCalculatedCommission] = useState<
     number | null
   >(null);
@@ -218,8 +219,9 @@ export default function CRMPage() {
     };
   }, []);
 
-  // 필터링된 데이터 계산
-  const filteredData = crmData.filter((item) => {
+  // 필터링된 데이터 계산 (기본은 내 데이터, 팀/담당자 필터 적용 시 전체에서 필터)
+  const filteredDataSource = (filters.team === "" && filters.manager === "") ? crmData : allCrmData;
+  const filteredData = filteredDataSource.filter((item) => {
     // 검색 필터링
     const normalizeContact = (contact: string) => contact.replace(/[-\s]/g, "");
     const normalizeSearchTerm = searchTerm.replace(/[-\s]/g, "");
@@ -302,8 +304,12 @@ export default function CRMPage() {
           // Master Admin - 전체 데이터
           teamData = crmData;
           showTeamData = true;
+        } else if (dataAccess.canViewBranch) {
+          // Branch Manager - 전체 데이터 (본부장은 전체 매출도 볼 수 있음)
+          teamData = crmData;
+          showTeamData = true;
         } else {
-          // Branch Manager, Team Leader, Employee, Freelancer - 자신의 매출만 표시
+          // Team Leader, Employee, Freelancer - 자신의 매출만 표시
           teamData = personalData;
           showTeamData = false; // 개인 매출과 동일하므로 별도 표시하지 않음
         }
@@ -702,25 +708,14 @@ export default function CRMPage() {
           notes: item.notes || "",
         })) || [];
 
-      // 권한에 따라 데이터 필터링
-      let filteredData = convertedData;
-      
-      if (user) {
-        const permissionManager = new PermissionManager();
-        const dataAccess = await permissionManager.getUserDataAccessPermission(user);
-        
-        if (dataAccess.canViewAll) {
-          // Master Admin - 모든 데이터 표시
-          filteredData = convertedData;
-        } else {
-          // Branch Manager, Team Leader, Employee, Freelancer - 자신이 등록한 매출만 표시
-          filteredData = convertedData.filter(item => item.manager === user.name);
-        }
-      }
-      
-      setCrmData(filteredData);
-      
-      logger.log(`권한 필터링 결과: 전체 ${convertedData.length}건 → 접근 가능 ${filteredData.length}건`);
+      // 전체 데이터 저장
+      setAllCrmData(convertedData);
+
+      // 기본 표시는 "내 매출만"
+      const defaultData = user ? convertedData.filter(item => item.manager === user.name) : convertedData;
+      setCrmData(defaultData);
+
+      logger.log(`데이터 로드 완료: 전체 ${convertedData.length}건 / 기본표시 ${defaultData.length}건`);
     } catch (error) {
       logger.error("CRM 데이터 가져오기 오류:", error);
     }
@@ -2353,7 +2348,7 @@ export default function CRMPage() {
                     }
                   >
                     <option value="">전체</option>
-                    {Array.from(new Set(crmData.map(item => item.team).filter(team => team && team.trim() !== ""))).map(team => (
+                    {Array.from(new Set(allCrmData.map(item => item.team).filter(team => team && team.trim() !== ""))).map(team => (
                       <option key={team} value={team}>{team}</option>
                     ))}
                   </select>
@@ -2370,7 +2365,7 @@ export default function CRMPage() {
                     }
                   >
                     <option value="">전체</option>
-                    {Array.from(new Set(crmData.map(item => item.manager).filter(manager => manager && manager.trim() !== ""))).map(manager => (
+                    {Array.from(new Set(allCrmData.map(item => item.manager).filter(manager => manager && manager.trim() !== ""))).map(manager => (
                       <option key={manager} value={manager}>{manager}</option>
                     ))}
                   </select>

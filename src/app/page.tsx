@@ -355,13 +355,17 @@ export default function HomePage() {
           
           const filteredRequests = result.data.filter((request) => {
             // 데드라인이 없는 경우는 항상 표시
-            if (!request.deadline_end) return true;
+            if (!request.deadline_end && !request.deadline) return true;
             
-            const deadlineEnd = new Date(request.deadline_end);
-            deadlineEnd.setHours(0, 0, 0, 0);
+            // deadline_end가 있으면 사용, 없으면 deadline 사용
+            const deadlineDate = request.deadline_end || request.deadline;
+            if (!deadlineDate) return true;
+            
+            const deadline = new Date(deadlineDate);
+            deadline.setHours(0, 0, 0, 0);
             
             // 마감일이 오늘 이후인 것만 표시 (오늘 마감인 것도 포함)
-            return deadlineEnd >= today;
+            return deadline >= today;
           });
           
           // 최근 3개만 표시
@@ -994,19 +998,28 @@ export default function HomePage() {
                   </div>
                 ) : workCooperationRequests.length > 0 ? (
                   workCooperationRequests.map((request) => {
+                    // 마감일 표시 로직 개선: deadline_end가 없으면 deadline 필드 사용
                     const deadlineStart = request.deadline_start 
                       ? new Date(request.deadline_start).toLocaleDateString("ko-KR")
                       : "미설정";
-                    const deadlineEnd = request.deadline_end
-                      ? new Date(request.deadline_end).toLocaleDateString("ko-KR")
-                      : "미설정";
-                    const daysLeft = request.deadline_end
-                      ? Math.ceil(
-                          (new Date(request.deadline_end).getTime() -
-                            new Date().getTime()) /
-                            (1000 * 60 * 60 * 24)
-                        )
-                      : 0;
+                    
+                    let deadlineEnd = "미설정";
+                    let daysLeft = 0;
+                    
+                    if (request.deadline_end) {
+                      deadlineEnd = new Date(request.deadline_end).toLocaleDateString("ko-KR");
+                      daysLeft = Math.ceil(
+                        (new Date(request.deadline_end).getTime() - new Date().getTime()) /
+                        (1000 * 60 * 60 * 24)
+                      );
+                    } else if (request.deadline) {
+                      // deadline 필드가 있는 경우 사용
+                      deadlineEnd = new Date(request.deadline).toLocaleDateString("ko-KR");
+                      daysLeft = Math.ceil(
+                        (new Date(request.deadline).getTime() - new Date().getTime()) /
+                        (1000 * 60 * 60 * 24)
+                      );
+                    }
 
                     const getStatusColor = (status: string) => {
                       switch (status) {

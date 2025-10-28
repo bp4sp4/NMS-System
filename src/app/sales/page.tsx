@@ -2182,50 +2182,6 @@ export default function CRMPage() {
               <h2 className="text-2xl font-bold text-gray-900 dark:text-white">매출관리</h2>
             </div>
 
-            {/* 개인별 매출 요약 카드 */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-              <div className="bg-gradient-to-r from-blue-500 to-blue-600 rounded-xl p-6 text-white shadow-lg">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-blue-100 text-sm font-medium">내가 등록한 고객</p>
-                    <p className="text-2xl font-bold">{personalSummaryData.personalCount}명</p>
-                  </div>
-                  <div className="bg-blue-400 bg-opacity-30 rounded-full p-3">
-                    <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 20 20">
-                      <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                  </div>
-                </div>
-              </div>
-
-              <div className="bg-gradient-to-r from-green-500 to-green-600 rounded-xl p-6 text-white shadow-lg">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-green-100 text-sm font-medium">내 총 매출</p>
-                    <p className="text-2xl font-bold">{personalSummaryData.personalSales.toLocaleString()}원</p>
-                  </div>
-                  <div className="bg-green-400 bg-opacity-30 rounded-full p-3">
-                    <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 20 20">
-                      <path fillRule="evenodd" d="M4 4a2 2 0 00-2 2v4a2 2 0 002 2V6h10a2 2 0 00-2-2H4zm2 6a2 2 0 012-2h8a2 2 0 012 2v4a2 2 0 01-2 2H8a2 2 0 01-2-2v-4zm6 4a2 2 0 100-4 2 2 0 000 4z" clipRule="evenodd" />
-                    </svg>
-                  </div>
-                </div>
-              </div>
-
-              <div className="bg-gradient-to-r from-purple-500 to-purple-600 rounded-xl p-6 text-white shadow-lg">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-purple-100 text-sm font-medium">내 총 수수료</p>
-                    <p className="text-2xl font-bold">{personalSummaryData.personalCommission.toLocaleString()}원</p>
-                  </div>
-                  <div className="bg-purple-400 bg-opacity-30 rounded-full p-3">
-                    <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 20 20">
-                      <path fillRule="evenodd" d="M4 4a2 2 0 00-2 2v4a2 2 0 002 2V6h10a2 2 0 00-2-2H4zm2 6a2 2 0 012-2h8a2 2 0 012 2v4a2 2 0 01-2 2H8a2 2 0 01-2-2v-4zm6 4a2 2 0 100-4 2 2 0 000 4z" clipRule="evenodd" />
-                    </svg>
-                  </div>
-                </div>
-              </div>
-            </div>
 
             <div className="flex items-center mb-6">
               <div className="flex items-center space-x-4">
@@ -2397,15 +2353,15 @@ export default function CRMPage() {
               </div>
               <div className="flex space-x-6 text-sm">
                 <div className="text-gray-600">
-                  총매출:{" "}
-                  <span className="font-semibold text-gray-600">
-                    {summaryData.totalSales.toLocaleString()}
+                  내 매출:{" "}
+                  <span className="font-semibold text-green-600">
+                    {personalSummaryData.personalSales.toLocaleString()}원
                   </span>
                 </div>
                 <div className="text-gray-600">
-                  총수수료:{" "}
-                  <span className="font-semibold text-blue-600">
-                    {summaryData.totalCommission.toLocaleString()}
+                  내 총 수수료:{" "}
+                  <span className="font-semibold text-purple-600">
+                    {personalSummaryData.personalCommission.toLocaleString()}원
                   </span>
                 </div>
               </div>

@@ -19,7 +19,7 @@ import {
   getAllInstitutions,
 } from "@/lib/commission";
 import { ThemeWrapper } from "@/components/ThemeWrapper";
-import { filterCRMDataByPermission, getUserDataAccessPermission } from "@/lib/permission";
+import { filterCRMDataByPermission, getUserDataAccessPermission, PermissionManager } from "@/lib/permission";
 import Pagination from "@/components/Pagination";
 import * as XLSX from "xlsx";
 import styles from "./page.module.css";
@@ -231,45 +231,96 @@ export default function CRMPage() {
     return searchMatch && yearMatch && monthMatch;
   });
 
-  // 권한에 따른 개인별 매출과 수수료 계산을 위한 상태
+  // 권한에 따른 매출 정보를 위한 상태
   const [personalSummaryData, setPersonalSummaryData] = useState({
     personalCommission: 0,
     personalSales: 0,
     personalCount: 0,
-    title: "내 매출",
+    teamCommission: 0,
+    teamSales: 0,
+    teamCount: 0,
+    showTeamData: false,
   });
 
-  // 개인별 매출 계산 (모든 사용자에게 "내 매출"로 표시)
+  // 권한 정보를 위한 상태
+  const [userDataAccess, setUserDataAccess] = useState<any>(null);
+
+  // 권한에 따른 매출 계산
   useEffect(() => {
-    if (!user) {
-      setPersonalSummaryData({
-        personalCommission: 0,
-        personalSales: 0,
-        personalCount: 0,
-        title: "내 매출",
-      });
-      return;
-    }
+    const calculateSummaryData = async () => {
+      if (!user) {
+        setPersonalSummaryData({
+          personalCommission: 0,
+          personalSales: 0,
+          personalCount: 0,
+          teamCommission: 0,
+          teamSales: 0,
+          teamCount: 0,
+          showTeamData: false,
+        });
+        return;
+      }
 
-    // 모든 사용자에게 본인이 등록한 고객만 표시
-    const personalData = crmData.filter((item) => item.manager === user.name);
-    
-    const personalCommission = personalData.reduce(
-      (sum, item) => sum + (item.commission || 0),
-      0
-    );
-    const personalSales = personalData.reduce(
-      (sum, item) => sum + (item.paymentAmount || 0),
-      0
-    );
-    const personalCount = personalData.length;
+      try {
+        const permissionManager = new PermissionManager();
+        const dataAccess = await permissionManager.getUserDataAccessPermission(user);
+        
+        // 권한 정보 저장
+        setUserDataAccess(dataAccess);
+        
+        // 개인 매출 (모든 사용자 공통)
+        const personalData = crmData.filter((item) => item.manager === user.name);
+        const personalCommission = personalData.reduce((sum, item) => sum + (item.commission || 0), 0);
+        const personalSales = personalData.reduce((sum, item) => sum + (item.paymentAmount || 0), 0);
+        const personalCount = personalData.length;
 
-    setPersonalSummaryData({
-      personalCommission,
-      personalSales,
-      personalCount,
-      title: "내 매출",
-    });
+        let teamData: CRMData[] = [];
+        let showTeamData = false;
+
+        if (dataAccess.canViewAll) {
+          // Master Admin - 전체 데이터
+          teamData = crmData;
+          showTeamData = true;
+        } else if (dataAccess.canViewBranch) {
+          // Branch Manager - 전체 데이터 (본부장은 전체 매출도 볼 수 있음)
+          teamData = crmData;
+          showTeamData = true;
+        } else if (dataAccess.canViewTeam) {
+          // Team Leader - 팀 내 모든 데이터
+          teamData = crmData.filter((item) => item.team === user.team && item.branch === user.branch);
+          showTeamData = true;
+        }
+
+        const teamCommission = teamData.reduce((sum, item) => sum + (item.commission || 0), 0);
+        const teamSales = teamData.reduce((sum, item) => sum + (item.paymentAmount || 0), 0);
+        const teamCount = teamData.length;
+
+        setPersonalSummaryData({
+          personalCommission,
+          personalSales,
+          personalCount,
+          teamCommission,
+          teamSales,
+          teamCount,
+          showTeamData,
+        });
+      } catch (error) {
+        logger.error("권한 기반 매출 계산 오류:", error);
+        // 오류 시 개인 데이터만 표시
+        const personalData = crmData.filter((item) => item.manager === user.name);
+        setPersonalSummaryData({
+          personalCommission: personalData.reduce((sum, item) => sum + (item.commission || 0), 0),
+          personalSales: personalData.reduce((sum, item) => sum + (item.paymentAmount || 0), 0),
+          personalCount: personalData.length,
+          teamCommission: 0,
+          teamSales: 0,
+          teamCount: 0,
+          showTeamData: false,
+        });
+      }
+    };
+
+    calculateSummaryData();
   }, [crmData, user]);
 
   // 총 수당과 매출 계산 (필터링된 데이터 기준)
@@ -2364,18 +2415,26 @@ export default function CRMPage() {
                     {personalSummaryData.personalCommission.toLocaleString()}원
                   </span>
                 </div>
-                <div className="text-gray-600">
-                  전체 매출:{" "}
-                  <span className="font-semibold text-blue-600">
-                    {summaryData.totalSales.toLocaleString()}원
-                  </span>
-                </div>
-                <div className="text-gray-600">
-                  전체 수수료:{" "}
-                  <span className="font-semibold text-blue-600">
-                    {summaryData.totalCommission.toLocaleString()}원
-                  </span>
-                </div>
+                {personalSummaryData.showTeamData && (
+                  <>
+                    <div className="text-gray-600">
+                      {userDataAccess?.canViewAll ? "전체 매출" : 
+                       userDataAccess?.canViewBranch ? "전체 매출" :
+                       userDataAccess?.canViewTeam ? `${user.team} 매출` : "팀 매출"}:{" "}
+                      <span className="font-semibold text-blue-600">
+                        {personalSummaryData.teamSales.toLocaleString()}원
+                      </span>
+                    </div>
+                    <div className="text-gray-600">
+                      {userDataAccess?.canViewAll ? "전체 수수료" : 
+                       userDataAccess?.canViewBranch ? "전체 수수료" :
+                       userDataAccess?.canViewTeam ? `${user.team} 수수료` : "팀 수수료"}:{" "}
+                      <span className="font-semibold text-blue-600">
+                        {personalSummaryData.teamCommission.toLocaleString()}원
+                      </span>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           </div>

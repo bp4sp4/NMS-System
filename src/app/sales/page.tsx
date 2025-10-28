@@ -107,6 +107,18 @@ export default function CRMPage() {
   const [pageSize, setPageSize] = useState(20);
 
 
+  // 필터 초기화 함수
+  const resetFilters = () => {
+    const now = new Date();
+    setFilters({
+      year: now.getFullYear().toString(),
+      month: (now.getMonth() + 1).toString() + "월",
+      team: "",
+      manager: "",
+    });
+    setSearchTerm("");
+  };
+
   // 검색 텍스트 하이라이트 함수
   const highlightSearchTerm = (text: string, searchTerm: string) => {
     if (!searchTerm.trim()) return text;
@@ -290,14 +302,10 @@ export default function CRMPage() {
           // Master Admin - 전체 데이터
           teamData = crmData;
           showTeamData = true;
-        } else if (dataAccess.canViewBranch) {
-          // Branch Manager - 전체 데이터 (본부장은 전체 매출도 볼 수 있음)
-          teamData = crmData;
-          showTeamData = true;
-        } else if (dataAccess.canViewTeam) {
-          // Team Leader - 팀 내 모든 데이터
-          teamData = crmData.filter((item) => item.team === user.team && item.branch === user.branch);
-          showTeamData = true;
+        } else {
+          // Branch Manager, Team Leader, Employee, Freelancer - 자신의 매출만 표시
+          teamData = personalData;
+          showTeamData = false; // 개인 매출과 동일하므로 별도 표시하지 않음
         }
 
         const teamCommission = teamData.reduce((sum, item) => sum + (item.commission || 0), 0);
@@ -704,16 +712,8 @@ export default function CRMPage() {
         if (dataAccess.canViewAll) {
           // Master Admin - 모든 데이터 표시
           filteredData = convertedData;
-        } else if (dataAccess.canViewBranch) {
-          // Branch Manager - 모든 데이터 표시
-          filteredData = convertedData;
-        } else if (dataAccess.canViewTeam) {
-          // Team Leader - 팀 내 모든 데이터 표시
-          filteredData = convertedData.filter(item => 
-            item.team === user.team && item.branch === user.branch
-          );
         } else {
-          // Employee, Freelancer - 자신이 등록한 매출만 표시
+          // Branch Manager, Team Leader, Employee, Freelancer - 자신이 등록한 매출만 표시
           filteredData = convertedData.filter(item => item.manager === user.name);
         }
       }
@@ -2353,7 +2353,7 @@ export default function CRMPage() {
                     }
                   >
                     <option value="">전체</option>
-                    {Array.from(new Set(crmData.map(item => item.team))).map(team => (
+                    {Array.from(new Set(crmData.map(item => item.team).filter(team => team && team.trim() !== ""))).map(team => (
                       <option key={team} value={team}>{team}</option>
                     ))}
                   </select>
@@ -2370,11 +2370,17 @@ export default function CRMPage() {
                     }
                   >
                     <option value="">전체</option>
-                    {Array.from(new Set(crmData.map(item => item.manager))).map(manager => (
+                    {Array.from(new Set(crmData.map(item => item.manager).filter(manager => manager && manager.trim() !== ""))).map(manager => (
                       <option key={manager} value={manager}>{manager}</option>
                     ))}
                   </select>
                 </div>
+                <button
+                  onClick={resetFilters}
+                  className="px-4 py-2 bg-gray-500 hover:bg-gray-600 text-white rounded-lg text-sm font-medium transition-colors"
+                >
+                  초기화
+                </button>
               </div>
 
               <div className="flex items-center space-x-6 px-6">

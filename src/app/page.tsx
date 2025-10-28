@@ -349,12 +349,14 @@ export default function HomePage() {
         setWorkCooperationLoading(true);
         const result = await getWorkCooperationRequests(user.id);
         if (result.success && result.data) {
-          // 당일 기준으로 다음날이 되면 리스트가 안 뜨게 필터링
+          // 더 유연한 필터링: 데드라인이 없거나 아직 지나지 않은 요청 표시
           const today = new Date();
           today.setHours(0, 0, 0, 0);
           
           const filteredRequests = result.data.filter((request) => {
-            if (!request.deadline_end) return false;
+            // 데드라인이 없는 경우는 항상 표시
+            if (!request.deadline_end) return true;
+            
             const deadlineEnd = new Date(request.deadline_end);
             deadlineEnd.setHours(0, 0, 0, 0);
             
@@ -1809,11 +1811,8 @@ export default function HomePage() {
                           <div className="p-4 border border-gray-200 dark:border-gray-600 rounded-xl">
                             <div className="flex items-center justify-between mb-3">
                               <h5 className="font-medium text-gray-900 dark:text-white">
-                                하반기 매출 합계
+                                하반기 매출
                               </h5>
-                              <span className="text-sm text-gray-500 dark:text-gray-400">
-                                AIO지점 + 위드업지점
-                              </span>
                             </div>
                             <div className="space-y-2">
                               <div className="flex justify-between text-sm">

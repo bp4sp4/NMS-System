@@ -116,7 +116,7 @@ export class PermissionManager {
 
     const permissionType = await this.getUserPermissionType(user);
     
-    let dataAccess: DataAccessPermission = {
+    const dataAccess: DataAccessPermission = {
       canViewAll: false,
       canViewBranch: false,
       canViewTeam: false,

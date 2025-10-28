@@ -1021,43 +1021,6 @@ export default function HomePage() {
                       );
                     }
 
-                    const getStatusColor = (status: string) => {
-                      switch (status) {
-                        case "pending":
-                          return "bg-yellow-100 text-yellow-800";
-                        case "approved":
-                          return "bg-green-100 text-green-800";
-                        case "rejected":
-                          return "bg-red-100 text-red-800";
-                        case "on_hold":
-                          return "bg-gray-100 text-gray-800";
-                        case "completed":
-                          return "bg-blue-100 text-blue-800";
-                        case "extended":
-                          return "bg-purple-100 text-purple-800";
-                        default:
-                          return "bg-gray-100 text-gray-800";
-                      }
-                    };
-
-                    const getStatusText = (status: string) => {
-                      switch (status) {
-                        case "pending":
-                          return "대기중";
-                        case "approved":
-                          return "승인됨";
-                        case "rejected":
-                          return "거절됨";
-                        case "on_hold":
-                          return "보류";
-                        case "completed":
-                          return "완료";
-                        case "extended":
-                          return "연장";
-                        default:
-                          return status;
-                      }
-                    };
 
                     return (
                       <div
@@ -1078,15 +1041,8 @@ export default function HomePage() {
                                 데드라인 {deadlineStart === "미설정" && deadlineEnd !== "미설정" ? deadlineEnd : `${deadlineStart}~${deadlineEnd}`}
                               </span>
                             </div>
-                            <div className="flex items-center space-x-2">
-                              <span
-                                className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(
-                                  request.status
-                                )}`}
-                              >
-                                {getStatusText(request.status)}
-                              </span>
-                              {daysLeft <= 3 && daysLeft > 0 && (
+                            {daysLeft <= 3 && daysLeft > 0 && (
+                              <div className="flex items-center space-x-2">
                                 <span 
                                   style={{
                                     display: 'inline-flex',
@@ -1106,8 +1062,8 @@ export default function HomePage() {
                                 >
                                   {daysLeft}일 남음
                                 </span>
-                              )}
-                            </div>
+                              </div>
+                            )}
                           </div>
                           <ChevronRight className="w-4 h-4 text-gray-400 group-hover:text-blue-600 transition-colors flex-shrink-0 ml-2 mt-1" />
                         </div>

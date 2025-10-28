@@ -2354,14 +2354,26 @@ export default function CRMPage() {
               <div className="flex space-x-6 text-sm">
                 <div className="text-gray-600">
                   내 매출:{" "}
-                  <span className="font-semibold text-green-600">
+                  <span className="font-semibold text-blue-600">
                     {personalSummaryData.personalSales.toLocaleString()}원
                   </span>
                 </div>
                 <div className="text-gray-600">
                   내 총 수수료:{" "}
-                  <span className="font-semibold text-purple-600">
+                  <span className="font-semibold text-blue-600">
                     {personalSummaryData.personalCommission.toLocaleString()}원
+                  </span>
+                </div>
+                <div className="text-gray-600">
+                  전체 매출:{" "}
+                  <span className="font-semibold text-blue-600">
+                    {summaryData.totalSales.toLocaleString()}원
+                  </span>
+                </div>
+                <div className="text-gray-600">
+                  전체 수수료:{" "}
+                  <span className="font-semibold text-blue-600">
+                    {summaryData.totalCommission.toLocaleString()}원
                   </span>
                 </div>
               </div>

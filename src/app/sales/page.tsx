@@ -19,7 +19,7 @@ import {
   getAllInstitutions,
 } from "@/lib/commission";
 import { ThemeWrapper } from "@/components/ThemeWrapper";
-import { filterCRMDataByPermission, getUserDataAccessPermission, PermissionManager } from "@/lib/permission";
+import { filterCRMDataByPermission, getUserDataAccessPermission } from "@/lib/permission";
 import Pagination from "@/components/Pagination";
 import * as XLSX from "xlsx";
 import styles from "./page.module.css";
@@ -239,74 +239,37 @@ export default function CRMPage() {
     title: "내 매출",
   });
 
-  // 권한에 따른 매출 계산
+  // 개인별 매출 계산 (모든 사용자에게 "내 매출"로 표시)
   useEffect(() => {
-    const calculatePersonalSummary = async () => {
-      if (!user) {
-        setPersonalSummaryData({
-          personalCommission: 0,
-          personalSales: 0,
-          personalCount: 0,
-          title: "내 매출",
-        });
-        return;
-      }
+    if (!user) {
+      setPersonalSummaryData({
+        personalCommission: 0,
+        personalSales: 0,
+        personalCount: 0,
+        title: "내 매출",
+      });
+      return;
+    }
 
-      try {
-        const permissionManager = new PermissionManager();
-        const dataAccess = await permissionManager.getUserDataAccessPermission(user);
-        
-        let personalData;
-        let title;
+    // 모든 사용자에게 본인이 등록한 고객만 표시
+    const personalData = crmData.filter((item) => item.manager === user.name);
+    
+    const personalCommission = personalData.reduce(
+      (sum, item) => sum + (item.commission || 0),
+      0
+    );
+    const personalSales = personalData.reduce(
+      (sum, item) => sum + (item.paymentAmount || 0),
+      0
+    );
+    const personalCount = personalData.length;
 
-        if (dataAccess.canViewAll) {
-          // Master Admin 또는 Branch Manager - 모든 데이터
-          personalData = crmData;
-          title = "전체 매출";
-        } else if (dataAccess.canViewBranch) {
-          // Branch Manager - 지점 내 모든 데이터
-          personalData = crmData.filter((item) => item.branch === user.branch);
-          title = `${user.branch} 매출`;
-        } else if (dataAccess.canViewTeam) {
-          // Team Leader - 팀 내 모든 데이터
-          personalData = crmData.filter((item) => item.team === user.team && item.branch === user.branch);
-          title = `${user.team} 매출`;
-        } else {
-          // Employee/Freelancer - 본인 데이터만
-          personalData = crmData.filter((item) => item.manager === user.name);
-          title = "내 매출";
-        }
-
-        const personalCommission = personalData.reduce(
-          (sum, item) => sum + (item.commission || 0),
-          0
-        );
-        const personalSales = personalData.reduce(
-          (sum, item) => sum + (item.paymentAmount || 0),
-          0
-        );
-        const personalCount = personalData.length;
-
-        setPersonalSummaryData({
-          personalCommission,
-          personalSales,
-          personalCount,
-          title,
-        });
-      } catch (error) {
-        logger.error("권한 기반 매출 계산 오류:", error);
-        // 오류 시 기본값 반환
-        const personalData = crmData.filter((item) => item.manager === user.name);
-        setPersonalSummaryData({
-          personalCommission: personalData.reduce((sum, item) => sum + (item.commission || 0), 0),
-          personalSales: personalData.reduce((sum, item) => sum + (item.paymentAmount || 0), 0),
-          personalCount: personalData.length,
-          title: "내 매출",
-        });
-      }
-    };
-
-    calculatePersonalSummary();
+    setPersonalSummaryData({
+      personalCommission,
+      personalSales,
+      personalCount,
+      title: "내 매출",
+    });
   }, [crmData, user]);
 
   // 총 수당과 매출 계산 (필터링된 데이터 기준)
@@ -2224,7 +2187,7 @@ export default function CRMPage() {
               <div className="bg-gradient-to-r from-blue-500 to-blue-600 rounded-xl p-6 text-white shadow-lg">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-blue-100 text-sm font-medium">{personalSummaryData.title} 고객</p>
+                    <p className="text-blue-100 text-sm font-medium">내가 등록한 고객</p>
                     <p className="text-2xl font-bold">{personalSummaryData.personalCount}명</p>
                   </div>
                   <div className="bg-blue-400 bg-opacity-30 rounded-full p-3">
@@ -2238,7 +2201,7 @@ export default function CRMPage() {
               <div className="bg-gradient-to-r from-green-500 to-green-600 rounded-xl p-6 text-white shadow-lg">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-green-100 text-sm font-medium">{personalSummaryData.title}</p>
+                    <p className="text-green-100 text-sm font-medium">내 총 매출</p>
                     <p className="text-2xl font-bold">{personalSummaryData.personalSales.toLocaleString()}원</p>
                   </div>
                   <div className="bg-green-400 bg-opacity-30 rounded-full p-3">
@@ -2252,7 +2215,7 @@ export default function CRMPage() {
               <div className="bg-gradient-to-r from-purple-500 to-purple-600 rounded-xl p-6 text-white shadow-lg">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-purple-100 text-sm font-medium">{personalSummaryData.title} 수수료</p>
+                    <p className="text-purple-100 text-sm font-medium">내 총 수수료</p>
                     <p className="text-2xl font-bold">{personalSummaryData.personalCommission.toLocaleString()}원</p>
                   </div>
                   <div className="bg-purple-400 bg-opacity-30 rounded-full p-3">

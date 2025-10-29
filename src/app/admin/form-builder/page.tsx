@@ -104,6 +104,8 @@ interface FormTemplate {
   };
   created_at: string;
   updated_at: string;
+  category?: string; // DB에 NOT NULL 제약 존재
+  approval_flow?: any; // JSON 데이터로 저장
 }
 
 export default function AdminFormBuilderPage() {
@@ -133,7 +135,7 @@ export default function AdminFormBuilderPage() {
   
   // 미리보기 상태
   const [showPreview, setShowPreview] = useState(false);
-  const [previewData, setPreviewData] = useState<{ [key: string]: string }>({});
+  const [previewData, setPreviewData] = useState<{ [key: string]: string | boolean }>({});
 
   const canvasRef = useRef<HTMLDivElement>(null);
 
@@ -341,6 +343,21 @@ export default function AdminFormBuilderPage() {
         },
       };
 
+      // 기본 결재 흐름 설정
+      let 기본결재흐름 = { steps: [] };
+      if (editingTemplate?.approval_flow) {
+        // approval_flow가 문자열이면 파싱, 객체면 그대로 사용
+        if (typeof editingTemplate.approval_flow === 'string') {
+          try {
+            기본결재흐름 = JSON.parse(editingTemplate.approval_flow);
+          } catch (e) {
+            기본결재흐름 = { steps: [] };
+          }
+        } else {
+          기본결재흐름 = editingTemplate.approval_flow;
+        }
+      }
+
       if (editingTemplate) {
         // 수정
         const { error } = await supabase
@@ -349,6 +366,9 @@ export default function AdminFormBuilderPage() {
             name: templateData.name,
             description: templateData.description,
             content: JSON.stringify(templateData),
+            fields: JSON.stringify(formFields),
+            category: editingTemplate.category || "general",
+            approval_flow: JSON.stringify(기본결재흐름),
             updated_at: new Date().toISOString(),
           })
           .eq("id", editingTemplate.id);
@@ -363,6 +383,9 @@ export default function AdminFormBuilderPage() {
             name: templateData.name,
             description: templateData.description,
             content: JSON.stringify(templateData),
+            fields: JSON.stringify(formFields),
+            category: "general",
+            approval_flow: JSON.stringify(기본결재흐름),
             is_active: true,
           });
 
@@ -426,6 +449,159 @@ export default function AdminFormBuilderPage() {
     setCanvasSize({ width: 800, height: 1000 });
     setCanvasBackground("#ffffff");
     setEditingTemplate(null);
+  };
+
+  // 필드별 실제 컴포넌트 렌더링
+  const renderFieldComponent = (field: FormField) => {
+    const fieldName = field.id;
+    const previewValue = previewData[fieldName] || "";
+
+    switch (field.type) {
+      case "header":
+        return (
+          <h3 className="text-lg font-bold text-gray-900">{field.label}</h3>
+        );
+      
+      case "paragraph":
+        return (
+          <p className="text-sm text-gray-600">{field.label}</p>
+        );
+
+      case "text":
+        return (
+          <input
+            type="text"
+            value={typeof previewValue === 'string' ? previewValue : ''}
+            onChange={(e) => setPreviewData(prev => ({ ...prev, [fieldName]: e.target.value }))}
+            placeholder={field.placeholder || "입력하세요"}
+            className="w-full px-2 py-1 text-sm border border-gray-300 rounded"
+          />
+        );
+
+      case "textarea":
+        return (
+          <textarea
+            value={typeof previewValue === 'string' ? previewValue : ''}
+            onChange={(e) => setPreviewData(prev => ({ ...prev, [fieldName]: e.target.value }))}
+            placeholder={field.placeholder || "입력하세요"}
+            rows={3}
+            className="w-full px-2 py-1 text-sm border border-gray-300 rounded resize-none"
+          />
+        );
+
+      case "number":
+        return (
+          <input
+            type="number"
+            value={typeof previewValue === 'string' ? previewValue : ''}
+            onChange={(e) => setPreviewData(prev => ({ ...prev, [fieldName]: e.target.value }))}
+            placeholder={field.placeholder || "숫자 입력"}
+            className="w-full px-2 py-1 text-sm border border-gray-300 rounded"
+          />
+        );
+
+      case "currency":
+        return (
+          <input
+            type="number"
+            value={typeof previewValue === 'string' ? previewValue : ''}
+            onChange={(e) => setPreviewData(prev => ({ ...prev, [fieldName]: e.target.value }))}
+            placeholder={field.placeholder || "금액 입력"}
+            className="w-full px-2 py-1 text-sm border border-gray-300 rounded"
+          />
+        );
+
+      case "date":
+        return (
+          <input
+            type="date"
+            value={typeof previewValue === 'string' ? previewValue : ''}
+            onChange={(e) => setPreviewData(prev => ({ ...prev, [fieldName]: e.target.value }))}
+            className="w-full px-2 py-1 text-sm border border-gray-300 rounded"
+          />
+        );
+
+      case "time":
+        return (
+          <input
+            type="time"
+            value={typeof previewValue === 'string' ? previewValue : ''}
+            onChange={(e) => setPreviewData(prev => ({ ...prev, [fieldName]: e.target.value }))}
+            className="w-full px-2 py-1 text-sm border border-gray-300 rounded"
+          />
+        );
+
+      case "select":
+        return (
+          <select
+            value={typeof previewValue === 'string' ? previewValue : ''}
+            onChange={(e) => setPreviewData(prev => ({ ...prev, [fieldName]: e.target.value }))}
+            className="w-full px-2 py-1 text-sm border border-gray-300 rounded"
+          >
+            <option value="">선택</option>
+            {field.options?.map((option, index) => (
+              <option key={index} value={option}>
+                {option}
+              </option>
+            ))}
+          </select>
+        );
+
+      case "checkbox":
+        const isChecked = previewValue === true || previewValue === "true";
+        return (
+          <div className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={isChecked}
+              onChange={(e) => setPreviewData(prev => ({ ...prev, [fieldName]: e.target.checked }))}
+              className="rounded border-gray-300"
+            />
+            <span className="text-sm text-gray-700">{field.label}</span>
+          </div>
+        );
+
+      case "radio":
+        const radioValue = typeof previewValue === 'string' ? previewValue : '';
+        return (
+          <div className="space-y-1">
+            {field.options?.map((option, index) => (
+              <div key={index} className="flex items-center gap-2">
+                <input
+                  type="radio"
+                  name={fieldName}
+                  value={option}
+                  checked={radioValue === option}
+                  onChange={(e) => setPreviewData(prev => ({ ...prev, [fieldName]: e.target.value }))}
+                  className="border-gray-300"
+                />
+                <span className="text-sm text-gray-700">{option}</span>
+              </div>
+            ))}
+          </div>
+        );
+
+      case "divider":
+        return (
+          <hr className="w-full border-t border-gray-300" />
+        );
+
+      case "spacer":
+        return (
+          <div className="w-full h-full bg-transparent" />
+        );
+
+      default:
+        return (
+          <input
+            type="text"
+            value={typeof previewValue === 'string' ? previewValue : ''}
+            onChange={(e) => setPreviewData(prev => ({ ...prev, [fieldName]: e.target.value }))}
+            placeholder={field.placeholder || "입력하세요"}
+            className="w-full px-2 py-1 text-sm border border-gray-300 rounded"
+          />
+        );
+    }
   };
 
   // 새 템플릿 생성
@@ -669,7 +845,7 @@ export default function AdminFormBuilderPage() {
                         key={field.id}
                         onClick={() => handleFieldSelect(field)}
                         onMouseDown={(e) => handleFieldMouseDown(e, field)}
-                        className={`absolute border-2 rounded cursor-pointer transition-all ${
+                        className={`absolute border-2 rounded cursor-move transition-all ${
                           selectedField?.id === field.id
                             ? 'border-blue-500 bg-blue-50'
                             : 'border-gray-300 bg-white hover:border-gray-400'
@@ -678,13 +854,21 @@ export default function AdminFormBuilderPage() {
                           left: field.position.x,
                           top: field.position.y,
                           width: field.position.width,
-                          height: field.position.height,
+                          minHeight: field.position.height,
                         }}
                       >
-                        <div className="p-2 h-full flex items-center">
-                          <span className="text-sm font-medium text-gray-700">
-                            {field.label}
-                          </span>
+                        <div className="p-2 h-full">
+                          {/* 라벨 표시 (일부 타입은 라벨이 없음) */}
+                          {field.type !== "header" && field.type !== "paragraph" && field.type !== "divider" && field.type !== "spacer" && (
+                            <div className="text-xs font-medium text-gray-600 mb-1">
+                              {field.label}
+                              {field.required && <span className="text-red-500 ml-1">*</span>}
+                            </div>
+                          )}
+                          {/* 실제 필드 컴포넌트 */}
+                          <div className="pointer-events-auto">
+                            {renderFieldComponent(field)}
+                          </div>
                         </div>
                       </div>
                     ))}
@@ -699,6 +883,15 @@ export default function AdminFormBuilderPage() {
                     <div className="space-y-4">
                       <div>
                         <label className="block text-sm font-medium text-gray-700 mb-1">
+                          필드 타입
+                        </label>
+                        <div className="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded">
+                          {fieldTypes.find(f => f.type === selectedField.type)?.label || selectedField.type}
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
                           필드 라벨
                         </label>
                         <input
@@ -709,17 +902,68 @@ export default function AdminFormBuilderPage() {
                         />
                       </div>
                       
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                          플레이스홀더
-                        </label>
-                        <input
-                          type="text"
-                          value={selectedField.placeholder || ""}
-                          onChange={(e) => handleFieldUpdate(selectedField.id, { placeholder: e.target.value })}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
-                        />
-                      </div>
+                      {(selectedField.type === "text" || selectedField.type === "textarea") && (
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">
+                            플레이스홀더
+                          </label>
+                          <input
+                            type="text"
+                            value={selectedField.placeholder || ""}
+                            onChange={(e) => handleFieldUpdate(selectedField.id, { placeholder: e.target.value })}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                          />
+                        </div>
+                      )}
+
+                      {(selectedField.type === "select" || selectedField.type === "radio" || selectedField.type === "checkbox") && (
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">
+                            옵션 (줄바꿈으로 구분)
+                          </label>
+                          <textarea
+                            value={(selectedField.options || []).join('\n')}
+                            onChange={(e) => {
+                              const options = e.target.value.split('\n').filter(o => o.trim());
+                              handleFieldUpdate(selectedField.id, { options });
+                            }}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                            rows={4}
+                            placeholder="옵션 1&#10;옵션 2&#10;옵션 3"
+                          />
+                        </div>
+                      )}
+
+                      {selectedField.type === "number" && (
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                              최소값
+                            </label>
+                            <input
+                              type="number"
+                              value={selectedField.validation?.min || ""}
+                              onChange={(e) => handleFieldUpdate(selectedField.id, { 
+                                validation: { ...selectedField.validation, min: parseInt(e.target.value) || undefined }
+                              })}
+                              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                              최대값
+                            </label>
+                            <input
+                              type="number"
+                              value={selectedField.validation?.max || ""}
+                              onChange={(e) => handleFieldUpdate(selectedField.id, { 
+                                validation: { ...selectedField.validation, max: parseInt(e.target.value) || undefined }
+                              })}
+                              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                            />
+                          </div>
+                        </div>
+                      )}
                       
                       <div className="flex items-center gap-2">
                         <input
@@ -730,8 +974,38 @@ export default function AdminFormBuilderPage() {
                         />
                         <label className="text-sm text-gray-700">필수 입력</label>
                       </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                          크기 조절
+                        </label>
+                        <div className="space-y-2">
+                          <div>
+                            <label className="block text-xs text-gray-600 mb-1">너비 (px)</label>
+                            <input
+                              type="number"
+                              value={selectedField.position.width}
+                              onChange={(e) => handleFieldUpdate(selectedField.id, {
+                                position: { ...selectedField.position, width: parseInt(e.target.value) || 200 }
+                              })}
+                              className="w-full px-2 py-1 border border-gray-300 rounded text-sm"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs text-gray-600 mb-1">높이 (px)</label>
+                            <input
+                              type="number"
+                              value={selectedField.position.height}
+                              onChange={(e) => handleFieldUpdate(selectedField.id, {
+                                position: { ...selectedField.position, height: parseInt(e.target.value) || 40 }
+                              })}
+                              className="w-full px-2 py-1 border border-gray-300 rounded text-sm"
+                            />
+                          </div>
+                        </div>
+                      </div>
                       
-                      <div className="flex items-center gap-2">
+                      <div className="pt-4 border-t border-gray-200 flex items-center gap-2">
                         <button
                           onClick={() => handleFieldCopy(selectedField)}
                           className="flex items-center gap-1 px-3 py-1 text-sm text-gray-600 hover:text-gray-800 transition-colors"

@@ -148,6 +148,12 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       description: "홈페이지 팝업 관리",
       adminOnly: false, // 일반 관리자도 접근 가능
     },
+    {
+      name: "양식 빌더",
+      href: "/admin/form-builder",
+      description: "전자결재 양식 생성/편집",
+      adminOnly: true, // 관리자 전용
+    },
   ];
 
   return (

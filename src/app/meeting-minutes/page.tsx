@@ -8,7 +8,6 @@ import Header from "@/components/Navigation";
 import { ThemeWrapper } from "@/components/ThemeWrapper";
 import { Plus, Eye, Download, Calendar, MapPin, Users, FileText } from "lucide-react";
 import MeetingMinutesModal from "@/components/MeetingMinutesModal";
-import styles from "./page.module.css";
 
 interface MeetingMinutes {
   id: string;
@@ -57,18 +56,24 @@ export default function MeetingMinutesPage() {
     loadMeetingMinutes();
   }, []);
 
-  // 검색 필터링
-  const filteredMinutes = meetingMinutes.filter(minutes => {
-    const searchLower = searchTerm.toLowerCase();
-    return (
-      minutes.location.toLowerCase().includes(searchLower) ||
-      minutes.writer.toLowerCase().includes(searchLower) ||
-      minutes.content.toLowerCase().includes(searchLower) ||
-      minutes.decisions.toLowerCase().includes(searchLower) ||
-      minutes.attendees.some(attendee => 
-        attendee.toLowerCase().includes(searchLower)
-      )
-    );
+  // 검색 필터링 (장소/작성자/내용/결정사항/참석자 전체 검색, 다중 키워드 AND 매칭)
+  const filteredMinutes = meetingMinutes.filter((minutes) => {
+    if (!searchTerm.trim()) return true;
+    const tokens = searchTerm
+      .split(/[,\s]+/)
+      .map((t) => t.trim().toLowerCase())
+      .filter(Boolean);
+
+    const haystacks = [
+      minutes.location?.toLowerCase() || "",
+      minutes.writer?.toLowerCase() || "",
+      minutes.content?.toLowerCase() || "",
+      minutes.decisions?.toLowerCase() || "",
+      ...(minutes.attendees || []).map((a) => a.toLowerCase()),
+    ];
+
+    // 모든 토큰이 하나 이상의 필드에 매칭되면 통과 (AND 검색)
+    return tokens.every((token) => haystacks.some((h) => h.includes(token)));
   });
 
   // 회의록 보기
@@ -143,7 +148,7 @@ ${minutes.special_notes}
               <div className="flex-1 max-w-md">
                 <input
                   type="text"
-                  placeholder="장소, 작성자, 내용으로 검색..."
+                  placeholder="장소, 작성자, 내용, 참석자로 검색... (쉼표/스페이스로 다중 검색)"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
@@ -187,7 +192,7 @@ ${minutes.special_notes}
                           </div>
                         </div>
                         
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-2">
                           <div className="flex items-center gap-2 text-sm text-gray-600">
                             <MapPin size={16} />
                             <span>{minutes.location}</span>
@@ -197,6 +202,20 @@ ${minutes.special_notes}
                             <span>{minutes.attendees.length}명 참석</span>
                           </div>
                         </div>
+
+                        {/* 참석자 이름 표시 */}
+                        {minutes.attendees && minutes.attendees.length > 0 && (
+                          <div className="flex flex-wrap gap-2 mb-4">
+                            {minutes.attendees.map((name, idx) => (
+                              <span
+                                key={`${minutes.id}-att-${idx}`}
+                                className="px-2 py-1 text-xs bg-blue-50 text-blue-700 rounded-full"
+                              >
+                                {name}
+                              </span>
+                            ))}
+                          </div>
+                        )}
 
                         <div className="text-sm text-gray-600 mb-3">
                           <p className="line-clamp-2">{minutes.content}</p>
@@ -214,14 +233,13 @@ ${minutes.special_notes}
                           onClick={() => handleViewMinutes(minutes)}
                           className="flex items-center gap-1 px-3 py-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
                         >
-                          <Eye size={16} />
+                    
                           보기
                         </button>
                         <button
                           onClick={() => handleDownloadMinutes(minutes)}
                           className="flex items-center gap-1 px-3 py-1.5 text-green-600 hover:bg-green-50 rounded-lg transition-colors"
                         >
-                          <Download size={16} />
                           다운로드
                         </button>
                       </div>

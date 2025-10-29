@@ -13,7 +13,6 @@ import styles from "./page.module.css";
 interface MeetingMinutes {
   id: string;
   meeting_date: string;
-  meeting_time: string;
   location: string;
   writer: string;
   attendees: string[];
@@ -83,7 +82,7 @@ export default function MeetingMinutesPage() {
     const content = `
 회의록
 
-회의일시: ${minutes.meeting_date} ${minutes.meeting_time}
+회의일: ${minutes.meeting_date}
 장소: ${minutes.location}
 작성자: ${minutes.writer}
 참석자: ${minutes.attendees.join(", ")}
@@ -184,7 +183,7 @@ ${minutes.special_notes}
                           </h3>
                           <div className="flex items-center gap-2 text-sm text-gray-500">
                             <Calendar size={16} />
-                            {minutes.meeting_date} {minutes.meeting_time}
+                            {minutes.meeting_date}
                           </div>
                         </div>
                         

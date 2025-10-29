@@ -10,7 +10,6 @@ import styles from "./MeetingMinutesModal.module.css";
 interface MeetingMinutes {
   id: string;
   meeting_date: string;
-  meeting_time: string;
   location: string;
   writer: string;
   attendees: string[];
@@ -38,7 +37,6 @@ export default function MeetingMinutesModal({
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
     meeting_date: "",
-    meeting_time: "",
     location: "",
     writer: "",
     attendees: [] as string[],
@@ -53,7 +51,6 @@ export default function MeetingMinutesModal({
     if (initialData) {
       setFormData({
         meeting_date: initialData.meeting_date,
-        meeting_time: initialData.meeting_time,
         location: initialData.location,
         writer: initialData.writer,
         attendees: initialData.attendees,
@@ -64,7 +61,6 @@ export default function MeetingMinutesModal({
     } else {
       setFormData({
         meeting_date: "",
-        meeting_time: "",
         location: "",
         writer: user?.name || "",
         attendees: [],
@@ -98,7 +94,7 @@ export default function MeetingMinutesModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!formData.meeting_date || !formData.meeting_time || !formData.location || !formData.writer || !formData.content) {
+    if (!formData.meeting_date || !formData.location || !formData.writer || !formData.content) {
       alert("필수 항목을 모두 입력해주세요.");
       return;
     }
@@ -108,7 +104,6 @@ export default function MeetingMinutesModal({
 
       const data = {
         meeting_date: formData.meeting_date,
-        meeting_time: formData.meeting_time,
         location: formData.location,
         writer: formData.writer,
         attendees: formData.attendees,
@@ -162,28 +157,19 @@ export default function MeetingMinutesModal({
 
         <form onSubmit={handleSubmit} className={styles.modalContent}>
           <div className={styles.formGrid}>
-            {/* 회의일시 */}
+            {/* 회의일 */}
             <div className={styles.formGroup}>
               <label className={styles.formLabel}>
                 <Calendar size={16} />
-                회의일시 *
+                회의일 *
               </label>
-              <div className={styles.dateTimeGroup}>
-                <input
-                  type="date"
-                  value={formData.meeting_date}
-                  onChange={(e) => setFormData(prev => ({ ...prev, meeting_date: e.target.value }))}
-                  className={styles.formInput}
-                  required
-                />
-                <input
-                  type="time"
-                  value={formData.meeting_time}
-                  onChange={(e) => setFormData(prev => ({ ...prev, meeting_time: e.target.value }))}
-                  className={styles.formInput}
-                  required
-                />
-              </div>
+              <input
+                type="date"
+                value={formData.meeting_date}
+                onChange={(e) => setFormData(prev => ({ ...prev, meeting_date: e.target.value }))}
+                className={styles.formInput}
+                required
+              />
             </div>
 
             {/* 장소 */}

@@ -104,11 +104,7 @@
   box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
 }
 
-.dateTimeGroup {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.75rem;
-}
+/* dateTimeGroup 스타일 제거됨 - 회의일시가 분리되어 단일 날짜 입력으로 변경 */
 
 .attendeeInputGroup {
   display: flex;
@@ -256,9 +252,7 @@
     grid-template-columns: 1fr;
   }
   
-  .dateTimeGroup {
-    grid-template-columns: 1fr;
-  }
+  /* dateTimeGroup 관련 반응형 스타일 제거됨 */
   
   .attendeeInputGroup {
     flex-direction: column;

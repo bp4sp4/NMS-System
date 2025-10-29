@@ -629,7 +629,7 @@ export default function ProspectRegisterPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-white flex items-center justify-center">
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
           <p className="mt-4 text-gray-600">로딩 중...</p>
@@ -640,7 +640,7 @@ export default function ProspectRegisterPage() {
 
   if (!user) {
     return (
-      <div className="min-h-screen bg-white flex items-center justify-center">
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <p className="text-gray-600">로그인이 필요합니다.</p>
         </div>
@@ -650,7 +650,7 @@ export default function ProspectRegisterPage() {
 
   return (
     <ThemeWrapper>
-      <div className="min-h-screen bg-white">
+      <div className="min-h-screen bg-gray-50">
         <Header />
 
         {/* 메시지 표시 */}

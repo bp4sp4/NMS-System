@@ -217,6 +217,11 @@ export default function Navigation() {
                     <Link href="/contracts" className={styles.dropdownItem}>
                       전자계약
                     </Link>
+                    {(isAdmin || isSuperAdmin) && (
+                      <Link href="/admin/form-builder" className={styles.dropdownItem}>
+                        양식 빌더
+                      </Link>
+                    )}
                   </div>
                 )}
               </div>
@@ -486,6 +491,11 @@ export default function Navigation() {
                 <Link href="/contracts" className={styles.mobileDropdownItem}>
                   전자계약
                 </Link>
+                {(isAdmin || isSuperAdmin) && (
+                  <Link href="/admin/form-builder" className={styles.mobileDropdownItem}>
+                    양식 빌더
+                  </Link>
+                )}
               </div>
             )}
           </div>

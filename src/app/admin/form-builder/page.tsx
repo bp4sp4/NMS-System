@@ -1,0 +1,709 @@
+"use client";
+
+import { useState, useEffect, useRef } from "react";
+import { useAuth } from "@/components/AuthContext";
+import { useRouter } from "next/navigation";
+import Header from "@/components/Navigation";
+import { logger } from "@/lib/logger";
+import { supabase } from "@/lib/supabase";
+import { 
+  Plus, 
+  Save, 
+  Eye, 
+  Trash2, 
+  Edit, 
+  FileText, 
+  Type, 
+  Hash, 
+  Calendar, 
+  CheckSquare, 
+  List,
+  User,
+  Building,
+  Clock,
+  Upload,
+  X,
+  Copy,
+  Move,
+  Settings,
+  Download,
+  Undo,
+  Redo,
+  Bold,
+  Italic,
+  Underline,
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
+  Table,
+  Image,
+  Link,
+  Minus,
+  Square
+} from "lucide-react";
+import styles from "./page.module.css";
+
+interface FormField {
+  id: string;
+  type: string;
+  label: string;
+  placeholder?: string;
+  required?: boolean;
+  options?: string[];
+  validation?: {
+    min?: number;
+    max?: number;
+    pattern?: string;
+    minLength?: number;
+    maxLength?: number;
+  };
+  style?: {
+    width?: string;
+    height?: string;
+    fontSize?: string;
+    color?: string;
+    backgroundColor?: string;
+    borderColor?: string;
+    borderRadius?: string;
+    padding?: string;
+    margin?: string;
+  };
+  position: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  };
+  textStyle?: {
+    bold?: boolean;
+    italic?: boolean;
+    underline?: boolean;
+    align?: 'left' | 'center' | 'right';
+    fontSize?: number;
+    color?: string;
+  };
+  conditionalLogic?: {
+    showIf?: {
+      fieldId: string;
+      operator: 'equals' | 'not_equals' | 'contains' | 'not_contains';
+      value: string;
+    };
+  };
+}
+
+interface FormTemplate {
+  id: string;
+  name: string;
+  description: string;
+  content: string;
+  fields: FormField[];
+  layout: {
+    width: number;
+    height: number;
+    backgroundColor: string;
+  };
+  created_at: string;
+  updated_at: string;
+}
+
+export default function AdminFormBuilderPage() {
+  const { user, isLoading } = useAuth();
+  const router = useRouter();
+
+  // 상태 관리
+  const [templates, setTemplates] = useState<FormTemplate[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  
+  // 양식 생성/편집 상태
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [editingTemplate, setEditingTemplate] = useState<FormTemplate | null>(null);
+  const [templateName, setTemplateName] = useState("");
+  const [templateDescription, setTemplateDescription] = useState("");
+  const [formFields, setFormFields] = useState<FormField[]>([]);
+  const [selectedField, setSelectedField] = useState<FormField | null>(null);
+  const [draggedField, setDraggedField] = useState<string | null>(null);
+  
+  // 캔버스 상태
+  const [canvasSize, setCanvasSize] = useState({ width: 800, height: 1000 });
+  const [canvasBackground, setCanvasBackground] = useState("#ffffff");
+  const [zoom, setZoom] = useState(1);
+  
+  // 미리보기 상태
+  const [showPreview, setShowPreview] = useState(false);
+  const [previewData, setPreviewData] = useState<{ [key: string]: string }>({});
+
+  const canvasRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isLoading && (!user || (!user.is_admin && !user.is_super_admin))) {
+      router.push("/");
+    }
+  }, [user, isLoading, router]);
+
+  useEffect(() => {
+    loadTemplates();
+  }, []);
+
+  // 템플릿 목록 로드
+  const loadTemplates = async () => {
+    try {
+      setLoading(true);
+      const { data, error } = await supabase
+        .from("approval_form_templates")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        logger.error('템플릿 로드 오류:', error);
+        setError('템플릿을 불러오는 중 오류가 발생했습니다.');
+        return;
+      }
+
+      setTemplates(data || []);
+    } catch (error) {
+      logger.error('템플릿 로드 오류:', error);
+      setError('템플릿을 불러오는 중 오류가 발생했습니다.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // 필드 타입 정의 (React Form Builder 2 스타일)
+  const fieldTypes = [
+    // 기본 항목
+    { type: "header", label: "제목", icon: Type, category: "기본" },
+    { type: "paragraph", label: "본문 내용", icon: FileText, category: "기본" },
+    { type: "text", label: "텍스트", icon: Type, category: "기본" },
+    { type: "textarea", label: "멀티텍스트", icon: FileText, category: "기본" },
+    { type: "number", label: "숫자", icon: Hash, category: "숫자" },
+    { type: "currency", label: "통화", icon: Hash, category: "숫자" },
+    { type: "date", label: "날짜", icon: Calendar, category: "선택" },
+    { type: "time", label: "시간", icon: Clock, category: "시간" },
+    { type: "select", label: "드롭박스", icon: List, category: "선택" },
+    { type: "checkbox", label: "체크박스", icon: CheckSquare, category: "선택" },
+    { type: "radio", label: "라디오버튼", icon: CheckSquare, category: "선택" },
+    { type: "user", label: "사용자선택", icon: User, category: "고급" },
+    { type: "department", label: "부서선택", icon: Building, category: "고급" },
+    { type: "file", label: "파일업로드", icon: Upload, category: "고급" },
+    { type: "signature", label: "서명", icon: Edit, category: "고급" },
+    { type: "table", label: "표", icon: Table, category: "고급" },
+    { type: "image", label: "이미지", icon: Image, category: "고급" },
+    { type: "link", label: "링크", icon: Link, category: "고급" },
+    { type: "divider", label: "구분선", icon: Minus, category: "고급" },
+    { type: "spacer", label: "여백", icon: Square, category: "고급" },
+  ];
+
+  // 필드 드래그 시작
+  const handleDragStart = (e: React.DragEvent, fieldType: string) => {
+    setDraggedField(fieldType);
+    e.dataTransfer.effectAllowed = "copy";
+  };
+
+  // 캔버스에 필드 드롭
+  const handleCanvasDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    
+    if (!draggedField || !canvasRef.current) return;
+
+    const rect = canvasRef.current.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / zoom;
+    const y = (e.clientY - rect.top) / zoom;
+
+    const newField: FormField = {
+      id: `field_${Date.now()}`,
+      type: draggedField,
+      label: `${draggedField} 필드`,
+      placeholder: `${draggedField} 입력`,
+      required: false,
+      position: {
+        x: Math.max(0, x - 50),
+        y: Math.max(0, y - 20),
+        width: 200,
+        height: 40,
+      },
+    };
+
+    setFormFields(prev => [...prev, newField]);
+    setDraggedField(null);
+  };
+
+  // 필드 선택
+  const handleFieldSelect = (field: FormField) => {
+    setSelectedField(field);
+  };
+
+  // 필드 속성 업데이트
+  const handleFieldUpdate = (fieldId: string, updates: Partial<FormField>) => {
+    setFormFields(prev => 
+      prev.map(field => 
+        field.id === fieldId ? { ...field, ...updates } : field
+      )
+    );
+    
+    if (selectedField?.id === fieldId) {
+      setSelectedField({ ...selectedField, ...updates });
+    }
+  };
+
+  // 필드 삭제
+  const handleFieldDelete = (fieldId: string) => {
+    setFormFields(prev => prev.filter(field => field.id !== fieldId));
+    if (selectedField?.id === fieldId) {
+      setSelectedField(null);
+    }
+  };
+
+  // 필드 복사
+  const handleFieldCopy = (field: FormField) => {
+    const newField: FormField = {
+      ...field,
+      id: `field_${Date.now()}`,
+      position: {
+        ...field.position,
+        x: field.position.x + 20,
+        y: field.position.y + 20,
+      },
+    };
+    setFormFields(prev => [...prev, newField]);
+  };
+
+  // 템플릿 저장
+  const handleSaveTemplate = async () => {
+    if (!templateName.trim()) {
+      alert("템플릿 이름을 입력해주세요.");
+      return;
+    }
+
+    try {
+      const templateData = {
+        name: templateName,
+        description: templateDescription,
+        fields: formFields,
+        layout: {
+          width: canvasSize.width,
+          height: canvasSize.height,
+          backgroundColor: canvasBackground,
+        },
+      };
+
+      if (editingTemplate) {
+        // 수정
+        const { error } = await supabase
+          .from("approval_form_templates")
+          .update({
+            name: templateData.name,
+            description: templateData.description,
+            content: JSON.stringify(templateData),
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", editingTemplate.id);
+
+        if (error) throw error;
+        alert("템플릿이 수정되었습니다.");
+      } else {
+        // 생성
+        const { error } = await supabase
+          .from("approval_form_templates")
+          .insert({
+            name: templateData.name,
+            description: templateData.description,
+            content: JSON.stringify(templateData),
+            is_active: true,
+          });
+
+        if (error) throw error;
+        alert("템플릿이 생성되었습니다.");
+      }
+
+      setShowCreateModal(false);
+      resetForm();
+      loadTemplates();
+    } catch (error) {
+      logger.error("템플릿 저장 오류:", error);
+      alert("템플릿 저장 중 오류가 발생했습니다.");
+    }
+  };
+
+  // 템플릿 편집
+  const handleEditTemplate = (template: FormTemplate) => {
+    setEditingTemplate(template);
+    setTemplateName(template.name);
+    setTemplateDescription(template.description);
+    
+    try {
+      const templateData = JSON.parse(template.content || "{}");
+      setFormFields(templateData.fields || []);
+      setCanvasSize(templateData.layout?.width ? { width: templateData.layout.width, height: templateData.layout.height } : { width: 800, height: 1000 });
+      setCanvasBackground(templateData.layout?.backgroundColor || "#ffffff");
+    } catch (error) {
+      logger.error("템플릿 데이터 파싱 오류:", error);
+      setFormFields([]);
+    }
+    
+    setShowCreateModal(true);
+  };
+
+  // 템플릿 삭제
+  const handleDeleteTemplate = async (templateId: string) => {
+    if (!confirm("정말로 이 템플릿을 삭제하시겠습니까?")) return;
+
+    try {
+      const { error } = await supabase
+        .from("approval_form_templates")
+        .delete()
+        .eq("id", templateId);
+
+      if (error) throw error;
+      alert("템플릿이 삭제되었습니다.");
+      loadTemplates();
+    } catch (error) {
+      logger.error("템플릿 삭제 오류:", error);
+      alert("템플릿 삭제 중 오류가 발생했습니다.");
+    }
+  };
+
+  // 폼 초기화
+  const resetForm = () => {
+    setTemplateName("");
+    setTemplateDescription("");
+    setFormFields([]);
+    setSelectedField(null);
+    setCanvasSize({ width: 800, height: 1000 });
+    setCanvasBackground("#ffffff");
+    setEditingTemplate(null);
+  };
+
+  // 새 템플릿 생성
+  const handleCreateTemplate = () => {
+    resetForm();
+    setShowCreateModal(true);
+  };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">로딩 중...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <Header />
+      
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* 헤더 */}
+        <div className="mb-8">
+          <h1 className="text-3xl font-bold text-gray-900">전자결재 양식 빌더</h1>
+          <p className="mt-2 text-gray-600">
+            드래그 앤 드롭으로 전자결재 양식을 쉽게 만들 수 있습니다.
+          </p>
+        </div>
+
+        {/* 액션 버튼 */}
+        <div className="mb-6">
+          <button
+            onClick={handleCreateTemplate}
+            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+          >
+            <Plus size={20} />
+            새 양식 만들기
+          </button>
+        </div>
+
+        {/* 템플릿 목록 */}
+        {loading ? (
+          <div className="flex items-center justify-center py-12">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+            <span className="ml-2 text-gray-600">로딩 중...</span>
+          </div>
+        ) : templates.length === 0 ? (
+          <div className="text-center py-12">
+            <FileText size={48} className="mx-auto text-gray-400 mb-4" />
+            <h3 className="text-lg font-medium text-gray-900 mb-2">
+              생성된 양식이 없습니다
+            </h3>
+            <p className="text-gray-500">
+              첫 번째 전자결재 양식을 만들어보세요.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {templates.map((template) => (
+              <div key={template.id} className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                <div className="flex items-start justify-between mb-4">
+                  <h3 className="text-lg font-semibold text-gray-900">
+                    {template.name}
+                  </h3>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => handleEditTemplate(template)}
+                      className="p-1 text-gray-400 hover:text-blue-600 transition-colors"
+                      title="편집"
+                    >
+                      <Edit size={16} />
+                    </button>
+                    <button
+                      onClick={() => handleDeleteTemplate(template.id)}
+                      className="p-1 text-gray-400 hover:text-red-600 transition-colors"
+                      title="삭제"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
+                </div>
+                
+                <p className="text-sm text-gray-600 mb-4">
+                  {template.description || "설명이 없습니다."}
+                </p>
+                
+                <div className="text-xs text-gray-500">
+                  생성일: {new Date(template.created_at).toLocaleDateString()}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* 양식 빌더 모달 */}
+        {showCreateModal && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div className="bg-white rounded-lg w-full max-w-7xl h-[90vh] flex flex-col">
+              {/* 모달 헤더 */}
+              <div className="flex items-center justify-between p-6 border-b border-gray-200">
+                <div className="flex items-center gap-4">
+                  <h2 className="text-xl font-semibold text-gray-900">
+                    {editingTemplate ? "양식 편집" : "새 양식 만들기"}
+                  </h2>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      placeholder="양식 이름"
+                      value={templateName}
+                      onChange={(e) => setTemplateName(e.target.value)}
+                      className="px-3 py-1 border border-gray-300 rounded-lg text-sm"
+                    />
+                    <input
+                      type="text"
+                      placeholder="양식 설명"
+                      value={templateDescription}
+                      onChange={(e) => setTemplateDescription(e.target.value)}
+                      className="px-3 py-1 border border-gray-300 rounded-lg text-sm"
+                    />
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setShowPreview(!showPreview)}
+                    className="flex items-center gap-1 px-3 py-1 text-gray-600 hover:text-gray-800 transition-colors"
+                  >
+                    <Eye size={16} />
+                    미리보기
+                  </button>
+                  <button
+                    onClick={handleSaveTemplate}
+                    className="flex items-center gap-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                  >
+                    <Save size={16} />
+                    저장
+                  </button>
+                  <button
+                    onClick={() => setShowCreateModal(false)}
+                    className="p-2 text-gray-400 hover:text-gray-600 transition-colors"
+                  >
+                    <X size={20} />
+                  </button>
+                </div>
+              </div>
+
+              {/* 모달 콘텐츠 */}
+              <div className="flex-1 flex overflow-hidden">
+                {/* 왼쪽 사이드바 - 필드 타입 */}
+                <div className="w-64 bg-gray-50 border-r border-gray-200 p-4 overflow-y-auto">
+                  <h3 className="text-sm font-semibold text-gray-700 mb-4">필드 타입</h3>
+                  
+                  {["기본", "숫자", "선택", "시간", "고급"].map(category => (
+                    <div key={category} className="mb-4">
+                      <h4 className="text-xs font-medium text-gray-500 mb-2">{category}</h4>
+                      <div className="space-y-1">
+                        {fieldTypes
+                          .filter(field => field.category === category)
+                          .map(field => {
+                            const Icon = field.icon;
+                            return (
+                              <div
+                                key={field.type}
+                                draggable
+                                onDragStart={(e) => handleDragStart(e, field.type)}
+                                className="flex items-center gap-2 p-2 bg-white border border-gray-200 rounded cursor-move hover:bg-gray-50 transition-colors"
+                              >
+                                <Icon size={16} className="text-gray-500" />
+                                <span className="text-sm text-gray-700">{field.label}</span>
+                              </div>
+                            );
+                          })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* 중앙 캔버스 */}
+                <div className="flex-1 p-4 overflow-auto">
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center gap-4">
+                      <span className="text-sm text-gray-600">캔버스 크기:</span>
+                      <input
+                        type="number"
+                        value={canvasSize.width}
+                        onChange={(e) => setCanvasSize(prev => ({ ...prev, width: parseInt(e.target.value) || 800 }))}
+                        className="w-20 px-2 py-1 border border-gray-300 rounded text-sm"
+                      />
+                      <span className="text-sm text-gray-600">×</span>
+                      <input
+                        type="number"
+                        value={canvasSize.height}
+                        onChange={(e) => setCanvasSize(prev => ({ ...prev, height: parseInt(e.target.value) || 1000 }))}
+                        className="w-20 px-2 py-1 border border-gray-300 rounded text-sm"
+                      />
+                      <span className="text-sm text-gray-600">배경색:</span>
+                      <input
+                        type="color"
+                        value={canvasBackground}
+                        onChange={(e) => setCanvasBackground(e.target.value)}
+                        className="w-8 h-8 border border-gray-300 rounded cursor-pointer"
+                      />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm text-gray-600">확대/축소:</span>
+                      <button
+                        onClick={() => setZoom(prev => Math.max(0.5, prev - 0.1))}
+                        className="px-2 py-1 text-sm border border-gray-300 rounded hover:bg-gray-50"
+                      >
+                        -
+                      </button>
+                      <span className="text-sm text-gray-600 w-12 text-center">
+                        {Math.round(zoom * 100)}%
+                      </span>
+                      <button
+                        onClick={() => setZoom(prev => Math.min(2, prev + 0.1))}
+                        className="px-2 py-1 text-sm border border-gray-300 rounded hover:bg-gray-50"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+
+                  <div
+                    ref={canvasRef}
+                    onDrop={handleCanvasDrop}
+                    onDragOver={(e) => e.preventDefault()}
+                    className="relative border-2 border-dashed border-gray-300 rounded-lg mx-auto"
+                    style={{
+                      width: canvasSize.width * zoom,
+                      height: canvasSize.height * zoom,
+                      backgroundColor: canvasBackground,
+                      transform: `scale(${zoom})`,
+                      transformOrigin: 'top left',
+                    }}
+                  >
+                    {formFields.map((field) => (
+                      <div
+                        key={field.id}
+                        onClick={() => handleFieldSelect(field)}
+                        className={`absolute border-2 rounded cursor-pointer transition-all ${
+                          selectedField?.id === field.id
+                            ? 'border-blue-500 bg-blue-50'
+                            : 'border-gray-300 bg-white hover:border-gray-400'
+                        }`}
+                        style={{
+                          left: field.position.x,
+                          top: field.position.y,
+                          width: field.position.width,
+                          height: field.position.height,
+                        }}
+                      >
+                        <div className="p-2 h-full flex items-center">
+                          <span className="text-sm font-medium text-gray-700">
+                            {field.label}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 오른쪽 사이드바 - 필드 속성 */}
+                <div className="w-80 bg-gray-50 border-l border-gray-200 p-4 overflow-y-auto">
+                  <h3 className="text-sm font-semibold text-gray-700 mb-4">필드 속성</h3>
+                  
+                  {selectedField ? (
+                    <div className="space-y-4">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          필드 라벨
+                        </label>
+                        <input
+                          type="text"
+                          value={selectedField.label}
+                          onChange={(e) => handleFieldUpdate(selectedField.id, { label: e.target.value })}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                        />
+                      </div>
+                      
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          플레이스홀더
+                        </label>
+                        <input
+                          type="text"
+                          value={selectedField.placeholder || ""}
+                          onChange={(e) => handleFieldUpdate(selectedField.id, { placeholder: e.target.value })}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                        />
+                      </div>
+                      
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={selectedField.required || false}
+                          onChange={(e) => handleFieldUpdate(selectedField.id, { required: e.target.checked })}
+                          className="rounded border-gray-300"
+                        />
+                        <label className="text-sm text-gray-700">필수 입력</label>
+                      </div>
+                      
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => handleFieldCopy(selectedField)}
+                          className="flex items-center gap-1 px-3 py-1 text-sm text-gray-600 hover:text-gray-800 transition-colors"
+                        >
+                          <Copy size={14} />
+                          복사
+                        </button>
+                        <button
+                          onClick={() => handleFieldDelete(selectedField.id)}
+                          className="flex items-center gap-1 px-3 py-1 text-sm text-red-600 hover:text-red-800 transition-colors"
+                        >
+                          <Trash2 size={14} />
+                          삭제
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-gray-500">
+                      필드를 선택하면 속성을 편집할 수 있습니다.
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

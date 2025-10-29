@@ -1040,7 +1040,9 @@ export async function getPendingApprovalDocuments(
         .select("id")
         .in("name", [
           "[운영비]입금요청서",
+          "[운영비] 입금요청서",
           "[제휴]입금요청서",
+          "[제휴] 입금요청서",
           "[적립금] 지출결의서",
           "[제휴] 환불요청서",
           "법인카드 사용내역 제출서",
@@ -1076,7 +1078,9 @@ export async function getPendingApprovalDocuments(
             .select("id")
             .in("name", [
               "[운영비]입금요청서",
+              "[운영비] 입금요청서",
               "[제휴]입금요청서",
+              "[제휴] 입금요청서",
               "[적립금] 지출결의서",
               "[제휴] 환불요청서",
               "법인카드 사용내역 제출서",
@@ -1133,7 +1137,9 @@ export async function getPendingApprovalDocuments(
             .select("id")
             .in("name", [
               "[운영비]입금요청서",
+              "[운영비] 입금요청서",
               "[제휴]입금요청서",
+              "[제휴] 입금요청서",
               "[적립금] 지출결의서",
               "[제휴] 환불요청서",
               "법인카드 사용내역 제출서",

@@ -161,15 +161,15 @@ export default function CRMPage() {
     };
 
     return (
-      <div className="relative">
-        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+      <div className="flex items-center space-x-2">
+        <label className="text-sm font-medium text-gray-700 dark:text-gray-300 whitespace-nowrap">
           {label}:
         </label>
         <div className="relative">
           <button
             type="button"
             onClick={onToggle}
-            className="w-full px-3 py-2 text-left bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
+            className="px-3 py-2 text-left bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm min-w-[120px]"
           >
             <span className="block truncate">
               {selectedValues.length === 0 
@@ -2472,8 +2472,12 @@ export default function CRMPage() {
             </div>
 
 
-            <div className="flex items-center mb-6">
-              <div className="flex items-center space-x-4">
+            {/* 첫 번째 줄: 검색(왼쪽) + 액션 버튼들(오른쪽) */}
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center space-x-2">
+                <label className="text-sm font-medium text-gray-700 dark:text-gray-300 whitespace-nowrap">
+                  검색:
+                </label>
                 <div className="relative">
                   <input
                     type="text"
@@ -2498,6 +2502,60 @@ export default function CRMPage() {
                     </svg>
                   </div>
                 </div>
+              </div>
+              
+              <div className="flex items-center space-x-3">
+                <button
+                  onClick={resetFilters}
+                  className="px-4 py-2 bg-gray-500 hover:bg-gray-600 text-white rounded-lg text-sm font-medium transition-colors"
+                >
+                  초기화
+                </button>
+                <button
+                  onClick={() => {
+                    // 엑셀 다운로드 로직
+                    const exportToExcel = () => {
+                      const dataToExport = crmData.map((item, index) => ({
+                        번호: index + 1,
+                        기관: item.institution,
+                        과정분류: item.courseType,
+                        세부과정: item.course,
+                        개강반: item.classStartDate || "-",
+                        학생아이디: item.studentId || "-",
+                        고객명: item.customerName,
+                        연락처: item.contact,
+                        교육수준: item.education,
+                        지역: item.region,
+                        세부지역: item.subRegion,
+                        결제일: item.paymentDate || "-",
+                        결제금액: item.paymentAmount,
+                        이론과목수: item.subjectTheoryCount,
+                        대면과목수: item.subjectFaceToFaceCount,
+                        실습과목수: item.subjectPracticeCount,
+                        유입경로: item.inflowPath,
+                        비고: item.notes || "-",
+                        팀: item.team || "프리랜서",
+                        담당자: item.manager,
+                        등록일: item.registrationDate || "-"
+                      }));
+                      
+                      const ws = XLSX.utils.json_to_sheet(dataToExport);
+                      const wb = XLSX.utils.book_new();
+                      XLSX.utils.book_append_sheet(wb, ws, "매출데이터");
+                      XLSX.writeFile(wb, `매출데이터_${new Date().toISOString().split('T')[0]}.xlsx`);
+                    };
+                    exportToExcel();
+                  }}
+                  className="!bg-blue-600 dark:!bg-blue-700 text-white px-4 py-2 rounded-lg hover:!bg-blue-700 dark:hover:!bg-blue-800 transition-all font-semibold shadow-sm"
+                >
+                  엑셀 다운로드
+                </button>
+              </div>
+            </div>
+
+            {/* 두 번째 줄: 필터들 - 왼쪽 정렬 */}
+            <div className="flex items-center mb-6">
+              <div className="flex items-center space-x-4">
                 <MultiSelectDropdown
                   label="연도"
                   options={[
@@ -2572,57 +2630,9 @@ export default function CRMPage() {
                   onToggle={() => setIsManagerDropdownOpen(!isManagerDropdownOpen)}
                   placeholder="담당자 선택"
                 />
-                <button
-                  onClick={resetFilters}
-                  className="px-4 py-2 bg-gray-500 hover:bg-gray-600 text-white rounded-lg text-sm font-medium transition-colors"
-                >
-                  초기화
-                </button>
               </div>
 
               <div className="flex items-center space-x-6 px-6">
-                <button
-                  onClick={() => {
-                    // 엑셀 다운로드 로직
-                    const exportToExcel = () => {
-                      const dataToExport = crmData.map((item, index) => ({
-                        번호: index + 1,
-                        기관: item.institution,
-                        과정분류: item.courseType,
-                        세부과정: item.course,
-                        개강반: item.classStartDate || "-",
-                        학생아이디: item.studentId || "-",
-                        고객명: item.customerName,
-                        연락처: item.contact,
-                        최종학력: item.education,
-                        지역: item.region,
-                        세부지역: item.subRegion,
-                        결제일: item.paymentDate || "-",
-                        결제금액: item.paymentAmount,
-                        수수료: item.commission,
-                        이론과목: item.subjectTheoryCount,
-                        대면과목: item.subjectFaceToFaceCount,
-                        실습과목: item.subjectPracticeCount,
-                        유입경로: item.inflowPath,
-                        등록일: item.registrationDate,
-                        상태: item.status,
-                      }));
-
-                      const ws = XLSX.utils.json_to_sheet(dataToExport);
-                      const wb = XLSX.utils.book_new();
-                      XLSX.utils.book_append_sheet(wb, ws, "CRM 데이터");
-
-                      const fileName = `CRM_데이터_${
-                        new Date().toISOString().split("T")[0]
-                      }.xlsx`;
-                      XLSX.writeFile(wb, fileName);
-                    };
-                    exportToExcel();
-                  }}
-                  className="!bg-blue-600 dark:!bg-blue-700 text-white px-4 py-2 rounded-lg hover:!bg-blue-700 dark:hover:!bg-blue-800 transition-all font-semibold shadow-sm"
-                >
-                  엑셀 다운로드
-                </button>
                 {selectedItems.length > 0 && (
                   <>
                     <button

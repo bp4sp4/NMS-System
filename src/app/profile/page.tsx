@@ -785,6 +785,7 @@ export default function ProfilePage() {
                     />
                   </div>
 
+                  {/* 지점 입력 필드 숨김 - 나중에 필요시 주석 해제
                   <div>
                     <label className="block text-sm font-semibold text-gray-900 dark:text-gray-200 mb-3">
                       지점
@@ -804,6 +805,7 @@ export default function ProfilePage() {
                       ))}
                     </select>
                   </div>
+                  */}
 
                   <div>
                     <label className="block text-sm font-semibold text-gray-900 dark:text-gray-200 mb-3">

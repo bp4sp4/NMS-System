@@ -867,6 +867,7 @@ export default function ApprovalFormRenderer({
                       {formatDate(new Date().toISOString())}
                     </td>
                   </tr>
+                  {/* 신청부서 필드 숨김 - 나중에 필요시 주석 해제
                   <tr>
                     <td className={styles.labelCell}>신청부서</td>
                     <td className={styles.valueCell}>
@@ -875,6 +876,7 @@ export default function ApprovalFormRenderer({
                         "부서 미설정"}
                     </td>
                   </tr>
+                  */}
                   <tr>
                     <td className={styles.labelCell}>신청자</td>
                     <td className={styles.valueCell}>
@@ -1712,9 +1714,7 @@ export default function ApprovalFormRenderer({
                 <div className={styles.approverName}>
                   {documentInfo?.applicant_name || user?.name || "작성자"}
                 </div>
-                <div className={styles.approverDept}>
-                  {documentInfo?.applicant_branch || user?.branch || "부서"}
-                </div>
+               
                 <div className={styles.approvalStatus}>기안</div>
               </div>
             </div>

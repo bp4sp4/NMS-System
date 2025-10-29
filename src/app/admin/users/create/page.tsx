@@ -344,7 +344,7 @@ export default function CreateUserPage() {
                 )}
               </div>
 
-              {/* 지점 */}
+              {/* 지점 필드 숨김 - 나중에 필요시 주석 해제
               <div>
                 <label
                   htmlFor="branch"
@@ -367,6 +367,7 @@ export default function CreateUserPage() {
                   <option value="위드업지점">위드업지점</option>
                 </select>
               </div>
+              */}
 
               {/* 팀 */}
               <div>

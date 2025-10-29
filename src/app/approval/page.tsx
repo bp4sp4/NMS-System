@@ -570,7 +570,7 @@ function ApprovalPageContent() {
               {activeTab === "rejected-by-me" && "내가 반려한 문서"}
             </h1>
             <p className={styles.subtitle}>
-              {user?.branch} - {user?.name}님의 결재 문서를 관리하세요
+             {/* {user?.branch} - */} {user?.name}님의 결재 문서를 관리하세요
             </p>
           </div>
 

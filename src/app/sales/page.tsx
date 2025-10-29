@@ -53,6 +53,8 @@ interface CRMData {
   inflowPath: string;
   // 환불 상태
   refund_status?: string;
+  // 수정요청 상태
+  modification_request?: string;
   // 기타사항/특이사항
   notes?: string;
 }
@@ -879,6 +881,8 @@ export default function CRMPage() {
           inflowPath: item.inflow_path || "기타",
           // 환불 상태
           refund_status: item.refund_status || "none",
+          // 수정요청 상태
+          modification_request: item.modification_request || "none",
           // 기타사항/특이사항
           notes: item.notes || "",
         })) || [];
@@ -2789,6 +2793,8 @@ export default function CRMPage() {
                       className={`transition-colors cursor-pointer ${
                         item.refund_status === "completed"
                           ? "bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/30"
+                          : item.modification_request === "requested"
+                          ? "bg-yellow-50 hover:bg-yellow-100 dark:bg-yellow-300/20 dark:hover:bg-yellow-900/30"
                           : "hover:bg-gray-50 dark:hover:bg-gray-700"
                       }`}
                     >

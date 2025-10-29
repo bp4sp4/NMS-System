@@ -72,6 +72,7 @@ export default function CRMDBPage() {
   const [isBulkUploadOpen, setIsBulkUploadOpen] = useState(false);
   const [selectedNotesItem, setSelectedNotesItem] = useState<CRMDBData | null>(null);
   const [isNotesModalOpen, setIsNotesModalOpen] = useState(false);
+  const [userPermission, setUserPermission] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
     customerType: "계약고객", // CRM에서는 계약고객만 등록
@@ -349,6 +350,86 @@ export default function CRMDBPage() {
     }
   }, [user?.name]);
 
+  // 사용자 권한 확인
+  useEffect(() => {
+    const checkUserPermission = async () => {
+      if (!user?.id) return;
+
+      try {
+        const { data, error } = await supabase
+          .from("user_permissions")
+          .select("permission_type")
+          .eq("user_id", user.id)
+          .single();
+
+        if (error) {
+          logger.error("권한 확인 오류:", error);
+          return;
+        }
+
+        setUserPermission(data?.permission_type || null);
+      } catch (error) {
+        logger.error("권한 확인 오류:", error);
+      }
+    };
+
+    checkUserPermission();
+  }, [user?.id]);
+
+  // 현재 년월이 지나간 데이터인지 확인 (등록일 기준)
+  const isPastMonth = (item: CRMDBData) => {
+    const currentDate = new Date();
+    const currentYear = currentDate.getFullYear();
+    const currentMonth = currentDate.getMonth() + 1;
+    
+    const itemDate = new Date(item.registrationDate);
+    const itemYear = itemDate.getFullYear();
+    const itemMonth = itemDate.getMonth() + 1;
+    
+    if (itemYear < currentYear) return true;
+    if (itemYear > currentYear) return false;
+    
+    return itemMonth < currentMonth;
+  };
+
+  // 권한별 수정/삭제 가능 여부 체크 함수
+  const canEditOrDelete = (item: CRMDBData) => {
+    if (!user) return false;
+    
+    // 마스터 어드민 - 모든 데이터 수정/삭제 가능 (과거 데이터 포함)
+    if (userPermission === 'master_admin') {
+      return true;
+    }
+    
+    // 본부장 - 모든 데이터 수정/삭제 가능 (과거 데이터 포함)
+    if (userPermission === 'branch_manager') {
+      return true;
+    }
+    
+    // 팀장, 사원 - 현재 년월 데이터만 개인 데이터 수정/삭제 가능
+    if (userPermission === 'team_leader' || userPermission === 'employee' || userPermission === 'freelancer') {
+      // 현재 년월이 지나간 데이터는 수정/삭제 불가
+      if (isPastMonth(item)) {
+        return false;
+      }
+      return item.manager === user.name;
+    }
+    
+    // 기본적으로 현재 년월 데이터만 자신의 것 수정/삭제 가능
+    if (isPastMonth(item)) {
+      return false;
+    }
+    return item.manager === user.name;
+  };
+
+  // 선택된 항목들 중 수정/삭제 가능한 항목들 필터링
+  const getEditableItems = () => {
+    return selectedItems.filter(itemId => {
+      const item = crmData.find(data => data.id === itemId);
+      return item ? canEditOrDelete(item) : false;
+    });
+  };
+
   // 등록/수정 처리
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -487,10 +568,24 @@ export default function CRMDBPage() {
   const handleDeleteSelected = async () => {
     if (!user?.name || selectedItems.length === 0) return;
 
+    // 권한 체크 - 수정 가능한 항목만 삭제
+    const editableItems = getEditableItems();
+    if (editableItems.length === 0) {
+      alert("삭제 권한이 없는 항목이 포함되어 있습니다. 현재 년월의 본인 데이터만 삭제 가능합니다.");
+      return;
+    }
+
+    // 실제 삭제할 항목이 선택된 항목과 다를 경우 경고
+    if (editableItems.length !== selectedItems.length) {
+      if (!confirm(`선택된 ${selectedItems.length}건 중 ${editableItems.length}건만 삭제 가능합니다.\n권한이 없는 항목은 제외됩니다. 계속하시겠습니까?`)) {
+        return;
+      }
+    }
+
     // 삭제할 개수가 많을 경우 경고
-    if (selectedItems.length > 50) {
+    if (editableItems.length > 50) {
       const confirmDelete = confirm(
-        `${selectedItems.length}건의 데이터를 삭제하시겠습니까?\n\n⚠️ 대량 삭제는 시간이 걸릴 수 있습니다.\n이 작업은 되돌릴 수 없습니다.`
+        `${editableItems.length}건의 데이터를 삭제하시겠습니까?\n\n⚠️ 대량 삭제는 시간이 걸릴 수 있습니다.\n이 작업은 되돌릴 수 없습니다.`
       );
       if (!confirmDelete) return;
     }
@@ -500,9 +595,9 @@ export default function CRMDBPage() {
       const batchSize = 100;
       const batches: string[][] = [];
 
-      // itemIds를 배치로 나누기
-      for (let i = 0; i < selectedItems.length; i += batchSize) {
-        batches.push(selectedItems.slice(i, i + batchSize));
+      // itemIds를 배치로 나누기 (권한이 있는 항목만)
+      for (let i = 0; i < editableItems.length; i += batchSize) {
+        batches.push(editableItems.slice(i, i + batchSize));
       }
 
       // 각 배치를 순차적으로 삭제
@@ -511,8 +606,8 @@ export default function CRMDBPage() {
         const batch = batches[i];
 
         // 진행 상황 표시 (대량 삭제 시)
-        if (selectedItems.length > 100 && i > 0) {
-          logger.log(`삭제 진행 중: ${totalDeleted}/${selectedItems.length}`);
+        if (editableItems.length > 100 && i > 0) {
+          logger.log(`삭제 진행 중: ${totalDeleted}/${editableItems.length}`);
         }
 
         const { error } = await supabase
@@ -2187,8 +2282,13 @@ export default function CRMDBPage() {
                   <>
                     <button
                       onClick={() => {
-                        if (selectedItems.length === 1) {
-                          handleEdit(selectedItems[0]);
+                        const editableItems = getEditableItems();
+                        if (editableItems.length === 0) {
+                          alert("수정 권한이 없는 항목이 포함되어 있습니다. 현재 년월의 본인 데이터만 수정 가능합니다.");
+                          return;
+                        }
+                        if (editableItems.length === 1) {
+                          handleEdit(editableItems[0]);
                         } else {
                           alert(
                             "수정은 하나씩만 가능합니다. 하나의 항목만 선택해주세요."
@@ -2196,19 +2296,31 @@ export default function CRMDBPage() {
                         }
                       }}
                       className={`px-4 py-2 rounded-lg transition-all font-semibold shadow-sm ${
-                        selectedItems.length === 1
+                        getEditableItems().length === 1
                           ? "!bg-blue-600 dark:!bg-blue-700 text-white hover:!bg-blue-700 dark:hover:!bg-blue-800"
                           : "bg-gray-300 text-gray-500 cursor-not-allowed"
                       }`}
-                      disabled={selectedItems.length !== 1}
+                      disabled={getEditableItems().length !== 1}
                     >
-                      수정 ({selectedItems.length})
+                      수정 ({getEditableItems().length})
                     </button>
                     <button
-                      onClick={handleDeleteSelected}
-                      className="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition-all font-semibold shadow-sm"
+                      onClick={() => {
+                        const editableItems = getEditableItems();
+                        if (editableItems.length === 0) {
+                          alert("삭제 권한이 없는 항목이 포함되어 있습니다. 현재 년월의 본인 데이터만 삭제 가능합니다.");
+                          return;
+                        }
+                        handleDeleteSelected();
+                      }}
+                      className={`px-4 py-2 rounded-lg transition-all font-semibold shadow-sm ${
+                        getEditableItems().length > 0
+                          ? "bg-red-600 text-white hover:bg-red-700"
+                          : "bg-gray-300 text-gray-500 cursor-not-allowed"
+                      }`}
+                      disabled={getEditableItems().length === 0}
                     >
-                      삭제 ({selectedItems.length})
+                      삭제 ({getEditableItems().length})
                     </button>
                   </>
                 )}
@@ -2239,11 +2351,16 @@ export default function CRMDBPage() {
                         checked={
                           selectAll &&
                           displayData.length > 0 &&
-                          selectedItems.length === displayData.length
+                          selectedItems.length === displayData.filter(item => canEditOrDelete(item)).length &&
+                          displayData.filter(item => canEditOrDelete(item)).length > 0
                         }
                         onChange={(e) => {
                           if (e.target.checked) {
-                            setSelectedItems(displayData.map((item) => item.id));
+                            // 수정 가능한 항목만 선택
+                            const editableItemIds = displayData
+                              .filter(item => canEditOrDelete(item))
+                              .map(item => item.id);
+                            setSelectedItems(editableItemIds);
                             setSelectAll(true);
                           } else {
                             setSelectedItems([]);
@@ -2324,12 +2441,17 @@ export default function CRMDBPage() {
                         <input
                           type="checkbox"
                           checked={selectedItems.includes(item.id)}
+                          disabled={!canEditOrDelete(item)}
                           onChange={(e) => {
                             e.stopPropagation(); // 행 클릭 이벤트 방지
-                            handleItemSelect(item.id, e.target.checked);
+                            if (canEditOrDelete(item)) {
+                              handleItemSelect(item.id, e.target.checked);
+                            }
                           }}
                           onClick={(e) => e.stopPropagation()} // 추가 보안
-                          className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                          className={`rounded border-gray-300 text-blue-600 focus:ring-blue-500 ${
+                            !canEditOrDelete(item) ? 'opacity-50 cursor-not-allowed' : ''
+                          }`}
                         />
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 text-center">

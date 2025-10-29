@@ -373,27 +373,56 @@ export default function CRMPage() {
   const canEditOrDelete = (item: CRMData) => {
     if (!user) return false;
     
-    // 은혜본부장 (master_admin) - 모든 데이터 수정/삭제 가능
+    // 은혜본부장 (master_admin) - 모든 데이터 수정/삭제 가능 (과거 데이터 포함)
     if (userPermission === 'master_admin') {
       return true;
     }
     
-    // 팀장 (team_leader) - 개인 데이터만 수정/삭제 가능
+    // 팀장 (team_leader) - 현재 년월 데이터만 개인 데이터 수정/삭제 가능
     if (userPermission === 'team_leader') {
+      // 현재 년월이 지나간 데이터는 수정/삭제 불가
+      if (isPastMonth(item)) {
+        return false;
+      }
       return item.manager === user.name;
     }
     
-    // 사원 (employee, freelancer) - 개인 데이터만 수정/삭제 가능
+    // 사원 (employee, freelancer) - 현재 년월 데이터만 개인 데이터 수정/삭제 가능
     if (userPermission === 'employee' || userPermission === 'freelancer') {
+      // 현재 년월이 지나간 데이터는 수정/삭제 불가
+      if (isPastMonth(item)) {
+        return false;
+      }
       return item.manager === user.name;
     }
     
-    // 기본적으로 자신의 데이터만 수정/삭제 가능
+    // 기본적으로 현재 년월 데이터만 자신의 것 수정/삭제 가능
+    if (isPastMonth(item)) {
+      return false;
+    }
     return item.manager === user.name;
   };
 
   // 권한 확인을 위한 상태
   const [userPermission, setUserPermission] = useState<string | null>(null);
+
+  // 현재 년월이 지나간 데이터인지 확인
+  const isPastMonth = (item: CRMData) => {
+    const currentDate = new Date();
+    const currentYear = currentDate.getFullYear();
+    const currentMonth = currentDate.getMonth() + 1; // getMonth()는 0부터 시작
+    
+    const itemDate = new Date(item.registrationDate);
+    const itemYear = itemDate.getFullYear();
+    const itemMonth = itemDate.getMonth() + 1;
+    
+    // 년도가 다르면 년도 비교
+    if (itemYear < currentYear) return true;
+    if (itemYear > currentYear) return false;
+    
+    // 같은 년도면 월 비교
+    return itemMonth < currentMonth;
+  };
 
   // 선택된 항목들 중 수정/삭제 가능한 항목들 필터링
   const getEditableItems = () => {
@@ -469,10 +498,10 @@ export default function CRMPage() {
         .includes(searchTerm.toLowerCase()) ||
       item.manager.toLowerCase().includes(searchTerm.toLowerCase());
 
-    // 날짜 필터링 - 등록일자 기준으로 변경
-    const registrationDate = new Date(item.registrationDate);
-    const itemYear = registrationDate.getFullYear().toString();
-    const itemMonth = registrationDate.getMonth() + 1;
+    // 날짜 필터링 - 결제일자 기준으로 변경
+    const paymentDate = new Date(item.paymentDate);
+    const itemYear = paymentDate.getFullYear().toString();
+    const itemMonth = paymentDate.getMonth() + 1;
 
     // 연도 필터링 (다중 선택)
     const yearMatch = filters.years.length === 0 || filters.years.includes(itemYear);
@@ -2718,7 +2747,7 @@ export default function CRMPage() {
                       onClick={() => {
                         const editableItems = getEditableItems();
                         if (editableItems.length === 0) {
-                          alert("수정 권한이 없는 항목이 포함되어 있습니다. 본인 데이터만 수정 가능합니다.");
+                          alert("수정 권한이 없는 항목이 포함되어 있습니다. 현재 년월의 본인 데이터만 수정 가능합니다.");
                           return;
                         }
                         if (editableItems.length === 1) {
@@ -2742,7 +2771,7 @@ export default function CRMPage() {
                       onClick={() => {
                         const editableItems = getEditableItems();
                         if (editableItems.length === 0) {
-                          alert("삭제 권한이 없는 항목이 포함되어 있습니다. 본인 데이터만 삭제 가능합니다.");
+                          alert("삭제 권한이 없는 항목이 포함되어 있습니다. 현재 년월의 본인 데이터만 삭제 가능합니다.");
                           return;
                         }
                         if (

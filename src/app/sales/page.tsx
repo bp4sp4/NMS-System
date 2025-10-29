@@ -115,6 +115,35 @@ export default function CRMPage() {
   const [isTeamDropdownOpen, setIsTeamDropdownOpen] = useState(false);
   const [isManagerDropdownOpen, setIsManagerDropdownOpen] = useState(false);
 
+  // 드롭다운 토글 함수들 - 하나가 열릴 때 다른 것들 닫기
+  const toggleYearDropdown = () => {
+    setIsYearDropdownOpen(!isYearDropdownOpen);
+    setIsMonthDropdownOpen(false);
+    setIsTeamDropdownOpen(false);
+    setIsManagerDropdownOpen(false);
+  };
+
+  const toggleMonthDropdown = () => {
+    setIsMonthDropdownOpen(!isMonthDropdownOpen);
+    setIsYearDropdownOpen(false);
+    setIsTeamDropdownOpen(false);
+    setIsManagerDropdownOpen(false);
+  };
+
+  const toggleTeamDropdown = () => {
+    setIsTeamDropdownOpen(!isTeamDropdownOpen);
+    setIsYearDropdownOpen(false);
+    setIsMonthDropdownOpen(false);
+    setIsManagerDropdownOpen(false);
+  };
+
+  const toggleManagerDropdown = () => {
+    setIsManagerDropdownOpen(!isManagerDropdownOpen);
+    setIsYearDropdownOpen(false);
+    setIsMonthDropdownOpen(false);
+    setIsTeamDropdownOpen(false);
+  };
+
   // 필터 조작 여부 (사용자가 팀/담당자 필터를 한번이라도 조작했는지)
   const [hasFilterInteraction, setHasFilterInteraction] = useState(false);
 
@@ -171,7 +200,7 @@ export default function CRMPage() {
           <button
             type="button"
             onClick={onToggle}
-            className="px-3 py-2 text-left bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm min-w-[120px]"
+            className="px-3 py-2 text-left bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg  focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm min-w-[120px]"
           >
             <span className="block truncate">
               {selectedValues.length === 0 
@@ -340,8 +369,39 @@ export default function CRMPage() {
     };
   }, []);
 
+  // 권한별 수정/삭제 가능 여부 체크 함수
+  const canEditOrDelete = (item: CRMData) => {
+    if (!user) return false;
+    
+    // 은혜본부장 (master_admin) - 모든 데이터 수정/삭제 가능
+    if (userPermission === 'master_admin') {
+      return true;
+    }
+    
+    // 팀장 (team_leader) - 개인 데이터만 수정/삭제 가능
+    if (userPermission === 'team_leader') {
+      return item.manager === user.name;
+    }
+    
+    // 사원 (employee, freelancer) - 개인 데이터만 수정/삭제 가능
+    if (userPermission === 'employee' || userPermission === 'freelancer') {
+      return item.manager === user.name;
+    }
+    
+    // 기본적으로 자신의 데이터만 수정/삭제 가능
+    return item.manager === user.name;
+  };
+
   // 권한 확인을 위한 상태
   const [userPermission, setUserPermission] = useState<string | null>(null);
+
+  // 선택된 항목들 중 수정/삭제 가능한 항목들 필터링
+  const getEditableItems = () => {
+    return selectedItems.filter(itemId => {
+      const item = filteredData.find(data => data.id === itemId);
+      return item ? canEditOrDelete(item) : false;
+    });
+  };
 
   // 사용자 권한 확인
   useEffect(() => {
@@ -406,7 +466,8 @@ export default function CRMPage() {
       item.institution
         .replace(/\s+/g, "")
         .toLowerCase()
-        .includes(searchTerm.toLowerCase());
+        .includes(searchTerm.toLowerCase()) ||
+      item.manager.toLowerCase().includes(searchTerm.toLowerCase());
 
     // 날짜 필터링 - 등록일자 기준으로 변경
     const registrationDate = new Date(item.registrationDate);
@@ -557,10 +618,11 @@ export default function CRMPage() {
     setCurrentPage(1);
   }, [pageSize, searchTerm, filters.years, filters.months, filters.teams, filters.managers]);
 
-  // 전체선택 기능
+  // 전체선택 기능 (권한이 있는 항목만 선택)
   const handleSelectAll = (checked: boolean) => {
     if (checked) {
-      setSelectedItems(displayData.map((item) => item.id));
+      const editableItems = displayData.filter(item => canEditOrDelete(item));
+      setSelectedItems(editableItems.map((item) => item.id));
       setSelectAll(true);
     } else {
       setSelectedItems([]);
@@ -2485,7 +2547,7 @@ export default function CRMPage() {
                 <div className="relative">
                   <input
                     type="text"
-                    placeholder="고객명, 연락처, 기관명으로 검색..."
+                    placeholder="고객명, 연락처, 기관명, 담당자로 검색..."
                     className="pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:border-transparent w-80 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
@@ -2574,7 +2636,7 @@ export default function CRMPage() {
                     setHasFilterInteraction(true);
                   }}
                   isOpen={isYearDropdownOpen}
-                  onToggle={() => setIsYearDropdownOpen(!isYearDropdownOpen)}
+                  onToggle={toggleYearDropdown}
                   placeholder="연도 선택"
                 />
                 <MultiSelectDropdown
@@ -2589,7 +2651,7 @@ export default function CRMPage() {
                     setHasFilterInteraction(true);
                   }}
                   isOpen={isMonthDropdownOpen}
-                  onToggle={() => setIsMonthDropdownOpen(!isMonthDropdownOpen)}
+                  onToggle={toggleMonthDropdown}
                   placeholder="월 선택"
                 />
                 <MultiSelectDropdown
@@ -2602,7 +2664,20 @@ export default function CRMPage() {
                       )
                     )).filter(team => team && team.trim() !== "");
                     
-                    return teams.map(team => ({ value: team, label: team }));
+                    // 원하는 순서로 정렬
+                    const teamOrder = ['1팀', '1-1팀', '2팀', '3팀', '프리랜서'];
+                    const sortedTeams = teams.sort((a, b) => {
+                      const indexA = teamOrder.indexOf(a);
+                      const indexB = teamOrder.indexOf(b);
+                      
+                      // 순서에 있는 팀은 순서대로, 없는 팀은 뒤에
+                      if (indexA === -1 && indexB === -1) return a.localeCompare(b);
+                      if (indexA === -1) return 1;
+                      if (indexB === -1) return -1;
+                      return indexA - indexB;
+                    });
+                    
+                    return sortedTeams.map(team => ({ value: team, label: team }));
                   })()}
                   selectedValues={filters.teams}
                   onSelectionChange={(teams) => {
@@ -2610,7 +2685,7 @@ export default function CRMPage() {
                     setHasFilterInteraction(true);
                   }}
                   isOpen={isTeamDropdownOpen}
-                  onToggle={() => setIsTeamDropdownOpen(!isTeamDropdownOpen)}
+                  onToggle={toggleTeamDropdown}
                   placeholder="팀 선택"
                 />
                 <MultiSelectDropdown
@@ -2631,7 +2706,7 @@ export default function CRMPage() {
                     setHasFilterInteraction(true);
                   }}
                   isOpen={isManagerDropdownOpen}
-                  onToggle={() => setIsManagerDropdownOpen(!isManagerDropdownOpen)}
+                  onToggle={toggleManagerDropdown}
                   placeholder="담당자 선택"
                 />
               </div>
@@ -2641,8 +2716,13 @@ export default function CRMPage() {
                   <>
                     <button
                       onClick={() => {
-                        if (selectedItems.length === 1) {
-                          handleEdit(selectedItems[0]);
+                        const editableItems = getEditableItems();
+                        if (editableItems.length === 0) {
+                          alert("수정 권한이 없는 항목이 포함되어 있습니다. 본인 데이터만 수정 가능합니다.");
+                          return;
+                        }
+                        if (editableItems.length === 1) {
+                          handleEdit(editableItems[0]);
                         } else {
                           alert(
                             "수정은 하나씩만 가능합니다. 하나의 항목만 선택해주세요."
@@ -2650,27 +2730,37 @@ export default function CRMPage() {
                         }
                       }}
                       className={`px-4 py-2 rounded-lg transition-all font-semibold shadow-sm ${
-                        selectedItems.length === 1
+                        getEditableItems().length === 1
                           ? "!bg-blue-600 dark:!bg-blue-700 text-white hover:!bg-blue-700 dark:hover:!bg-blue-800"
                           : "bg-gray-300 text-gray-500 cursor-not-allowed"
                       }`}
-                      disabled={selectedItems.length !== 1}
+                      disabled={getEditableItems().length !== 1}
                     >
-                      수정 ({selectedItems.length})
+                      수정 ({getEditableItems().length})
                     </button>
                     <button
                       onClick={() => {
+                        const editableItems = getEditableItems();
+                        if (editableItems.length === 0) {
+                          alert("삭제 권한이 없는 항목이 포함되어 있습니다. 본인 데이터만 삭제 가능합니다.");
+                          return;
+                        }
                         if (
                           confirm(
-                            `선택된 ${selectedItems.length}건의 데이터를 삭제하시겠습니까?`
+                            `선택된 ${editableItems.length}건의 데이터를 삭제하시겠습니까?`
                           )
                         ) {
-                          handleDelete(selectedItems);
+                          handleDelete(editableItems);
                         }
                       }}
-                      className="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition-all font-semibold shadow-sm"
+                      className={`px-4 py-2 rounded-lg transition-all font-semibold shadow-sm ${
+                        getEditableItems().length > 0
+                          ? "bg-red-600 text-white hover:bg-red-700"
+                          : "bg-gray-300 text-gray-500 cursor-not-allowed"
+                      }`}
+                      disabled={getEditableItems().length === 0}
                     >
-                      삭제 ({selectedItems.length})
+                      삭제 ({getEditableItems().length})
                     </button>
                   </>
                 )}
@@ -2735,7 +2825,7 @@ export default function CRMPage() {
                         checked={
                           selectAll &&
                           displayData.length > 0 &&
-                          selectedItems.length === displayData.length
+                          selectedItems.length === displayData.filter(item => canEditOrDelete(item)).length
                         }
                         onChange={(e) => handleSelectAll(e.target.checked)}
                         className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
@@ -2794,7 +2884,7 @@ export default function CRMPage() {
                         item.refund_status === "completed"
                           ? "bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/30"
                           : item.modification_request === "requested"
-                          ? "bg-yellow-50 hover:bg-yellow-100 dark:bg-yellow-300/20 dark:hover:bg-yellow-900/30"
+                          ? "bg-yellow-50 hover:bg-yellow-100 dark:bg-yellow-300/20 dark:hover:bg-yellow-500/30"
                           : "hover:bg-gray-50 dark:hover:bg-gray-700"
                       }`}
                     >
@@ -2802,12 +2892,17 @@ export default function CRMPage() {
                         <input
                           type="checkbox"
                           checked={selectedItems.includes(item.id)}
+                          disabled={!canEditOrDelete(item)}
                           onChange={(e) => {
                             e.stopPropagation(); // 행 클릭 이벤트 방지
-                            handleItemSelect(item.id, e.target.checked);
+                            if (canEditOrDelete(item)) {
+                              handleItemSelect(item.id, e.target.checked);
+                            }
                           }}
                           onClick={(e) => e.stopPropagation()} // 추가 보안
-                          className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                          className={`rounded border-gray-300 text-blue-600 focus:ring-blue-500 ${
+                            !canEditOrDelete(item) ? 'opacity-50 cursor-not-allowed' : ''
+                          }`}
                         />
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
@@ -2817,7 +2912,7 @@ export default function CRMPage() {
                         {item.team}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
-                        {item.manager}
+                        {highlightSearchTerm(item.manager, searchTerm)}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
                         <div>

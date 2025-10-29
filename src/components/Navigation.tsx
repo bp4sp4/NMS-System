@@ -181,6 +181,9 @@ export default function Navigation() {
                     <Link href="/meeting-rooms" className={styles.dropdownItem}>
                       회의실 예약
                     </Link>
+                    <Link href="/commission-guide" className={styles.dropdownItem}>
+                      수당 공지
+                    </Link>
                   </div>
                 )}
               </div>
@@ -443,6 +446,9 @@ export default function Navigation() {
                 </Link>
                 <Link href="/meeting-rooms" className={styles.mobileDropdownItem}>
                   회의실 예약
+                </Link>
+                <Link href="/commission-guide" className={styles.mobileDropdownItem}>
+                  수당 공지
                 </Link>
               </div>
             )}

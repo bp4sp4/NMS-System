@@ -1635,7 +1635,7 @@ export default function RankingPage() {
                       className={styles.rankNumber}
                       animate={{
                         scale: animatingItem ? 1.2 : 1,
-                        fontWeight: animatingItem ? 700 : 400,
+                        fontWeight: 700,
                       }}
                       transition={{ duration: 0.3 }}
                     >
@@ -1648,7 +1648,7 @@ export default function RankingPage() {
                           <motion.div
                             className={styles.userName}
                             animate={{
-                              fontWeight: animatingItem ? 700 : 400,
+                              fontWeight: 700,
                             }}
                             transition={{ duration: 0.3 }}
                           >
@@ -1690,18 +1690,18 @@ export default function RankingPage() {
                     <motion.div
                       className={styles.metricValue}
                       animate={{
-                        fontWeight: priceChange ? 700 : 400,
+                        fontWeight: 700,
                       }}
                       transition={{ duration: 0.3 }}
                     >
                       {item.totalPaymentAmount.toLocaleString()}원
                     </motion.div>
 
-                    <div className={styles.metricValue}>
+                    <div className={styles.metricValue} style={{ fontWeight: 700 }}>
                       {item.totalCommission.toLocaleString()}원
                     </div>
 
-                    <div className={styles.metricValue}>
+                    <div className={styles.metricValue} style={{ fontWeight: 700 }}>
                       {item.customerCount}명
                     </div>
                   </motion.div>

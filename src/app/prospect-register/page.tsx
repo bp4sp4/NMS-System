@@ -650,7 +650,7 @@ export default function ProspectRegisterPage() {
 
   return (
     <ThemeWrapper>
-      <div className="min-h-screen bg-gray-50">
+      <div className="min-h-screen  dark:bg-gray-900">
         <Header />
 
         {/* 메시지 표시 */}
@@ -668,8 +668,8 @@ export default function ProspectRegisterPage() {
 
       <div className="flex h-screen">
         {/* 왼쪽 패널 */}
-        <div className="w-1/4 bg-gray-50 p-4 overflow-y-auto">
-          <div className="bg-transparent rounded-xl p-4">
+        <div className="w-1/4 bg-gray-50 dark:bg-gray-800 p-6 overflow-y-auto relative form-container border-r border-gray-200 dark:border-gray-700">
+          <div>
             <div className="flex items-center justify-between mb-6">
               <h3 className="text-[18px] font-bold text-gray-900">
                 {isEditing ? "가망고객 수정" : "가망고객 등록"}

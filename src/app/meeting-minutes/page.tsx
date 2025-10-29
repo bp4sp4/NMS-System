@@ -194,12 +194,7 @@ ${minutes.special_notes}
                         
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-2">
                           <div className="flex items-center gap-2 text-sm text-gray-600">
-                            <MapPin size={16} />
                             <span>{minutes.location}</span>
-                          </div>
-                          <div className="flex items-center gap-2 text-sm text-gray-600">
-                            <Users size={16} />
-                            <span>{minutes.attendees.length}명 참석</span>
                           </div>
                         </div>
 

@@ -508,11 +508,8 @@ export default function CRMPage() {
     // 월 필터링 (다중 선택)
     const monthMatch = filters.months.length === 0 || filters.months.includes(itemMonth.toString());
 
-    // 팀 필터링 (다중 선택, 프리랜서 처리 포함)
-    const teamMatch = filters.teams.length === 0 || 
-      filters.teams.some(team => 
-        team === '프리랜서' ? !item.team : item.team === team
-      );
+    // 팀 필터링 (다중 선택)
+    const teamMatch = filters.teams.length === 0 || filters.teams.includes(item.team);
     
     // 담당자 필터링 (다중 선택)
     const managerMatch = filters.managers.length === 0 || filters.managers.includes(item.manager);
@@ -2628,7 +2625,7 @@ export default function CRMPage() {
                         실습과목수: item.subjectPracticeCount,
                         유입경로: item.inflowPath,
                         비고: item.notes || "-",
-                        팀: item.team || "프리랜서",
+                        팀: item.team || "4팀",
                         담당자: item.manager,
                         등록일: item.registrationDate || "-"
                       }));
@@ -2687,13 +2684,13 @@ export default function CRMPage() {
                   options={(() => {
                     const teams = Array.from(new Set(
                       ((userPermission === 'master_admin' || userPermission === 'branch_manager')
-                        ? allCrmData.map(item => item.team || '프리랜서')
-                        : allCrmData.filter(item => item.team === user?.team).map(item => item.team || '프리랜서')
+                        ? allCrmData.map(item => item.team || '4팀')
+                        : allCrmData.filter(item => item.team === user?.team).map(item => item.team || '4팀')
                       )
                     )).filter(team => team && team.trim() !== "");
                     
                     // 원하는 순서로 정렬
-                    const teamOrder = ['1팀', '1-1팀', '2팀', '3팀', '프리랜서'];
+                    const teamOrder = ['1팀', '1-1팀', '2팀', '3팀', '4팀'];
                     const sortedTeams = teams.sort((a, b) => {
                       const indexA = teamOrder.indexOf(a);
                       const indexB = teamOrder.indexOf(b);
@@ -2720,9 +2717,7 @@ export default function CRMPage() {
                   label="담당자"
                   options={Array.from(new Set(
                     (filters.teams.length > 0
-                      ? (filters.teams.includes('프리랜서') 
-                          ? allCrmData.filter(item => !item.team).map(item => item.manager)
-                          : allCrmData.filter(item => filters.teams.includes(item.team || '프리랜서')).map(item => item.manager))
+                      ? allCrmData.filter(item => filters.teams.includes(item.team)).map(item => item.manager)
                       : ((userPermission === 'master_admin' || userPermission === 'branch_manager')
                           ? allCrmData.map(item => item.manager)
                           : allCrmData.filter(item => item.team === user?.team).map(item => item.manager))
@@ -2860,9 +2855,6 @@ export default function CRMPage() {
                       />
                     </th>
                     <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
-                      지점
-                    </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       팀
                     </th>
                     <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
@@ -2932,9 +2924,6 @@ export default function CRMPage() {
                             !canEditOrDelete(item) ? 'opacity-50 cursor-not-allowed' : ''
                           }`}
                         />
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
-                        {item.branch}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
                         {item.team}

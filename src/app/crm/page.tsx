@@ -1447,7 +1447,6 @@ export default function CRMDBPage() {
     try {
       // 필터링된 데이터를 엑셀 형식으로 변환
       const excelData = displayData.map((item) => ({
-        지점: item.branch,
         팀: item.team,
         담당자: item.manager,
         과정분류: item.courseType,
@@ -1485,7 +1484,6 @@ export default function CRMDBPage() {
 
       // 열 너비 자동 조정
       const colWidths = [
-        { wch: 10 }, // 지점
         { wch: 8 }, // 팀
         { wch: 10 }, // 담당자
         { wch: 12 }, // 과정분류
@@ -2374,9 +2372,6 @@ export default function CRMDBPage() {
                       />
                     </th>
                     <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
-                      지점
-                    </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       팀
                     </th>
                     <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
@@ -2456,9 +2451,6 @@ export default function CRMDBPage() {
                             !canEditOrDelete(item) ? 'opacity-50 cursor-not-allowed' : ''
                           }`}
                         />
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 text-center">
-                        {item.branch}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 text-center">
                         {item.team}

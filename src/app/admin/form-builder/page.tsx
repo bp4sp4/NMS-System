@@ -123,6 +123,8 @@ export default function AdminFormBuilderPage() {
   const [formFields, setFormFields] = useState<FormField[]>([]);
   const [selectedField, setSelectedField] = useState<FormField | null>(null);
   const [draggedField, setDraggedField] = useState<string | null>(null);
+  const [draggingFieldId, setDraggingFieldId] = useState<string | null>(null);
+  const [dragOffset, setDragOffset] = useState<{ x: number; y: number } | null>(null);
   
   // 캔버스 상태
   const [canvasSize, setCanvasSize] = useState({ width: 800, height: 1000 });
@@ -227,6 +229,58 @@ export default function AdminFormBuilderPage() {
     setFormFields(prev => [...prev, newField]);
     setDraggedField(null);
   };
+
+  // 캔버스 내 필드 드래그 시작
+  const handleFieldMouseDown = (
+    e: React.MouseEvent<HTMLDivElement>,
+    field: FormField
+  ) => {
+    if (!canvasRef.current) return;
+    e.stopPropagation();
+    const rect = canvasRef.current.getBoundingClientRect();
+    const mouseX = (e.clientX - rect.left) / zoom;
+    const mouseY = (e.clientY - rect.top) / zoom;
+    setDraggingFieldId(field.id);
+    setSelectedField(field);
+    setDragOffset({
+      x: mouseX - field.position.x,
+      y: mouseY - field.position.y,
+    });
+  };
+
+  // 전역 드래그 이동
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      if (!draggingFieldId || !canvasRef.current || !dragOffset) return;
+      const rect = canvasRef.current.getBoundingClientRect();
+      const mouseX = (e.clientX - rect.left) / zoom;
+      const mouseY = (e.clientY - rect.top) / zoom;
+      const newX = Math.max(0, mouseX - dragOffset.x);
+      const newY = Math.max(0, mouseY - dragOffset.y);
+      setFormFields((prev) =>
+        prev.map((f) =>
+          f.id === draggingFieldId
+            ? {
+                ...f,
+                position: { ...f.position, x: newX, y: newY },
+              }
+            : f
+        )
+      );
+    };
+
+    const handleMouseUp = () => {
+      setDraggingFieldId(null);
+      setDragOffset(null);
+    };
+
+    window.addEventListener("mousemove", handleMouseMove);
+    window.addEventListener("mouseup", handleMouseUp);
+    return () => {
+      window.removeEventListener("mousemove", handleMouseMove);
+      window.removeEventListener("mouseup", handleMouseUp);
+    };
+  }, [draggingFieldId, dragOffset, zoom]);
 
   // 필드 선택
   const handleFieldSelect = (field: FormField) => {
@@ -393,7 +447,7 @@ export default function AdminFormBuilderPage() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <Header />
+      
       
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* 헤더 */}
@@ -614,6 +668,7 @@ export default function AdminFormBuilderPage() {
                       <div
                         key={field.id}
                         onClick={() => handleFieldSelect(field)}
+                        onMouseDown={(e) => handleFieldMouseDown(e, field)}
                         className={`absolute border-2 rounded cursor-pointer transition-all ${
                           selectedField?.id === field.id
                             ? 'border-blue-500 bg-blue-50'

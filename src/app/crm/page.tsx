@@ -401,8 +401,11 @@ export default function CRMDBPage() {
       return true;
     }
     
-    // 본부장 - 모든 데이터 수정/삭제 가능 (과거 데이터 포함)
+    // 본부장 - 현재 년월 데이터만 수정/삭제 가능
     if (userPermission === 'branch_manager') {
+      if (isPastMonth(item)) {
+        return false;
+      }
       return true;
     }
     

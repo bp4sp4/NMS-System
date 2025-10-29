@@ -373,22 +373,21 @@ export default function CRMPage() {
   const canEditOrDelete = (item: CRMData) => {
     if (!user) return false;
     
-    // 은혜본부장 (master_admin) - 모든 데이터 수정/삭제 가능 (과거 데이터 포함)
+    // 마스터 어드민 - 모든 데이터 수정/삭제 가능 (과거 데이터 포함)
     if (userPermission === 'master_admin') {
       return true;
     }
     
-    // 팀장 (team_leader) - 현재 년월 데이터만 개인 데이터 수정/삭제 가능
-    if (userPermission === 'team_leader') {
-      // 현재 년월이 지나간 데이터는 수정/삭제 불가
+    // 본부장 - 현재 년월 데이터만 수정/삭제 가능
+    if (userPermission === 'branch_manager') {
       if (isPastMonth(item)) {
         return false;
       }
-      return item.manager === user.name;
+      return true;
     }
     
-    // 사원 (employee, freelancer) - 현재 년월 데이터만 개인 데이터 수정/삭제 가능
-    if (userPermission === 'employee' || userPermission === 'freelancer') {
+    // 팀장, 사원, 프리랜서 - 현재 년월 데이터만 개인 데이터 수정/삭제 가능
+    if (userPermission === 'team_leader' || userPermission === 'employee' || userPermission === 'freelancer') {
       // 현재 년월이 지나간 데이터는 수정/삭제 불가
       if (isPastMonth(item)) {
         return false;

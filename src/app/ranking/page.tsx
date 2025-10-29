@@ -1632,25 +1632,10 @@ export default function RankingPage() {
                     style={{ cursor: "pointer" }}
                   >
                     <motion.div
-                      className={`${styles.rankNumber} ${
-                        item.rank === 1
-                          ? styles.gold
-                          : item.rank === 2
-                          ? styles.silver
-                          : item.rank === 3
-                          ? styles.bronze
-                          : ""
-                      }`}
+                      className={styles.rankNumber}
                       animate={{
                         scale: animatingItem ? 1.2 : 1,
-                        color:
-                          animatingItem === "up"
-                            ? "#2b7fff"
-                            : animatingItem === "down"
-                            ? "#ef4444"
-                            : animatingItem === "new"
-                            ? "#3b82f6"
-                            : "#1f2937",
+                        fontWeight: animatingItem ? 700 : 400,
                       }}
                       transition={{ duration: 0.3 }}
                     >

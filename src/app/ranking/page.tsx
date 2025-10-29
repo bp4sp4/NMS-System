@@ -8,30 +8,9 @@ import { logger } from "@/lib/logger";
 import Header from "@/components/Navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import styles from "./page.module.css";
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  BarElement,
-  Title,
-  Tooltip,
-  Legend,
-} from "chart.js";
-import { Bar } from "react-chartjs-2";
-
-// Chart.js 등록
-ChartJS.register(
-  CategoryScale,
-  LinearScale,
-  BarElement,
-  Title,
-  Tooltip,
-  Legend
-);
 
 interface RankingData {
   rank: number;
-  branch: string;
   team: string;
   manager: string;
   managerAvatar?: string;
@@ -43,9 +22,9 @@ interface RankingData {
   amountChange?: number;
 }
 
-interface BranchRankingData {
+interface TeamRankingData {
   rank: number;
-  branch: string;
+  team: string;
   totalPaymentAmount: number;
   totalCommission: number;
   customerCount: number;
@@ -53,9 +32,8 @@ interface BranchRankingData {
 
 interface FilterState {
   year: string;
-  branch: string;
-  month: string;
   team: string;
+  month: string;
   searchName: string;
 }
 
@@ -65,8 +43,8 @@ export default function RankingPage() {
   const [individualRankingData, setIndividualRankingData] = useState<
     RankingData[]
   >([]);
-  const [branchRankingData, setBranchRankingData] = useState<
-    BranchRankingData[]
+  const [teamRankingData, setTeamRankingData] = useState<
+    TeamRankingData[]
   >([]);
 
   // 사이드바 상태
@@ -139,7 +117,7 @@ export default function RankingPage() {
 
   // 목표 달성률 계산
   const calculateGoalProgress = () => {
-    const totalAmount = filteredBranchData.reduce(
+    const totalAmount = filteredTeamData.reduce(
       (sum, item) => sum + item.totalPaymentAmount,
       0
     );
@@ -168,21 +146,19 @@ export default function RankingPage() {
 
   const [individualFilters, setIndividualFilters] = useState<FilterState>({
     year: "",
-    branch: "전체 지점",
-    month: "",
     team: "전체",
+    month: "",
     searchName: "",
   });
 
-  const [branchFilters, setBranchFilters] = useState<FilterState>({
+  const [teamFilters, setTeamFilters] = useState<FilterState>({
     year: "",
-    branch: "전체 지점",
-    month: "",
     team: "전체",
+    month: "",
     searchName: "",
   });
 
-  const [branchPeriodFilter, setBranchPeriodFilter] = useState<
+  const [teamPeriodFilter, setTeamPeriodFilter] = useState<
     "월" | "반기" | "년"
   >("월");
   
@@ -206,127 +182,11 @@ export default function RankingPage() {
 
   // 필터 변경 시 슬라이딩 효과 적용
   const handlePeriodFilterChange = (period: "월" | "반기" | "년") => {
-    setBranchPeriodFilter(period);
+    setTeamPeriodFilter(period);
     const index = period === "월" ? 0 : period === "반기" ? 1 : 2;
     updateSliderPosition(index);
   };
 
-  // 그래프 데이터 준비
-  const getChartData = () => {
-    const chartData = filteredBranchData.slice(0, 8);
-
-    return {
-      labels: chartData.map((item) => item.branch),
-      datasets: [
-        {
-          label: "매출액 (원)",
-          data: chartData.map((item) => item.totalPaymentAmount),
-          backgroundColor: [
-            "#007aff",
-            "#34c759",
-            "#ff9500",
-            "#ff3b30",
-            "#af52de",
-            "#5ac8fa",
-            "#ffcc00",
-            "#ff6b6b",
-          ],
-          borderColor: [
-            "#005ecb",
-            "#2fb344",
-            "#e6850e",
-            "#e02d2d",
-            "#9a3fd1",
-            "#4fb3d9",
-            "#e6b800",
-            "#ff5252",
-          ],
-          borderWidth: 1,
-          borderRadius: 10,
-          borderSkipped: false,
-        },
-      ],
-    };
-  };
-
-  const chartOptions = {
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: {
-      legend: {
-        display: false,
-      },
-      title: {
-        display: true,
-        text: `${branchPeriodFilter}별 지점 매출 비교`,
-        font: {
-          size: 16,
-          weight: "bold" as const,
-          family:
-            "Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif",
-        },
-        color: "#191f28",
-        padding: {
-          bottom: 20,
-        },
-      },
-      tooltip: {
-        backgroundColor: "rgba(0, 0, 0, 0.8)",
-        titleColor: "#ffffff",
-        bodyColor: "#ffffff",
-        borderColor: "#e5e8eb",
-        borderWidth: 1,
-        cornerRadius: 12,
-        padding: 12,
-        titleFont: {
-          size: 14,
-          weight: "bold" as const,
-        },
-        bodyFont: {
-          size: 13,
-          weight: "normal" as const,
-        },
-        callbacks: {
-          label: function (context: any) {
-            return `매출: ${context.parsed.y?.toLocaleString() || '0'}원`;
-          },
-        },
-      },
-    },
-    scales: {
-      y: {
-        beginAtZero: true,
-        grid: {
-          color: "#f0f1f3",
-          drawBorder: false,
-        },
-        ticks: {
-          color: "#666d78",
-          font: {
-            size: 12,
-            weight: "normal" as const,
-          },
-          callback: function (value: any) {
-            return value.toLocaleString() + "원";
-          },
-        },
-      },
-      x: {
-        grid: {
-          display: false,
-        },
-        ticks: {
-          color: "#666d78",
-          font: {
-            size: 12,
-            weight: "normal" as const,
-          },
-          maxRotation: 45,
-          minRotation: 0,
-        },
-      },
-    },
-  };
 
   useEffect(() => {
     // 초기 슬라이더 위치 설정
@@ -346,7 +206,7 @@ export default function RankingPage() {
         year: currentYear.toString(),
         month: (now.getMonth() + 1).toString(),
       }));
-      setBranchFilters(prev => ({
+      setTeamFilters(prev => ({
         ...prev,
         year: currentYear.toString(),
         month: (now.getMonth() + 1).toString(),
@@ -674,7 +534,7 @@ export default function RankingPage() {
     year: number,
     month: number,
     individualData: RankingData[],
-    branchData: BranchRankingData[]
+    teamData: TeamRankingData[]
   ) => {
     try {
       // 개인 랭킹 스냅샷 저장 (upsert 사용)
@@ -682,7 +542,7 @@ export default function RankingPage() {
         year,
         month,
         manager_name: item.manager,
-        branch: item.branch,
+        branch: item.team, // 기존 테이블의 branch 컬럼에 team 데이터 저장
         team: item.team,
         rank_position: item.rank,
         total_payment_amount: item.totalPaymentAmount,
@@ -709,11 +569,11 @@ export default function RankingPage() {
         );
       }
 
-      // 지점 랭킹 스냅샷 저장 (upsert 사용)
-      const branchSnapshots = branchData.map((item) => ({
+      // 팀 랭킹 스냅샷 저장 (upsert 사용)
+      const teamSnapshots = teamData.map((item) => ({
         year,
         month,
-        branch: item.branch,
+        branch: item.team, // 기존 테이블의 branch 컬럼에 team 데이터 저장
         rank_position: item.rank,
         total_payment_amount: item.totalPaymentAmount,
         total_commission: item.totalCommission,
@@ -721,19 +581,19 @@ export default function RankingPage() {
       }));
 
       // upsert: 있으면 업데이트, 없으면 삽입
-      const { error: branchError } = await supabase
-        .from("monthly_branch_ranking_snapshots")
-        .upsert(branchSnapshots, {
-          onConflict: "year,month,branch",
-          ignoreDuplicates: false,
-        });
+        const { error: teamError } = await supabase
+          .from("monthly_branch_ranking_snapshots")
+          .upsert(teamSnapshots, {
+            onConflict: "year,month,branch",
+            ignoreDuplicates: false,
+          });
 
-      if (branchError) {
-        logger.error("지점 랭킹 스냅샷 저장 오류:", branchError);
+      if (teamError) {
+        logger.error("팀 랭킹 스냅샷 저장 오류:", teamError);
       } else {
         logger.log(
-          `${year}년 ${month}월 지점 랭킹 스냅샷 저장 완료:`,
-          branchSnapshots.length,
+          `${year}년 ${month}월 팀 랭킹 스냅샷 저장 완료:`,
+          teamSnapshots.length,
           "개"
         );
       }
@@ -758,16 +618,16 @@ export default function RankingPage() {
         return null;
       }
 
-      // 지점 랭킹 스냅샷 조회
-      const { data: branchData, error: branchError } = await supabase
+      // 팀 랭킹 스냅샷 조회
+      const { data: teamData, error: teamError } = await supabase
         .from("monthly_branch_ranking_snapshots")
         .select("*")
         .eq("year", year)
         .eq("month", month)
         .order("rank_position", { ascending: true });
 
-      if (branchError) {
-        logger.error("지점 랭킹 스냅샷 조회 오류:", branchError);
+      if (teamError) {
+        logger.error("팀 랭킹 스냅샷 조회 오류:", teamError);
         return null;
       }
 
@@ -779,7 +639,6 @@ export default function RankingPage() {
       const sortedIndividualData: RankingData[] = individualData.map(
         (item) => ({
           rank: item.rank_position,
-          branch: item.branch,
           team: item.team,
           manager: item.manager_name,
           managerAvatar: item.manager_avatar,
@@ -789,16 +648,16 @@ export default function RankingPage() {
         })
       );
 
-      const sortedBranchData: BranchRankingData[] =
-        branchData?.map((item) => ({
+      const sortedTeamData: TeamRankingData[] =
+        teamData?.map((item) => ({
           rank: item.rank_position,
-          branch: item.branch,
+          team: item.branch, // 기존 테이블의 branch 컬럼을 team으로 사용
           totalPaymentAmount: item.total_payment_amount,
           totalCommission: item.total_commission,
           customerCount: item.customer_count,
         })) || [];
 
-      return { sortedIndividualData, sortedBranchData };
+      return { sortedIndividualData, sortedTeamData };
     } catch (error) {
       logger.error("스냅샷 조회 중 오류:", error);
       return null;
@@ -937,7 +796,7 @@ export default function RankingPage() {
             "개"
           );
           setIndividualRankingData(snapshotData.sortedIndividualData);
-          setBranchRankingData(snapshotData.sortedBranchData);
+          setTeamRankingData(snapshotData.sortedTeamData);
           setIsUpdating(false);
           return;
         }
@@ -973,7 +832,6 @@ export default function RankingPage() {
       const managerStats = new Map<
         string,
         {
-          branch: string;
           team: string;
           manager: string;
           managerAvatar?: string;
@@ -983,8 +841,8 @@ export default function RankingPage() {
         }
       >();
 
-      // 지점별로 데이터 그룹화
-      const branchStats = new Map<
+      // 팀별로 데이터 그룹화
+      const teamStats = new Map<
         string,
         {
           totalPaymentAmount: number;
@@ -998,7 +856,6 @@ export default function RankingPage() {
         const managerKey = item.manager;
         if (!managerStats.has(managerKey)) {
           managerStats.set(managerKey, {
-            branch: item.branch,
             team: item.team,
             manager: item.manager,
             totalPaymentAmount: 0,
@@ -1011,19 +868,19 @@ export default function RankingPage() {
         managerStat.totalCommission += item.commission || 0;
         managerStat.customerCount += 1;
 
-        // 지점별 통계
-        const branchKey = item.branch;
-        if (!branchStats.has(branchKey)) {
-          branchStats.set(branchKey, {
+        // 팀별 통계
+        const teamKey = item.team;
+        if (!teamStats.has(teamKey)) {
+          teamStats.set(teamKey, {
             totalPaymentAmount: 0,
             totalCommission: 0,
             customerCount: 0,
           });
         }
-        const branchStat = branchStats.get(branchKey)!;
-        branchStat.totalPaymentAmount += item.payment_amount || 0;
-        branchStat.totalCommission += item.commission || 0;
-        branchStat.customerCount += 1;
+        const teamStat = teamStats.get(teamKey)!;
+        teamStat.totalPaymentAmount += item.payment_amount || 0;
+        teamStat.totalCommission += item.commission || 0;
+        teamStat.customerCount += 1;
       });
 
       // 사용자 아바타 정보 가져오기
@@ -1079,11 +936,11 @@ export default function RankingPage() {
           };
         });
 
-      // 지점별 순위 (총 결제금액 기준)
-      const sortedBranchData = Array.from(branchStats.entries())
-        .map(([branch, stats]) => ({
+      // 팀별 순위 (총 결제금액 기준)
+      const sortedTeamData = Array.from(teamStats.entries())
+        .map(([team, stats]) => ({
           rank: 0, // 임시
-          branch,
+          team,
           ...stats,
         }))
         .sort((a, b) => b.totalPaymentAmount - a.totalPaymentAmount)
@@ -1131,7 +988,7 @@ export default function RankingPage() {
         year,
         month,
         sortedIndividualData,
-        sortedBranchData
+        sortedTeamData
       );
 
       // 데이터가 실제로 변경되었는지 확인 (순위나 금액 변화)
@@ -1148,7 +1005,7 @@ export default function RankingPage() {
           }));
 
       setIndividualRankingData(sortedIndividualData);
-      setBranchRankingData(sortedBranchData);
+      setTeamRankingData(sortedTeamData);
 
       // 데이터가 실제로 변경되었을 때만 시간 업데이트
       if (hasDataChanged || previousData.length === 0) {
@@ -1275,7 +1132,6 @@ export default function RankingPage() {
   }, [
     individualFilters.year,
     individualFilters.month,
-    individualFilters.branch,
     individualFilters.team,
     individualFilters.searchName,
   ]);
@@ -1500,13 +1356,6 @@ export default function RankingPage() {
 
   // 필터링된 데이터 계산
   const filteredIndividualData = individualRankingData.filter((item) => {
-    // 지점 필터
-    if (
-      individualFilters.branch !== "전체 지점" &&
-      item.branch !== individualFilters.branch
-    )
-      return false;
-
     // 팀 필터
     if (
       individualFilters.team !== "전체" &&
@@ -1539,18 +1388,18 @@ export default function RankingPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const filteredBranchData = branchRankingData.filter((item) => {
-    // 지점 필터
+  const filteredTeamData = teamRankingData.filter((item) => {
+    // 팀 필터
     if (
-      branchFilters.branch !== "전체 지점" &&
-      item.branch !== branchFilters.branch
+      teamFilters.team !== "전체" &&
+      item.team !== teamFilters.team
     )
       return false;
 
     // 이름 검색 필터
     if (
-      branchFilters.searchName &&
-      !item.branch.includes(branchFilters.searchName)
+      teamFilters.searchName &&
+      !item.team.includes(teamFilters.searchName)
     )
       return false;
 
@@ -1593,60 +1442,7 @@ export default function RankingPage() {
       <Header />
 
       <div className={styles.layout}>
-        {/* 왼쪽 지점별 매출 패널 */}
-        <div className={styles.leftPanel}>
-          <div className={styles.panelHeader}>
-            <h2 className={styles.panelTitle}>지점별 매출</h2>
-            <p className={styles.panelSubtitle}>
-              {individualFilters.year}년 {individualFilters.month}월 기준
-            </p>
-          </div>
-          
-          <div className={styles.branchSalesList}>
-            {filteredBranchData.slice(0, 10).map((item, index) => (
-              <div key={item.branch} className={styles.branchSalesItem}>
-                <div className={styles.branchRank}>
-                  {item.rank === 1 ? (
-                    <img
-                      src="/images/goldmedal.png"
-                      alt="1등"
-                      className={styles.medalIcon}
-                    />
-                  ) : item.rank === 2 ? (
-                    <img
-                      src="/images/silvermedal.png"
-                      alt="2등"
-                      className={styles.medalIcon}
-                    />
-                  ) : (
-                    `#${item.rank}`
-                  )}
-                </div>
-                <div className={styles.branchInfo}>
-                  <div className={styles.branchName}>{item.branch}</div>
-                  <div className={styles.branchStats}>
-                    <span className={styles.branchAmount}>
-                      {item.totalPaymentAmount.toLocaleString()}원
-                    </span>
-                    <span className={styles.branchCustomers}>
-                      {item.customerCount}명
-                    </span>
-                  </div>
-                </div>
-                <div className={styles.branchProgress}>
-                  <div 
-                    className={styles.progressBar}
-                    style={{ 
-                      width: `${Math.min(100, (item.totalPaymentAmount / Math.max(...filteredBranchData.map(b => b.totalPaymentAmount))) * 100)}%` 
-                    }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* 오른쪽 메인 콘텐츠 */}
+        {/* 메인 콘텐츠 */}
         <div className={styles.mainContent}>
           {/* 헤더 */}
           <div className={styles.header}>
@@ -1735,27 +1531,8 @@ export default function RankingPage() {
                 </select>
               </div>
 
-              {/* 지점/팀 필터 */}
+              {/* 팀 필터 */}
               <div className={styles.locationFilter}>
-                <select
-                  className={styles.tossSelect}
-                  value={individualFilters.branch}
-                  onChange={(e) =>
-                    setIndividualFilters({
-                      ...individualFilters,
-                      branch: e.target.value,
-                    })
-                  }
-                >
-                  <option value="전체 지점">전체 지점</option>
-                  {Array.from(
-                    new Set(individualRankingData.map((item) => item.branch))
-                  ).map((branch) => (
-                    <option key={branch} value={branch}>
-                      {branch}
-                    </option>
-                  ))}
-                </select>
                 <select
                   className={styles.tossSelect}
                   value={individualFilters.team}
@@ -1768,15 +1545,7 @@ export default function RankingPage() {
                 >
                   <option value="전체">전체 팀</option>
                   {Array.from(
-                    new Set(
-                      individualRankingData
-                        .filter(
-                          (item) =>
-                            individualFilters.branch === "전체 지점" ||
-                            item.branch === individualFilters.branch
-                        )
-                        .map((item) => item.team)
-                    )
+                    new Set(individualRankingData.map((item) => item.team))
                   ).map((team) => (
                     <option key={team} value={team}>
                       {team}
@@ -1793,7 +1562,6 @@ export default function RankingPage() {
                     const now = new Date();
                     setIndividualFilters({
                       year: now.getFullYear().toString(),
-                      branch: "전체 지점",
                       month: (now.getMonth() + 1).toString(),
                       team: "전체",
                       searchName: "",
@@ -1895,14 +1663,7 @@ export default function RankingPage() {
                           <motion.div
                             className={styles.userName}
                             animate={{
-                              color:
-                                animatingItem === "up"
-                                  ? "#2b7fff"
-                                  : animatingItem === "down"
-                                  ? "#ef4444"
-                                  : animatingItem === "new"
-                                  ? "#3b82f6"
-                                  : "#1f2937",
+                              fontWeight: animatingItem ? 700 : 400,
                             }}
                             transition={{ duration: 0.3 }}
                           >
@@ -1936,26 +1697,14 @@ export default function RankingPage() {
                           )}
                         </div>
                         <div className={styles.userBranch}>
-                          {item.branch} • {item.team}
+                          {item.team}
                         </div>
                       </div>
                     </div>
 
                     <motion.div
-                      className={`${styles.metricValue} ${
-                        priceChange === "up"
-                          ? styles.positive
-                          : priceChange === "down"
-                          ? styles.negative
-                          : ""
-                      }`}
+                      className={styles.metricValue}
                       animate={{
-                        color:
-                          priceChange === "up"
-                            ? "#2b7fff" // 가격 상승: 파란색 (순위 상승과 동일)
-                            : priceChange === "down"
-                            ? "#ef4444" // 가격 하락: 빨간색 (순위 하락과 동일)
-                            : "#1f2937",
                         fontWeight: priceChange ? 700 : 400,
                       }}
                       transition={{ duration: 0.3 }}
@@ -2122,7 +1871,7 @@ export default function RankingPage() {
                         {selectedManager.manager}
                       </h2>
                       <p className={styles.sidebarSubtitle}>
-                        {selectedManager.branch} · {selectedManager.team}
+                        {selectedManager.team}
                       </p>
                     </div>
                   </div>
@@ -2174,67 +1923,6 @@ export default function RankingPage() {
                     </div>
                   )}
 
-                {/* 월별 실적 그래프 (2025년 9월부터 실제 데이터) */}
-                <div className={styles.sidebarChart}>
-                  <h3 className={styles.sidebarSectionTitle}>
-                    월별 실적 추이 (2025.09~)
-                  </h3>
-                  <div className={styles.chartPlaceholder}>
-                    {monthlyData.length > 0 ? (
-                      <Bar
-                        data={{
-                          labels: monthlyData.map((item) => item.month),
-                          datasets: [
-                            {
-                              label: "매출",
-                              data: monthlyData.map((item) => item.amount),
-                              backgroundColor: "#3b82f6",
-                              borderRadius: 8,
-                            },
-                          ],
-                        }}
-                        options={{
-                          responsive: true,
-                          maintainAspectRatio: false,
-                          plugins: {
-                            legend: { display: false },
-                            tooltip: {
-                              callbacks: {
-                                label: (context) => {
-                                  return `매출: ${context.parsed.y?.toLocaleString() || '0'}원`;
-                                },
-                              },
-                            },
-                          },
-                          scales: {
-                            y: {
-                              beginAtZero: true,
-                              ticks: {
-                                callback: (value) => {
-                                  return (
-                                    (value as number).toLocaleString() + "원"
-                                  );
-                                },
-                              },
-                            },
-                          },
-                        }}
-                      />
-                    ) : (
-                      <div
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          height: "100%",
-                          color: "#8b95a1",
-                        }}
-                      >
-                        데이터 로딩 중...
-                      </div>
-                    )}
-                  </div>
-                </div>
 
                 {/* 최근 활동 */}
                 <div className={styles.sidebarActivity}>

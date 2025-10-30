@@ -24,6 +24,7 @@ export default function Navigation() {
   const [isWorkDropdownOpen, setIsWorkDropdownOpen] = useState(false);
   const [isApprovalDropdownOpen, setIsApprovalDropdownOpen] = useState(false);
   const [isCooperationDropdownOpen, setIsCooperationDropdownOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
 
   // 프리랜서 여부 확인
   const isFreelancer = user?.positions?.name === "프리랜서" || user?.position === "프리랜서";
@@ -33,6 +34,7 @@ export default function Navigation() {
   const isBrandMarketing = user?.branch === "브랜드마케팅본부";
 
   useEffect(() => {
+    setMounted(true);
     if (user) {
       // 관리자 권한 확인 (이메일 기반 또는 is_admin 컬럼 기반)
       const checkAdminStatus = () => {
@@ -78,6 +80,12 @@ export default function Navigation() {
       logger.error("로그아웃 오류:", error);
     }
   };
+
+  if (!mounted) {
+    // SSR 단계에서 사용자/테마 등에 의해 달라질 수 있는 영역을 렌더하지 않아
+    // hydration mismatch를 방지한다.
+    return null;
+  }
 
   return (
     <header className="bg-white dark:bg-gray-800 shadow-sm border-b border-gray-200 dark:border-gray-700 transition-colors duration-300">

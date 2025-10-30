@@ -1974,8 +1974,54 @@ export async function createApprovalDocument(
     }
 
     // 승인자 결정 로직
+    // 클라이언트가 결재선(approval_flow)을 전달한 경우 이를 우선 사용하고, 없으면 템플릿의 결재선을 사용
+    let effectiveApprovalFlow: any =
+      (request.form_data && (request.form_data as any).approval_flow) ||
+      template.approval_flow;
+
+    // 결재선이 비어있거나 첫 스텝이 유효하지 않으면 템플릿 이름 기반 기본 결재선 보정
+    const ensureValidFirstStep = (flow: any): boolean => {
+      if (!flow) return false;
+      if (Array.isArray(flow)) return flow.length > 0 && typeof flow[0] === "object" && Object.keys(flow[0] || {}).length > 0;
+      if (flow.steps && Array.isArray(flow.steps)) return flow.steps.length > 0 && typeof flow.steps[0] === "object" && Object.keys(flow.steps[0] || {}).length > 0;
+      return false;
+    };
+
+    if (!ensureValidFirstStep(effectiveApprovalFlow)) {
+      // 회계 관련 문서 기본 결재선: 재무담당자 -> 실장 -> 대표이사
+      const name = template.name || "";
+      const isAccounting = [
+        "[운영비]입금요청서",
+        "[운영비] 입금요청서",
+        "[제휴]입금요청서",
+        "[제휴] 입금요청서",
+        "[적립금] 지출결의서",
+        "[제휴] 환불요청서",
+        "법인카드 사용내역 제출서",
+      ].some((n) => name.includes(n) || name === n);
+
+      if (isAccounting) {
+        effectiveApprovalFlow = {
+          steps: [
+            { step: 1, approverType: "finance_manager", required: true },
+            { step: 2, approverType: "general_manager", required: true },
+            { step: 3, approverType: "ceo", required: true },
+          ],
+        };
+      } else {
+        // 일반 기본 결재선: 실장 -> 대표이사
+        effectiveApprovalFlow = {
+          steps: [
+            { step: 1, approverType: "general_manager", required: true },
+            { step: 2, approverType: "ceo", required: true },
+          ],
+        };
+      }
+      logger.log("결재선 보정 적용:", effectiveApprovalFlow);
+    }
+
     const currentApproverId = await determineApprover(
-      template.approval_flow,
+      effectiveApprovalFlow,
       userId,
       request.form_data
     );
@@ -1991,7 +2037,7 @@ export async function createApprovalDocument(
       current_approver_id: currentApproverId,
       status: isSubmit ? ("submitted" as const) : ("draft" as const),
       priority: request.priority || "normal",
-      approval_flow: template.approval_flow,
+      approval_flow: effectiveApprovalFlow,
     };
 
     // 휴가신청서인 경우 연차 관련 필드 자동 설정

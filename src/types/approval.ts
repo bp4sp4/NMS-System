@@ -10,6 +10,7 @@ export interface FormField {
     | "dateRange"
     | "number"
     | "select"
+    | "radio"
     | "textarea"
     | "file"
     | "participant_table"

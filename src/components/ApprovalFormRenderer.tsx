@@ -748,6 +748,18 @@ export default function ApprovalFormRenderer({
         );
 
       case "expense_table":
+        // 합계 계산
+        const expenseTotal: number = (Array.isArray(field.rows) ? field.rows : []).reduce(
+          (acc: number, _row: any, idx: number) => {
+            const raw = String(
+              formData[`${fieldName}_${idx}_amount`] || ""
+            ).replace(/,/g, "");
+            const num = Number(raw || 0);
+            return acc + (isNaN(num) ? 0 : num);
+          },
+          0
+        );
+
         return (
           <div className={styles.expenseTable}>
             <table className={styles.table}>
@@ -808,6 +820,11 @@ export default function ApprovalFormRenderer({
                 )}
               </tbody>
             </table>
+            <div className={styles.expenseSummary}>
+              <div className={styles.expenseSummaryBox}>
+                총 합계: {formatCurrency(String(expenseTotal))}원
+              </div>
+            </div>
             <div className={styles.expenseNote}>
               ※ 사용한 경비는 영수증 필참
             </div>

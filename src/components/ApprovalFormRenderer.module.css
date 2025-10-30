@@ -958,6 +958,22 @@
     line-height: 1.6;
 }
 
+/* 출장 예상 경비 합계 요약 */
+.expenseSummary {
+    margin-top: 0.75rem;
+    display: flex;
+    justify-content: flex-end;
+}
+
+.expenseSummaryBox {
+    background-color: #f8f9fa;
+    border: 1px solid #e9ecef;
+    border-radius: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    font-weight: 700;
+    color: #111827;
+}
+
 /* 사원증 신청서 안내 문구 */
 .idCardInstructions {
     margin-top: 1.5rem;

@@ -985,7 +985,15 @@ export default function ApprovalFormSelectModal({
 
   const categories = Array.from(
     new Set(filteredTemplates.map((t) => t.category))
-  );
+  ).sort((a, b) => {
+    const desired = ["출장", "인사", "회계"];
+    const ia = desired.indexOf(a);
+    const ib = desired.indexOf(b);
+    if (ia !== -1 && ib !== -1) return ia - ib;
+    if (ia !== -1) return -1;
+    if (ib !== -1) return 1;
+    return a.localeCompare(b);
+  });
 
   if (!isOpen) return null;
 

@@ -655,17 +655,27 @@ export default function ApprovalFormRenderer({
             className={`${styles.select} ${error ? styles.inputError : ""}`}
           >
             <option value="">선택</option>
-            {field.options?.map((option: any, index) => {
+            {(() => {
+              const rawOptions = field.options || [];
+              const seen = new Set<string>();
+              const deduped = rawOptions.filter((opt: any) => {
+                const val = typeof opt === "object" ? (opt.value ?? String(opt)) : String(opt);
+                if (seen.has(val)) return false;
+                seen.add(val);
+                return true;
+              });
+              return deduped.map((option: any, index: number) => {
               const optionValue =
                 typeof option === "object" ? option.value : option;
               const optionLabel =
                 typeof option === "object" ? option.label : option;
               return (
-                <option key={optionValue || index} value={optionValue}>
+                <option key={`${optionValue}-${index}`} value={optionValue}>
                   {optionLabel}
                 </option>
               );
-            })}
+              });
+            })()}
           </select>
         );
 
@@ -1589,8 +1599,7 @@ export default function ApprovalFormRenderer({
                   const deptOptions = [
                     { label: "브랜드마케팅본부", value: "브랜드마케팅본부" },
                     { label: "경영지원본부", value: "경영지원본부" },
-                    { label: "AIO지점", value: "AIO지점" },
-                    { label: "위드업지점", value: "위드업지점" },
+                    { label: "에듀바이저스", value: "에듀바이저스" },
                   ];
 
                   // 합계 계산 (명확한 타입 지정)
@@ -1846,14 +1855,11 @@ export default function ApprovalFormRenderer({
                             type="radio"
                             name="student_management_file"
                             value="completed"
-                            checked={
-                              formData["student_management_file"] ===
-                              "not_completed"
-                            }
+                            checked={(formData["student_management_file"] || "") === "completed"}
                             onChange={() =>
                               handleFieldChange(
                                 "student_management_file",
-                                "not_completed"
+                                "completed"
                               )
                             }
                             disabled={readonly}
@@ -1868,10 +1874,7 @@ export default function ApprovalFormRenderer({
                             type="radio"
                             name="student_management_file"
                             value="not_completed"
-                            checked={
-                              formData["student_management_file"] ===
-                              "not_completed"
-                            }
+                            checked={formData["student_management_file"] === "not_completed"}
                             onChange={() =>
                               handleFieldChange(
                                 "student_management_file",

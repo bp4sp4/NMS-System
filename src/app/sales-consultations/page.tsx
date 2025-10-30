@@ -180,7 +180,20 @@ export default function SalesConsultationsPage() {
       
       const data = await response.json();
       console.log('사용자 목록 데이터:', data);
-      setUsers(data.users || []);
+      const allUsers: User[] = (data.users || []) as User[];
+      // 임시 정책: 담당자는 양병웅만 노출
+      const allowed = allUsers.filter(u => u.name === '양병웅' || u.name === '양병웅 대표이사');
+      setUsers(allowed);
+      // 기본 선택값/검색어 설정
+      if (allowed.length > 0) {
+        setFormData(prev => ({ ...prev, assigned_to: allowed[0].id }));
+        setAssigneeSearch(allowed[0].name);
+        setFilteredUsers(allowed);
+      } else {
+        setFormData(prev => ({ ...prev, assigned_to: '' }));
+        setAssigneeSearch('');
+        setFilteredUsers([]);
+      }
     } catch (error) {
       console.error('사용자 목록 로드 오류:', error);
       const errorMessage = error instanceof Error ? error.message : '사용자 목록을 불러오는 중 오류가 발생했습니다.';
@@ -196,31 +209,10 @@ export default function SalesConsultationsPage() {
     }
   }, [user, filters, pagination.page, pagination.limit]);
 
-  // 담당자 검색 필터링 (관리자 제외)
+  // 담당자 검색 필터링 (임시: 양병웅만 노출)
   useEffect(() => {
-    console.log('사용자 목록:', users);
-    console.log('사용자 관리자 정보:', users.map(u => ({ name: u.name, is_admin: u.is_admin, is_super_admin: u.is_super_admin })));
-    
-    // 관리자가 아닌 사용자만 필터링
-    const nonAdminUsers = users.filter(user => 
-      user.is_admin !== true && 
-      user.is_super_admin !== true
-    );
-    
-    console.log('관리자 제외 후 사용자:', nonAdminUsers);
-    
-    if (assigneeSearch.trim()) {
-      const filtered = nonAdminUsers.filter(user => 
-        user.name.toLowerCase().includes(assigneeSearch.toLowerCase()) ||
-        user.email.toLowerCase().includes(assigneeSearch.toLowerCase()) ||
-        user.branch.toLowerCase().includes(assigneeSearch.toLowerCase()) ||
-        (user.team && user.team.toLowerCase().includes(assigneeSearch.toLowerCase()))
-      );
-      console.log('검색 필터링 후:', filtered);
-      setFilteredUsers(filtered);
-    } else {
-      setFilteredUsers(nonAdminUsers);
-    }
+    // users는 이미 허용된 사용자만 들어있도록 loadUsers에서 제한함
+    setFilteredUsers(users);
   }, [assigneeSearch, users]);
 
   // ESC 키로 모달 닫기
@@ -378,14 +370,8 @@ export default function SalesConsultationsPage() {
 
   // 담당자 검색 핸들러
   const handleAssigneeSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
-    setAssigneeSearch(value);
+    // 임시: 검색 입력을 무시하고 양병웅만 노출
     setShowAssigneeDropdown(true);
-    
-    // 검색어가 비어있으면 선택된 담당자도 초기화
-    if (!value.trim()) {
-      setFormData({...formData, assigned_to: ''});
-    }
   };
 
   // 상세 모달 열기
@@ -872,7 +858,7 @@ export default function SalesConsultationsPage() {
         <div className={styles.header}>
           <h1 className={styles.title}>상담게시판</h1>
           <p className={styles.subtitle}>
-            업무 관련 상담을 요청하세요!
+            업무 관련 상담을 요청하세요!(현재는 대표님만 가능합니다.)
           </p>
         </div>
 
@@ -913,6 +899,7 @@ export default function SalesConsultationsPage() {
                 <option value="영업">영업</option>
                 <option value="고객지원">고객지원</option>
                 <option value="기술">기술</option>
+                <option value="면담">면담</option>
                 <option value="기타">기타</option>
               </select>
             </div>
@@ -1092,6 +1079,7 @@ export default function SalesConsultationsPage() {
                     <option value="영업">영업</option>
                     <option value="고객지원">고객지원</option>
                     <option value="기술">기술</option>
+                    <option value="면담">면담</option>
                     <option value="기타">기타</option>
                   </select>
                 </div>

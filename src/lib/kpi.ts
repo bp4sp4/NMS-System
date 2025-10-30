@@ -127,7 +127,7 @@ export function getDefaultKPIData(
   // 실제 상반기/하반기 매출이 없으면 0으로 설정
   const periodTotalSales = actualSales?.periodTotalSales || 0;
   const periodAioSales = actualSales?.periodBranchSales["AIO지점"] || 0;
-  const periodWidmeSales = actualSales?.periodBranchSales["위드업지점"] || 0;
+  const periodWidmeSales = (actualSales?.periodBranchSales["에듀바이저스"] || 0) + (actualSales?.periodBranchSales["위드업지점"] || 0);
 
   // 상반기/하반기 목표 금액 (연간 목표의 절반)
   const periodTargetTotal = 3000000000; // 30억원 (연간 60억원의 절반)
@@ -157,7 +157,7 @@ export function getDefaultKPIData(
     },
     {
       type: "branch",
-      name: "위드업지점",
+      name: "에듀바이저스",
       target_amount: periodTargetWidme,
       yearly_target_amount: 960000000, // 연간 목표
       current_amount: periodWidmeSales,

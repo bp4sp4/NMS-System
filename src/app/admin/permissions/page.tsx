@@ -307,7 +307,7 @@ export default function AdminPermissionsPage() {
     // 하드코딩된 지점 매핑 (임시)
     const branchMapping: { [key: string]: string } = {
       '39ae9561-92a5-44d1-9593-32e866839647': 'AIO지점',
-      '29b48feb-e020-43d8-92ed-b94f2c3661b2': '위드업지점'
+      '29b48feb-e020-43d8-92ed-b94f2c3661b2': '에듀바이저스'
     };
     
     if (branchMapping[branchId]) {
@@ -804,7 +804,7 @@ export default function AdminPermissionsPage() {
                       ) : (
                         <>
                           <option value="39ae9561-92a5-44d1-9593-32e866839647">AIO지점</option>
-                          <option value="29b48feb-e020-43d8-92ed-b94f2c3661b2">위드업지점</option>
+                          <option value="29b48feb-e020-43d8-92ed-b94f2c3661b2">에듀바이저스</option>
                         </>
                       )}
                     </select>

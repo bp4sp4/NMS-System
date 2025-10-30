@@ -423,7 +423,7 @@ export default function AdminKPIPage() {
     // 실제 상반기/하반기 매출이 없으면 0으로 설정
     const periodTotalSales = actualSales?.periodTotalSales || 0;
     const periodAioSales = actualSales?.periodBranchSales["AIO지점"] || 0;
-    const periodWidmeSales = actualSales?.periodBranchSales["위드업지점"] || 0;
+    const periodWidmeSales = (actualSales?.periodBranchSales["에듀바이저스"] || 0) + (actualSales?.periodBranchSales["위드업지점"] || 0);
 
     // 기본 목표 금액 (사용자가 설정할 수 있도록 0으로 초기화)
     const periodTargetTotal = 0; // 사용자가 설정
@@ -453,7 +453,7 @@ export default function AdminKPIPage() {
       },
       {
         type: "branch",
-        name: "위드업지점",
+        name: "에듀바이저스",
         target_amount: periodTargetWidme,
         yearly_target_amount: 960000000, // 연간 목표
         current_amount: periodWidmeSales,

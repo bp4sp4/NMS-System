@@ -584,7 +584,7 @@ export default function SuperAdminCustomersPage() {
               >
                 <option value="전체">전체 지점</option>
                 <option value="AIO지점">AIO지점</option>
-                <option value="위드업지점">위드업지점</option>
+                <option value="에듀바이저스">에듀바이저스</option>
               </select>
               <select
                 className="bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"

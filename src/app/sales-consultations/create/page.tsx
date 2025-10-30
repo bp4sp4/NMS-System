@@ -69,7 +69,17 @@ export default function CreateConsultationPage() {
       if (response.ok) {
         const data = await response.json();
         console.log('사용자 목록 로드 성공:', data);
-        setUsers(data.users || []);
+        // 임시 정책: 담당자 지정은 양병웅만 가능하도록 제한
+        const allUsers: User[] = (data.users || []) as User[];
+        const allowed = allUsers.filter(u => u.name === '양병웅' || u.name === '양병웅 대표이사');
+        setUsers(allowed);
+        // 기본 선택값 설정
+        if (allowed.length > 0) {
+          setFormData(prev => ({ ...prev, assigned_to: allowed[0].id }));
+        } else {
+          // 허용 유저가 없으면 비워둠
+          setFormData(prev => ({ ...prev, assigned_to: '' }));
+        }
       } else {
         const errorData = await response.json();
         console.error('사용자 목록 로드 오류:', {
@@ -274,7 +284,6 @@ export default function CreateConsultationPage() {
                 onChange={handleInputChange}
                 className={styles.select}
               >
-                <option value="">담당자 선택 (선택사항)</option>
                 {users
                   .sort((a, b) => {
                     // 부서별로 정렬
@@ -313,6 +322,7 @@ export default function CreateConsultationPage() {
                   <option value="영업">영업</option>
                   <option value="고객지원">고객지원</option>
                   <option value="기술">기술</option>
+                  <option value="면담">면담</option>
                   <option value="기타">기타</option>
                 </select>
               </div>

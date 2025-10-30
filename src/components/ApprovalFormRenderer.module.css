@@ -245,14 +245,7 @@
     table-layout: auto; /* 자동 레이아웃 - 셀 내용에 맞춰 폭 계산 */
 }
 
-/* 표 내부 입력요소들이 셀 경계와 겹치지 않도록 보장 */
-.formTable input,
-.formTable textarea,
-.formTable select {
-    display: block;
-    width: 100%;
-    box-sizing: border-box;
-}
+
 
 
 

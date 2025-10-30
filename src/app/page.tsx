@@ -1769,14 +1769,7 @@ export default function HomePage() {
                         const branchData = kpiData.slice(1).filter((branch) => branch.type === "branch");
                         const totalBranchTarget = branchData.reduce((sum, branch) => sum + branch.target_amount, 0);
                         const totalBranchCurrent = branchData.reduce((sum, branch) => sum + branch.current_amount, 0);
-                        
-                        logger.log("메인 페이지 하반기 매출 합계 계산:");
-                        logger.log("- 전체 kpiData:", kpiData);
-                        logger.log("- branchData:", branchData);
-                        logger.log("- branchData[0]:", branchData[0]);
-                        logger.log("- branchData[1]:", branchData[1]);
-                        logger.log("- totalBranchTarget:", totalBranchTarget.toLocaleString("ko-KR"), "원");
-                        logger.log("- totalBranchCurrent:", totalBranchCurrent.toLocaleString("ko-KR"), "원");
+                      
                         
                         return (
                           <div className="p-4 border border-gray-200 dark:border-gray-600 rounded-xl">

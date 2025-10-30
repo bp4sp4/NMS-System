@@ -15,7 +15,11 @@ export interface FormField {
     | "file"
     | "participant_table"
     | "expense_table"
-    | "checkbox";
+    | "checkbox"
+    | "header"        // builder display-only
+    | "paragraph"     // builder display-only
+    | "divider"       // builder display-only
+    | "spacer";       // builder display-only
   label: string;
   required: boolean;
   options?: string[] | Array<{ value: string; label: string }>;
@@ -34,6 +38,8 @@ export interface FormField {
     pattern?: string;
     message?: string;
   };
+  // 간단한 동작 메타(비개발자용 설정 지원)
+  meta?: any;
   defaultValue?: string;
   readonly?: boolean;
 }

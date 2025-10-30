@@ -75,6 +75,8 @@ export default function CRMPage() {
   const [isBulkUploadOpen, setIsBulkUploadOpen] = useState(false);
   const [selectedNotesItem, setSelectedNotesItem] = useState<CRMData | null>(null);
   const [isNotesModalOpen, setIsNotesModalOpen] = useState(false);
+  // 기관별 기본 금액(1배 금액들) 캐시
+  const [institutionBaseMap, setInstitutionBaseMap] = useState<Record<string, number[]>>({});
 
   const [formData, setFormData] = useState({
     customerType: "계약고객", // CRM에서는 계약고객만 등록
@@ -97,6 +99,18 @@ export default function CRMPage() {
     inflowPath: "기타",
     notes: "", // 기타사항/특이사항
   });
+
+  // 기관별 기본 금액을 초기 로드 및 변경 시 갱신
+  useEffect(() => {
+    (async () => {
+      try {
+        const baseMap = await getInstitutionBaseAmounts();
+        setInstitutionBaseMap(baseMap as any);
+      } catch (e) {
+        logger.error("기관별 기본 금액 로드 오류", e);
+      }
+    })();
+  }, []);
 
   const [allCrmData, setAllCrmData] = useState<CRMData[]>([]); // 전체 데이터
   const [crmData, setCrmData] = useState<CRMData[]>([]); // 테이블 표시용 데이터
@@ -2390,60 +2404,12 @@ export default function CRMPage() {
                   }}
                   placeholder="600,000"
                 />
-                {/* 예상 수수료 표시 */}
-                {formData.institution && (
-                  <div
-                    className={`mt-2 p-2 border rounded-lg ${
-                      calculatedCommission !== null && calculatedCommission > 0
-                        ? "bg-blue-50 border-blue-200"
-                        : "bg-red-50 border-red-200"
-                    }`}
-                  >
+                {/* 예상 수수료 표시 - 전체 주석 처리 (나중에 복구) */}
+                {false && formData.institution && (
+                  <div className="mt-2 p-2 border rounded-lg">
                     {formData.paymentAmount ? (
-                      calculatedCommission !== null &&
-                      calculatedCommission > 0 ? (
-                        <>
-                          <div className="text-xs text-blue-600 font-medium">
-                            예상 수수료:{" "}
-                            <span className="text-blue-800 font-bold">
-                              {calculatedCommission.toLocaleString()}원
-                            </span>
-                          </div>
-                          <div className="text-xs text-blue-500 mt-1">
-                            {formData.institution} 기준 {formData.paymentAmount}
-                            원 → {calculatedCommission.toLocaleString()}원
-                          </div>
-                          {(() => {
-                            const totalSubjects = Math.min(
-                              formData.subjectTheoryCount +
-                                formData.subjectFaceToFaceCount +
-                                formData.subjectPracticeCount,
-                              8
-                            );
-                            if (totalSubjects > 0) {
-                              const amountPerSubject =
-                                parseInt(
-                                  formData.paymentAmount.replace(/,/g, "")
-                                ) / totalSubjects;
-                              const commissionPerSubject =
-                                calculatedCommission / totalSubjects;
-                              return (
-                                <div className="text-xs text-blue-400 mt-1">
-                                  📚 {totalSubjects}개 과목 ×{" "}
-                                  {Math.round(
-                                    amountPerSubject
-                                  ).toLocaleString()}
-                                  원/과목 →{" "}
-                                  {Math.round(
-                                    commissionPerSubject
-                                  ).toLocaleString()}
-                                  원/과목
-                                </div>
-                              );
-                            }
-                            return null;
-                          })()}
-                        </>
+                      false ? (
+                        <></>
                       ) : (
                         <div className="text-xs text-red-600 font-medium">
                           {commissionMessage ||
@@ -2452,8 +2418,32 @@ export default function CRMPage() {
                       )
                     ) : (
                       <div className="text-xs text-blue-600 font-medium">
-                        💡 {formData.institution} 선택됨 - 결제금액을 입력하면
-                        수수료가 계산됩니다
+                        {(() => {
+                          const inst = formData.institution;
+                          const bases = institutionBaseMap[inst] || [];
+                          const baseStr = bases.length > 0 ? bases.map(n => n.toLocaleString()).join(', ') : '등록된 기준 금액';
+                          const amountNum = formData.paymentAmount ? parseInt(formData.paymentAmount.replace(/,/g, ''), 10) : 0;
+                          const totalSubjects = (formData.subjectTheoryCount || 0) + (formData.subjectFaceToFaceCount || 0) + (formData.subjectPracticeCount || 0);
+                          const expected: number[] = [];
+                          if (amountNum && bases.length) {
+                            for (const b of bases) {
+                              for (let i = 1; i <= 8; i++) {
+                                if (b * i === amountNum && !expected.includes(i)) expected.push(i);
+                              }
+                            }
+                          }
+                          return (
+                            <>
+                              💡 {inst} 기관은 {baseStr}원의 1~8배 금액만 허용됩니다
+                              {amountNum > 0 && (
+                                <>
+                                  <br />
+                                  {amountNum.toLocaleString()}원은 과목수 {expected.length > 0 ? expected.join(' 또는 ') : 'N'}개와 일치해야 합니다 (현재: {totalSubjects}개)
+                                </>
+                              )}
+                            </>
+                          );
+                        })()}
                       </div>
                     )}
                   </div>
@@ -2806,12 +2796,15 @@ export default function CRMPage() {
                     {personalSummaryData.personalSales.toLocaleString()}원
                   </span>
                 </div>
-                <div className="text-gray-600">
-                  내 총 수수료:{" "}
-                  <span className="font-semibold text-blue-600">
-                    {personalSummaryData.personalCommission.toLocaleString()}원
-                  </span>
-                </div>
+                {/** 내 총 수수료 - 숨김 (복원 가능) **/}
+                {false && (
+                  <div className="text-gray-600">
+                    내 총 수수료:{" "}
+                    <span className="font-semibold text-blue-600">
+                      {personalSummaryData.personalCommission.toLocaleString()}원
+                    </span>
+                  </div>
+                )}
                 {personalSummaryData.showTeamData && (
                   <>
                     <div className="text-gray-600">
@@ -2822,14 +2815,17 @@ export default function CRMPage() {
                         {personalSummaryData.teamSales.toLocaleString()}원
                       </span>
                     </div>
-                    <div className="text-gray-600">
-                      {userPermission === 'master_admin' ? "전체 수수료" : 
-                       userPermission === 'branch_manager' ? "전체 수수료" :
-                       userPermission === 'team_leader' ? `${user.team} 수수료` : "팀 수수료"}:{" "}
-                      <span className="font-semibold text-blue-600">
-                        {personalSummaryData.teamCommission.toLocaleString()}원
-                      </span>
-                    </div>
+                    {/** 전체 수수료 - 숨김 (복원 가능) **/}
+                    {false && (
+                      <div className="text-gray-600">
+                        {userPermission === 'master_admin' ? "전체 수수료" : 
+                         userPermission === 'branch_manager' ? "전체 수수료" :
+                         userPermission === 'team_leader' ? `${user?.team ?? ''} 수수료` : "팀 수수료"}:{" "}
+                        <span className="font-semibold text-blue-600">
+                          {personalSummaryData.teamCommission.toLocaleString()}원
+                        </span>
+                      </div>
+                    )}
                   </>
                 )}
               </div>
@@ -2884,9 +2880,12 @@ export default function CRMPage() {
                     <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       과목수
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
-                      수수료
-                    </th>
+                    {/** 수수료 컬럼 헤더 숨김 **/}
+                    {false && (
+                      <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                        수수료
+                      </th>
+                    )}
                     <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       특이사항
                     </th>
@@ -2970,13 +2969,16 @@ export default function CRMPage() {
                           return totalSubjects > 0 ? totalSubjects : "-";
                         })()}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
-                        <div className="text-blue-600 font-medium">
-                          {item.commission
-                            ? `${item.commission.toLocaleString()}원`
-                            : "-"}
-                        </div>
-                      </td>
+                      {/** 수수료 셀 숨김 **/}
+                      {false && (
+                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
+                          <div className="text-blue-600 font-medium">
+                            {item.commission
+                              ? `${item.commission.toLocaleString()}원`
+                              : "-"}
+                          </div>
+                        </td>
+                      )}
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
                         {item.notes ? "📝" : "➕"}
                       </td>

@@ -22,6 +22,7 @@ import { getApproverTitle, getApproverInfo } from "@/lib/approval";
 import { checkAnnualLeaveAvailability } from "@/lib/annualLeave";
 import { useAuth } from "@/components/AuthContext";
 import styles from "./ApprovalFormRenderer.module.css";
+import { supabase } from "@/lib/supabase";
 
 export default function ApprovalFormRenderer({
   template,
@@ -484,6 +485,18 @@ export default function ApprovalFormRenderer({
     const isFieldReadonly = readonly || field.readonly;
 
     switch (field.type) {
+      case "header":
+        return (
+          <div className={styles.sectionHeader}>{field.label}</div>
+        );
+      case "paragraph":
+        return (
+          <div className={styles.paragraphText}>{field.label}</div>
+        );
+      case "divider":
+        return <hr className={styles.divider} />;
+      case "spacer":
+        return <div style={{ height: 12 }} />;
       case "text":
         return (
           <input
@@ -707,14 +720,61 @@ export default function ApprovalFormRenderer({
 
       case "textarea":
         return (
-          <textarea
-            value={value}
-            onChange={(e) => handleFieldChange(fieldName, e.target.value)}
-            placeholder={field.placeholder}
-            disabled={isFieldReadonly}
-            rows={4}
-            className={`${styles.textarea} ${error ? styles.inputError : ""}`}
-          />
+          <>
+            {Array.isArray((field as any).meta?.inlineControls) && (
+              <div className={styles.checkboxGroup} style={{ marginBottom: 6 }}>
+                {(field as any).meta.inlineControls.map((ctl: any, idx: number) => {
+                  const ctlType = ctl.type; // 'checkbox' | 'radio'
+                  const ctlValue = ctl.value ?? ctl.label;
+                  const ctlLabel = ctl.label ?? ctl.value;
+                  if (ctlType === 'checkbox') {
+                    const lines = String(value || '').split('\n').filter(Boolean);
+                    const checked = lines.includes(ctlValue);
+                    return (
+                      <label key={idx} className={styles.radioLabel}>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) => {
+                            const set = new Set(lines);
+                            if (e.target.checked) set.add(ctlValue); else set.delete(ctlValue);
+                            handleFieldChange(fieldName, Array.from(set).join('\n'));
+                          }}
+                          disabled={isFieldReadonly}
+                          className={styles.checkbox}
+                        />
+                        <span>{ctlLabel}</span>
+                      </label>
+                    );
+                  }
+                  if (ctlType === 'radio') {
+                    return (
+                      <label key={idx} className={styles.radioLabel}>
+                        <input
+                          type="radio"
+                          name={`${fieldName}_inline`}
+                          checked={String(value || '') === ctlValue}
+                          onChange={() => handleFieldChange(fieldName, ctlValue)}
+                          disabled={isFieldReadonly}
+                          className={styles.checkbox}
+                        />
+                        <span>{ctlLabel}</span>
+                      </label>
+                    );
+                  }
+                  return null;
+                })}
+              </div>
+            )}
+            <textarea
+              value={value}
+              onChange={(e) => handleFieldChange(fieldName, e.target.value)}
+              placeholder={field.placeholder}
+              disabled={isFieldReadonly}
+              rows={4}
+              className={`${styles.textarea} ${error ? styles.inputError : ""}`}
+            />
+          </>
         );
 
       case "participant_table":
@@ -870,6 +930,55 @@ export default function ApprovalFormRenderer({
             </div>
           );
         }
+        // 옵션이 있으면 여러개 체크 가능한 그룹으로 처리 (CSV 저장)
+        if (Array.isArray(field.options) && field.options.length > 0) {
+          const selected = String(value || '').split(',').filter(Boolean);
+          const toggle = (val: string) => {
+            const set = new Set(selected);
+            if (set.has(val)) set.delete(val); else set.add(val);
+            handleFieldChange(fieldName, Array.from(set).join(','));
+          };
+          return (
+            <div className={styles.checkGroup}>
+              {field.options.map((opt: any, idx: number) => {
+                const optValue = typeof opt === 'object' ? (opt.value ?? String(opt)) : String(opt);
+                const optLabel = typeof opt === 'object' ? (opt.label ?? optValue) : optValue;
+                return (
+                  <label key={idx} className={styles.radioLabel}>
+                    <input
+                      type="checkbox"
+                      checked={selected.includes(optValue)}
+                      onChange={() => toggle(optValue)}
+                      disabled={isFieldReadonly}
+                      className={styles.checkbox}
+                    />
+                    <span>{optLabel}</span>
+                  </label>
+                );
+              })}
+            </div>
+          );
+        }
+        const applyInjection = (checked: boolean) => {
+          const inject = (field as any)?.meta?.injectOnCheck;
+          if (!inject || !inject.targetFieldId) return;
+          const targetId: string = inject.targetFieldId;
+          const text: string = inject.text || "";
+          const current = formData[targetId] || "";
+          if (checked) {
+            if (text && !String(current).split('\n').includes(text)) {
+              handleFieldChange(targetId, current ? `${current}\n${text}` : text);
+            }
+          } else {
+            if (text) {
+              const removed = String(current)
+                .split('\n')
+                .filter((line) => line !== text)
+                .join('\n');
+              handleFieldChange(targetId, removed);
+            }
+          }
+        };
         return (
           <input
             type="checkbox"
@@ -877,12 +986,13 @@ export default function ApprovalFormRenderer({
               formData[fieldName] === "completed" ||
               formData[fieldName] === true
             }
-            onChange={(e) =>
+            onChange={(e) => {
               handleFieldChange(
                 fieldName,
                 e.target.checked ? "completed" : "not_completed"
-              )
-            }
+              );
+              applyInjection(e.target.checked);
+            }}
             disabled={isFieldReadonly}
             className={styles.checkbox}
           />
@@ -916,9 +1026,81 @@ export default function ApprovalFormRenderer({
     approvalSteps = normalizedFlowForRender.steps as any;
   }
 
+  // 후보자 목록으로부터 이름을 로드해 결재선 상단에 표시
+  const [candidateNamesByStep, setCandidateNamesByStep] = useState<string[]>([]);
+
+  useEffect(() => {
+    const loadCandidateNames = async () => {
+      try {
+        const candidates: string[][] = (template as any)?.approval_flow?.candidates || [];
+        logger.log("결재선 후보 로드 시작", { candidates });
+
+        if (Array.isArray(candidates) && candidates.length > 0) {
+          const allIds = Array.from(new Set(candidates.flat().filter(Boolean)));
+          logger.log("결재선 후보 IDs", allIds);
+          if (allIds.length > 0) {
+            const { data, error } = await supabase
+              .from("users")
+              .select("id,name")
+              .in("id", allIds);
+            if (error) {
+              logger.error("결재선 후보 이름 조회 실패", error);
+            } else {
+              const idToName = new Map<string, string>((data || []).map((u: any) => [u.id, u.name]));
+              const names = candidates.map((ids) => ids.map((id) => idToName.get(id) || id).join(" / "));
+              setCandidateNamesByStep(names);
+              return;
+            }
+          }
+        }
+
+        // 후보가 없거나 조회 실패 시 approverType 기준으로 브랜치별 조회
+        const steps: any[] = Array.isArray(approvalSteps) ? (approvalSteps as any[]) : [];
+        if (!steps.length) return;
+
+        const namesByStep: string[] = [];
+        for (const step of steps) {
+          let branch = "";
+          if (step?.approverType === "general_manager") branch = "경영지원본부";
+          if (step?.approverType === "ceo") branch = "대표이사";
+          if (!branch) {
+            namesByStep.push("");
+            continue;
+          }
+          const { data, error } = await supabase
+            .from("users")
+            .select("name")
+            .eq("branch", branch);
+          if (error) {
+            logger.error("브랜치별 승인자 조회 실패", { branch, error });
+            namesByStep.push("");
+          } else {
+            namesByStep.push((data || []).map((u: any) => u.name).join(" / "));
+          }
+        }
+        setCandidateNamesByStep(namesByStep);
+      } catch (e) {
+        // no-op: 이름 로드 실패 시 기본 표시 사용
+        logger.error("결재선 후보 로드 오류", e);
+      }
+    };
+    loadCandidateNames();
+  }, [template, approvalSteps]);
+
   // 동적 결재선 렌더링 (테이블 형식)
   const renderApprovalLine = () => {
     if (!approvalSteps || !Array.isArray(approvalSteps)) return null;
+
+    const getRoleText = (step: any) => {
+      switch ((step?.approverType as string) || "") {
+        case "general_manager":
+          return "실장";
+        case "ceo":
+          return "대표이사";
+        default:
+          return "결재자";
+      }
+    };
 
     return (
       <table className={styles.approvalTable}>
@@ -927,35 +1109,18 @@ export default function ApprovalFormRenderer({
             <td rowSpan={3} className={styles.approvalLabelCell}>
               <div className={styles.approvalLabel}>결재선</div>
             </td>
-            {approvalSteps.map((step, index) => {
-              // 승인자 이름으로 직급/부서 정보 가져오기
-              const approverName =
-                (step as any).name || (step as any).approver_id;
-              let roleText = "결재자";
-
-              if (approverName === "유현모") {
-                roleText = "경영지원본부 실장";
-              } else if (approverName === "양병웅") {
-                roleText = "대표이사";
-              } else if (approverName === "정채림") {
-                roleText = "경영지원본부";
-              }
-
-              return (
-                <td key={index} className={styles.approverHeader}>
-                  {roleText}
-                </td>
-              );
-            })}
+            {approvalSteps.map((step, index) => (
+              <td key={index} className={styles.approverHeader}>
+                {getRoleText(step)}
+              </td>
+            ))}
           </tr>
           <tr>
-            {approvalSteps.map((step, index) => {
-              return (
-                <td key={index} className={styles.approverCell}>
-                  {(step as any).name || (step as any).approver_id || "승인자"}
-                </td>
-              );
-            })}
+            {approvalSteps.map((step, index) => (
+              <td key={index} className={styles.approverCell}>
+                {candidateNamesByStep[index] || (step as any).name || (step as any).approver_id || "승인자"}
+              </td>
+            ))}
           </tr>
           <tr>
             {approvalSteps.map((step, index) => {
@@ -2203,9 +2368,21 @@ export default function ApprovalFormRenderer({
               <table className={styles.formTable}>
                 <tbody>
                   {Array.isArray(template.fields) &&
-                    template.fields.map((field, index) => (
-                      <React.Fragment key={field.id || `field-${index}`}>
-                        <tr className={styles.tableRow}>
+                    template.fields.map((field, index) => {
+                      const isDisplay = ["header", "paragraph", "divider", "spacer"].includes(
+                        field.type as any
+                      );
+                      if (isDisplay) {
+                        return (
+                          <tr key={field.id || `field-${index}`} className={styles.tableRow}>
+                            <td className={styles.tableValue} colSpan={2}>
+                              {renderField(field)}
+                            </td>
+                          </tr>
+                        );
+                      }
+                      return (
+                        <tr key={field.id || `field-${index}`} className={styles.tableRow}>
                           <td className={styles.tableLabel}>
                             {field.required && (
                               <span className={styles.required}>*</span>
@@ -2221,8 +2398,8 @@ export default function ApprovalFormRenderer({
                             )}
                           </td>
                         </tr>
-                      </React.Fragment>
-                    ))}
+                      );
+                    })}
                 </tbody>
               </table>
             )}
@@ -2363,22 +2540,19 @@ export default function ApprovalFormRenderer({
             {/* 동적 결재선 */}
             {Array.isArray(approvalSteps) &&
               approvalSteps.map((step, index) => {
-                const approverName =
+                const fallbackName =
                   (step as any).name || (step as any).approver_id || "승인자";
+                const approverName = candidateNamesByStep[index] || fallbackName;
 
-                // 승인자 이름으로 직급/부서 정보 가져오기
+                // approverType 기반 부서/직책 표기
                 let title = "승인자";
                 let approverDept = "부서";
-
-                if (approverName === "유현모") {
+                if ((step as any).approverType === "general_manager") {
                   title = "경영지원본부 실장";
                   approverDept = "경영지원본부";
-                } else if (approverName === "양병웅") {
+                } else if ((step as any).approverType === "ceo") {
                   title = "대표이사";
                   approverDept = "대표이사";
-                } else if (approverName === "정채림") {
-                  title = "경영지원본부";
-                  approverDept = "경영지원본부";
                 }
 
                 // 승인 이력에서 해당 승인자의 상태 확인
@@ -2431,12 +2605,8 @@ export default function ApprovalFormRenderer({
                         <User size={20} />
                       </div>
                       <div className={styles.approverDetails}>
-                        <div className={styles.approverName}>
-                          {approverName}
-                        </div>
-                        <div className={styles.approverDept}>
-                          {approverDept}
-                        </div>
+                        <div className={styles.approverName}>{approverName}</div>
+                        <div className={styles.approverDept}>{approverDept}</div>
                         <div className={styles.approvalStatus}>
                           {statusText}
                           {approvalDate && ` ${approvalDate}`}

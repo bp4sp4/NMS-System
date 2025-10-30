@@ -42,6 +42,7 @@ import {
   Square
 } from "lucide-react";
 import styles from "./page.module.css";
+import ApprovalFormRenderer from "@/components/ApprovalFormRenderer";
 
 interface FormField {
   id: string;
@@ -136,6 +137,165 @@ export default function AdminFormBuilderPage() {
   // 미리보기 상태
   const [showPreview, setShowPreview] = useState(false);
   const [previewData, setPreviewData] = useState<{ [key: string]: string | boolean }>({});
+
+  // 표준 Enum (필수 선택지)
+  const ENUMS = {
+    urgency: ["보통", "긴급"],
+    expenseCategories: ["인건비", "운영비", "교육비", "장비/소모품", "기타"],
+  } as const;
+
+  // 프리셋 헬퍼들
+  const insertField = (field: FormField) => {
+    setFormFields(prev => [...prev, field]);
+  };
+  const genId = (base: string) => `${base}_${Date.now()}`;
+
+  const insertOverviewPreset = () => {
+    // 제목은 항상 추가
+    insertField({
+      id: genId("title"),
+      type: "text",
+      label: "제목",
+      required: true,
+      placeholder: "제목을 입력하세요",
+      position: { x: 40, y: 140, width: 300, height: 40 },
+    });
+    // 긴급도는 이미 양식 기본에 포함되는 경우가 많으므로 중복 방지
+    const hasUrgency = formFields.some(
+      (f) => (f.label && String(f.label).includes("긴급도")) || String(f.id || "").includes("urgency")
+    );
+    if (!hasUrgency) {
+      insertField({
+        id: genId("urgency"),
+        type: "select",
+        label: "긴급도",
+        required: true,
+        options: [...ENUMS.urgency],
+        position: { x: 40, y: 190, width: 300, height: 40 },
+      });
+    }
+  };
+
+  const insertPeriodPreset = () => {
+    insertField({
+      id: genId("period"),
+      type: "dateRange",
+      label: "기간",
+      required: true,
+      position: { x: 40, y: 240, width: 320, height: 40 },
+    });
+  };
+
+  const insertContentPreset = () => {
+    insertField({
+      id: genId("reason"),
+      type: "textarea",
+      label: "신청 사유",
+      required: true,
+      placeholder: "사유를 간략히 작성하세요",
+      position: { x: 40, y: 290, width: 400, height: 120 },
+    });
+  };
+
+  const insertAttachmentsPreset = () => {
+    insertField({
+      id: genId("attachments_info"),
+      type: "paragraph",
+      label: "필수 첨부: 영수증/계좌사본 (최대 10MB)",
+      required: false,
+      position: { x: 40, y: 420, width: 420, height: 40 },
+    } as unknown as FormField);
+    insertField({
+      id: genId("attachments"),
+      type: "file",
+      label: "첨부파일",
+      required: false,
+      position: { x: 40, y: 460, width: 420, height: 40 },
+    });
+  };
+
+  const insertExpenseTablePreset = () => {
+    // 렌더러가 지원하는 expense_table 스펙에 맞춰 저장
+    const rows = ENUMS.expenseCategories.map((cat) => ({ category: cat, amount: 0 }));
+    insertField({
+      id: genId("expenses"),
+      type: "expense_table" as any,
+      label: "비용 내역",
+      required: false,
+      columns: [
+        { id: "category", label: "항목", type: "text" },
+        { id: "amount", label: "금액", type: "number" },
+      ],
+      // 렌더러가 rows 배열을 사용해 금액 합계를 계산
+      position: { x: 40, y: 520, width: 520, height: 160 },
+      // @ts-ignore
+      rows,
+    } as unknown as FormField);
+  };
+
+  // 결재선 설정 상태
+  const approverTypeOptions = [
+    { value: "general_manager", label: "실장(경영지원본부)" },
+    { value: "ceo", label: "대표이사" },
+  ];
+  const [minSteps, setMinSteps] = useState<number>(1);
+  const [maxSteps, setMaxSteps] = useState<number>(3);
+  const [stepCount, setStepCount] = useState<number>(1);
+  const [approvalSteps, setApprovalSteps] = useState<Array<{ step: number; approverType: string; required: boolean }>>([
+    { step: 1, approverType: "general_manager", required: true },
+    { step: 2, approverType: "ceo", required: true },
+    { step: 3, approverType: "ceo", required: true },
+  ]);
+  const [approvalStepCandidates, setApprovalStepCandidates] = useState<Array<string[]>>([[], [], []]);
+
+  // 사용자 목록 - 경영지원본부, 대표이사
+  const [gmUsers, setGmUsers] = useState<Array<{ id: string; name: string }>>([]);
+  const [ceoUsers, setCeoUsers] = useState<Array<{ id: string; name: string }>>([]);
+
+  useEffect(() => {
+    const loadUsers = async () => {
+      try {
+        const { data: gm, error: gmErr } = await supabase
+          .from('users')
+          .select('id,name,branch')
+          .eq('branch', '경영지원본부');
+        if (!gmErr) setGmUsers((gm || []).map(u => ({ id: u.id, name: u.name })));
+
+        const { data: ceo, error: ceoErr } = await supabase
+          .from('users')
+          .select('id,name,branch')
+          .eq('branch', '대표이사');
+        if (!ceoErr) setCeoUsers((ceo || []).map(u => ({ id: u.id, name: u.name })));
+      } catch (e) {
+        logger.error('승인자 후보 로드 오류:', e);
+      }
+    };
+    loadUsers();
+  }, []);
+
+  const ensureStepLength = (count: number) => {
+    setApprovalSteps(prev => {
+      const next = [...prev];
+      while (next.length < count) {
+        next.push({ step: next.length + 1, approverType: "general_manager", required: true });
+      }
+      return next.slice(0, count).map((s, idx) => ({ ...s, step: idx + 1 }));
+    });
+    setApprovalStepCandidates(prev => {
+      const next = [...prev];
+      while (next.length < count) next.push([]);
+      return next.slice(0, count);
+    });
+  };
+
+  const toggleCandidate = (stepIdx: number, userId: string, checked: boolean) => {
+    setApprovalStepCandidates(prev => prev.map((c, i) => {
+      if (i !== stepIdx) return c;
+      const set = new Set(c);
+      if (checked) set.add(userId); else set.delete(userId);
+      return Array.from(set);
+    }));
+  };
 
   const canvasRef = useRef<HTMLDivElement>(null);
 
@@ -331,6 +491,16 @@ export default function AdminFormBuilderPage() {
       return;
     }
 
+    if (minSteps < 1 || maxSteps < 1 || minSteps > 3 || maxSteps > 3 || minSteps > maxSteps) {
+      alert("결재선 최소/최대 단계는 1~3 범위에서 최소가 최대보다 클 수 없습니다.");
+      return;
+    }
+
+    if (stepCount < minSteps || stepCount > maxSteps) {
+      alert("현재 결재 단계 수가 최소/최대 범위를 벗어났습니다.");
+      return;
+    }
+
     try {
       const templateData = {
         name: templateName,
@@ -343,15 +513,40 @@ export default function AdminFormBuilderPage() {
         },
       };
 
-      // 기본 결재 흐름 설정
-      let 기본결재흐름 = { steps: [] };
+      // 결재 흐름 구성
+      ensureStepLength(stepCount);
+      const stepsToSave = approvalSteps.slice(0, stepCount).map((s, idx) => ({
+        step: idx + 1,
+        approverType: s.approverType,
+        required: s.required,
+      }));
+
+      // 후보 자동 보완: 사용자가 직접 선택하지 않았으면 approverType에 맞게 기본 후보 채우기
+      const baseCandidates = approvalStepCandidates.slice(0, stepCount).map((arr) => Array.isArray(arr) ? arr : []);
+      const filledCandidates = baseCandidates.map((arr, idx) => {
+        if (arr.length > 0) return arr;
+        const step = stepsToSave[idx];
+        if (step.approverType === 'general_manager') return gmUsers.map(u => u.id);
+        if (step.approverType === 'ceo') return ceoUsers.map(u => u.id);
+        return [] as string[];
+      });
+
+      const approvalFlowToSave = {
+        steps: stepsToSave,
+        min_steps: minSteps,
+        max_steps: maxSteps,
+        candidates: filledCandidates,
+      };
+
+      // 기본 결재 흐름 설정 (편집 시 기존 유지 로직은 새 구성으로 대체)
+      let 기본결재흐름 = approvalFlowToSave;
       if (editingTemplate?.approval_flow) {
         // approval_flow가 문자열이면 파싱, 객체면 그대로 사용
         if (typeof editingTemplate.approval_flow === 'string') {
           try {
             기본결재흐름 = JSON.parse(editingTemplate.approval_flow);
           } catch (e) {
-            기본결재흐름 = { steps: [] };
+            기본결재흐름 = approvalFlowToSave;
           }
         } else {
           기본결재흐름 = editingTemplate.approval_flow;
@@ -413,6 +608,29 @@ export default function AdminFormBuilderPage() {
       setFormFields(templateData.fields || []);
       setCanvasSize(templateData.layout?.width ? { width: templateData.layout.width, height: templateData.layout.height } : { width: 800, height: 1000 });
       setCanvasBackground(templateData.layout?.backgroundColor || "#ffffff");
+
+      // 결재선 설정 로드
+      if (template.approval_flow) {
+        const flow = JSON.parse(template.approval_flow);
+        setMinSteps(flow.min_steps || 1);
+        setMaxSteps(flow.max_steps || 3);
+        setStepCount(flow.steps?.length || 1);
+        setApprovalSteps(flow.steps || [
+          { step: 1, approverType: "general_manager", required: true },
+          { step: 2, approverType: "ceo", required: true },
+          { step: 3, approverType: "ceo", required: true },
+        ]);
+      } else {
+        setMinSteps(1);
+        setMaxSteps(3);
+        setStepCount(1);
+        setApprovalSteps([
+          { step: 1, approverType: "general_manager", required: true },
+          { step: 2, approverType: "ceo", required: true },
+          { step: 3, approverType: "ceo", required: true },
+        ]);
+      }
+
     } catch (error) {
       logger.error("템플릿 데이터 파싱 오류:", error);
       setFormFields([]);
@@ -449,6 +667,14 @@ export default function AdminFormBuilderPage() {
     setCanvasSize({ width: 800, height: 1000 });
     setCanvasBackground("#ffffff");
     setEditingTemplate(null);
+    setMinSteps(1);
+    setMaxSteps(3);
+    setStepCount(1);
+    setApprovalSteps([
+      { step: 1, approverType: "general_manager", required: true },
+      { step: 2, approverType: "ceo", required: true },
+      { step: 3, approverType: "ceo", required: true },
+    ]);
   };
 
   // 필드별 실제 컴포넌트 렌더링
@@ -877,6 +1103,142 @@ export default function AdminFormBuilderPage() {
 
                 {/* 오른쪽 사이드바 - 필드 속성 */}
                 <div className="w-80 bg-gray-50 border-l border-gray-200 p-4 overflow-y-auto">
+                  <h3 className="text-sm font-semibold text-gray-700 mb-4">결재선 설정</h3>
+
+                  <div className="space-y-3 mb-6">
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="block text-xs text-gray-600 mb-1">최소 단계</label>
+                        <select
+                          value={minSteps}
+                          onChange={(e) => {
+                            const v = parseInt(e.target.value) || 1;
+                            setMinSteps(v);
+                            if (stepCount < v) setStepCount(v);
+                          }}
+                          className="w-full px-2 py-1 border border-gray-300 rounded text-sm"
+                        >
+                          {[1,2,3].map(n => (<option key={n} value={n}>{n}단계</option>))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs text-gray-600 mb-1">최대 단계</label>
+                        <select
+                          value={maxSteps}
+                          onChange={(e) => {
+                            const v = parseInt(e.target.value) || 3;
+                            setMaxSteps(v);
+                            if (stepCount > v) setStepCount(v);
+                          }}
+                          className="w-full px-2 py-1 border border-gray-300 rounded text-sm"
+                        >
+                          {[1,2,3].map(n => (<option key={n} value={n}>{n}단계</option>))}
+                        </select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs text-gray-600 mb-1">현재 단계 수</label>
+                      <select
+                        value={stepCount}
+                        onChange={(e) => {
+                          const v = parseInt(e.target.value) || 1;
+                          const bounded = Math.max(minSteps, Math.min(maxSteps, v));
+                          setStepCount(bounded);
+                          ensureStepLength(bounded);
+                        }}
+                        className="w-full px-2 py-1 border border-gray-300 rounded text-sm"
+                      >
+                        {Array.from({ length: 3 }, (_, i) => i + 1).map(n => (
+                          <option key={n} value={n}>
+                            {n}단계
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {approvalSteps.slice(0, stepCount).map((s, idx) => (
+                      <div key={idx} className="p-2 border border-gray-200 rounded">
+                        <div className="text-xs font-medium text-gray-700 mb-2">{idx + 1}단계</div>
+                        <div className="flex items-center gap-2 mb-2">
+                          <select
+                            value={s.approverType}
+                            onChange={(e) => setApprovalSteps(prev => prev.map((p, i) => i === idx ? { ...p, approverType: e.target.value } : p))}
+                            className="flex-1 px-2 py-1 border border-gray-300 rounded text-sm"
+                          >
+                            {approverTypeOptions.map(opt => (
+                              <option key={opt.value} value={opt.value}>{opt.label}</option>
+                            ))}
+                          </select>
+                          <label className="flex items-center gap-1 text-sm text-gray-700">
+                            <input
+                              type="checkbox"
+                              checked={s.required}
+                              onChange={(e) => setApprovalSteps(prev => prev.map((p, i) => i === idx ? { ...p, required: e.target.checked } : p))}
+                              className="rounded border-gray-300"
+                            />
+                            필수
+                          </label>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <label className="text-xs text-gray-600">후보</label>
+                          <select
+                            onChange={(e) => {
+                              const group = e.target.value;
+                              if (group === 'gm') setApprovalStepCandidates(prev => prev.map((c, i) => i === idx ? gmUsers.map(u => u.id) : c));
+                              else if (group === 'ceo') setApprovalStepCandidates(prev => prev.map((c, i) => i === idx ? ceoUsers.map(u => u.id) : c));
+                            }}
+                            className="px-2 py-1 border border-gray-300 rounded text-sm"
+                          >
+                            <option value="">선택</option>
+                            <option value="gm">경영지원본부 전체</option>
+                            <option value="ceo">대표이사</option>
+                          </select>
+                          <span className="text-xs text-gray-500">{approvalStepCandidates[idx]?.length || 0}명 선택됨</span>
+                        </div>
+                        <div className="mt-2 grid grid-cols-2 gap-2 max-h-28 overflow-auto">
+                          {gmUsers.map(u => {
+                            const checked = approvalStepCandidates[idx]?.includes(u.id) || false;
+                            return (
+                              <label key={u.id} className="flex items-center gap-1 text-xs text-gray-700">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={(e) => toggleCandidate(idx, u.id, e.target.checked)}
+                                  className="rounded border-gray-300"
+                                />
+                                경영지원본부 - {u.name}
+                              </label>
+                            );
+                          })}
+                          {ceoUsers.map(u => {
+                            const checked = approvalStepCandidates[idx]?.includes(u.id) || false;
+                            return (
+                              <label key={u.id} className="flex items-center gap-1 text-xs text-gray-700">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={(e) => toggleCandidate(idx, u.id, e.target.checked)}
+                                  className="rounded border-gray-300"
+                                />
+                                대표이사 - {u.name}
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <h3 className="text-sm font-semibold text-gray-700 mb-4">본문 프리셋</h3>
+                  <div className="grid grid-cols-2 gap-2 mb-6">
+                    <button onClick={insertOverviewPreset} className="px-2 py-1 border border-gray-300 rounded text-sm hover:bg-gray-100">개요</button>
+                    <button onClick={insertPeriodPreset} className="px-2 py-1 border border-gray-300 rounded text-sm hover:bg-gray-100">기간</button>
+                    <button onClick={insertContentPreset} className="px-2 py-1 border border-gray-300 rounded text-sm hover:bg-gray-100">내용</button>
+                    <button onClick={insertAttachmentsPreset} className="px-2 py-1 border border-gray-300 rounded text-sm hover:bg-gray-100">첨부</button>
+                    <button onClick={insertExpenseTablePreset} className="col-span-2 px-2 py-1 border border-gray-300 rounded text-sm hover:bg-gray-100">비용 표(합계)</button>
+                  </div>
+
                   <h3 className="text-sm font-semibold text-gray-700 mb-4">필드 속성</h3>
                   
                   {selectedField ? (
@@ -931,6 +1293,37 @@ export default function AdminFormBuilderPage() {
                             rows={4}
                             placeholder="옵션 1&#10;옵션 2&#10;옵션 3"
                           />
+                        </div>
+                      )}
+
+                      {selectedField.type === "checkbox" && (
+                        <div className="grid grid-cols-1 gap-2">
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">체크 시 텍스트를 넣을 대상 필드 ID</label>
+                            <input
+                              type="text"
+                              value={(selectedField as any).meta?.injectOnCheck?.targetFieldId || ""}
+                              onChange={(e) => {
+                                const meta = { ...(selectedField as any).meta, injectOnCheck: { ...((selectedField as any).meta?.injectOnCheck || {}), targetFieldId: e.target.value } };
+                                handleFieldUpdate(selectedField.id, { meta } as any);
+                              }}
+                              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                              placeholder="예: reason"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">체크 시 넣을 텍스트</label>
+                            <input
+                              type="text"
+                              value={(selectedField as any).meta?.injectOnCheck?.text || ""}
+                              onChange={(e) => {
+                                const meta = { ...(selectedField as any).meta, injectOnCheck: { ...((selectedField as any).meta?.injectOnCheck || {}), text: e.target.value } };
+                                handleFieldUpdate(selectedField.id, { meta } as any);
+                              }}
+                              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                              placeholder="예: 긴급 사유: ..."
+                            />
+                          </div>
                         </div>
                       )}
 
@@ -1030,6 +1423,65 @@ export default function AdminFormBuilderPage() {
                 </div>
               </div>
             </div>
+            {/* 미리보기 오버레이 */}
+            {showPreview && (
+              <div className="absolute inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50">
+                <div className="bg-white rounded-lg w-[1000px] max-h-[90vh] overflow-auto p-6 relative">
+                  <button
+                    onClick={() => setShowPreview(false)}
+                    className="absolute top-3 right-3 text-gray-500 hover:text-gray-700"
+                    title="닫기"
+                  >
+                    <X size={18} />
+                  </button>
+                  {
+                    (() => {
+                      const stepsToSave = approvalSteps.slice(0, stepCount).map((s, idx) => ({
+                        step: idx + 1,
+                        approverType: s.approverType,
+                        required: s.required,
+                      }));
+                      const baseCandidates = approvalStepCandidates.slice(0, stepCount).map((arr) => Array.isArray(arr) ? arr : []);
+                      const filledCandidates = baseCandidates.map((arr, idx) => {
+                        if (arr.length > 0) return arr;
+                        const step = stepsToSave[idx];
+                        if (step.approverType === 'general_manager') return gmUsers.map(u => u.id);
+                        if (step.approverType === 'ceo') return ceoUsers.map(u => u.id);
+                        return [] as string[];
+                      });
+                      const previewTemplate: any = {
+                        id: "preview-temp",
+                        name: templateName || "미리보기",
+                        category: "미리보기",
+                        description: templateDescription || "",
+                        fields: formFields,
+                        approval_flow: {
+                          steps: stepsToSave,
+                          min_steps: minSteps,
+                          max_steps: maxSteps,
+                          candidates: filledCandidates,
+                        },
+                        required_attachments: [],
+                        is_active: true,
+                        sort_order: 0,
+                        created_at: new Date().toISOString(),
+                        updated_at: new Date().toISOString(),
+                      };
+                      return (
+                        <ApprovalFormRenderer
+                          template={previewTemplate}
+                          initialData={{}}
+                          onSubmit={() => {}}
+                          readonly={true}
+                          loading={false}
+                          documentInfo={{ applicant_name: user?.name || "기안자" }}
+                        />
+                      );
+                    })()
+                  }
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

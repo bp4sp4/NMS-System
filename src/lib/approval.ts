@@ -69,7 +69,94 @@ export async function getFormTemplate(
 
     if (error) throw error;
 
-    return { success: true, data };
+    // 정규화: 문자열 JSON 필드를 파싱하고, 빌더 전용 타입을 렌더러 호환으로 변환
+    const safeParse = <T,>(v: any, fb: T): T => {
+      if (v == null) return fb;
+      if (typeof v === "string") {
+        try {
+          const parsed = JSON.parse(v);
+          return (parsed ?? fb) as T;
+        } catch {
+          return fb;
+        }
+      }
+      return (v as T) ?? fb;
+    };
+
+    const rawFields = safeParse<any[]>(data.fields, Array.isArray(data.fields) ? (data.fields as any[]) : []);
+    // 표시 전용 필드도 포함하여 순서대로 렌더되도록 유지
+    const filteredFields = (rawFields || [])
+      .filter((f) => !["image", "link"].includes(f?.type))
+      .map((f: any, idx: number) => {
+        // 렌더러가 사용하는 필드 스펙으로 정규화
+        const name = f.name || f.id || `field_${idx}`;
+        const options = Array.isArray(f.options) ? f.options : undefined;
+        // 일부 타입 매핑
+        const typeMap: Record<string, string> = {
+          dropdown: "select",
+          select: "select",
+          textarea: "textarea",
+          text: "text",
+          number: "number",
+          date: "date",
+          time: "text", // 시간 전용 입력은 아직 별도 처리 없음
+          radio: "radio",
+          checkbox: "checkbox",
+          header: "header",
+          paragraph: "paragraph",
+          divider: "divider",
+          spacer: "spacer",
+        };
+        const normalizedType = (typeMap[f.type] as any) || f.type || "text";
+        return {
+          id: f.id || name,
+          name,
+          type: normalizedType,
+          label: f.label || f.placeholder || name,
+          required: Boolean(f.required),
+          options,
+          placeholder: f.placeholder,
+          defaultValue: f.defaultValue,
+          readonly: Boolean(f.readonly),
+        } as any;
+      });
+
+    let approvalFlow = safeParse<any>(data.approval_flow, data.approval_flow ?? { steps: [] });
+
+    // 후보자가 비어 있으면 단계의 approverType 기준으로 기본 후보 목록 채우기
+    try {
+      const stepsForCandidates: any[] = Array.isArray(approvalFlow?.steps) ? approvalFlow.steps : [];
+      const noCandidatesContainer = !Array.isArray(approvalFlow?.candidates) || approvalFlow.candidates.length === 0;
+      const allEmpty = Array.isArray(approvalFlow?.candidates)
+        ? approvalFlow.candidates.every((c: any) => !Array.isArray(c) || c.length === 0)
+        : true;
+      if (stepsForCandidates.length > 0 && (noCandidatesContainer || allEmpty)) {
+        const { data: userRows, error: userErr } = await supabase
+          .from('users')
+          .select('id, branch');
+        if (!userErr) {
+          const gmIds = (userRows || []).filter((u: any) => u.branch === '경영지원본부').map((u: any) => u.id);
+          const ceoIds = (userRows || []).filter((u: any) => u.branch === '대표이사').map((u: any) => u.id);
+          const candidates = stepsForCandidates.map((s: any) => {
+            if (s?.approverType === 'general_manager') return gmIds;
+            if (s?.approverType === 'ceo') return ceoIds;
+            return [] as string[];
+          });
+          approvalFlow = { ...approvalFlow, candidates };
+        }
+      }
+    } catch {
+      // ignore enrichment failures
+    }
+
+    const normalized: FormTemplate = {
+      ...(data as any),
+      fields: filteredFields,
+      approval_flow: approvalFlow,
+      required_attachments: safeParse<string[]>(data.required_attachments, []),
+    } as any;
+
+    return { success: true, data: normalized };
   } catch (error) {
     logger.error("양식 템플릿 조회 오류:", error);
     return { success: false, error: "양식 템플릿을 불러오는데 실패했습니다." };

@@ -41,6 +41,29 @@ export default function ApprovalFormSelectModal({
   );
   const [favoriteForms, setFavoriteForms] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(false);
+  const [approvalPreset, setApprovalPreset] = useState<string>("");
+
+  const approvalPresets: Record<string, any> = {
+    basic: { steps: [ { step: 1, approverType: "general_manager", required: true }, { step: 2, approverType: "ceo", required: true } ] },
+    simple: { steps: [ { step: 1, approverType: "general_manager", required: true } ] },
+    finance: { steps: [ { step: 1, approverType: "finance_manager", required: true }, { step: 2, approverType: "general_manager", required: true }, { step: 3, approverType: "ceo", required: true } ] },
+  };
+
+  // 안전한 JSON 파서 (문자열이면 파싱, 아니면 기본값 반환)
+  const safeParseJson = <T,>(value: any, fallback: T): T => {
+    if (value == null) return fallback;
+    if (Array.isArray(fallback) && Array.isArray(value)) return value as T;
+    if (typeof value === "object" && !Array.isArray(value)) return value as T;
+    if (typeof value === "string") {
+      try {
+        const parsed = JSON.parse(value);
+        return parsed ?? fallback;
+      } catch {
+        return fallback;
+      }
+    }
+    return fallback;
+  };
 
   // 부서별 필터링된 양식 로드
   useEffect(() => {
@@ -757,11 +780,17 @@ export default function ApprovalFormSelectModal({
 
         if (!supabaseError && supabaseData && supabaseData.length > 0) {
           logger.log("Supabase 데이터 로드 성공:", supabaseData);
-          // Supabase 데이터가 있으면 사용
-          setTemplates(supabaseData);
-          setFilteredTemplates(supabaseData);
+          // Supabase 데이터 정규화: JSON 문자열 필드 파싱
+          const normalized = supabaseData.map((t: any) => ({
+            ...t,
+            fields: safeParseJson<any[]>(t.fields, []),
+            approval_flow: safeParseJson<any>(t.approval_flow, t.approval_flow ?? {}),
+            required_attachments: safeParseJson<string[]>(t.required_attachments, []),
+          }));
+          setTemplates(normalized);
+          setFilteredTemplates(normalized);
           const supabaseCategories = new Set(
-            supabaseData.map((t) => t.category)
+            normalized.map((t) => t.category)
           );
           setExpandedCategories(supabaseCategories);
         } else {
@@ -944,7 +973,11 @@ export default function ApprovalFormSelectModal({
 
   const handleSelect = () => {
     if (selectedTemplate) {
-      onSelect(selectedTemplate);
+      const preset = approvalPresets[approvalPreset];
+      const merged = preset
+        ? { ...selectedTemplate, approval_flow: preset }
+        : selectedTemplate;
+      onSelect(merged);
       onClose();
     }
   };
@@ -1109,6 +1142,21 @@ export default function ApprovalFormSelectModal({
             {selectedTemplate ? (
               <div className={styles.detailContent}>
                 <div className={styles.detailField}>
+                  <label>결재선 프리셋</label>
+                  <div>
+                    <select
+                      value={approvalPreset}
+                      onChange={(e) => setApprovalPreset(e.target.value)}
+                      className={styles.searchInput}
+                    >
+                      <option value="">변경 안 함</option>
+                      <option value="basic">기본 (실장 → 대표)</option>
+                      <option value="simple">간편 (실장)</option>
+                      <option value="finance">재무 (재무담당 → 실장 → 대표)</option>
+                    </select>
+                  </div>
+                </div>
+                <div className={styles.detailField}>
                   <label>제목</label>
                   <div className={styles.detailValue}>
                     {selectedTemplate.name}
@@ -1131,9 +1179,12 @@ export default function ApprovalFormSelectModal({
                 <div className={styles.detailField}>
                   <label>양식 필드</label>
                   <div className={styles.formPreview}>
-                    {selectedTemplate.fields &&
-                    selectedTemplate.fields.length > 0 ? (
-                      selectedTemplate.fields.map((field, index) => (
+                    {(() => {
+                      const fields = Array.isArray(selectedTemplate.fields)
+                        ? selectedTemplate.fields
+                        : safeParseJson<any[]>(selectedTemplate.fields, []);
+                      return fields && fields.length > 0 ? (
+                        fields.map((field, index) => (
                         <div key={index} className={styles.fieldPreview}>
                           <div className={styles.fieldLabel}>
                             {field.required && (
@@ -1150,12 +1201,13 @@ export default function ApprovalFormSelectModal({
                             {field.type === "textarea" && "긴 텍스트 입력"}
                           </div>
                         </div>
-                      ))
-                    ) : (
-                      <div className={styles.noFields}>
-                        양식 필드가 없습니다.
-                      </div>
-                    )}
+                        ))
+                      ) : (
+                        <div className={styles.noFields}>
+                          양식 필드가 없습니다.
+                        </div>
+                      );
+                    })()}
                   </div>
                 </div>
 
@@ -1163,9 +1215,16 @@ export default function ApprovalFormSelectModal({
                 <div className={styles.detailField}>
                   <label>결재선</label>
                   <div className={styles.approvalPreview}>
-                    {selectedTemplate.approval_flow?.steps &&
-                    selectedTemplate.approval_flow.steps.length > 0 ? (
-                      selectedTemplate.approval_flow.steps.map(
+                    {(() => {
+                      const flow = safeParseJson<any>(
+                        selectedTemplate.approval_flow,
+                        selectedTemplate.approval_flow ?? {}
+                      );
+                      const steps = Array.isArray(flow?.steps)
+                        ? flow.steps
+                        : safeParseJson<any[]>(flow?.steps, []);
+                      return steps && steps.length > 0 ? (
+                        steps.map(
                         (step, index) => (
                           <div key={index} className={styles.approvalStep}>
                             <span className={styles.stepNumber}>
@@ -1187,23 +1246,31 @@ export default function ApprovalFormSelectModal({
                                 "인사담당자"}
                             </span>
                           </div>
-                        )
-                      )
-                    ) : (
-                      <div className={styles.noApproval}>
-                        결재선이 설정되지 않았습니다.
-                      </div>
-                    )}
+                        ))
+                      ) : (
+                        <div className={styles.noApproval}>
+                          결재선이 설정되지 않았습니다.
+                        </div>
+                      );
+                    })()}
                   </div>
                 </div>
 
                 {/* 필수 첨부서류 */}
-                {selectedTemplate.required_attachments &&
-                  selectedTemplate.required_attachments.length > 0 && (
+                {(() => {
+                  const attachments = Array.isArray(
+                    selectedTemplate.required_attachments
+                  )
+                    ? selectedTemplate.required_attachments
+                    : safeParseJson<string[]>(
+                        selectedTemplate.required_attachments,
+                        []
+                      );
+                  return attachments && attachments.length > 0 ? (
                     <div className={styles.detailField}>
                       <label>필수 첨부서류</label>
                       <div className={styles.attachmentsList}>
-                        {selectedTemplate.required_attachments.map(
+                        {attachments.map(
                           (attachment, index) => (
                             <span key={index} className={styles.attachmentTag}>
                               {attachment}
@@ -1212,7 +1279,8 @@ export default function ApprovalFormSelectModal({
                         )}
                       </div>
                     </div>
-                  )}
+                  ) : null;
+                })()}
               </div>
             ) : (
               <div className={styles.noSelection}>

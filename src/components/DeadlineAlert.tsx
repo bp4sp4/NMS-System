@@ -5,6 +5,7 @@ import { logger } from "@/lib/logger";
 import { getDeadlineAlerts, getRecipientRequests } from "@/lib/workCooperation";
 import type { WorkCooperationRequest } from "@/lib/workCooperation";
 import styles from "./DeadlineAlert.module.css";
+import { supabase } from "@/lib/supabase";
 
 interface DeadlineAlertProps {
   userId: string;
@@ -31,6 +32,52 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
   }>({});
   const [hasShownInitialNotifications, setHasShownInitialNotifications] =
     useState<boolean>(false);
+
+  // 실시간: 본인에게 도착한 새 업무협조요청을 즉시 알림
+  useEffect(() => {
+    if (!userId) return;
+    try {
+      logger.log("[DeadlineAlert] Realtime 구독 시작", { userId });
+      const channel = supabase
+        .channel("work-coop-rt")
+        .on(
+          "postgres_changes",
+          {
+            event: "INSERT",
+            schema: "public",
+            table: "work_cooperation_requests",
+            filter: `recipient_id=eq.${userId}`,
+          },
+          async (payload) => {
+            const req: any = (payload as any).new;
+            if (!req) return;
+            logger.log("[DeadlineAlert] 새 요청 수신", {
+              id: req.id,
+              title: req.title,
+              deadline_end: req.deadline_end,
+            });
+            if (typeof window !== 'undefined' && 'Notification' in window) {
+              logger.log("[DeadlineAlert] 알림 권한 상태", Notification.permission);
+            }
+            showNewRequestNotification({
+              id: req.id,
+              title: req.title,
+              deadline_end: req.deadline_end,
+              requester_name: req.requester_name || "",
+            } as any);
+            logger.log("[DeadlineAlert] showNewRequestNotification 호출 완료", req.id);
+          }
+        )
+        .subscribe();
+
+      return () => {
+        logger.log("[DeadlineAlert] Realtime 구독 해제", { userId });
+        supabase.removeChannel(channel);
+      };
+    } catch (e) {
+      logger.error("실시간 구독 설정 오류", e);
+    }
+  }, [userId]);
 
   // 로컬 스토리지에서 알림 기록 로드
   useEffect(() => {
@@ -80,8 +127,9 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
         }
       }
 
-      // 로컬 스토리지 기반 초기 알림 표시 여부 확인 (더 강력한 중복 방지)
+      // 로컬 스토리지 기반 초기 알림 표시 여부 확인 (하루 단위)
       const initialNotificationKey = `initialNotificationsShown_${userId}`;
+      const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
       const hasShownInitial = localStorage.getItem(initialNotificationKey);
       logger.log(
         "초기 알림 체크 - 키:",
@@ -89,11 +137,14 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
         "값:",
         hasShownInitial
       );
-      if (hasShownInitial) {
+      if (hasShownInitial === today) {
         setHasShownInitialNotifications(true);
-        logger.log("이미 초기 알림을 표시했습니다.");
+        logger.log("이미 초기 알림을 표시했습니다. (오늘)");
       } else {
-        logger.log("초기 알림을 아직 표시하지 않았습니다.");
+        // 날짜가 바뀌었으면 초기화
+        localStorage.removeItem(initialNotificationKey);
+        setHasShownInitialNotifications(false);
+        logger.log("초기 알림을 아직 표시하지 않았거나 날짜가 변경되었습니다.");
       }
     }
   }, [userId]);

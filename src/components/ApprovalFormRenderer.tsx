@@ -1419,7 +1419,7 @@ export default function ApprovalFormRenderer({
                   let fAffiliate = findField(['affiliateInstitutionName', 'partnerName']);
                   let fContact = findField(['contactMethod']);
                   let fTrade = findField(['tradeName']);
-                  let fPeriod = findField(['contractPeriod']);
+                  const fPeriod = findField(['contractPeriod']);
                   let fStart = findField(['contractStartDate']);
                   let fEnd = findField(['contractEndDate']);
                   let fBank = findField(['bankName']);
@@ -1427,9 +1427,9 @@ export default function ApprovalFormRenderer({
                   let fHolder = findField(['accountHolder']);
                   let fAmount = findField(['requestAmount','refundAmount']);
                   let fCost = findField(['costProcessing']);
-                  let fPre = findField(['preIssuance']);
-                  let fPreReason = findField(['preIssuanceReason']);
-                  let fMonths = findField(['deductionMonths']);
+                  const fPre = findField(['preIssuance']);
+                  const fPreReason = findField(['preIssuanceReason']);
+                  const fMonths = findField(['deductionMonths']);
                   let fNotes = findField(['notes','specialNotes','refundNotes']);
                   const isRefund = template.name?.includes('환불');
                   // 제휴기관명은 항상 텍스트 입력으로 표시

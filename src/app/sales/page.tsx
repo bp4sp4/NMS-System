@@ -2424,7 +2424,7 @@ export default function CRMPage() {
                           const baseStr = bases.length > 0 ? bases.map(n => n.toLocaleString()).join(', ') : '등록된 기준 금액';
                           const amountNum = formData.paymentAmount ? parseInt(formData.paymentAmount.replace(/,/g, ''), 10) : 0;
                           const totalSubjects = (formData.subjectTheoryCount || 0) + (formData.subjectFaceToFaceCount || 0) + (formData.subjectPracticeCount || 0);
-                          let expected: number[] = [];
+                          const expected: number[] = [];
                           if (amountNum && bases.length) {
                             for (const b of bases) {
                               for (let i = 1; i <= 8; i++) {

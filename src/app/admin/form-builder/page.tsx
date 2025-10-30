@@ -228,7 +228,6 @@ export default function AdminFormBuilderPage() {
       ],
       // 렌더러가 rows 배열을 사용해 금액 합계를 계산
       position: { x: 40, y: 520, width: 520, height: 160 },
-      // @ts-ignore
       rows,
     } as unknown as FormField);
   };

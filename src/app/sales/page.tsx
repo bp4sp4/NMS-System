@@ -1282,6 +1282,20 @@ export default function CRMPage() {
         .select("*")
         .in("id", itemIds);
 
+      // 삭제 전에 로그 기록 (삭제 전에 기록해야 foreign key constraint 오류 방지)
+      if (customersToDelete && customersToDelete.length > 0) {
+        for (const customer of customersToDelete) {
+          await logCustomerDelete(
+            customer.id,
+            customer,
+            user.id,
+            user.name,
+            user.branch,
+            user.team
+          );
+        }
+      }
+
       // 배치 크기 (한 번에 100개씩 삭제)
       const batchSize = 100;
       const batches: string[][] = [];
@@ -1318,20 +1332,6 @@ export default function CRMPage() {
         }
 
         totalDeleted += batch.length;
-      }
-
-      // 로그 기록 (삭제된 모든 고객 데이터)
-      if (customersToDelete && customersToDelete.length > 0) {
-        for (const customer of customersToDelete) {
-          await logCustomerDelete(
-            customer.id,
-            customer,
-            user.id,
-            user.name,
-            user.branch,
-            user.team
-          );
-        }
       }
 
       alert(`✅ ${totalDeleted}건의 고객 정보가 성공적으로 삭제되었습니다.`);

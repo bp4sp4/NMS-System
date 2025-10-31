@@ -19,6 +19,12 @@ export interface CustomerActivityLog {
  */
 export const logCustomerActivity = async (logData: CustomerActivityLog) => {
   try {
+    logger.log("로그 기록 시도:", {
+      action: logData.action,
+      customer_id: logData.customer_id,
+      actor: logData.actor_name,
+    });
+
     // API 엔드포인트를 통해 로그 기록 (서버 측에서 RLS 우회)
     const response = await fetch('/api/customer-activity-logs', {
       method: 'POST',
@@ -30,13 +36,19 @@ export const logCustomerActivity = async (logData: CustomerActivityLog) => {
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
-      logger.error("고객 활동 로그 기록 오류:", errorData);
+      logger.error("고객 활동 로그 기록 오류:", {
+        status: response.status,
+        statusText: response.statusText,
+        error: errorData,
+      });
       // 로그 실패는 치명적이지 않으므로 throw하지 않음
     } else {
+      const result = await response.json().catch(() => ({}));
       logger.log("고객 활동 로그 기록 성공:", {
         action: logData.action,
         customer_id: logData.customer_id,
         actor: logData.actor_name,
+        result,
       });
     }
   } catch (error) {

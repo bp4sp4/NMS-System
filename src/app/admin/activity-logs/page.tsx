@@ -44,36 +44,46 @@ export default function ActivityLogsPage() {
   const fetchLogs = useCallback(async () => {
     setIsLoadingLogs(true);
     try {
-      let query = supabase
-        .from("customers_activity_logs")
-        .select("*")
-        .order("created_at", { ascending: false });
-
-      // 필터 적용
-      if (filters.action !== "전체") {
-        query = query.eq("action", filters.action);
-      }
-
-      if (filters.actorName) {
-        query = query.ilike("actor_name", `%${filters.actorName}%`);
-      }
-
-      if (filters.dateFrom) {
-        query = query.gte("created_at", filters.dateFrom);
-      }
-
-      if (filters.dateTo) {
-        query = query.lte("created_at", filters.dateTo + "T23:59:59");
-      }
-
-      const { data, error } = await query;
-
-      if (error) {
-        logger.error("활동 로그 조회 오류:", error);
+      // API 엔드포인트를 통해 로그 조회
+      const response = await fetch('/api/customer-activity-logs?limit=1000');
+      
+      if (!response.ok) {
+        logger.error("활동 로그 조회 오류:", await response.json());
         return;
       }
 
-      setLogs(data || []);
+      const result = await response.json();
+      let allLogs = result.logs || [];
+
+      // 필터 적용 (클라이언트 측에서)
+      if (filters.action !== "전체") {
+        allLogs = allLogs.filter(log => log.action === filters.action);
+      }
+
+      if (filters.actorName) {
+        allLogs = allLogs.filter(log => 
+          log.actor_name?.toLowerCase().includes(filters.actorName.toLowerCase())
+        );
+      }
+
+      if (filters.dateFrom) {
+        allLogs = allLogs.filter(log => 
+          new Date(log.created_at) >= new Date(filters.dateFrom)
+        );
+      }
+
+      if (filters.dateTo) {
+        allLogs = allLogs.filter(log => 
+          new Date(log.created_at) <= new Date(filters.dateTo + "T23:59:59")
+        );
+      }
+
+      // created_at 기준 내림차순 정렬
+      allLogs.sort((a, b) => 
+        new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      );
+
+      setLogs(allLogs);
     } catch (error) {
       logger.error("활동 로그 조회 오류:", error);
     } finally {
@@ -128,6 +138,38 @@ export default function ActivityLogsPage() {
       default:
         return action;
     }
+  };
+
+  // 필드명 한글 변환
+  const getFieldNameKorean = (fieldName: string) => {
+    const fieldMap: { [key: string]: string } = {
+      branch: "지점",
+      team: "팀",
+      manager: "담당자",
+      customer_type: "고객 유형",
+      course_type: "과정 유형",
+      detail_course: "상세 과정",
+      institution: "기관",
+      customer_name: "고객명",
+      contact: "연락처",
+      education: "학력",
+      region: "지역",
+      sub_region: "상세 지역",
+      payment_date: "납입일",
+      class_start_date: "개강일",
+      student_id: "학생 아이디",
+      payment_amount: "납입금액",
+      commission: "수수료",
+      subject_theory_count: "이론과목 수",
+      subject_face_to_face_count: "대면과목 수",
+      subject_practice_count: "실습과목 수",
+      inflow_path: "유입경로",
+      notes: "비고",
+      status: "상태",
+      refund_status: "환불 상태",
+      modification_request: "수정 요청",
+    };
+    return fieldMap[fieldName] || fieldName;
   };
 
   if (isLoading) {
@@ -341,7 +383,7 @@ export default function ActivityLogsPage() {
                                       ([key, value]: [string, any]) => (
                                         <div key={key} className="mb-1">
                                           <span className="font-semibold">
-                                            {key}:
+                                            {getFieldNameKorean(key)}:
                                           </span>{" "}
                                           <span className="text-gray-600">
                                             {JSON.stringify(value.old)} →{" "}

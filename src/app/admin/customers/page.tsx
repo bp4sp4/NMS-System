@@ -1023,47 +1023,17 @@ export default function SuperAdminCustomersPage() {
                             {item.registrationDate}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap">
-                            <div className="flex flex-col gap-1">
-                              <span
-                                className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
-                                  item.status === "등록완료"
-                                    ? "bg-blue-100 text-blue-800"
-                                    : item.status === "진행중"
-                                    ? "bg-yellow-100 text-yellow-800"
-                                    : "bg-gray-100 text-gray-800"
-                                }`}
-                              >
-                                {item.status}
-                              </span>
-                              <button
-                                onClick={() => 
-                                  item.refund_status === "completed" 
-                                    ? handleCancelRefund(item.id, item.customerName)
-                                    : handleRefund(item.id, item.customerName)
-                                }
-                                className={`text-xs underline ${
-                                  item.refund_status === "completed"
-                                    ? "text-red-600 hover:text-red-800"
-                                    : "text-gray-600 hover:text-gray-800"
-                                }`}
-                              >
-                                {item.refund_status === "completed" ? "환불 취소" : "환불 처리"}
-                              </button>
-                              <button
-                                onClick={() => 
-                                  item.modification_request === "requested"
-                                    ? handleCancelModificationRequest(item.id, item.customerName)
-                                    : handleModificationRequest(item.id, item.customerName)
-                                }
-                                className={`text-xs underline ${
-                                  item.modification_request === "requested"
-                                    ? "text-yellow-600 hover:text-yellow-800"
-                                    : "text-gray-600 hover:text-gray-800"
-                                }`}
-                              >
-                                {item.modification_request === "requested" ? "수정요청 취소" : "수정요청"}
-                              </button>
-                            </div>
+                            <span
+                              className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
+                                item.status === "등록완료"
+                                  ? "bg-blue-100 text-blue-800"
+                                  : item.status === "진행중"
+                                  ? "bg-yellow-100 text-yellow-800"
+                                  : "bg-gray-100 text-gray-800"
+                              }`}
+                            >
+                              {item.status}
+                            </span>
                           </td>
                         </tr>
                       ))}

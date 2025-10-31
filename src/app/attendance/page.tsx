@@ -482,19 +482,28 @@ export default function AttendancePage() {
               const item = hasData
                 ? schedules.find((s) => s.session_number === num)
                 : null;
+              const hasAfternoonData = item?.afternoon_check_in || item?.afternoon_check_out;
               const isAfter6PM = isAfter6PMExit(item?.afternoon_check_out);
               return (
                 <div
                   key={num}
                   className={`${styles.scheduleCell} ${
-                    item?.afternoon_check_out ? styles.hasTime : ""
+                    hasAfternoonData ? styles.hasTime : ""
                   } ${isAfter6PM ? styles.exitTimeIndicator : ""}`}
                 >
-                  {formatTimeDisplay(
-                    item?.afternoon_check_out,
-                    false,
-                    item?.date
-                  )}
+                  {item?.afternoon_check_in
+                    ? formatTimeDisplay(
+                        item.afternoon_check_in,
+                        false,
+                        item.date
+                      )
+                    : item?.afternoon_check_out
+                    ? formatTimeDisplay(
+                        item.afternoon_check_out,
+                        false,
+                        item.date
+                      )
+                    : ""}
                 </div>
               );
             })}
@@ -544,19 +553,28 @@ export default function AttendancePage() {
               const item = hasData
                 ? schedules.find((s) => s.session_number === num)
                 : null;
+              const hasAfternoonData = item?.afternoon_check_in || item?.afternoon_check_out;
               const isAfter6PM = isAfter6PMExit(item?.afternoon_check_out);
               return (
                 <div
                   key={num}
                   className={`${styles.scheduleCell} ${
-                    item?.afternoon_check_out ? styles.hasTime : ""
+                    hasAfternoonData ? styles.hasTime : ""
                   } ${isAfter6PM ? styles.exitTimeIndicator : ""}`}
                 >
-                  {formatTimeDisplay(
-                    item?.afternoon_check_out,
-                    false,
-                    item?.date
-                  )}
+                  {item?.afternoon_check_in
+                    ? formatTimeDisplay(
+                        item.afternoon_check_in,
+                        false,
+                        item.date
+                      )
+                    : item?.afternoon_check_out
+                    ? formatTimeDisplay(
+                        item.afternoon_check_out,
+                        false,
+                        item.date
+                      )
+                    : ""}
                 </div>
               );
             })}

@@ -6,6 +6,9 @@ import { CommissionRule } from "@/lib/commission";
 import { ThemeWrapper } from "@/components/ThemeWrapper";
 import Header from "@/components/Navigation";
 
+// 대면 기관 목록
+const FACE_TO_FACE_INSTITUTIONS = ["서사평대면", "이젠대면"];
+
 interface InstitutionCommissionData {
   institution: string;
   rules: CommissionRule[];
@@ -18,6 +21,7 @@ export default function CommissionGuidePage() {
   const [institutions, setInstitutions] = useState<string[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [activeTab, setActiveTab] = useState<'ranking' | 'guide'>('ranking');
+  const [institutionTypeFilter, setInstitutionTypeFilter] = useState<"전체" | "대면" | "비대면">("전체");
 
   useEffect(() => {
     loadCommissionData();
@@ -70,6 +74,16 @@ export default function CommissionGuidePage() {
   const filteredData = commissionData.filter(data => {
     const matchesInstitution = selectedInstitution === "전체" || data.institution === selectedInstitution;
     const matchesSearch = data.institution.toLowerCase().includes(searchTerm.toLowerCase());
+    
+    // 대면/비대면 필터 적용
+    const isFaceToFace = FACE_TO_FACE_INSTITUTIONS.includes(data.institution);
+    if (institutionTypeFilter === "대면" && !isFaceToFace) {
+      return false;
+    }
+    if (institutionTypeFilter === "비대면" && isFaceToFace) {
+      return false;
+    }
+    
     return matchesInstitution && matchesSearch;
   });
 
@@ -111,6 +125,16 @@ export default function CommissionGuidePage() {
   const filteredRanking = commissionRanking.filter(item => {
     const matchesInstitution = selectedInstitution === "전체" || item.institution === selectedInstitution;
     const matchesSearch = item.institution.toLowerCase().includes(searchTerm.toLowerCase());
+    
+    // 대면/비대면 필터 적용
+    const isFaceToFace = FACE_TO_FACE_INSTITUTIONS.includes(item.institution);
+    if (institutionTypeFilter === "대면" && !isFaceToFace) {
+      return false;
+    }
+    if (institutionTypeFilter === "비대면" && isFaceToFace) {
+      return false;
+    }
+    
     return matchesInstitution && matchesSearch;
   });
 
@@ -188,6 +212,44 @@ export default function CommissionGuidePage() {
                       </option>
                     ))}
                   </select>
+                </div>
+                
+                <div className="flex items-center space-x-2">
+                  <label className="text-sm font-medium text-black">
+                    유형:
+                  </label>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => setInstitutionTypeFilter("전체")}
+                      className={`px-3 py-2 border rounded-lg text-sm font-medium transition-colors ${
+                        institutionTypeFilter === "전체"
+                          ? "bg-blue-500 text-white border-blue-500"
+                          : "bg-white text-black border-gray-300 hover:bg-gray-50"
+                      }`}
+                    >
+                      전체
+                    </button>
+                    <button
+                      onClick={() => setInstitutionTypeFilter("대면")}
+                      className={`px-3 py-2 border rounded-lg text-sm font-medium transition-colors ${
+                        institutionTypeFilter === "대면"
+                          ? "bg-blue-500 text-white border-blue-500"
+                          : "bg-white text-black border-gray-300 hover:bg-gray-50"
+                      }`}
+                    >
+                      대면
+                    </button>
+                    <button
+                      onClick={() => setInstitutionTypeFilter("비대면")}
+                      className={`px-3 py-2 border rounded-lg text-sm font-medium transition-colors ${
+                        institutionTypeFilter === "비대면"
+                          ? "bg-blue-500 text-white border-blue-500"
+                          : "bg-white text-black border-gray-300 hover:bg-gray-50"
+                      }`}
+                    >
+                      비대면
+                    </button>
+                  </div>
                 </div>
                 
                 <div className="flex items-center space-x-2">

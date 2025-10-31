@@ -122,7 +122,7 @@ export default function CRMPage() {
   
   // 페이지네이션 상태
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
+  const [pageSize, setPageSize] = useState(10);
 
   // 다중 선택 상태 관리
   const [isYearDropdownOpen, setIsYearDropdownOpen] = useState(false);
@@ -3053,7 +3053,7 @@ export default function CRMPage() {
               onPageChange={setCurrentPage}
               onPageSizeChange={setPageSize}
               pageSizeOptions={[10, 20, 50, 100]}
-              showPageSizeSelector={true}
+              showPageSizeSelector={false}
               className="mt-4"
             />
           </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { logger } from "@/lib/logger";
 import {
   Calendar,
@@ -1020,11 +1020,14 @@ export default function ApprovalFormRenderer({
     normalizedName.includes("환불요청서") ||
     normalizedName.includes("법인카드");
 
-  let approvalSteps = template.approval_flow?.steps || template.approval_flow;
-  const normalizedFlowForRender = normalizeFlowLocal(approvalSteps);
-  if (normalizedFlowForRender?.steps?.length) {
-    approvalSteps = normalizedFlowForRender.steps as any;
-  }
+  const approvalSteps = useMemo(() => {
+    let steps = template.approval_flow?.steps || template.approval_flow;
+    const normalizedFlowForRender = normalizeFlowLocal(steps);
+    if (normalizedFlowForRender?.steps?.length) {
+      steps = normalizedFlowForRender.steps as any;
+    }
+    return steps;
+  }, [template.approval_flow]);
 
   // 후보자 목록으로부터 이름을 로드해 결재선 상단에 표시
   const [candidateNamesByStep, setCandidateNamesByStep] = useState<string[]>([]);
@@ -1102,11 +1105,22 @@ export default function ApprovalFormRenderer({
       }
     };
 
+    const getDeptText = (step: any) => {
+      switch ((step?.approverType as string) || "") {
+        case "general_manager":
+          return "경영지원본부";
+        case "ceo":
+          return "대표이사";
+        default:
+          return "부서";
+      }
+    };
+
     return (
       <table className={styles.approvalTable}>
         <tbody>
           <tr>
-            <td rowSpan={3} className={styles.approvalLabelCell}>
+            <td rowSpan={4} className={styles.approvalLabelCell}>
               <div className={styles.approvalLabel}>결재선</div>
             </td>
             {approvalSteps.map((step, index) => (
@@ -1119,6 +1133,13 @@ export default function ApprovalFormRenderer({
             {approvalSteps.map((step, index) => (
               <td key={index} className={styles.approverCell}>
                 {candidateNamesByStep[index] || (step as any).name || (step as any).approver_id || "승인자"}
+              </td>
+            ))}
+          </tr>
+          <tr>
+            {approvalSteps.map((step, index) => (
+              <td key={index} className={styles.approverCell}>
+                {getDeptText(step)}
               </td>
             ))}
           </tr>

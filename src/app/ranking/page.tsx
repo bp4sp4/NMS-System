@@ -37,9 +37,6 @@ interface FilterState {
   searchName: string;
 }
 
-// 대면 기관 목록
-const FACE_TO_FACE_INSTITUTIONS = ["서사평대면", "이젠대면"];
-
 export default function RankingPage() {
   const { user, isLoading } = useAuth();
   const router = useRouter();
@@ -164,11 +161,6 @@ export default function RankingPage() {
   const [teamPeriodFilter, setTeamPeriodFilter] = useState<
     "월" | "반기" | "년"
   >("월");
-  
-  // 대면/비대면 필터 상태
-  const [institutionTypeFilter, setInstitutionTypeFilter] = useState<
-    "전체" | "대면" | "비대면"
-  >("전체");
   
   // 년도 옵션 상태
   const [yearOptions, setYearOptions] = useState<number[]>([]);
@@ -860,16 +852,6 @@ export default function RankingPage() {
       >();
 
       data?.forEach((item) => {
-        // 대면/비대면 필터 적용
-        const isFaceToFace = FACE_TO_FACE_INSTITUTIONS.includes(item.institution);
-        
-        if (institutionTypeFilter === "대면" && !isFaceToFace) {
-          return;
-        }
-        if (institutionTypeFilter === "비대면" && isFaceToFace) {
-          return;
-        }
-
         // 담당자별 통계
         const managerKey = item.manager;
         if (!managerStats.has(managerKey)) {
@@ -1142,7 +1124,7 @@ export default function RankingPage() {
     if (user) {
       fetchRankingData();
     }
-  }, [individualFilters.year, individualFilters.month, institutionTypeFilter, user]);
+  }, [individualFilters.year, individualFilters.month, user]);
 
   // 필터 변경 시 페이지를 1로 초기화
   useEffect(() => {
@@ -1152,7 +1134,6 @@ export default function RankingPage() {
     individualFilters.month,
     individualFilters.team,
     individualFilters.searchName,
-    institutionTypeFilter,
   ]);
 
   // 서버 애니메이션 상태를 클라이언트 상태와 동기화
@@ -1573,34 +1554,6 @@ export default function RankingPage() {
                 </select>
               </div>
 
-              {/* 대면/비대면 필터 */}
-              <div className={styles.additionalFilters}>
-                <button
-                  className={`${styles.filterButton} ${
-                    institutionTypeFilter === "전체" ? styles.active : ""
-                  }`}
-                  onClick={() => setInstitutionTypeFilter("전체")}
-                >
-                  전체
-                </button>
-                <button
-                  className={`${styles.filterButton} ${
-                    institutionTypeFilter === "대면" ? styles.active : ""
-                  }`}
-                  onClick={() => setInstitutionTypeFilter("대면")}
-                >
-                  대면
-                </button>
-                <button
-                  className={`${styles.filterButton} ${
-                    institutionTypeFilter === "비대면" ? styles.active : ""
-                  }`}
-                  onClick={() => setInstitutionTypeFilter("비대면")}
-                >
-                  비대면
-                </button>
-              </div>
-
               {/* 검색 및 초기화 */}
               <div className={styles.searchFilter}>
                 <button
@@ -1613,7 +1566,6 @@ export default function RankingPage() {
                       team: "전체",
                       searchName: "",
                     });
-                    setInstitutionTypeFilter("전체");
                   }}
                 >
                   초기화

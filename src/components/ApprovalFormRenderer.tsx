@@ -1067,9 +1067,12 @@ export default function ApprovalFormRenderer({
 
         const namesByStep: string[] = [];
         const deptsByStep: string[] = [];
+        logger.log("approvalSteps 데이터:", steps);
         for (const step of steps) {
           const approverType = step?.approverType || step?.approver_type || "";
           let branch = "";
+          
+          logger.log("결재선 단계 처리:", { step, approverType, approver_id: step?.approver_id });
           
           if (approverType === "general_manager") {
             branch = "경영지원본부";
@@ -1077,11 +1080,14 @@ export default function ApprovalFormRenderer({
             branch = "대표이사";
           } else if (approverType === "specific_user" && step?.approver_id) {
             // specific_user인 경우 approver_id로 사용자 조회
+            logger.log("specific_user 사용자 조회 시도:", step.approver_id);
             const { data: userData, error: userError } = await supabase
               .from("users")
               .select("name,branch")
               .eq("id", step.approver_id)
               .single();
+            
+            logger.log("사용자 조회 결과:", { userData, userError });
             
             if (!userError && userData) {
               namesByStep.push(userData.name);
@@ -1112,6 +1118,8 @@ export default function ApprovalFormRenderer({
             deptsByStep.push(branch);
           }
         }
+        logger.log("최종 namesByStep:", namesByStep);
+        logger.log("최종 deptsByStep:", deptsByStep);
         setCandidateNamesByStep(namesByStep);
         setCandidateDeptsByStep(deptsByStep);
       } catch (e) {

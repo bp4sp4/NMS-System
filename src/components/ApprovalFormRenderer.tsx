@@ -2565,6 +2565,7 @@ export default function ApprovalFormRenderer({
                 const approverInfo = getApproverInfo(approverType);
                 const title = getApproverTitle(approverType);
                 const approverDept = approverInfo.dept;
+                logger.log("동적 결재선 부서 정보", { index, approverType, approverDept, step });
 
                 // 승인 이력에서 해당 승인자의 상태 확인
                 const approvalHistory = documentInfo?.approval_history || [];

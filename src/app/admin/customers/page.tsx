@@ -85,6 +85,30 @@ export default function SuperAdminCustomersPage() {
     }
   };
 
+  // 환불처리 취소 함수
+  const handleCancelRefund = async (customerId: string, customerName: string) => {
+    if (confirm(`${customerName}님의 환불처리를 취소하시겠습니까?`)) {
+      try {
+        const { error } = await supabase
+          .from("customers")
+          .update({ refund_status: "none" })
+          .eq("id", customerId);
+
+        if (error) {
+          logger.error("환불처리 취소 오류:", error);
+          alert("환불처리 취소 중 오류가 발생했습니다.");
+          return;
+        }
+
+        alert(`${customerName}님의 환불처리가 취소되었습니다.`);
+        fetchCustomersData();
+      } catch (error) {
+        logger.error("환불처리 취소 오류:", error);
+        alert("환불처리 취소 중 오류가 발생했습니다.");
+      }
+    }
+  };
+
   // 수정요청 함수
   const handleModificationRequest = async (customerId: string, customerName: string) => {
     if (confirm(`${customerName}님의 수정요청을 처리하시겠습니까?`)) {
@@ -107,6 +131,30 @@ export default function SuperAdminCustomersPage() {
       } catch (error) {
         logger.error("수정요청 오류:", error);
         alert("수정요청 중 오류가 발생했습니다.");
+      }
+    }
+  };
+
+  // 수정요청 취소 함수
+  const handleCancelModificationRequest = async (customerId: string, customerName: string) => {
+    if (confirm(`${customerName}님의 수정요청을 취소하시겠습니까?`)) {
+      try {
+        const { error } = await supabase
+          .from("customers")
+          .update({ modification_request: "none" })
+          .eq("id", customerId);
+
+        if (error) {
+          logger.error("수정요청 취소 오류:", error);
+          alert("수정요청 취소 중 오류가 발생했습니다.");
+          return;
+        }
+
+        alert(`${customerName}님의 수정요청이 취소되었습니다.`);
+        fetchCustomersData();
+      } catch (error) {
+        logger.error("수정요청 취소 오류:", error);
+        alert("수정요청 취소 중 오류가 발생했습니다.");
       }
     }
   };
@@ -905,17 +953,35 @@ export default function SuperAdminCustomersPage() {
                             {item.registrationDate}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap">
-                            <span
-                              className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
-                                item.status === "등록완료"
-                                  ? "bg-blue-100 text-blue-800"
-                                  : item.status === "진행중"
-                                  ? "bg-yellow-100 text-yellow-800"
-                                  : "bg-gray-100 text-gray-800"
-                              }`}
-                            >
-                              {item.status}
-                            </span>
+                            <div className="flex flex-col gap-1">
+                              <span
+                                className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
+                                  item.status === "등록완료"
+                                    ? "bg-blue-100 text-blue-800"
+                                    : item.status === "진행중"
+                                    ? "bg-yellow-100 text-yellow-800"
+                                    : "bg-gray-100 text-gray-800"
+                                }`}
+                              >
+                                {item.status}
+                              </span>
+                              {item.refund_status === "completed" && (
+                                <button
+                                  onClick={() => handleCancelRefund(item.id, item.customerName)}
+                                  className="text-xs text-red-600 hover:text-red-800 underline"
+                                >
+                                  환불 취소
+                                </button>
+                              )}
+                              {item.modification_request === "requested" && (
+                                <button
+                                  onClick={() => handleCancelModificationRequest(item.id, item.customerName)}
+                                  className="text-xs text-yellow-600 hover:text-yellow-800 underline"
+                                >
+                                  수정요청 취소
+                                </button>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       ))}

@@ -238,7 +238,11 @@ export default function MeetingMinutesPage() {
             ) : (
               <div className="divide-y divide-gray-200">
                 {filteredMinutes.map((minutes) => (
-                  <div key={minutes.id} className="p-6 hover:bg-gray-50 transition-colors">
+                  <div
+                    key={minutes.id}
+                    className="p-6 hover:bg-gray-50 transition-colors cursor-pointer"
+                    onClick={() => handleViewMinutes(minutes)}
+                  >
                     <div className="flex items-start justify-between">
                       <div className="flex-1">
                         <div className="flex items-center gap-4 mb-3">
@@ -284,14 +288,10 @@ export default function MeetingMinutesPage() {
 
                       <div className="flex items-center gap-2 ml-4">
                         <button
-                          onClick={() => handleViewMinutes(minutes)}
-                          className="flex items-center gap-1 px-3 py-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-                        >
-                    
-                          보기
-                        </button>
-                        <button
-                          onClick={() => handleDownloadMinutes(minutes)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDownloadMinutes(minutes);
+                          }}
                           className="flex items-center gap-1 px-3 py-1.5 bg-blue-500 text-white hover:bg-blue-600 rounded-lg transition-colors shadow-sm"
                         >
                           다운로드

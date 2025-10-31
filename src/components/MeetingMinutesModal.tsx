@@ -264,15 +264,16 @@ export default function MeetingMinutesModal({
                         {getAttendeeInitials(attendee)}
                       </span>
                       <span className={styles.attendeeName}>{attendee}</span>
-                      <button
-                        type="button"
-                        onClick={() => removeAttendee(index)}
-                        className={styles.removeButton}
-                        disabled={!isEditable}
-                        aria-label={`${attendee} 삭제`}
-                      >
-                        ×
-                      </button>
+                      {isEditable && (
+                        <button
+                          type="button"
+                          onClick={() => removeAttendee(index)}
+                          className={styles.removeButton}
+                          aria-label={`${attendee} 삭제`}
+                        >
+                          ×
+                        </button>
+                      )}
                     </span>
                   ))}
                 </div>
@@ -337,7 +338,7 @@ export default function MeetingMinutesModal({
             >
               취소
             </button>
-            {isEditable ? (
+            {isEditable && (
               <button
                 type="submit"
                 disabled={loading}
@@ -345,8 +346,6 @@ export default function MeetingMinutesModal({
               >
                 {loading ? "저장 중..." : (initialData ? "수정" : "저장")}
               </button>
-            ) : (
-              <span className={styles.readOnlyNotice}>작성자만 수정할 수 있습니다.</span>
             )}
           </div>
         </form>

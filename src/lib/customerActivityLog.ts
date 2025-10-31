@@ -19,20 +19,18 @@ export interface CustomerActivityLog {
  */
 export const logCustomerActivity = async (logData: CustomerActivityLog) => {
   try {
-    // RLS를 우회하기 위해 supabaseAdmin 사용 (서버 측에서만)
-    const client = supabaseAdmin || supabase;
-    
-    if (!client) {
-      logger.error("Supabase client not available for logging");
-      return;
-    }
+    // API 엔드포인트를 통해 로그 기록 (서버 측에서 RLS 우회)
+    const response = await fetch('/api/customer-activity-logs', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(logData),
+    });
 
-    const { error } = await client
-      .from("customers_activity_logs")
-      .insert(logData);
-
-    if (error) {
-      logger.error("고객 활동 로그 기록 오류:", error);
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      logger.error("고객 활동 로그 기록 오류:", errorData);
       // 로그 실패는 치명적이지 않으므로 throw하지 않음
     } else {
       logger.log("고객 활동 로그 기록 성공:", {

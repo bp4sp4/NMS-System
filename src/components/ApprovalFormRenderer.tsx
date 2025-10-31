@@ -1020,17 +1020,18 @@ export default function ApprovalFormRenderer({
     normalizedName.includes("환불요청서") ||
     normalizedName.includes("법인카드");
 
-  const approvalSteps = useMemo(() => {
+  const approvalSteps = useMemo<any[]>(() => {
     let steps = template.approval_flow?.steps || template.approval_flow;
     const normalizedFlowForRender = normalizeFlowLocal(steps);
     if (normalizedFlowForRender?.steps?.length) {
       steps = normalizedFlowForRender.steps as any;
     }
-    return steps;
+    return steps as any[];
   }, [template.approval_flow]);
 
   // 후보자 목록으로부터 이름을 로드해 결재선 상단에 표시
   const [candidateNamesByStep, setCandidateNamesByStep] = useState<string[]>([]);
+  const [candidateDeptsByStep, setCandidateDeptsByStep] = useState<string[]>([]);
 
   useEffect(() => {
     const loadCandidateNames = async () => {
@@ -1044,14 +1045,17 @@ export default function ApprovalFormRenderer({
           if (allIds.length > 0) {
             const { data, error } = await supabase
               .from("users")
-              .select("id,name")
+              .select("id,name,branch")
               .in("id", allIds);
             if (error) {
               logger.error("결재선 후보 이름 조회 실패", error);
             } else {
               const idToName = new Map<string, string>((data || []).map((u: any) => [u.id, u.name]));
+              const idToBranch = new Map<string, string>((data || []).map((u: any) => [u.id, u.branch]));
               const names = candidates.map((ids) => ids.map((id) => idToName.get(id) || id).join(" / "));
+              const branches = candidates.map((ids) => ids.map((id) => idToBranch.get(id) || "").join(" / "));
               setCandidateNamesByStep(names);
+              setCandidateDeptsByStep(branches);
               return;
             }
           }
@@ -1062,12 +1066,14 @@ export default function ApprovalFormRenderer({
         if (!steps.length) return;
 
         const namesByStep: string[] = [];
+        const deptsByStep: string[] = [];
         for (const step of steps) {
           let branch = "";
           if (step?.approverType === "general_manager") branch = "경영지원본부";
           if (step?.approverType === "ceo") branch = "대표이사";
           if (!branch) {
             namesByStep.push("");
+            deptsByStep.push("");
             continue;
           }
           const { data, error } = await supabase
@@ -1077,11 +1083,14 @@ export default function ApprovalFormRenderer({
           if (error) {
             logger.error("브랜치별 승인자 조회 실패", { branch, error });
             namesByStep.push("");
+            deptsByStep.push("");
           } else {
             namesByStep.push((data || []).map((u: any) => u.name).join(" / "));
+            deptsByStep.push(branch);
           }
         }
         setCandidateNamesByStep(namesByStep);
+        setCandidateDeptsByStep(deptsByStep);
       } catch (e) {
         // no-op: 이름 로드 실패 시 기본 표시 사용
         logger.error("결재선 후보 로드 오류", e);
@@ -1105,12 +1114,6 @@ export default function ApprovalFormRenderer({
       }
     };
 
-    const getDeptText = (step: any) => {
-      const approverType = (step?.approverType as string) || "";
-      const approverInfo = getApproverInfo(approverType);
-      return approverInfo.dept;
-    };
-
     return (
       <table className={styles.approvalTable}>
         <tbody>
@@ -1132,11 +1135,16 @@ export default function ApprovalFormRenderer({
             ))}
           </tr>
           <tr>
-            {approvalSteps.map((step, index) => (
-              <td key={index} className={styles.approverCell}>
-                {getDeptText(step)}
-              </td>
-            ))}
+            {approvalSteps.map((step, index) => {
+              const approverType = (step?.approverType as string) || (step?.approver_type as string) || "";
+              const approverInfo = getApproverInfo(approverType);
+              const dept = candidateDeptsByStep[index] || approverInfo.dept;
+              return (
+                <td key={index} className={styles.approverCell}>
+                  {dept}
+                </td>
+              );
+            })}
           </tr>
           <tr>
             {approvalSteps.map((step, index) => {
@@ -2561,11 +2569,10 @@ export default function ApprovalFormRenderer({
                 const approverName = candidateNamesByStep[index] || fallbackName;
 
                 // approverType 기반 부서/직책 표기
-                const approverType = (step as any).approverType || "";
+                const approverType = (step as any).approverType || (step as any).approver_type || "";
                 const approverInfo = getApproverInfo(approverType);
                 const title = getApproverTitle(approverType);
-                const approverDept = approverInfo.dept;
-                logger.log("동적 결재선 부서 정보", { index, approverType, approverDept, step });
+                const approverDept = candidateDeptsByStep[index] || approverInfo.dept;
 
                 // 승인 이력에서 해당 승인자의 상태 확인
                 const approvalHistory = documentInfo?.approval_history || [];

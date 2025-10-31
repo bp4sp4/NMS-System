@@ -1037,11 +1037,9 @@ export default function ApprovalFormRenderer({
     const loadCandidateNames = async () => {
       try {
         const candidates: string[][] = (template as any)?.approval_flow?.candidates || [];
-        logger.log("결재선 후보 로드 시작", { candidates });
 
         if (Array.isArray(candidates) && candidates.length > 0) {
           const allIds = Array.from(new Set(candidates.flat().filter(Boolean)));
-          logger.log("결재선 후보 IDs", allIds);
           if (allIds.length > 0) {
             const { data, error } = await supabase
               .from("users")
@@ -1067,27 +1065,33 @@ export default function ApprovalFormRenderer({
 
         const namesByStep: string[] = [];
         const deptsByStep: string[] = [];
-        logger.log("approvalSteps 데이터:", steps);
         for (const step of steps) {
           const approverType = step?.approverType || step?.approver_type || "";
           let branch = "";
-          
-          logger.log("결재선 단계 처리:", { step, approverType, approver_id: step?.approver_id });
           
           if (approverType === "general_manager") {
             branch = "경영지원본부";
           } else if (approverType === "ceo") {
             branch = "대표이사";
           } else if (approverType === "specific_user" && step?.approver_id) {
-            // specific_user인 경우 approver_id로 사용자 조회
-            logger.log("specific_user 사용자 조회 시도:", step.approver_id);
-            const { data: userData, error: userError } = await supabase
+            // specific_user인 경우 approver_id로 사용자 조회 (ID 또는 이름으로 검색)
+            // 먼저 ID로 시도
+            let { data: userData, error: userError } = await supabase
               .from("users")
               .select("name,branch")
-              .or(`id.eq.${step.approver_id},name.eq.${step.approver_id}`)
+              .eq("id", step.approver_id)
               .single();
             
-            logger.log("사용자 조회 결과:", { userData, userError });
+            // ID로 못 찾으면 이름으로 시도
+            if (userError) {
+              const result = await supabase
+                .from("users")
+                .select("name,branch")
+                .eq("name", step.approver_id)
+                .single();
+              userData = result.data;
+              userError = result.error;
+            }
             
             if (!userError && userData) {
               namesByStep.push(userData.name);
@@ -1118,8 +1122,6 @@ export default function ApprovalFormRenderer({
             deptsByStep.push(branch);
           }
         }
-        logger.log("최종 namesByStep:", namesByStep);
-        logger.log("최종 deptsByStep:", deptsByStep);
         setCandidateNamesByStep(namesByStep);
         setCandidateDeptsByStep(deptsByStep);
       } catch (e) {

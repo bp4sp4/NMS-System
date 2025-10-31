@@ -1068,14 +1068,37 @@ export default function ApprovalFormRenderer({
         const namesByStep: string[] = [];
         const deptsByStep: string[] = [];
         for (const step of steps) {
+          const approverType = step?.approverType || step?.approver_type || "";
           let branch = "";
-          if (step?.approverType === "general_manager") branch = "경영지원본부";
-          if (step?.approverType === "ceo") branch = "대표이사";
+          
+          if (approverType === "general_manager") {
+            branch = "경영지원본부";
+          } else if (approverType === "ceo") {
+            branch = "대표이사";
+          } else if (approverType === "specific_user" && step?.approver_id) {
+            // specific_user인 경우 approver_id로 사용자 조회
+            const { data: userData, error: userError } = await supabase
+              .from("users")
+              .select("name,branch")
+              .eq("id", step.approver_id)
+              .single();
+            
+            if (!userError && userData) {
+              namesByStep.push(userData.name);
+              deptsByStep.push(userData.branch || "");
+            } else {
+              namesByStep.push("");
+              deptsByStep.push("");
+            }
+            continue;
+          }
+          
           if (!branch) {
             namesByStep.push("");
             deptsByStep.push("");
             continue;
           }
+          
           const { data, error } = await supabase
             .from("users")
             .select("name")

@@ -1106,14 +1106,9 @@ export default function ApprovalFormRenderer({
     };
 
     const getDeptText = (step: any) => {
-      switch ((step?.approverType as string) || "") {
-        case "general_manager":
-          return "경영지원본부";
-        case "ceo":
-          return "대표이사";
-        default:
-          return "부서";
-      }
+      const approverType = (step?.approverType as string) || "";
+      const approverInfo = getApproverInfo(approverType);
+      return approverInfo.dept;
     };
 
     return (
@@ -2566,15 +2561,10 @@ export default function ApprovalFormRenderer({
                 const approverName = candidateNamesByStep[index] || fallbackName;
 
                 // approverType 기반 부서/직책 표기
-                let title = "승인자";
-                let approverDept = "부서";
-                if ((step as any).approverType === "general_manager") {
-                  title = "경영지원본부 실장";
-                  approverDept = "경영지원본부";
-                } else if ((step as any).approverType === "ceo") {
-                  title = "대표이사";
-                  approverDept = "대표이사";
-                }
+                const approverType = (step as any).approverType || "";
+                const approverInfo = getApproverInfo(approverType);
+                const title = getApproverTitle(approverType);
+                const approverDept = approverInfo.dept;
 
                 // 승인 이력에서 해당 승인자의 상태 확인
                 const approvalHistory = documentInfo?.approval_history || [];

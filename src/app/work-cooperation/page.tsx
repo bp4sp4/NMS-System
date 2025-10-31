@@ -40,6 +40,10 @@ import { ThemeWrapper } from "@/components/ThemeWrapper";
 export default function WorkCooperationPage() {
   const { user, isLoading } = useAuth();
   const router = useRouter();
+  const MANAGEMENT_SUPPORT_BRANCH = "경영지원본부";
+  const MANAGEMENT_SUPPORT_MANAGER_ID = "5cefa989-634d-4cc3-b61b-e5848baf25e8";
+  const MANAGEMENT_SUPPORT_MANAGER_NAME = "유현모";
+
   const [requests, setRequests] = useState<WorkCooperationRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -110,17 +114,60 @@ export default function WorkCooperationPage() {
   const [showEditBranchDropdown, setShowEditBranchDropdown] = useState(false);
   
   // 수정용 필터링된 결과 계산
-  const editFilteredUsers = editRecipientSearch.trim() 
-    ? users.filter(user => 
-        user.branch === editData.department && // 요청 부서와 일치하는 사용자만
-        (!user.is_admin || user.id === '5cefa989-634d-4cc3-b61b-e5848baf25e8') && 
-        (user.name.toLowerCase().includes(editRecipientSearch.toLowerCase()) ||
-         user.email.toLowerCase().includes(editRecipientSearch.toLowerCase()))
+  const isHyunmoUser = (candidate: { id: string; name: string; email: string }) => {
+    if (!candidate) {
+      return false;
+    }
+
+    const normalizedName = candidate.name?.trim() || "";
+    const normalizedNameNoSpace = normalizedName.replace(/\s+/g, "");
+    const normalizedEmail = (candidate.email?.trim() || "").toLowerCase();
+
+    return (
+      candidate.id === MANAGEMENT_SUPPORT_MANAGER_ID ||
+      normalizedName.includes(MANAGEMENT_SUPPORT_MANAGER_NAME) ||
+      normalizedNameNoSpace.includes("유현모") ||
+      normalizedNameNoSpace.includes("현모") ||
+      normalizedEmail.includes("hyunmo") ||
+      normalizedEmail.includes("yhunmo") ||
+      normalizedEmail.includes("yhmo")
+    );
+  };
+
+  const editFilteredUsersBase = users.filter((candidate) => {
+    const isHyunmo = isHyunmoUser(candidate);
+    const isManagementSupport = editData.department === MANAGEMENT_SUPPORT_BRANCH;
+    const isSameBranch = candidate.branch === editData.department;
+
+    if (candidate.id === user?.id) {
+      return false;
+    }
+
+    if (isManagementSupport) {
+      if (!isSameBranch && !isHyunmo) {
+        return false;
+      }
+    } else if (!isSameBranch) {
+      return false;
+    }
+
+    if (candidate.is_super_admin && !isHyunmo) {
+      return false;
+    }
+
+    if (candidate.is_admin && !isHyunmo) {
+      return false;
+    }
+
+    return true;
+  });
+
+  const editFilteredUsers = editRecipientSearch.trim()
+    ? editFilteredUsersBase.filter((candidate) =>
+        candidate.name.toLowerCase().includes(editRecipientSearch.toLowerCase()) ||
+        candidate.email.toLowerCase().includes(editRecipientSearch.toLowerCase())
       )
-    : users.filter(user => 
-        user.branch === editData.department && // 요청 부서와 일치하는 사용자만
-        (!user.is_admin || user.id === '5cefa989-634d-4cc3-b61b-e5848baf25e8') 
-      );
+    : editFilteredUsersBase;
     
   const editFilteredBranches = editBranchSearch.trim()
     ? branches.filter(branch => 
@@ -182,9 +229,9 @@ export default function WorkCooperationPage() {
 
   // 담당자 드롭다운 외부 클릭 시 닫기
   useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      const target = e.target as HTMLElement;
-      if (!target.closest('.recipientSearchContainer')) {
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as HTMLElement;
+      if (!target.closest('[data-dropdown]')) {
         setShowRecipientDropdown(false);
       }
     };
@@ -201,8 +248,25 @@ export default function WorkCooperationPage() {
   // 담당자 검색 필터링 (관리자 제외, 경영지원본부는 예외)
   useEffect(() => {
     // 경영지원본부가 선택된 경우 모든 사용자 표시
-    if (selectedBranch === "경영지원본부") {
-      let baseUsers = users.filter(u => u.id !== user?.id && u.branch === "경영지원본부");
+    if (selectedBranch === MANAGEMENT_SUPPORT_BRANCH) {
+      let baseUsers = users.filter((candidate) => {
+        const isHyunmo = isHyunmoUser(candidate);
+        return (
+          candidate.id !== user?.id &&
+          (candidate.branch === MANAGEMENT_SUPPORT_BRANCH || isHyunmo) &&
+          (candidate.is_super_admin !== true || isHyunmo) &&
+          (!candidate.is_admin || isHyunmo)
+        );
+      });
+
+      const hyunmoCandidate = users.find(isHyunmoUser);
+      if (
+        hyunmoCandidate &&
+        hyunmoCandidate.id !== user?.id &&
+        !baseUsers.some((candidate) => candidate.id === hyunmoCandidate.id)
+      ) {
+        baseUsers = [...baseUsers, hyunmoCandidate];
+      }
       
       if (recipientSearch.trim()) {
         const filtered = baseUsers.filter(u => 
@@ -217,11 +281,14 @@ export default function WorkCooperationPage() {
     }
     
     // 다른 부서는 기존 로직 (관리자 제외)
-    let baseUsers = users.filter(u => 
-      u.id !== user?.id &&
-      (u.is_admin !== true || u.id === '5cefa989-634d-4cc3-b61b-e5848baf25e8') && 
-      u.is_super_admin !== true
-    );
+    let baseUsers = users.filter((candidate) => {
+      const isHyunmo = isHyunmoUser(candidate);
+      return (
+        candidate.id !== user?.id &&
+        (candidate.is_admin !== true || isHyunmo) &&
+        (candidate.is_super_admin !== true || isHyunmo)
+      );
+    });
     
     // 요청부서가 선택된 경우 해당 부서의 사용자만 필터링
     if (selectedBranch) {

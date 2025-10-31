@@ -115,6 +115,25 @@ export default function HomePage() {
   const [annualLeave, setAnnualLeave] = useState<AnnualLeaveStats | null>(null);
   const [annualLeaveLoading, setAnnualLeaveLoading] = useState(true);
 
+  const formatDeadlineDisplay = (
+    input: string | Date | null | undefined
+  ): string | null => {
+    if (!input) {
+      return null;
+    }
+
+    const date = new Date(input);
+    if (Number.isNaN(date.getTime())) {
+      return null;
+    }
+
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+
+    return `${year} - ${month} - ${day}`;
+  };
+
   useEffect(() => {
     if (isLoading) {
       return;
@@ -1001,73 +1020,77 @@ export default function HomePage() {
                 ) : workCooperationRequests.length > 0 ? (
                   workCooperationRequests.map((request) => {
                     // 마감일 표시 로직 개선: deadline_end가 없으면 deadline 필드 사용
-                    const deadlineStart = request.deadline_start 
-                      ? new Date(request.deadline_start).toLocaleDateString("ko-KR")
-                      : "미설정";
-                    
-                    let deadlineEnd = "미설정";
-                    let daysLeft = 0;
-                    
-                    if (request.deadline_end) {
-                      deadlineEnd = new Date(request.deadline_end).toLocaleDateString("ko-KR");
-                      daysLeft = Math.ceil(
-                        (new Date(request.deadline_end).getTime() - new Date().getTime()) /
-                        (1000 * 60 * 60 * 24)
-                      );
-                    } else if (request.deadline) {
-                      // deadline 필드가 있는 경우 사용
-                      deadlineEnd = new Date(request.deadline).toLocaleDateString("ko-KR");
-                      daysLeft = Math.ceil(
-                        (new Date(request.deadline).getTime() - new Date().getTime()) /
-                        (1000 * 60 * 60 * 24)
-                      );
+                    let daysLeft: number | null = null;
+                    let deadlineDisplay: string | null = null;
+
+                    const deadlineSource = request.deadline_end || request.deadline;
+                    if (deadlineSource) {
+                      const deadlineDate = new Date(deadlineSource);
+                      if (!Number.isNaN(deadlineDate.getTime())) {
+                        deadlineDisplay = formatDeadlineDisplay(deadlineDate);
+                        daysLeft = Math.ceil(
+                          (deadlineDate.getTime() - new Date().getTime()) /
+                          (1000 * 60 * 60 * 24)
+                        );
+                      }
                     }
 
+                    let daysLeftLabel: string | null = null;
+                    let deadlineBadgeText: string | null = null;
+                    if (typeof daysLeft === "number") {
+                      if (daysLeft > 0) {
+                        daysLeftLabel = `D-${daysLeft}`;
+                        deadlineBadgeText = `${daysLeft}일 남음`;
+                      } else if (daysLeft === 0) {
+                        daysLeftLabel = "D-DAY";
+                        deadlineBadgeText = "오늘 마감";
+                      } else {
+                        daysLeftLabel = `D+${Math.abs(daysLeft)}`;
+                        deadlineBadgeText = `${Math.abs(daysLeft)}일 경과`;
+                      }
+                    }
 
                     return (
                       <div
                         key={request.id}
                         className="group cursor-pointer p-3 rounded-lg border border-gray-200 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
                       >
-                        <div className="flex items-start justify-between">
+                        <div className="flex items-start justify-between gap-4">
                           <div className="flex-1 min-w-0">
                             <h4 className="text-sm font-medium text-gray-900 dark:text-white group-hover:text-blue-600 transition-colors line-clamp-2 leading-relaxed mb-2">
                               {request.title}
                             </h4>
-                            <div className="flex items-center space-x-2 text-xs text-gray-500 mb-1">
+                            <div className="flex items-center flex-wrap gap-2 text-xs text-gray-500 mb-1">
                               <span className="font-medium text-gray-700">
                                 {request.requester_name}
                               </span>
-                              <span className="text-gray-400">•</span>
-                              <span>
-                                데드라인 {deadlineStart === "미설정" && deadlineEnd !== "미설정" ? deadlineEnd : `${deadlineStart}~${deadlineEnd}`}
-                              </span>
+                              {deadlineDisplay && (
+                                <>
+                                  <span className="text-gray-400">•</span>
+                                  <span>
+                                    마감일 : {deadlineDisplay}
+                                    {daysLeftLabel ? ` (${daysLeftLabel})` : ""}
+                                  </span>
+                                </>
+                              )}
                             </div>
-                            {daysLeft <= 3 && daysLeft > 0 && (
-                              <div className="flex items-center space-x-2">
-                                <span 
-                                  style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    width: '49px',
-                                    height: '22px',
-                                    borderRadius: '6px',
-                                    fontSize: '0.625rem',
-                                    fontWeight: '500',
-                                    letterSpacing: '-0.02em',
-                                    backgroundColor: '#fff8e1',
-                                    color: '#f57c00',
-                                    border: '1px solid #ffe0b2',
-                                    padding: '0 2px'
-                                  }}
-                                >
-                                  {daysLeft}일 남음
-                                </span>
-                              </div>
-                            )}
                           </div>
-                          <ChevronRight className="w-4 h-4 text-gray-400 group-hover:text-blue-600 transition-colors flex-shrink-0 ml-2 mt-1" />
+                          <div className="flex items-center space-x-2 flex-shrink-0">
+                            {deadlineBadgeText && daysLeft !== null && daysLeft <= 3 && daysLeft > 0 && (
+                              <span
+                                className="inline-flex items-center justify-center px-2.5 py-1 rounded-md text-[0.65rem] font-semibold tracking-tight"
+                                style={{
+                                  backgroundColor: "#fff8e1",
+                                  color: "#f57c00",
+                                  border: "1px solid #ffe0b2",
+                                  minWidth: "48px"
+                                }}
+                              >
+                                {deadlineBadgeText}
+                              </span>
+                            )}
+                            <ChevronRight className="w-4 h-4 text-gray-400 group-hover:text-blue-600 transition-colors flex-shrink-0" />
+                          </div>
                         </div>
                       </div>
                     );

@@ -1084,7 +1084,7 @@ export default function ApprovalFormRenderer({
             const { data: userData, error: userError } = await supabase
               .from("users")
               .select("name,branch")
-              .eq("id", step.approver_id)
+              .or(`id.eq.${step.approver_id},name.eq.${step.approver_id}`)
               .single();
             
             logger.log("사용자 조회 결과:", { userData, userError });

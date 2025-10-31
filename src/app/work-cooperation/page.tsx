@@ -198,9 +198,25 @@ export default function WorkCooperationPage() {
     }
   }, [showRecipientDropdown]);
 
-  // 담당자 검색 필터링 (관리자 제외, 유현모 실장님은 예외)
+  // 담당자 검색 필터링 (관리자 제외, 경영지원본부는 예외)
   useEffect(() => {
-    // 자신과 관리자들을 제외한 사용자만 필터링 (유현모 실장님은 예외)
+    // 경영지원본부가 선택된 경우 모든 사용자 표시
+    if (selectedBranch === "경영지원본부") {
+      let baseUsers = users.filter(u => u.id !== user?.id && u.branch === "경영지원본부");
+      
+      if (recipientSearch.trim()) {
+        const filtered = baseUsers.filter(u => 
+          u.name.toLowerCase().includes(recipientSearch.toLowerCase()) ||
+          u.email.toLowerCase().includes(recipientSearch.toLowerCase())
+        );
+        setFilteredUsers(filtered);
+      } else {
+        setFilteredUsers(baseUsers);
+      }
+      return;
+    }
+    
+    // 다른 부서는 기존 로직 (관리자 제외)
     let baseUsers = users.filter(u => 
       u.id !== user?.id &&
       (u.is_admin !== true || u.id === '5cefa989-634d-4cc3-b61b-e5848baf25e8') && 

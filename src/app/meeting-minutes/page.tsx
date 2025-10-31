@@ -7,6 +7,8 @@ import { supabase } from "@/lib/supabase";
 import Header from "@/components/Navigation";
 import { ThemeWrapper } from "@/components/ThemeWrapper";
 import { Plus, Eye, Download, Calendar, MapPin, Users, FileText } from "lucide-react";
+import { jsPDF } from "jspdf";
+import html2canvas from "html2canvas";
 import MeetingMinutesModal from "@/components/MeetingMinutesModal";
 
 interface MeetingMinutes {
@@ -82,37 +84,94 @@ export default function MeetingMinutesPage() {
     setShowModal(true);
   };
 
+  const handleCreateMinutes = () => {
+    setSelectedMinutes(null);
+    setShowModal(true);
+  };
+
   // 회의록 다운로드
-  const handleDownloadMinutes = (minutes: MeetingMinutes) => {
-    const content = `
-회의록
+  const handleDownloadMinutes = async (minutes: MeetingMinutes) => {
+    try {
+      const container = document.createElement("div");
+      container.style.position = "fixed";
+      container.style.left = "0";
+      container.style.top = "0";
+      container.style.width = "794px"; // A4 width at 96dpi
+      container.style.padding = "32px";
+      container.style.backgroundColor = "#ffffff";
+      container.style.fontFamily = "'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif";
+      container.style.color = "#1f2937";
+      container.style.lineHeight = "1.6";
+      container.style.zIndex = "-1";
 
-회의일: ${minutes.meeting_date}
-장소: ${minutes.location}
-작성자: ${minutes.writer}
-참석자: ${minutes.attendees.join(", ")}
+      const formatTextBlock = (value: string) =>
+        (value || "없음").replace(/\n/g, "<br />");
 
-회의 내용:
-${minutes.content}
+      container.innerHTML = `
+        <style>
+          .pdf-title { font-size: 24px; font-weight: 700; margin-bottom: 24px; text-align: center; }
+          .pdf-section { margin-bottom: 16px; }
+          .pdf-label { font-weight: 600; display: inline-block; width: 90px; color: #374151; }
+          .pdf-block { margin-top: 8px; padding: 0px 8px 8px 8px; border: 1px solid #e5e7eb; border-radius: 8px; background-color: #f9fafb; }
+        </style>
+        <div>
+          <div class="pdf-title">회의록</div>
+          <div class="pdf-section"><span class="pdf-label">회의일</span> ${minutes.meeting_date}</div>
+          <div class="pdf-section"><span class="pdf-label">장소</span> ${minutes.location}</div>
+          <div class="pdf-section"><span class="pdf-label">작성자</span> ${minutes.writer}</div>
+          <div class="pdf-section"><span class="pdf-label">참석자</span> ${minutes.attendees.length ? minutes.attendees.join(", ") : "없음"}</div>
+          <div class="pdf-section">
+            <div class="pdf-label">회의 내용</div>
+            <div class="pdf-block">${formatTextBlock(minutes.content)}</div>
+          </div>
+          <div class="pdf-section">
+            <div class="pdf-label">결정사항</div>
+            <div class="pdf-block">${formatTextBlock(minutes.decisions)}</div>
+          </div>
+          <div class="pdf-section">
+            <div class="pdf-label">특이사항</div>
+            <div class="pdf-block">${formatTextBlock(minutes.special_notes)}</div>
+          </div>
+          <div class="pdf-section" style="text-align: right; margin-top: 32px; font-size: 12px; color: #6b7280;">
+            작성일: ${new Date(minutes.created_at).toLocaleDateString("ko-KR")}
+          </div>
+        </div>
+      `;
 
-결정사항:
-${minutes.decisions}
+      document.body.appendChild(container);
 
-특이사항:
-${minutes.special_notes}
+      const canvas = await html2canvas(container, {
+        scale: 2,
+        useCORS: true,
+        windowWidth: container.offsetWidth,
+      });
 
-작성일: ${new Date(minutes.created_at).toLocaleDateString('ko-KR')}
-    `.trim();
+      const imgData = canvas.toDataURL("image/png");
+      const pdf = new jsPDF("p", "pt", "a4");
+      const pdfWidth = pdf.internal.pageSize.getWidth();
+      const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+      const pageHeight = pdf.internal.pageSize.getHeight();
+      let position = 0;
+      let heightLeft = pdfHeight;
 
-    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `회의록_${minutes.meeting_date}_${minutes.location}.txt`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+      pdf.addImage(imgData, "PNG", 0, position, pdfWidth, pdfHeight);
+      heightLeft -= pageHeight;
+
+      while (heightLeft > 0) {
+        position = heightLeft - pdfHeight;
+        pdf.addPage();
+        pdf.addImage(imgData, "PNG", 0, position, pdfWidth, pdfHeight);
+        heightLeft -= pageHeight;
+      }
+
+      const fileName = `회의록_${minutes.meeting_date}_${minutes.location}.pdf`;
+      pdf.save(fileName);
+
+      document.body.removeChild(container);
+    } catch (error) {
+      logger.error("회의록 PDF 다운로드 오류:", error);
+      alert("PDF 다운로드 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.");
+    }
   };
 
   if (isLoading) {
@@ -155,7 +214,7 @@ ${minutes.special_notes}
                 />
               </div>
               <button
-                onClick={() => setShowModal(true)}
+                onClick={handleCreateMinutes}
                 className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
               >
                 <Plus size={20} />
@@ -233,7 +292,7 @@ ${minutes.special_notes}
                         </button>
                         <button
                           onClick={() => handleDownloadMinutes(minutes)}
-                          className="flex items-center gap-1 px-3 py-1.5 text-green-600 hover:bg-green-50 rounded-lg transition-colors"
+                          className="flex items-center gap-1 px-3 py-1.5 bg-blue-500 text-white hover:bg-blue-600 rounded-lg transition-colors shadow-sm"
                         >
                           다운로드
                         </button>
@@ -255,6 +314,7 @@ ${minutes.special_notes}
           }}
           onSave={loadMeetingMinutes}
           initialData={selectedMinutes}
+          canEdit={selectedMinutes ? selectedMinutes.writer === user?.name : true}
         />
       </div>
     </ThemeWrapper>

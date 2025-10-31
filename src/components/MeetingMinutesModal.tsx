@@ -25,6 +25,7 @@ interface MeetingMinutesModalProps {
   onClose: () => void;
   onSave: () => void;
   initialData?: MeetingMinutes | null;
+  canEdit?: boolean;
 }
 
 export default function MeetingMinutesModal({
@@ -32,6 +33,7 @@ export default function MeetingMinutesModal({
   onClose,
   onSave,
   initialData,
+  canEdit = true,
 }: MeetingMinutesModalProps) {
   const { user } = useAuth();
   const [loading, setLoading] = useState(false);
@@ -45,6 +47,24 @@ export default function MeetingMinutesModal({
     special_notes: "",
   });
   const [attendeeInput, setAttendeeInput] = useState("");
+
+  const isEditable = !initialData || canEdit;
+
+  const getAttendeeInitials = (name: string) => {
+    const trimmed = name?.trim();
+    if (!trimmed) {
+      return "";
+    }
+
+    const tokens = trimmed.split(/\s+/);
+    if (tokens.length === 1) {
+      return tokens[0].charAt(0).toUpperCase();
+    }
+
+    const first = tokens[0].charAt(0).toUpperCase();
+    const last = tokens[tokens.length - 1].charAt(0).toUpperCase();
+    return `${first}${last}`;
+  };
 
   // 초기 데이터 설정
   useEffect(() => {
@@ -94,6 +114,10 @@ export default function MeetingMinutesModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
+    if (!isEditable) {
+      return;
+    }
+
     if (!formData.meeting_date || !formData.location || !formData.writer || !formData.content) {
       alert("필수 항목을 모두 입력해주세요.");
       return;
@@ -168,6 +192,7 @@ export default function MeetingMinutesModal({
                 value={formData.meeting_date}
                 onChange={(e) => setFormData(prev => ({ ...prev, meeting_date: e.target.value }))}
                 className={styles.formInput}
+                disabled={!isEditable}
                 required
               />
             </div>
@@ -184,6 +209,7 @@ export default function MeetingMinutesModal({
                 onChange={(e) => setFormData(prev => ({ ...prev, location: e.target.value }))}
                 className={styles.formInput}
                 placeholder="회의실 또는 장소를 입력하세요"
+                disabled={!isEditable}
                 required
               />
             </div>
@@ -200,6 +226,7 @@ export default function MeetingMinutesModal({
                 onChange={(e) => setFormData(prev => ({ ...prev, writer: e.target.value }))}
                 className={styles.formInput}
                 placeholder="작성자 이름을 입력하세요"
+                disabled={!isEditable}
                 required
               />
             </div>
@@ -218,11 +245,13 @@ export default function MeetingMinutesModal({
                   onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), addAttendee())}
                   className={styles.formInput}
                   placeholder="참석자 이름을 입력하고 Enter를 누르세요"
+                  disabled={!isEditable}
                 />
                 <button
                   type="button"
                   onClick={addAttendee}
                   className={styles.addButton}
+                  disabled={!isEditable}
                 >
                   추가
                 </button>
@@ -231,11 +260,16 @@ export default function MeetingMinutesModal({
                 <div className={styles.attendeeList}>
                   {formData.attendees.map((attendee, index) => (
                     <span key={index} className={styles.attendeeTag}>
-                      {attendee}
+                      <span className={styles.attendeeAvatar}>
+                        {getAttendeeInitials(attendee)}
+                      </span>
+                      <span className={styles.attendeeName}>{attendee}</span>
                       <button
                         type="button"
                         onClick={() => removeAttendee(index)}
                         className={styles.removeButton}
+                        disabled={!isEditable}
+                        aria-label={`${attendee} 삭제`}
                       >
                         ×
                       </button>
@@ -258,6 +292,7 @@ export default function MeetingMinutesModal({
               className={styles.formTextarea}
               placeholder="회의에서 논의된 내용을 상세히 기록하세요"
               rows={6}
+              disabled={!isEditable}
               required
             />
           </div>
@@ -274,6 +309,7 @@ export default function MeetingMinutesModal({
               className={styles.formTextarea}
               placeholder="회의에서 결정된 사항들을 기록하세요"
               rows={4}
+              disabled={!isEditable}
             />
           </div>
 
@@ -289,6 +325,7 @@ export default function MeetingMinutesModal({
               className={styles.formTextarea}
               placeholder="특별히 기록해야 할 사항이 있다면 입력하세요"
               rows={3}
+              disabled={!isEditable}
             />
           </div>
 
@@ -300,13 +337,17 @@ export default function MeetingMinutesModal({
             >
               취소
             </button>
-            <button
-              type="submit"
-              disabled={loading}
-              className={styles.saveButton}
-            >
-              {loading ? "저장 중..." : (initialData ? "수정" : "저장")}
-            </button>
+            {isEditable ? (
+              <button
+                type="submit"
+                disabled={loading}
+                className={styles.saveButton}
+              >
+                {loading ? "저장 중..." : (initialData ? "수정" : "저장")}
+              </button>
+            ) : (
+              <span className={styles.readOnlyNotice}>작성자만 수정할 수 있습니다.</span>
+            )}
           </div>
         </form>
       </div>

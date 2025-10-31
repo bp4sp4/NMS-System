@@ -116,13 +116,13 @@ export default function ActivityLogsPage() {
   const getActionColor = (action: string) => {
     switch (action) {
       case "CREATE":
-        return "bg-green-100 text-green-800";
+        return "bg-black text-white";
       case "UPDATE":
-        return "bg-blue-100 text-blue-800";
+        return "bg-black text-white";
       case "DELETE":
-        return "bg-red-100 text-red-800";
+        return "bg-black text-white";
       default:
-        return "bg-gray-100 text-gray-800";
+        return "bg-black text-white";
     }
   };
 
@@ -375,7 +375,7 @@ export default function ActivityLogsPage() {
                             Object.keys(log.changed_fields).length > 0 ? (
                               <div className="max-w-xs">
                                 <details className="cursor-pointer">
-                                  <summary className="text-blue-600 hover:text-blue-800">
+                                  <summary className="bg-black text-white px-2 py-1 rounded hover:bg-gray-800">
                                     변경 사항 보기
                                   </summary>
                                   <div className="mt-2 text-xs">
@@ -396,9 +396,9 @@ export default function ActivityLogsPage() {
                                 </details>
                               </div>
                             ) : log.action === "CREATE" ? (
-                              <span className="text-green-600">신규 생성</span>
+                              <span className="bg-black text-white px-2 py-1 rounded">신규 생성</span>
                             ) : log.action === "DELETE" ? (
-                              <span className="text-red-600">삭제됨</span>
+                              <span className="bg-black text-white px-2 py-1 rounded">삭제됨</span>
                             ) : (
                               "-"
                             )}

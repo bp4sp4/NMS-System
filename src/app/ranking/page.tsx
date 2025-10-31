@@ -1580,7 +1580,7 @@ export default function RankingPage() {
               <div className="text-center">순위</div>
               <div>담당자</div>
               <div className={styles.metricValue}>매출</div>
-              <div className={styles.metricValue}>수수료</div>
+              {/* <div className={styles.metricValue}>수수료</div> */}
               <div className={styles.metricValue}>고객수</div>
             </div>
 
@@ -1697,9 +1697,9 @@ export default function RankingPage() {
                       {item.totalPaymentAmount.toLocaleString()}원
                     </motion.div>
 
-                    <div className={styles.metricValue} style={{ fontWeight: 700 }}>
+                    {/* <div className={styles.metricValue} style={{ fontWeight: 700 }}>
                       {item.totalCommission.toLocaleString()}원
-                    </div>
+                    </div> */}
 
                     <div className={styles.metricValue} style={{ fontWeight: 700 }}>
                       {item.customerCount}명
@@ -1876,12 +1876,12 @@ export default function RankingPage() {
                       {selectedManager.totalPaymentAmount.toLocaleString()}원
                     </span>
                   </div>
-                  <div className={styles.statItem}>
+                  {/* <div className={styles.statItem}>
                     <span className={styles.statLabel}>총 수수료</span>
                     <span className={styles.statValue}>
                       {selectedManager.totalCommission.toLocaleString()}원
                     </span>
-                  </div>
+                  </div> */}
                   <div className={styles.statItem}>
                     <span className={styles.statLabel}>고객 수</span>
                     <span className={styles.statValue}>

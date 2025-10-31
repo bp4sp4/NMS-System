@@ -22,6 +22,7 @@ import { ThemeWrapper } from "@/components/ThemeWrapper";
 import { filterCRMDataByPermission, getUserDataAccessPermission, PermissionManager } from "@/lib/permission";
 import Pagination from "@/components/Pagination";
 import * as XLSX from "xlsx";
+import { logCustomerCreate, logCustomerUpdate, logCustomerDelete } from "@/lib/customerActivityLog";
 import styles from "./page.module.css";
 
 interface CRMData {
@@ -1092,13 +1093,26 @@ export default function CRMPage() {
           inflow_path: formData.inflowPath?.trim() || "기타",
           notes: formData.notes?.trim() || null,
         },
-      ]);
+      ]).select("*");
 
       if (error) {
         logger.error("등록 오류:", error);
         logger.error("오류 상세:", JSON.stringify(error, null, 2));
         alert(`등록 중 오류가 발생했습니다: ${error.message}`);
         return;
+      }
+
+      // 로그 기록
+      if (data && data.length > 0) {
+        const newCustomer = data[0];
+        await logCustomerCreate(
+          newCustomer.id,
+          newCustomer,
+          user.id,
+          user.name,
+          user.branch,
+          user.team
+        );
       }
 
       alert("고객이 성공적으로 등록되었습니다.");
@@ -1150,37 +1164,59 @@ export default function CRMPage() {
     if (!user?.name) return;
 
     try {
+      // 수정 전 데이터 조회 (로그 기록용)
+      const { data: oldData } = await supabase
+        .from("customers")
+        .select("*")
+        .eq("id", itemId)
+        .single();
+
       const paymentAmountNum =
         parseInt(formData.paymentAmount.replace(/,/g, "")) || 0;
 
+      const newData = {
+        course_type: formData.courseType?.trim() || "학점은행제",
+        detail_course: formData.course?.trim() || "미지정",
+        institution: formData.institution?.trim() || "미지정",
+        customer_name: formData.customerName?.trim() || "미지정",
+        contact: formData.contact?.trim() || "",
+        education: formData.education?.trim() || "미지정",
+        region: formData.region?.trim() || "미지정",
+        sub_region: formData.subRegion?.trim() || null,
+        payment_date: formData.paymentDate || null,
+        class_start_date: formData.classStartDate || null,
+        student_id: formData.studentId?.trim() || null,
+        payment_amount: paymentAmountNum,
+        commission: calculatedCommission || 0,
+        subject_theory_count: formData.subjectTheoryCount,
+        subject_face_to_face_count: formData.subjectFaceToFaceCount,
+        subject_practice_count: formData.subjectPracticeCount,
+        inflow_path: formData.inflowPath?.trim() || "기타",
+        notes: formData.notes?.trim() || null,
+      };
+
       const { error } = await supabase
         .from("customers")
-        .update({
-          course_type: formData.courseType?.trim() || "학점은행제",
-          detail_course: formData.course?.trim() || "미지정",
-          institution: formData.institution?.trim() || "미지정",
-          customer_name: formData.customerName?.trim() || "미지정",
-          contact: formData.contact?.trim() || "",
-          education: formData.education?.trim() || "미지정",
-          region: formData.region?.trim() || "미지정",
-          sub_region: formData.subRegion?.trim() || null,
-          payment_date: formData.paymentDate || null,
-          class_start_date: formData.classStartDate || null,
-          student_id: formData.studentId?.trim() || null,
-          payment_amount: paymentAmountNum,
-          commission: calculatedCommission || 0,
-          subject_theory_count: formData.subjectTheoryCount,
-          subject_face_to_face_count: formData.subjectFaceToFaceCount,
-          subject_practice_count: formData.subjectPracticeCount,
-          inflow_path: formData.inflowPath?.trim() || "기타",
-          notes: formData.notes?.trim() || null,
-        })
+        .update(newData)
         .eq("id", itemId);
 
       if (error) {
         logger.error("수정 오류:", error);
         alert("수정 중 오류가 발생했습니다.");
         return;
+      }
+
+      // 로그 기록
+      if (oldData) {
+        await logCustomerUpdate(
+          itemId,
+          oldData,
+          newData,
+          user.id,
+          user.name,
+          user.branch,
+          user.team
+        );
       }
 
       alert("고객 정보가 성공적으로 수정되었습니다.");
@@ -1240,6 +1276,12 @@ export default function CRMPage() {
     }
 
     try {
+      // 삭제 전 데이터 조회 (로그 기록용)
+      const { data: customersToDelete } = await supabase
+        .from("customers")
+        .select("*")
+        .in("id", itemIds);
+
       // 배치 크기 (한 번에 100개씩 삭제)
       const batchSize = 100;
       const batches: string[][] = [];
@@ -1276,6 +1318,20 @@ export default function CRMPage() {
         }
 
         totalDeleted += batch.length;
+      }
+
+      // 로그 기록 (삭제된 모든 고객 데이터)
+      if (customersToDelete && customersToDelete.length > 0) {
+        for (const customer of customersToDelete) {
+          await logCustomerDelete(
+            customer.id,
+            customer,
+            user.id,
+            user.name,
+            user.branch,
+            user.team
+          );
+        }
       }
 
       alert(`✅ ${totalDeleted}건의 고객 정보가 성공적으로 삭제되었습니다.`);

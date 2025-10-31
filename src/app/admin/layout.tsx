@@ -154,6 +154,12 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       description: "전자결재 양식 생성/편집",
       adminOnly: true, // 관리자 전용
     },
+    {
+      name: "활동 로그",
+      href: "/admin/activity-logs",
+      description: "고객 데이터 변경 이력 조회",
+      adminOnly: false, // 일반 관리자도 접근 가능
+    },
   ];
 
   return (

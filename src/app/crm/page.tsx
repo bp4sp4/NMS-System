@@ -524,6 +524,24 @@ export default function CRMDBPage() {
       const paymentAmountNum =
         parseInt(formData.paymentAmount.replace(/,/g, "")) || 0;
 
+      const totalSubjects = Math.min(
+        formData.subjectTheoryCount +
+          formData.subjectFaceToFaceCount +
+          formData.subjectPracticeCount,
+        8
+      );
+
+      const validation = await validatePaymentAmount(
+        formData.institution,
+        paymentAmountNum,
+        totalSubjects
+      );
+
+      if (!validation.isValid) {
+        alert(validation.message);
+        return;
+      }
+
       const { error } = await supabase
         .from("customers")
         .update({
@@ -1166,6 +1184,8 @@ export default function CRMDBPage() {
           "보육교사2급",
           "평생교육사2급",
           "한국어교원2급",
+          "아동학",
+          "아동가족",
         ];
       case "민간자격증":
         return [
@@ -1589,6 +1609,82 @@ export default function CRMDBPage() {
               </button>
             </div>
             <form onSubmit={handleSubmit} className="space-y-4">
+              {/* 과정분류 */}
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">
+                  과정분류 *
+                </label>
+                <div className="relative">
+                  <input
+                    type="text"
+                    className="w-full bg-white border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600 transition-all shadow-sm"
+                    value={formData.courseType}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      setFormData({
+                        ...formData,
+                        courseType: value,
+                        institution: "",
+                        course: "",
+                      });
+                      setCourseTypeSearchTerm(value);
+                      setInstitutionSearchTerm("");
+                      setShowCourseTypeDropdown(true);
+                      setCourseSearchTerm("");
+                      setCourseTypeSelectedIndex(-1);
+                    }}
+                    onFocus={() => {
+                      setShowCourseTypeDropdown(true);
+                      setCourseTypeSelectedIndex(-1);
+                    }}
+                    onBlur={() =>
+                      setTimeout(() => {
+                        setShowCourseTypeDropdown(false);
+                        setCourseTypeSelectedIndex(-1);
+                      }, 200)
+                    }
+                    onKeyDown={handleCourseTypeKeyDown}
+                    placeholder="과정분류를 입력하세요"
+                    disabled={false}
+                    required
+                  />
+                {showCourseTypeDropdown &&
+                    getFilteredCourseTypes()
+                      .filter((courseType) => courseType === "학점은행제")
+                      .length > 0 && (
+                      <div className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+                        {getFilteredCourseTypes()
+                          .filter((courseType) => courseType === "학점은행제")
+                          .map((courseType, index) => (
+                          <div
+                            key={courseType}
+                            className={`px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600 cursor-pointer ${
+                              index === courseTypeSelectedIndex
+                                ? "bg-gray-100 dark:bg-gray-600 text-gray-800 dark:text-gray-200"
+                                : ""
+                            }`}
+                            onClick={() => {
+                              setFormData({
+                                ...formData,
+                                courseType: courseType,
+                                institution: "",
+                                course: "",
+                              });
+                              setCourseSearchTerm("");
+                      setCourseTypeSearchTerm(courseType);
+                      setInstitutionSearchTerm("");
+                              setShowCourseTypeDropdown(false);
+                              setCourseTypeSelectedIndex(-1);
+                            }}
+                          >
+                            {courseType}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                </div>
+              </div>
+
               {/* 기관 */}
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">
@@ -1604,10 +1700,8 @@ export default function CRMDBPage() {
                       setFormData({
                         ...formData,
                         institution: value,
-                        courseType: "",
                         course: "",
                       });
-                      setCourseTypeSearchTerm("");
                       setCourseSearchTerm("");
                       setInstitutionSearchTerm(value);
                       setShowInstitutionDropdown(true);
@@ -1642,10 +1736,8 @@ export default function CRMDBPage() {
                               setFormData({
                                 ...formData,
                                 institution: institution,
-                                courseType: "",
                                 course: "",
                               });
-                              setCourseTypeSearchTerm("");
                               setCourseSearchTerm("");
                               setInstitutionSearchTerm(institution);
                               setShowInstitutionDropdown(false);
@@ -1653,74 +1745,6 @@ export default function CRMDBPage() {
                             }}
                           >
                             {institution}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                </div>
-              </div>
-
-              {/* 과정분류 */}
-              <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">
-                  과정분류 *
-                </label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    className="w-full bg-white border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600 transition-all shadow-sm"
-                    value={formData.courseType}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      setFormData({
-                        ...formData,
-                        courseType: value,
-                        course: "",
-                      });
-                      setCourseSearchTerm("");
-                      setCourseTypeSearchTerm(value);
-                      setShowCourseTypeDropdown(true);
-                      setCourseTypeSelectedIndex(-1);
-                    }}
-                    onFocus={() => {
-                      setShowCourseTypeDropdown(true);
-                      setCourseTypeSelectedIndex(-1);
-                    }}
-                    onBlur={() =>
-                      setTimeout(() => {
-                        setShowCourseTypeDropdown(false);
-                        setCourseTypeSelectedIndex(-1);
-                      }, 200)
-                    }
-                    onKeyDown={handleCourseTypeKeyDown}
-                    placeholder="과정분류를 입력하세요"
-                    disabled={false}
-                    required
-                  />
-                  {showCourseTypeDropdown &&
-                    getFilteredCourseTypes().length > 0 && (
-                      <div className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg max-h-48 overflow-y-auto">
-                        {getFilteredCourseTypes().map((courseType, index) => (
-                          <div
-                            key={courseType}
-                            className={`px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600 cursor-pointer ${
-                              index === courseTypeSelectedIndex
-                                ? "bg-gray-100 dark:bg-gray-600 text-gray-800 dark:text-gray-200"
-                                : ""
-                            }`}
-                            onClick={() => {
-                              setFormData({
-                                ...formData,
-                                courseType: courseType,
-                                course: "",
-                              });
-                              setCourseSearchTerm("");
-                              setCourseTypeSearchTerm(courseType);
-                              setShowCourseTypeDropdown(false);
-                              setCourseTypeSelectedIndex(-1);
-                            }}
-                          >
-                            {courseType}
                           </div>
                         ))}
                       </div>
@@ -1766,30 +1790,30 @@ export default function CRMDBPage() {
                   {showCourseDropdown &&
                     formData.courseType &&
                     getFilteredCourses().length > 0 && (
-                      <div className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg max-h-48 overflow-y-auto">
-                        {getFilteredCourses().map((course, index) => (
-                          <div
-                            key={course}
-                            className={`px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600 cursor-pointer ${
-                              index === courseSelectedIndex
-                                ? "bg-gray-100 dark:bg-gray-600 text-gray-800 dark:text-gray-200"
-                                : ""
-                            }`}
-                            onClick={() => {
-                              setFormData({
-                                ...formData,
-                                course: course,
-                              });
-                              setCourseSearchTerm(course);
-                              setShowCourseDropdown(false);
-                              setCourseSelectedIndex(-1);
-                            }}
-                          >
-                            {course}
-                          </div>
-                        ))}
+                   <div className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+                    {getFilteredCourses().map((course, index) => (
+                      <div
+                        key={course}
+                        className={`px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600 cursor-pointer ${
+                          index === courseSelectedIndex
+                            ? "bg-gray-100 dark:bg-gray-600 text-gray-800 dark:text-gray-200"
+                            : ""
+                        }`}
+                        onClick={() => {
+                          setFormData({
+                            ...formData,
+                            course: course,
+                          });
+                          setCourseSearchTerm(course);
+                          setShowCourseDropdown(false);
+                          setCourseSelectedIndex(-1);
+                        }}
+                      >
+                        {course}
                       </div>
-                    )}
+                    ))}
+                  </div>
+                )}
                 </div>
               </div>
 
@@ -2024,74 +2048,8 @@ export default function CRMDBPage() {
                   }}
                   placeholder="600,000"
                 />
-                {/* 예상 수수료 표시 */}
-                {formData.institution && (
-                  <div
-                    className={`mt-2 p-2 border rounded-lg ${
-                      calculatedCommission !== null && calculatedCommission > 0
-                        ? "bg-blue-50 border-blue-200"
-                        : "bg-red-50 border-red-200"
-                    }`}
-                  >
-                    {formData.paymentAmount ? (
-                      calculatedCommission !== null &&
-                      calculatedCommission > 0 ? (
-                        <>
-                          <div className="text-xs text-blue-600 font-medium">
-                            예상 수수료:{" "}
-                            <span className="text-blue-800 font-bold">
-                              {calculatedCommission.toLocaleString()}원
-                            </span>
-                          </div>
-                          <div className="text-xs text-blue-500 mt-1">
-                            {formData.institution} 기준 {formData.paymentAmount}
-                            원 → {calculatedCommission.toLocaleString()}원
-                          </div>
-                          {(() => {
-                            const totalSubjects = Math.min(
-                              formData.subjectTheoryCount +
-                                formData.subjectFaceToFaceCount +
-                                formData.subjectPracticeCount,
-                              8
-                            );
-                            if (totalSubjects > 0) {
-                              const amountPerSubject =
-                                parseInt(
-                                  formData.paymentAmount.replace(/,/g, "")
-                                ) / totalSubjects;
-                              const commissionPerSubject =
-                                calculatedCommission / totalSubjects;
-                              return (
-                                <div className="text-xs text-blue-400 mt-1">
-                                  📚 {totalSubjects}개 과목 ×{" "}
-                                  {Math.round(
-                                    amountPerSubject
-                                  ).toLocaleString()}
-                                  원/과목 →{" "}
-                                  {Math.round(
-                                    commissionPerSubject
-                                  ).toLocaleString()}
-                                  원/과목
-                                </div>
-                              );
-                            }
-                            return null;
-                          })()}
-                        </>
-                      ) : (
-                        <div className="text-xs text-red-600 font-medium">
-                          {commissionMessage ||
-                            "⚠️ 과목 수를 입력해야 수수료가 계산됩니다"}
-                        </div>
-                      )
-                    ) : (
-                      <div className="text-xs text-blue-600 font-medium">
-                        💡 {formData.institution} 선택됨 - 결제금액을 입력하면
-                        수수료가 계산됩니다
-                      </div>
-                    )}
-                  </div>
-                )}
+                {/* 예상 수수료 표시 - 추후 복구 예정 */}
+               
               </div>
 
               {/* 과목수 */}

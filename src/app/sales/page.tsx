@@ -76,6 +76,7 @@ export default function CRMPage() {
   const [isBulkUploadOpen, setIsBulkUploadOpen] = useState(false);
   const [selectedNotesItem, setSelectedNotesItem] = useState<CRMData | null>(null);
   const [isNotesModalOpen, setIsNotesModalOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   // 기관별 기본 금액(1배 금액들) 캐시
   const [institutionBaseMap, setInstitutionBaseMap] = useState<Record<string, number[]>>({});
 
@@ -1035,16 +1036,18 @@ export default function CRMPage() {
   // 등록/수정 처리
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user?.name) return;
+    if (!user?.name || isSubmitting) return;
 
-    // 수정 모드인 경우
-    if (editingItem) {
-      await handleUpdate(editingItem);
-      return;
-    }
+    setIsSubmitting(true);
 
-    // 등록 모드인 경우
     try {
+      // 수정 모드인 경우
+      if (editingItem) {
+        await handleUpdate(editingItem);
+        return;
+      }
+
+      // 등록 모드인 경우
       const paymentAmountNum =
         parseInt(formData.paymentAmount.replace(/,/g, "")) || 0;
 
@@ -1156,6 +1159,8 @@ export default function CRMPage() {
     } catch (error) {
       logger.error("등록 오류:", error);
       alert("등록 중 오류가 발생했습니다.");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -1164,15 +1169,32 @@ export default function CRMPage() {
     if (!user?.name) return;
 
     try {
-      // 수정 전 데이터 조회 (로그 기록용)
+      const paymentAmountNum =
+        parseInt(formData.paymentAmount.replace(/,/g, "")) || 0;
+
+      const totalSubjects = Math.min(
+        formData.subjectTheoryCount +
+          formData.subjectFaceToFaceCount +
+          formData.subjectPracticeCount,
+        8
+      );
+
+      const validation = await validatePaymentAmount(
+        formData.institution,
+        paymentAmountNum,
+        totalSubjects
+      );
+
+      if (!validation.isValid) {
+        alert(validation.message);
+        return;
+      }
+
       const { data: oldData } = await supabase
         .from("customers")
         .select("*")
         .eq("id", itemId)
         .single();
-
-      const paymentAmountNum =
-        parseInt(formData.paymentAmount.replace(/,/g, "")) || 0;
 
       const newData = {
         course_type: formData.courseType?.trim() || "학점은행제",

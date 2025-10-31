@@ -331,13 +331,6 @@ export default function MeetingMinutesModal({
           </div>
 
           <div className={styles.modalFooter}>
-            <button
-              type="button"
-              onClick={onClose}
-              className={styles.cancelButton}
-            >
-              취소
-            </button>
             {isEditable && (
               <button
                 type="submit"

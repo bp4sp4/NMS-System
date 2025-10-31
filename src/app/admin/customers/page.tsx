@@ -159,7 +159,7 @@ export default function SuperAdminCustomersPage() {
     }
   };
 
-  // 일괄 환불처리 함수
+  // 일괄 환불처리/취소 함수
   const handleBulkRefund = async () => {
     if (selectedItems.length === 0) {
       alert("환불처리할 고객을 선택해주세요.");
@@ -173,33 +173,66 @@ export default function SuperAdminCustomersPage() {
       .map((item) => item.customerName)
       .join(", ");
 
-    if (
-      confirm(
-        `선택된 ${selectedItems.length}명의 고객(${customerNames})에 대한 환불처리를 진행하시겠습니까?`
-      )
-    ) {
-      try {
-        // 선택된 모든 고객의 환불 상태를 완료로 업데이트
-        const { error } = await supabase
-          .from("customers")
-          .update({ refund_status: "completed" })
-          .in("id", selectedItems);
+    // 선택된 고객들의 환불 상태 확인
+    const allCompleted = selectedCustomers.every(
+      (item) => item.refund_status === "completed"
+    );
 
-        if (error) {
+    if (allCompleted) {
+      // 모두 환불 완료 상태면 취소
+      if (
+        confirm(
+          `선택된 ${selectedItems.length}명의 고객(${customerNames})의 환불처리를 취소하시겠습니까?`
+        )
+      ) {
+        try {
+          const { error } = await supabase
+            .from("customers")
+            .update({ refund_status: "none" })
+            .in("id", selectedItems);
+
+          if (error) {
+            logger.error("일괄 환불 취소 오류:", error);
+            alert("환불 취소 중 오류가 발생했습니다.");
+            return;
+          }
+
+          alert(`${selectedItems.length}명의 고객 환불처리가 취소되었습니다.`);
+          fetchCustomersData();
+          setSelectedItems([]);
+          setSelectAll(false);
+        } catch (error) {
+          logger.error("일괄 환불 취소 오류:", error);
+          alert("환불 취소 중 오류가 발생했습니다.");
+        }
+      }
+    } else {
+      // 환불 미완료 상태면 처리
+      if (
+        confirm(
+          `선택된 ${selectedItems.length}명의 고객(${customerNames})에 대한 환불처리를 진행하시겠습니까?`
+        )
+      ) {
+        try {
+          const { error } = await supabase
+            .from("customers")
+            .update({ refund_status: "completed" })
+            .in("id", selectedItems);
+
+          if (error) {
+            logger.error("일괄 환불처리 오류:", error);
+            alert("환불처리 중 오류가 발생했습니다.");
+            return;
+          }
+
+          alert(`${selectedItems.length}명의 고객 환불처리가 완료되었습니다.`);
+          fetchCustomersData();
+          setSelectedItems([]);
+          setSelectAll(false);
+        } catch (error) {
           logger.error("일괄 환불처리 오류:", error);
           alert("환불처리 중 오류가 발생했습니다.");
-          return;
         }
-
-        alert(`${selectedItems.length}명의 고객 환불처리가 완료되었습니다.`);
-        // 데이터 새로고침
-        fetchCustomersData();
-        // 선택 초기화
-        setSelectedItems([]);
-        setSelectAll(false);
-      } catch (error) {
-        logger.error("일괄 환불처리 오류:", error);
-        alert("환불처리 중 오류가 발생했습니다.");
       }
     }
   };
@@ -745,34 +778,71 @@ export default function SuperAdminCustomersPage() {
                     .map((item) => item.customerName)
                     .join(", ");
 
-                  if (
-                    confirm(
-                      `선택된 ${selectedItems.length}명의 고객(${customerNames})에 대한 수정요청을 진행하시겠습니까?`
-                    )
-                  ) {
-                    // 선택된 모든 고객의 수정요청 상태를 요청으로 업데이트
-                    Promise.all(
-                      selectedItems.map(async (customerId) => {
-                        const { error } = await supabase
-                          .from("customers")
-                          .update({ modification_request: "requested" })
-                          .eq("id", customerId);
-                        
-                        if (error) {
-                          logger.error("수정요청 오류:", error);
-                          throw error;
-                        }
+                  // 선택된 고객들의 수정요청 상태 확인
+                  const allRequested = selectedCustomers.every(
+                    (item) => item.modification_request === "requested"
+                  );
+
+                  if (allRequested) {
+                    // 모두 수정요청 상태면 취소
+                    if (
+                      confirm(
+                        `선택된 ${selectedItems.length}명의 고객(${customerNames})의 수정요청을 취소하시겠습니까?`
+                      )
+                    ) {
+                      Promise.all(
+                        selectedItems.map(async (customerId) => {
+                          const { error } = await supabase
+                            .from("customers")
+                            .update({ modification_request: "none" })
+                            .eq("id", customerId);
+                          
+                          if (error) {
+                            logger.error("수정요청 취소 오류:", error);
+                            throw error;
+                          }
+                        })
+                      )
+                      .then(() => {
+                        alert(`${selectedItems.length}명의 고객 수정요청이 취소되었습니다.`);
+                        fetchCustomersData();
+                        setSelectedItems([]);
+                        setSelectAll(false);
                       })
-                    )
-                    .then(() => {
-                      alert(`${selectedItems.length}명의 고객 수정요청이 등록되었습니다.`);
-                      fetchCustomersData();
-                      setSelectedItems([]);
-                      setSelectAll(false);
-                    })
-                    .catch(() => {
-                      alert("수정요청 중 오류가 발생했습니다.");
-                    });
+                      .catch(() => {
+                        alert("수정요청 취소 중 오류가 발생했습니다.");
+                      });
+                    }
+                  } else {
+                    // 수정요청 미완료 상태면 처리
+                    if (
+                      confirm(
+                        `선택된 ${selectedItems.length}명의 고객(${customerNames})에 대한 수정요청을 진행하시겠습니까?`
+                      )
+                    ) {
+                      Promise.all(
+                        selectedItems.map(async (customerId) => {
+                          const { error } = await supabase
+                            .from("customers")
+                            .update({ modification_request: "requested" })
+                            .eq("id", customerId);
+                          
+                          if (error) {
+                            logger.error("수정요청 오류:", error);
+                            throw error;
+                          }
+                        })
+                      )
+                      .then(() => {
+                        alert(`${selectedItems.length}명의 고객 수정요청이 등록되었습니다.`);
+                        fetchCustomersData();
+                        setSelectedItems([]);
+                        setSelectAll(false);
+                      })
+                      .catch(() => {
+                        alert("수정요청 중 오류가 발생했습니다.");
+                      });
+                    }
                   }
                 }}
                 disabled={selectedItems.length === 0}

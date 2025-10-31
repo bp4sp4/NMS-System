@@ -26,7 +26,7 @@ export default function ActivityLogsPage() {
   const [logs, setLogs] = useState<ActivityLog[]>([]);
   const [isLoadingLogs, setIsLoadingLogs] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(50);
+  const [pageSize, setPageSize] = useState(10);
   const [filters, setFilters] = useState({
     action: "전체",
     actorName: "",
@@ -375,7 +375,7 @@ export default function ActivityLogsPage() {
                             Object.keys(log.changed_fields).length > 0 ? (
                               <div className="max-w-xs">
                                 <details className="cursor-pointer">
-                                  <summary className="bg-black text-white px-2 py-1 rounded hover:bg-gray-800">
+                                  <summary className="text-black px-2 py-1 rounded ">
                                     변경 사항 보기
                                   </summary>
                                   <div className="mt-2 text-xs">
@@ -418,7 +418,7 @@ export default function ActivityLogsPage() {
                     pageSize={pageSize}
                     onPageChange={handlePageChange}
                     onPageSizeChange={handlePageSizeChange}
-                    pageSizeOptions={[20, 50, 100]}
+                    pageSizeOptions={[10, 20, 50, 100]}
                     showPageSizeSelector={true}
                   />
                 </div>

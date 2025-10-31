@@ -92,16 +92,22 @@ export default function Navigation() {
       <div className="max-w-full mx-auto px-4 sm:px-6 lg:px-8">
         <nav className="flex justify-between items-center h-16">
           <div className="flex items-center">
-            <Link href="/" className="flex-shrink-0 flex items-center text-decoration-none cursor-pointer transition-all duration-200">
+            <Link href="/" className="flex-shrink-0 flex items-center text-decoration-none cursor-pointer transition-all duration-200 relative">
               <div className="rounded-lg flex items-center justify-center mr-3">
                 <img
                   src={isDark ? "/images/logo_white.png" : "/images/logo2.png"}
                   alt="logo"
                   className="h-6"
                 />
+                <span
+                  className="absolute top-[-8px] -right-2 text-[11px] text-gray-900 drop-shadow-sm"
+                  style={{ fontFamily: '"pretendard", serif', fontStyle: "italic", fontWeight: 400 }}
+                >
+                  Beta
+                </span>
               </div>
             </Link>
-            <div className="hidden md:flex ml-4 gap-1">
+            <div className="hidden md:flex ml-10 gap-1">
               <Link
                 href="/"
                 className={`inline-flex items-center px-4 py-2 border-b-2 border-transparent text-sm font-medium text-decoration-none transition-all duration-200 ${

@@ -40,15 +40,29 @@ export default function PopupManager({ onClose }: PopupManagerProps) {
   const isLoginPage = pathname === '/auth/login';
 
   // 오늘 하루 안보기 체크
+  const isDevelopment = process.env.NODE_ENV !== "production";
+
+  const devLog = (...args: unknown[]) => {
+    if (isDevelopment) {
+      console.log(...args);
+    }
+  };
+
+  const devError = (...args: unknown[]) => {
+    if (isDevelopment) {
+      console.error(...args);
+    }
+  };
+
   const shouldShowPopup = (popupId: string) => {
     const hideUntil = localStorage.getItem(`popup_hide_${popupId}`);
-    console.log('팝업 숨김 체크:', { popupId, hideUntil });
+    devLog('팝업 숨김 체크:', { popupId, hideUntil });
     
     if (hideUntil) {
       const hideDate = new Date(hideUntil);
       const now = new Date();
       
-      console.log('날짜 비교:', { 
+      devLog('날짜 비교:', { 
         hideDate: hideDate.toISOString(), 
         now: now.toISOString(),
         shouldShow: hideDate > now 
@@ -56,10 +70,10 @@ export default function PopupManager({ onClose }: PopupManagerProps) {
       
       // 숨겨진 날짜가 현재 시간보다 크면 팝업을 보여주지 않음 (false 반환)
       const shouldHide = hideDate > now;
-      console.log('최종 판단:', { shouldHide, hideDate: hideDate.getTime(), now: now.getTime() });
+      devLog('최종 판단:', { shouldHide, hideDate: hideDate.getTime(), now: now.getTime() });
       return !shouldHide; // shouldHide가 true면 false 반환 (팝업 숨김)
     }
-    console.log('숨김 설정 없음, 팝업 표시');
+    devLog('숨김 설정 없음, 팝업 표시');
     return true;
   };
 
@@ -69,7 +83,7 @@ export default function PopupManager({ onClose }: PopupManagerProps) {
     tomorrow.setHours(0, 0, 0, 0);
     const hideUntil = tomorrow.toISOString();
     
-    console.log('오늘 하루 안보기 설정:', { popupId, hideUntil });
+    devLog('오늘 하루 안보기 설정:', { popupId, hideUntil });
     
     // 모든 활성 팝업에 대해 오늘 하루 안보기 설정
     popups.forEach(popup => {
@@ -81,41 +95,41 @@ export default function PopupManager({ onClose }: PopupManagerProps) {
 
   const loadActivePopups = async () => {
     try {
-      console.log('팝업 로드 시작...', '현재 경로:', pathname);
+      devLog('팝업 로드 시작...', '현재 경로:', pathname);
       const response = await fetch('/api/popups');
-      console.log('팝업 API 응답:', response.status);
+      devLog('팝업 API 응답:', response.status);
       
       if (response.ok) {
         const data = await response.json();
-        console.log('팝업 데이터:', data);
+        devLog('팝업 데이터:', data);
         const activePopups = data.popups?.filter((popup: Popup) => popup.is_active) || [];
-        console.log('활성 팝업:', activePopups);
+        devLog('활성 팝업:', activePopups);
         setPopups(activePopups);
         
         // 메인 페이지에서만 팝업 표시 (로그인 페이지 제외)
         const isMainPage = pathname === '/';
         const isLoginPage = pathname === '/auth/login';
-        console.log('메인 페이지 여부:', isMainPage, '로그인 페이지 여부:', isLoginPage);
+        devLog('메인 페이지 여부:', isMainPage, '로그인 페이지 여부:', isLoginPage);
         
         if (activePopups.length > 0 && isMainPage && !isLoginPage) {
           // 오늘 하루 안보기 체크
           const visiblePopups = activePopups.filter(popup => shouldShowPopup(popup.id));
           if (visiblePopups.length > 0) {
-            console.log('팝업 표시:', visiblePopups.length, '개');
+            devLog('팝업 표시:', visiblePopups.length, '개');
             setShowPopup(true);
           } else {
-            console.log('오늘 하루 안보기로 설정된 팝업들');
+            devLog('오늘 하루 안보기로 설정된 팝업들');
             setShowPopup(false);
           }
         } else {
-          console.log('활성 팝업이 없거나 메인 페이지가 아닙니다.');
+          devLog('활성 팝업이 없거나 메인 페이지가 아닙니다.');
           setShowPopup(false);
         }
       } else {
-        console.error('팝업 API 오류:', response.status);
+        devError('팝업 API 오류:', response.status);
       }
     } catch (error) {
-      console.error('팝업 로드 오류:', error);
+      devError('팝업 로드 오류:', error);
     } finally {
       setLoading(false);
     }
@@ -128,9 +142,9 @@ export default function PopupManager({ onClose }: PopupManagerProps) {
 
   // 외부 클릭으로 팝업 닫기
   const handleOverlayClick = (e: React.MouseEvent) => {
-    console.log("팝업 외부 클릭 이벤트:", e.target, e.currentTarget);
+    devLog("팝업 외부 클릭 이벤트:", e.target, e.currentTarget);
     if (e.target === e.currentTarget) {
-      console.log("외부 클릭으로 팝업 닫기");
+      devLog("외부 클릭으로 팝업 닫기");
       handleClose();
     }
   };

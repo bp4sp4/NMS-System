@@ -1141,21 +1141,7 @@ export default function ApprovalFormSelectModal({
             <h3 className={styles.detailTitle}>양식 미리보기</h3>
             {selectedTemplate ? (
               <div className={styles.detailContent}>
-                <div className={styles.detailField}>
-                  <label>결재선 프리셋</label>
-                  <div>
-                    <select
-                      value={approvalPreset}
-                      onChange={(e) => setApprovalPreset(e.target.value)}
-                      className={styles.searchInput}
-                    >
-                      <option value="">변경 안 함</option>
-                      <option value="basic">기본 (실장 → 대표)</option>
-                      <option value="simple">간편 (실장)</option>
-                      <option value="finance">재무 (재무담당 → 실장 → 대표)</option>
-                    </select>
-                  </div>
-                </div>
+               
                 <div className={styles.detailField}>
                   <label>제목</label>
                   <div className={styles.detailValue}>

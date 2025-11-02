@@ -27,7 +27,7 @@ export interface SalesConsultationRequest {
 // 담당자에게 할당된 상담게시판 요청 조회
 export const getSalesConsultationRequests = async (userId: string): Promise<SalesConsultationRequest[]> => {
   try {
-    console.log("상담게시판 요청 조회 - 사용자 ID:", userId);
+    
     
     const { data: consultations, error } = await supabase
       .from('sales_consultations')

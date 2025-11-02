@@ -284,6 +284,11 @@ export default function ApprovalFormRenderer({
   const handleSubmit = async (action: "submit" | "save") => {
     // 결재요청 시에만 유효성 검사
     if (action === "submit" && !validateForm()) {
+      // 연차 부족 에러가 있으면 해당 메시지를 우선 표시
+      if (annualLeaveCheck && !annualLeaveCheck.canUse) {
+        alert(annualLeaveCheck.message);
+        return;
+      }
       alert("필수 항목을 모두 입력해주세요.");
       return;
     }

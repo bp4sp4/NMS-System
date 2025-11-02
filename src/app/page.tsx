@@ -448,7 +448,7 @@ export default function HomePage() {
           
         }
       } catch (error) {
-        console.error("상담게시판 요청 조회 오류:", error);
+        
         logger.error("상담게시판 요청 조회 오류:", error);
       } finally {
         setSalesConsultationLoading(false);

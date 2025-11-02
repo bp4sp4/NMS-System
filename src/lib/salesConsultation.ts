@@ -52,7 +52,7 @@ export const getSalesConsultationRequests = async (userId: string): Promise<Sale
       .order('created_at', { ascending: false })
       .limit(5);
 
-    console.log("상담게시판 쿼리 결과:", { consultations, error });
+    
 
     if (error) {
       logger.error('상담게시판 요청 조회 오류:', error);
@@ -60,10 +60,9 @@ export const getSalesConsultationRequests = async (userId: string): Promise<Sale
     }
 
     // 데이터 구조 변환
-    console.log("원본 consultations 데이터:", consultations);
+    
     
     const formattedConsultations = consultations?.map(consultation => {
-      console.log("개별 consultation:", consultation);
       return {
         id: consultation.id,
         title: consultation.title,
@@ -76,7 +75,6 @@ export const getSalesConsultationRequests = async (userId: string): Promise<Sale
       };
     }) || [];
 
-    console.log("변환된 데이터:", formattedConsultations);
     return formattedConsultations;
   } catch (error) {
     logger.error('상담게시판 요청 조회 중 오류:', error);

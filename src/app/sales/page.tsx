@@ -460,7 +460,7 @@ export default function CRMPage() {
           .single();
         
         setUserPermission(permissionData?.permission_type || null);
-        console.log('User permission:', permissionData?.permission_type);
+        
       } catch (error) {
         console.error('Permission check error:', error);
       }

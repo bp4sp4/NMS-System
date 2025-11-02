@@ -335,8 +335,6 @@ export const getPostsWithPagination = async (
       logger.error("프로필 정보 조회 오류:", profilesError);
     }
 
-    console.log("getPostsWithPagination - 프로필 데이터:", profilesData);
-    console.log("getPostsWithPagination - 프로필 데이터 길이:", profilesData?.length || 0);
 
     // 8단계: 데이터 조합
     const usersMap = new Map(
@@ -352,7 +350,7 @@ export const getPostsWithPagination = async (
     );
 
     const profilesMap = new Map(profilesData?.map((profile) => [profile.user_id, profile]) || []);
-    console.log("getPostsWithPagination - profilesMap 크기:", profilesMap.size);
+    
 
     const commentsCountMap = new Map<string, number>();
     commentsData?.forEach((comment) => {
@@ -375,12 +373,6 @@ export const getPostsWithPagination = async (
     const posts: Post[] = postsData.map((post) => {
       const user = usersMap.get(post.author_id);
       const profile = profilesMap.get(post.author_id);
-      console.log(`getPostsWithPagination - 게시글 ${post.id} 매칭:`, {
-        author_id: post.author_id,
-        user: user,
-        profile: profile,
-        user_avatar: profile?.avatar
-      });
       return {
         ...post,
         user_name: user?.name || "알 수 없음",

@@ -159,11 +159,9 @@ export default function SalesConsultationsPage() {
       if (user) {
         document.cookie = `userId=${encodeURIComponent(user.id)}; path=/; max-age=3600`;
         document.cookie = `userBranch=${encodeURIComponent(user.branch)}; path=/; max-age=3600`;
-        console.log('사용자 목록 로드 - 쿠키 설정:', { userId: user.id, userBranch: user.branch });
       }
       
       const response = await fetch('/api/users');
-      console.log('사용자 목록 API 응답:', response.status, response.statusText);
       
       if (!response.ok) {
         let errorData;
@@ -173,13 +171,10 @@ export default function SalesConsultationsPage() {
           console.error('JSON 파싱 오류:', parseError);
           errorData = { error: '응답을 파싱할 수 없습니다.' };
         }
-        console.error('사용자 목록 API 오류:', errorData);
-        console.error('응답 상태:', response.status, response.statusText);
         throw new Error(`사용자 목록을 불러오는데 실패했습니다: ${errorData.error || response.statusText}`);
       }
       
       const data = await response.json();
-      console.log('사용자 목록 데이터:', data);
       const allUsers: User[] = (data.users || []) as User[];
       // 임시 정책: 담당자는 양병웅만 노출
       const allowed = allUsers.filter(u => u.name === '양병웅' || u.name === '양병웅 대표이사');
@@ -197,7 +192,6 @@ export default function SalesConsultationsPage() {
     } catch (error) {
       console.error('사용자 목록 로드 오류:', error);
       const errorMessage = error instanceof Error ? error.message : '사용자 목록을 불러오는 중 오류가 발생했습니다.';
-      console.error('에러 메시지:', errorMessage);
       setError(errorMessage);
     }
   };

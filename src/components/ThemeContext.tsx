@@ -30,17 +30,15 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (mounted) {
-      console.log("테마 적용 중:", theme);
+      
       localStorage.setItem("theme", theme);
       // HTML 요소에 다크모드 클래스 추가/제거
       if (theme === "dark") {
         document.documentElement.classList.add("dark");
         document.documentElement.setAttribute("data-theme", "dark");
-        console.log("다크모드 적용됨");
       } else {
         document.documentElement.classList.remove("dark");
         document.documentElement.setAttribute("data-theme", "light");
-        console.log("라이트모드 적용됨");
       }
     }
   }, [theme, mounted]);

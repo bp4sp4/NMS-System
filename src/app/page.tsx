@@ -428,9 +428,7 @@ export default function HomePage() {
 
       try {
         setSalesConsultationLoading(true);
-        console.log("상담게시판 요청 조회 시작 - 사용자 ID:", user.id);
         const requests = await getSalesConsultationRequests(user.id);
-        console.log("상담게시판 요청 조회 결과:", requests);
         setSalesConsultationRequests(requests);
 
         // 로컬 스토리지에서 알림 상태 확인
@@ -438,7 +436,7 @@ export default function HomePage() {
         
         // 실제 요청이 있고, 아직 알림을 보여주지 않았을 때만 알림 표시
         if (requests.length > 0 && !notificationShown) {
-          console.log("🔔 최초 알림 표시 - 요청 개수:", requests.length);
+          
           // 약간의 지연을 두고 알림 표시
           setTimeout(() => {
             showSalesConsultationNotification(requests);
@@ -447,7 +445,7 @@ export default function HomePage() {
             setHasShownInitialNotification(true);
           }, 1000);
         } else if (notificationShown) {
-          console.log("🔔 이미 알림을 표시했으므로 건너뜀");
+          
         }
       } catch (error) {
         console.error("상담게시판 요청 조회 오류:", error);

@@ -706,10 +706,37 @@ export default function CRMPage() {
       availableInstitutions = getInstitutionsByCourseType(formData.courseType);
     }
     
-    if (!institutionSearchTerm) return availableInstitutions;
-    return availableInstitutions.filter((institution) =>
-      institution.toLowerCase().includes(institutionSearchTerm.toLowerCase())
+    // 제외할 기관 목록
+    const excludedInstitutions = ["드림미용", "드림원격", "드림한국어"];
+    availableInstitutions = availableInstitutions.filter(
+      (institution) => !excludedInstitutions.includes(institution)
     );
+    
+    // 최상단에 표시할 기관 목록
+    const priorityInstitutions = ["서사평", "올티칭", "이젠에듀", "해밀", "이젠문헌정보", "이젠대면" ];
+    
+    // 검색어가 있는 경우 필터링
+    if (institutionSearchTerm) {
+      availableInstitutions = availableInstitutions.filter((institution) =>
+        institution.toLowerCase().includes(institutionSearchTerm.toLowerCase())
+      );
+    }
+    
+    // 최상단 기관과 나머지 기관 분리
+    const priorityList = availableInstitutions.filter((inst) =>
+      priorityInstitutions.includes(inst)
+    );
+    const otherList = availableInstitutions.filter(
+      (inst) => !priorityInstitutions.includes(inst)
+    );
+    
+    // 최상단 기관을 우선순위 순서로 정렬
+    const sortedPriorityList = priorityInstitutions.filter((inst) =>
+      priorityList.includes(inst)
+    );
+    
+    // 최상단 기관 + 나머지 기관 순서로 반환
+    return [...sortedPriorityList, ...otherList];
   };
 
   const getFilteredCourseTypes = () => {
@@ -2107,88 +2134,6 @@ export default function CRMPage() {
                 </div>
               </div>
 
-
-              {/* 기관 */}
-              <div>
-                <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
-                  기관
-                </label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600 transition-all shadow-sm"
-                    value={formData.institution}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      setFormData({
-                        ...formData,
-                        institution: value,
-                        course: "",
-                      });
-                      setCourseSearchTerm("");
-                      setInstitutionSearchTerm(value);
-                      setShowInstitutionDropdown(true);
-                      setInstitutionSelectedIndex(-1);
-                    }}
-                    onFocus={() => {
-                      setShowInstitutionDropdown(true);
-                      setInstitutionSelectedIndex(-1);
-                    }}
-                    onBlur={() =>
-                      setTimeout(() => {
-                        setShowInstitutionDropdown(false);
-                        setInstitutionSelectedIndex(-1);
-                      }, 200)
-                    }
-                    onKeyDown={handleInstitutionKeyDown}
-                    placeholder="기관명을 입력하세요"
-                    required
-                  />
-                  {showInstitutionDropdown &&
-                    getFilteredInstitutions().length > 0 && (
-                      <div className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg max-h-48 overflow-y-auto">
-                        {getFilteredInstitutions().map((institution, index) => (
-                          <div
-                            key={institution}
-                            className={`px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600 cursor-pointer ${
-                              index === institutionSelectedIndex
-                                ? "bg-gray-100 dark:bg-gray-600 text-gray-800 dark:text-gray-200"
-                                : ""
-                            }`}
-                            onClick={() => {
-                              // 특정 기관인 경우 세부과정도 자동으로 설정
-                              const specialInstitutions = [
-                                "뉴엠경찰",
-                                "뉴엠소방",
-                                "뉴엠 전기",
-                                "뉴엠전기",
-                                "뉴엠 한국어",
-                                "뉴엠한국어",
-                                "드림미용",
-                                "드림한국어",
-                              ];
-                              
-                              const shouldSetCourse = specialInstitutions.includes(institution);
-                              
-                              setFormData({
-                                ...formData,
-                                institution: institution,
-                                course: shouldSetCourse ? institution : "",
-                              });
-                              setCourseSearchTerm(shouldSetCourse ? institution : "");
-                              setInstitutionSearchTerm(institution);
-                              setShowInstitutionDropdown(false);
-                              setInstitutionSelectedIndex(-1);
-                            }}
-                          >
-                            {institution}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                </div>
-              </div>
-
               {/* 세부과정 */}
               <div>
                 <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
@@ -2247,6 +2192,85 @@ export default function CRMPage() {
                             }}
                           >
                             {course}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                </div>
+              </div>
+
+              {/* 기관 */}
+              <div>
+                <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
+                  기관
+                </label>
+                <div className="relative">
+                  <input
+                    type="text"
+                    className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600 transition-all shadow-sm"
+                    value={formData.institution}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      setFormData({
+                        ...formData,
+                        institution: value,
+                      });
+                      setInstitutionSearchTerm(value);
+                      setShowInstitutionDropdown(true);
+                      setInstitutionSelectedIndex(-1);
+                    }}
+                    onFocus={() => {
+                      setShowInstitutionDropdown(true);
+                      setInstitutionSelectedIndex(-1);
+                    }}
+                    onBlur={() =>
+                      setTimeout(() => {
+                        setShowInstitutionDropdown(false);
+                        setInstitutionSelectedIndex(-1);
+                      }, 200)
+                    }
+                    onKeyDown={handleInstitutionKeyDown}
+                    placeholder="기관명을 입력하세요"
+                    required
+                  />
+                  {showInstitutionDropdown &&
+                    getFilteredInstitutions().length > 0 && (
+                      <div className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+                        {getFilteredInstitutions().map((institution, index) => (
+                          <div
+                            key={institution}
+                            className={`px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600 cursor-pointer ${
+                              index === institutionSelectedIndex
+                                ? "bg-gray-100 dark:bg-gray-600 text-gray-800 dark:text-gray-200"
+                                : ""
+                            }`}
+                            onClick={() => {
+                              // 특정 기관인 경우 세부과정도 자동으로 설정
+                              const specialInstitutions = [
+                                "뉴엠경찰",
+                                "뉴엠소방",
+                                "뉴엠 전기",
+                                "뉴엠전기",
+                                "뉴엠 한국어",
+                                "뉴엠한국어",
+                                "드림미용",
+                                "드림한국어",
+                              ];
+                              
+                              const shouldSetCourse = specialInstitutions.includes(institution);
+                              
+                              setFormData({
+                                ...formData,
+                                institution: institution,
+                                course: shouldSetCourse ? institution : formData.course,
+                              });
+                              setCourseSearchTerm(shouldSetCourse ? institution : formData.course);
+                              setInstitutionSearchTerm(institution);
+                              setShowInstitutionDropdown(false);
+                              setInstitutionSelectedIndex(-1);
+                            }}
+                          >
+                            {institution}
                           </div>
                         ))}
                       </div>

@@ -473,6 +473,16 @@ export default function CRMPage() {
   const getFilteredDataSource = () => {
     if (!user) return crmData;
     
+    // master_admin과 유현모는 항상 전체 데이터 사용
+    if (user.is_super_admin || user.name === "유현모") {
+      // 필터가 적용된 경우 전체 데이터에서 필터링
+      if (hasFilterInteraction || filters.years.length > 0 || filters.months.length > 0 || filters.teams.length > 0 || filters.managers.length > 0) {
+        return allCrmData;
+      }
+      // 필터가 없으면 기본 데이터 사용 (이미 전체 데이터로 설정됨)
+      return crmData;
+    }
+    
     // 필터가 적용된 경우(또는 조작 후 전체로 되돌린 경우) 권한별 소스 사용
     if (hasFilterInteraction || filters.years.length > 0 || filters.months.length > 0 || filters.teams.length > 0 || filters.managers.length > 0) {
       // 권한 체크를 위해 user_permissions 테이블의 권한 사용 (기본값 처리)
@@ -996,32 +1006,37 @@ export default function CRMPage() {
       // 권한에 따라 기본 표시 데이터 결정
       let defaultData = convertedData;
       if (user) {
-        // 권한 확인을 위해 user_permissions 테이블에서 직접 확인
-        try {
-          const { data: permissionData } = await supabase
-            .from('user_permissions')
-            .select('permission_type')
-            .eq('user_id', user.id)
-            .single();
-          
-          const permission = permissionData?.permission_type;
-          
-          if (permission === 'master_admin') {
-            // Master Admin - 전체 데이터 표시
-            defaultData = convertedData;
-          } else if (permission === 'branch_manager') {
-            // Branch Manager - 자신의 매출만 표시 (매출 등록 필요)
-            defaultData = convertedData.filter(item => item.manager === user.name);
-          } else if (permission === 'team_leader' && user.team) {
-            // Team Leader - 자신의 매출만 표시 (매출 등록 필요)
-            defaultData = convertedData.filter(item => item.manager === user.name);
-          } else {
-            // Employee, Freelancer - 자신이 등록한 매출만 표시
+        // master_admin과 유현모는 전체 데이터 표시
+        if (user.is_super_admin || user.name === "유현모") {
+          defaultData = convertedData;
+        } else {
+          // 권한 확인을 위해 user_permissions 테이블에서 직접 확인
+          try {
+            const { data: permissionData } = await supabase
+              .from('user_permissions')
+              .select('permission_type')
+              .eq('user_id', user.id)
+              .single();
+            
+            const permission = permissionData?.permission_type;
+            
+            if (permission === 'master_admin') {
+              // Master Admin - 전체 데이터 표시
+              defaultData = convertedData;
+            } else if (permission === 'branch_manager') {
+              // Branch Manager - 자신의 매출만 표시 (매출 등록 필요)
+              defaultData = convertedData.filter(item => item.manager === user.name);
+            } else if (permission === 'team_leader' && user.team) {
+              // Team Leader - 자신의 매출만 표시 (매출 등록 필요)
+              defaultData = convertedData.filter(item => item.manager === user.name);
+            } else {
+              // Employee, Freelancer - 자신이 등록한 매출만 표시
+              defaultData = convertedData.filter(item => item.manager === user.name);
+            }
+          } catch (error) {
+            // 권한 확인 실패 시 기본적으로 자신의 매출만 표시
             defaultData = convertedData.filter(item => item.manager === user.name);
           }
-        } catch (error) {
-          // 권한 확인 실패 시 기본적으로 자신의 매출만 표시
-          defaultData = convertedData.filter(item => item.manager === user.name);
         }
       }
       

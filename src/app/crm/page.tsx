@@ -344,9 +344,13 @@ export default function CRMDBPage() {
 
       setAllCrmData(convertedData);
       
-      // 기본적으로 본인 데이터만 표시 (sales 페이지와 동일)
-      const myData = convertedData.filter(item => item.manager === user.name);
-      setCrmData(myData);
+      // master_admin과 유현모는 전체 데이터 표시, 나머지는 본인 데이터만
+      if (user.is_super_admin || user.name === "유현모") {
+        setCrmData(convertedData);
+      } else {
+        const myData = convertedData.filter(item => item.manager === user.name);
+        setCrmData(myData);
+      }
     } catch (error) {
       logger.error("CRM 데이터 가져오기 오류:", error);
     }

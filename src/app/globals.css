@@ -46,15 +46,6 @@ body {
   background-color: #111827;
 }
 
-/* 메인 컨테이너 배경 */
-.min-h-screen {
-  background-color: #f9fafb;
-  transition: background-color 0.3s ease;
-}
-
-.dark .min-h-screen {
-  background-color: #111827;
-}
 
 /* 라이트모드에서 카드 배경 강제 설정 */
 .bg-white:not(input) {

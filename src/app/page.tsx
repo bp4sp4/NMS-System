@@ -103,8 +103,45 @@ export default function HomePage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
 
+  // 프리랜서 여부 확인 (position 또는 permission_type 체크)
+  const [isFreelancer, setIsFreelancer] = useState(false);
+  
   // 프리랜서 여부 확인
-  const isFreelancer = user?.position === "프리랜서";
+  useEffect(() => {
+    const checkFreelancer = async () => {
+      if (!user) {
+        setIsFreelancer(false);
+        return;
+      }
+      
+      // position 또는 positions.name으로 먼저 확인
+      const positionText = user.positions?.name || user.position || "";
+      if (positionText.includes("프리랜서")) {
+        setIsFreelancer(true);
+        return;
+      }
+      
+      // user_permissions 테이블에서 확인
+      try {
+        const { data: permissionData } = await supabase
+          .from('user_permissions')
+          .select('permission_type')
+          .eq('user_id', user.id)
+          .single();
+        
+        if (permissionData?.permission_type === 'freelancer') {
+          setIsFreelancer(true);
+        } else {
+          setIsFreelancer(false);
+        }
+      } catch (error) {
+        // 권한 확인 실패 시 position으로 판단
+        setIsFreelancer(positionText.includes("프리랜서"));
+      }
+    };
+    
+    checkFreelancer();
+  }, [user]);
 
   const [dashboardData, setDashboardData] = useState<DashboardData>({
     todayEmails: 0,
@@ -246,8 +283,15 @@ export default function HomePage() {
     };
   }, []);
 
-  // 연차 정보 가져오기
+  // 연차 정보 가져오기 (프리랜서는 제외)
   useEffect(() => {
+    // 프리랜서인 경우 연차 정보 초기화
+    if (isFreelancer) {
+      setAnnualLeave(null);
+      setAnnualLeaveLoading(false);
+      return;
+    }
+
     const fetchAnnualLeave = async () => {
       if (!user?.id) return;
 
@@ -268,14 +312,14 @@ export default function HomePage() {
       }
     };
 
-    if (user) {
+    if (user && !isFreelancer) {
       fetchAnnualLeave();
       
       // 연차 정보를 30초마다 새로고침 (휴가신청서 승인 시 실시간 반영)
       const interval = setInterval(fetchAnnualLeave, 30000);
       return () => clearInterval(interval);
     }
-  }, [user]);
+  }, [user, isFreelancer]);
 
   // 게시글 실시간 알림
   useEffect(() => {
@@ -899,49 +943,33 @@ export default function HomePage() {
               </div>
 
               <div className="mt-3">
-                {/* 연차 정보 */}
-                <div className="p-3 rounded-xl ">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-2">
-                      <span className="text-sm font-medium text-gray-700">
-                        남은 연차
-                      </span>
-                      <button 
-                        onClick={async () => {
-                          if (!user?.id) return;
-                          setAnnualLeaveLoading(true);
-                          try {
-                            const leaveData = await getUserAnnualLeave(user.id);
-                            setAnnualLeave(leaveData);
-                            console.log('연차 정보 강제 새로고침:', leaveData);
-                          } catch (error) {
-                            console.error('연차 정보 새로고침 오류:', error);
-                          } finally {
-                            setAnnualLeaveLoading(false);
-                          }
-                        }}
-                        className="text-xs text-blue-500 hover:text-blue-700 cursor-pointer"
-                        title="연차 정보 새로고침"
-                      >
-                        🔄
-                      </button>
-                    </div>
-                    {annualLeaveLoading ? (
-                      <div className="animate-pulse bg-blue-200 h-6 w-16 rounded"></div>
-                    ) : annualLeave ? (
-                      <div className="flex items-baseline space-x-1">
-                        <span className="text-sm text-gray-600 dark:text-gray-300">
-                          {annualLeave.remainingDays}
+                {/* 연차 정보 (프리랜서는 표시하지 않음) */}
+                {!isFreelancer && (
+                  <div className="p-3 rounded-xl ">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-2">
+                        <span className="text-sm font-medium text-gray-700">
+                          남은 연차
                         </span>
-                        <span className="text-sm text-gray-600 dark:text-gray-300">
-                          / {annualLeave.totalDays}일
-                        </span>
+                  
                       </div>
-                    ) : (
-                      <span className="text-sm text-gray-500">정보 없음</span>
-                    )}
+                      {annualLeaveLoading ? (
+                        <div className="animate-pulse bg-blue-200 h-6 w-16 rounded"></div>
+                      ) : annualLeave ? (
+                        <div className="flex items-baseline space-x-1">
+                          <span className="text-sm text-gray-600 dark:text-gray-300">
+                            {annualLeave.remainingDays}
+                          </span>
+                          <span className="text-sm text-gray-600 dark:text-gray-300">
+                            / {annualLeave.totalDays}일
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="text-sm text-gray-500">정보 없음</span>
+                      )}
+                    </div>
                   </div>
-                </div>
+                )}
 
                 {/* 기존 메일/문서 정보 */}
                 <div className="flex justify-between items-center p-3">

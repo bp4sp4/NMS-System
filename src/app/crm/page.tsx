@@ -19,6 +19,7 @@ import {
   getAllInstitutions,
 } from "@/lib/commission";
 import { ThemeWrapper } from "@/components/ThemeWrapper";
+import { filterCRMDataByPermission, getUserDataAccessPermission, PermissionManager } from "@/lib/permission";
 import Pagination from "@/components/Pagination";
 import * as XLSX from "xlsx";
 import styles from "./page.module.css";
@@ -97,6 +98,7 @@ export default function CRMDBPage() {
   });
 
   const [crmData, setCrmData] = useState<CRMDBData[]>([]);
+  const [allCrmData, setAllCrmData] = useState<CRMDBData[]>([]);
   const [calculatedCommission, setCalculatedCommission] = useState<
     number | null
   >(null);
@@ -344,11 +346,15 @@ export default function CRMDBPage() {
           notes: item.notes || "",
         })) || [];
 
-      setCrmData(convertedData);
+      setAllCrmData(convertedData);
+      
+      // 권한별로 필터링된 데이터 설정
+      const filteredData = await filterCRMDataByPermission(convertedData, user);
+      setCrmData(filteredData);
     } catch (error) {
       logger.error("CRM 데이터 가져오기 오류:", error);
     }
-  }, [user?.name]);
+  }, [user]);
 
   // 사용자 권한 확인
   useEffect(() => {

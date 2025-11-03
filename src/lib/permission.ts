@@ -126,39 +126,6 @@ export class PermissionManager {
       accessibleUsers: []
     };
 
-    // 유현모는 master_admin처럼 모든 데이터 조회 가능
-    const MANAGEMENT_SUPPORT_MANAGER_ID = "5cefa989-634d-4cc3-b61b-e5848baf25e8";
-    const isHyunmoUser = (candidate: { id: string; name: string }) => {
-      if (!candidate) {
-        return false;
-      }
-
-      const normalizedName = candidate.name?.trim() || "";
-      const normalizedNameNoSpace = normalizedName.replace(/\s+/g, "");
-
-      return (
-        candidate.id === MANAGEMENT_SUPPORT_MANAGER_ID ||
-        normalizedName.includes("유현모") ||
-        normalizedNameNoSpace.includes("유현모") ||
-        normalizedNameNoSpace.includes("현모")
-      );
-    };
-
-    // 유현모 체크
-    const isHyunmo = isHyunmoUser({ id: user.id, name: user.name });
-    if (isHyunmo) {
-      dataAccess.canViewAll = true;
-      dataAccess.canViewBranch = true;
-      dataAccess.canViewTeam = true;
-      dataAccess.canViewSubTeams = true;
-      const { data: allTeams } = await supabase.from('teams').select('name');
-      const { data: allUsers } = await supabase.from('users').select('id');
-      dataAccess.accessibleTeams = allTeams?.map(t => t.name) || [];
-      dataAccess.accessibleUsers = allUsers?.map(u => u.id) || [];
-      this.permissionCache.set(cacheKey, dataAccess);
-      return dataAccess;
-    }
-
     switch (permissionType) {
       case 'master_admin':
         dataAccess.canViewAll = true;

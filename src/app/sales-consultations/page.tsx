@@ -153,9 +153,6 @@ export default function SalesConsultationsPage() {
   // 사용자 목록 로드
   const loadUsers = async () => {
     try {
-      console.log('사용자 목록 로드 시작');
-      
-      // 사용자 정보를 쿠키에 저장
       if (user) {
         document.cookie = `userId=${encodeURIComponent(user.id)}; path=/; max-age=3600`;
         document.cookie = `userBranch=${encodeURIComponent(user.branch)}; path=/; max-age=3600`;
@@ -264,7 +261,7 @@ export default function SalesConsultationsPage() {
       if (user) {
         document.cookie = `userId=${encodeURIComponent(user.id)}; path=/; max-age=3600`;
         document.cookie = `userBranch=${encodeURIComponent(user.branch)}; path=/; max-age=3600`;
-        console.log('쿠키 설정 완료:', { userId: user.id, userBranch: user.branch });
+      
       }
       
       // 쿼리 파라미터 구성

@@ -1838,41 +1838,13 @@ export default function CRMPage() {
 
   // 과정분류별 기관 목록 (과정분류를 먼저 선택하고 기관을 보여주는 방식)
   const getInstitutionsByCourseType = (courseType: string) => {
-    switch (courseType) {
-      case "학점은행제":
-        return [
-          "서사평",
-          "서사평대면", 
-          "올티칭",
-          "해밀",
-          "이젠에듀",
-          "이젠대면",
-          "케이스터디",
-          "드림한국어",
-          "이젠",
-          "이젠문헌정보"
-        ];
-      case "민간자격증":
-        return [
-          "올패스",
-          "에이스",
-          "뉴엠경찰",
-          "뉴엠소방",
-          "뉴엠전기",
-          "뉴엠컴퓨터"
-        ];
-      case "인터넷강의":
-        return [
-          "라인원격",
-          "드림원격"
-        ];
-      case "실습서비스":
-        return [
-          "드림미용"
-        ];
-      default:
-        return [];
+    // 학점은행제는 모든 기관 표시
+    if (courseType === "학점은행제") {
+      return institutionList;
     }
+    // 나중에 다른 과정분류 추가 시 분류
+    // 일단 다른 과정분류는 전체 기관 표시
+    return institutionList;
   };
 
   // 기관별 과목유형 목록 (기관을 먼저 선택하고 과목유형을 보여주는 방식)

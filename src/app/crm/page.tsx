@@ -19,7 +19,6 @@ import {
   getAllInstitutions,
 } from "@/lib/commission";
 import { ThemeWrapper } from "@/components/ThemeWrapper";
-import { filterCRMDataByPermission, getUserDataAccessPermission, PermissionManager } from "@/lib/permission";
 import Pagination from "@/components/Pagination";
 import * as XLSX from "xlsx";
 import styles from "./page.module.css";
@@ -205,9 +204,6 @@ export default function CRMDBPage() {
 
   // 필터링된 데이터 계산
   const filteredData = crmData.filter((item) => {
-    // 권한 필터링 - 브랜드마케팅본부가 아닌 경우 본인 담당 고객만
-    const permissionMatch = user?.branch === "브랜드마케팅본부" || item.manager === user?.name;
-
     // 검색 필터링
     const normalizeContact = (contact: string) => contact.replace(/[-\s]/g, "");
     const normalizeSearchTerm = searchTerm.replace(/[-\s]/g, "");
@@ -243,7 +239,7 @@ export default function CRMDBPage() {
       filters.month === "전체" ||
       (filters.month !== "전체" && itemMonth === parseInt(filters.month));
 
-    return permissionMatch && searchMatch && yearMatch && monthMatch;
+    return searchMatch && yearMatch && monthMatch;
   });
 
   // 총 수당과 매출 계산 (useMemo 사용)
@@ -348,9 +344,9 @@ export default function CRMDBPage() {
 
       setAllCrmData(convertedData);
       
-      // 권한별로 필터링된 데이터 설정
-      const filteredData = await filterCRMDataByPermission(convertedData, user);
-      setCrmData(filteredData);
+      // 기본적으로 본인 데이터만 표시 (sales 페이지와 동일)
+      const myData = convertedData.filter(item => item.manager === user.name);
+      setCrmData(myData);
     } catch (error) {
       logger.error("CRM 데이터 가져오기 오류:", error);
     }
@@ -1178,6 +1174,17 @@ export default function CRMDBPage() {
     }
   };
 
+  // 과정분류별 기관 목록
+  const getInstitutionsByCourseType = (courseType: string) => {
+    // 학점은행제는 모든 기관 표시
+    if (courseType === "학점은행제") {
+      return institutionList;
+    }
+    // 나중에 다른 과정분류 추가 시 분류
+    // 일단 다른 과정분류는 전체 기관 표시
+    return institutionList;
+  };
+
   // 과정분류별 과정 목록
   const getCoursesByCourseType = (
     courseType: string,
@@ -1227,8 +1234,14 @@ export default function CRMDBPage() {
 
   // 자동완성 필터링 함수들
   const getFilteredInstitutions = () => {
-    if (!institutionSearchTerm) return institutionList;
-    return institutionList.filter((institution) =>
+    // 과정분류가 선택된 경우 해당 과정분류에 맞는 기관만 표시
+    let availableInstitutions = institutionList;
+    if (formData.courseType) {
+      availableInstitutions = getInstitutionsByCourseType(formData.courseType);
+    }
+    
+    if (!institutionSearchTerm) return availableInstitutions;
+    return availableInstitutions.filter((institution) =>
       institution.toLowerCase().includes(institutionSearchTerm.toLowerCase())
     );
   };

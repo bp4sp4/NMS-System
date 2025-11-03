@@ -118,6 +118,16 @@ export async function getFormTemplate(
           placeholder: f.placeholder,
           defaultValue: f.defaultValue,
           readonly: Boolean(f.readonly),
+          // expense_table과 table 필드의 rows, columns 보존
+          ...(f.rows && { rows: f.rows }),
+          ...(f.columns && { columns: f.columns }),
+          // 기타 모든 원본 속성 유지 (position, width, height 등)
+          ...Object.keys(f).reduce((acc, key) => {
+            if (!['id', 'name', 'type', 'label', 'required', 'options', 'placeholder', 'defaultValue', 'readonly', 'rows', 'columns'].includes(key)) {
+              acc[key] = f[key];
+            }
+            return acc;
+          }, {} as any),
         } as any;
       });
 
@@ -1945,11 +1955,21 @@ export async function getApprovalDocument(
       logger.error("첨부파일 조회 오류:", attachmentsError);
     }
 
+    // 템플릿 정규화: getFormTemplate과 동일한 로직 적용
+    let normalizedTemplate = data.template;
+    if (data.template && data.template.id) {
+      const templateResult = await getFormTemplate(data.template.id);
+      if (templateResult.success && templateResult.data) {
+        normalizedTemplate = templateResult.data;
+      }
+    }
+
     const document = {
       ...data,
       applicant_name: applicantData?.name || "신청자",
       applicant_branch: applicantData?.branch || "부서",
       current_approver_name: data.current_approver?.name,
+      template: normalizedTemplate, // 정규화된 템플릿 사용
       approval_history:
         approvalHistoryData?.map((history) => {
           const approverType = getApproverTypeFromName(history.approver?.name);

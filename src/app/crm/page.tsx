@@ -2380,8 +2380,10 @@ export default function CRMDBPage() {
 
             <div className="flex justify-between items-center mb-4 mr-2">
               <div className="text-sm text-gray-600 dark:text-gray-400">
-                총 {displayData.length}건의 데이터
-                {selectedItems.length > 0 && (
+                총 {displayData.length}건의 데이터 <span className="text-sm text-gray-500">
+                    (※ 데이터 색상이 노란색이면 수정요청, 빨간색이면 환불 표시입니다.)
+                  </span>
+                {selectedItems.length > 0 && ( 
                   <span className="ml-2 text-[#2b7fff] font-medium">
                     ({selectedItems.length}개 선택됨)
                   </span>

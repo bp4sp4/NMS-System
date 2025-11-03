@@ -2700,6 +2700,7 @@ export default function CRMPage() {
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                   />
+                  
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                     <svg
                       className="h-4 w-4 text-gray-400"
@@ -2715,7 +2716,9 @@ export default function CRMPage() {
                       />
                     </svg>
                   </div>
+                  
                 </div>
+          
               </div>
               
               <div className="flex items-center space-x-3">
@@ -2855,8 +2858,9 @@ export default function CRMPage() {
                   onToggle={toggleManagerDropdown}
                   placeholder="담당자 선택"
                 />
+                
               </div>
-
+             
               <div className="flex items-center space-x-6 px-6">
                 {selectedItems.length > 0 && (
                   <>
@@ -2915,12 +2919,19 @@ export default function CRMPage() {
 
             <div className="flex justify-between items-center mb-4 mr-2">
               <div className="text-sm text-gray-600">
-                총 {filteredData.length}건의 데이터
+                총 {filteredData.length}건의 데이터  <span className="text-sm text-gray-500">
+                    (※ 데이터 색상이 노란색이면 수정요청, 빨간색이면 환불 표시입니다.)
+                  </span>
+              
+                 
+                  
                 {selectedItems.length > 0 && (
                   <span className="ml-2 text-[#2b7fff] font-medium">
                     ({selectedItems.length}개 선택됨)
                   </span>
+                  
                 )}
+                
               </div>
               <div className="flex space-x-6 text-sm">
                 <div className="text-gray-600">

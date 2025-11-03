@@ -147,6 +147,31 @@ export default function ApprovalFormRenderer({
     checkAnnualLeave();
   }, [formData.leaveType, formData.leavePeriod_days, user?.id, template.name]);
 
+  // 템플릿 필드 디버깅
+  useEffect(() => {
+    if (template && template.fields) {
+      const expenseTableFields = Array.isArray(template.fields) 
+        ? template.fields.filter((f: any) => f.type === "expense_table")
+        : [];
+      if (expenseTableFields.length > 0) {
+        console.log("[ApprovalFormRenderer] expense_table 필드 발견:", expenseTableFields);
+        expenseTableFields.forEach((field: any, idx: number) => {
+          console.log(`[ApprovalFormRenderer] expense_table[${idx}]:`, {
+            id: field.id,
+            name: field.name,
+            label: field.label,
+            rows: field.rows,
+            columns: field.columns,
+            rowsType: Array.isArray(field.rows) ? 'array' : typeof field.rows,
+            rowsLength: Array.isArray(field.rows) ? field.rows.length : 'N/A',
+          });
+        });
+      } else {
+        console.log("[ApprovalFormRenderer] expense_table 필드를 찾을 수 없습니다. 전체 필드:", template.fields);
+      }
+    }
+  }, [template]);
+
   const validateForm = (): boolean => {
     // 법인카드 사용내역 제출서는 자유 입력 폼으로 필수값 검증을 건너뜀
     if (template.name === "법인카드 사용내역 제출서") {
@@ -489,7 +514,7 @@ export default function ApprovalFormRenderer({
     const error = errors[fieldName];
     const isFieldReadonly = readonly || field.readonly;
 
-    switch (field.type) {
+    switch (field.type as any) {
       case "header":
         return (
           <div className={styles.sectionHeader}>{field.label}</div>
@@ -512,6 +537,95 @@ export default function ApprovalFormRenderer({
             disabled={isFieldReadonly}
             className={`${styles.input} ${error ? styles.inputError : ""}`}
           />
+        );
+
+      case "text_with_checkbox":
+        const checkboxFieldValue = formData[`${fieldName}_checkbox`] === true || formData[`${fieldName}_checkbox`] === "true";
+        return (
+          <div className="flex items-center gap-2" style={{ width: '100%' }}>
+            <input
+              type="text"
+              value={value}
+              onChange={(e) => handleFieldChange(fieldName, e.target.value)}
+              placeholder={field.placeholder}
+              disabled={isFieldReadonly}
+              className={`flex-1 ${styles.input} ${error ? styles.inputError : ""}`}
+            />
+            <div className="flex items-center gap-1 whitespace-nowrap">
+              <input
+                type="checkbox"
+                checked={checkboxFieldValue}
+                onChange={(e) => handleFieldChange(`${fieldName}_checkbox`, e.target.checked)}
+                disabled={readonly}
+                className="rounded border-gray-300"
+              />
+              <span className="text-sm text-gray-700">{(field as any).checkboxLabel || "체크"}</span>
+            </div>
+          </div>
+        );
+
+      case "text_with_select":
+        const selectFieldValue = formData[`${fieldName}_select`] || "";
+        return (
+          <div className="flex items-center gap-2" style={{ width: '100%' }}>
+            <input
+              type="text"
+              value={value}
+              onChange={(e) => handleFieldChange(fieldName, e.target.value)}
+              placeholder={field.placeholder}
+              disabled={isFieldReadonly}
+              className={`flex-1 ${styles.input} ${error ? styles.inputError : ""}`}
+            />
+            <select
+              value={selectFieldValue}
+              onChange={(e) => handleFieldChange(`${fieldName}_select`, e.target.value)}
+              disabled={readonly}
+              className={`px-2 py-1 text-sm border border-gray-300 rounded whitespace-nowrap ${error ? styles.inputError : ""}`}
+            >
+              <option value="">{(field as any).selectLabel || "선택"}</option>
+              {field.options?.map((option, index) => (
+                <option key={index} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+          </div>
+        );
+
+      case "text_with_radio":
+        const radioFieldValue = formData[`${fieldName}_radio`] || "";
+        return (
+          <div style={{ width: '100%' }}>
+            <div className="flex items-center gap-2 mb-2">
+              <input
+                type="text"
+                value={value}
+                onChange={(e) => handleFieldChange(fieldName, e.target.value)}
+                placeholder={field.placeholder}
+                disabled={isFieldReadonly}
+                className={`flex-1 ${styles.input} ${error ? styles.inputError : ""}`}
+              />
+            </div>
+            <div className="flex items-center gap-4">
+              <span className="text-xs text-gray-600 whitespace-nowrap">{(field as any).radioLabel || "선택"}:</span>
+              <div className="flex gap-3">
+                {field.options?.map((option, index) => (
+                  <label key={index} className="flex items-center gap-1 cursor-pointer">
+                    <input
+                      type="radio"
+                      name={`${fieldName}_radio`}
+                      value={option}
+                      checked={radioFieldValue === option}
+                      onChange={(e) => handleFieldChange(`${fieldName}_radio`, e.target.value)}
+                      disabled={readonly}
+                      className="border-gray-300"
+                    />
+                    <span className="text-sm text-gray-700">{option}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          </div>
         );
 
       case "date":
@@ -782,6 +896,49 @@ export default function ApprovalFormRenderer({
           </>
         );
 
+      case "table":
+        const tableField = field as any;
+        const tableColumns = tableField.columns || [];
+        const tableRows = typeof tableField.rows === 'number' ? tableField.rows : 3;
+        return (
+          <div className={styles.participantTable}>
+            <table className={styles.table}>
+              <thead>
+                <tr>
+                  {tableColumns.map((col: any, index: number) => (
+                    <th key={index}>{col.label || `컬럼 ${index + 1}`}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {Array.from({ length: tableRows }).map((_, rowIndex) => (
+                  <tr key={rowIndex}>
+                    {tableColumns.map((col: any, colIndex: number) => (
+                      <td key={colIndex}>
+                        <input
+                          type="text"
+                          value={
+                            formData[`${fieldName}_${rowIndex}_${col.id || colIndex}`] || ""
+                          }
+                          onChange={(e) =>
+                            handleFieldChange(
+                              `${fieldName}_${rowIndex}_${col.id || colIndex}`,
+                              e.target.value
+                            )
+                          }
+                          placeholder="입력"
+                          disabled={readonly}
+                          className={styles.input}
+                        />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        );
+
       case "participant_table":
         return (
           <div className={styles.participantTable}>
@@ -823,8 +980,19 @@ export default function ApprovalFormRenderer({
         );
 
       case "expense_table":
-        // 합계 계산
-        const expenseTotal: number = (Array.isArray(field.rows) ? field.rows : []).reduce(
+        // 템플릿에 정의된 행만 사용 (추가/삭제 불가)
+        let baseRows: Array<{ category?: string; amount?: number | string; remarks?: string }> = Array.isArray(field.rows) ? field.rows : [];
+        
+        // rows가 비어있으면 기본 행 하나 추가 (디버깅용)
+        if (baseRows.length === 0) {
+          console.warn(`[expense_table] ${fieldName}: rows가 비어있습니다. field.rows =`, field.rows);
+          baseRows = [{ category: "", amount: 0, remarks: "" }];
+        }
+        
+        console.log(`[expense_table] ${fieldName}: baseRows =`, baseRows, "field.rows =", field.rows);
+
+        // 합계 계산 (자동 계산값, 기본값으로 사용)
+        const calculatedTotal: number = baseRows.reduce(
           (acc: number, _row: any, idx: number) => {
             const raw = String(
               formData[`${fieldName}_${idx}_amount`] || ""
@@ -835,61 +1003,107 @@ export default function ApprovalFormRenderer({
           0
         );
 
+        // 사용자가 입력한 합계 또는 자동 계산된 합계
+        const expenseTotalInput = formData[`${fieldName}_total`] || "";
+        const expenseTotal = expenseTotalInput 
+          ? String(expenseTotalInput).replace(/,/g, "")
+          : String(calculatedTotal);
+
+        // columns가 없으면 기본값 사용
+        const expenseTableColumns = field.columns && field.columns.length > 0 
+          ? field.columns 
+          : [
+              { id: "category", label: "항목", type: "text" },
+              { id: "amount", label: "금액", type: "number" },
+              { id: "remarks", label: "특이사항", type: "text" },
+            ];
+
         return (
           <div className={styles.expenseTable}>
             <table className={styles.table}>
               <thead>
                 <tr>
-                  {field.columns?.map((col: any, index: number) => (
+                  {expenseTableColumns.map((col: any, index: number) => (
                     <th key={index}>{col.label}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {(Array.isArray(field.rows) ? field.rows : []).map(
+                {baseRows.map(
                   (row: any, rowIndex: number) => (
                     <tr key={rowIndex}>
-                      <td>{row.category}</td>
-                      <td>
-                        <input
-                          type="text"
-                          value={
-                            formatCurrency(
-                              formData[`${fieldName}_${rowIndex}_amount`] ||
-                            row.amount ||
-                              ""
-                            )
-                          }
-                          onChange={(e) =>
-                            handleFieldChange(
-                              `${fieldName}_${rowIndex}_amount`,
-                              formatCurrency(e.target.value)
-                            )
-                          }
-                          placeholder="금액"
-                          disabled={readonly}
-                          className={styles.input}
-                        />
-                      </td>
-                      <td>
-                        <input
-                          type="text"
-                          value={
-                            formData[`${fieldName}_${rowIndex}_remarks`] ||
-                            row.remarks ||
-                            ""
-                          }
-                          onChange={(e) =>
-                            handleFieldChange(
-                              `${fieldName}_${rowIndex}_remarks`,
-                              e.target.value
-                            )
-                          }
-                          placeholder="특이사항"
-                          disabled={readonly}
-                          className={styles.input}
-                        />
-                      </td>
+                      {expenseTableColumns.map((col: any, colIndex: number) => {
+                        if (col.id === "category") {
+                          return (
+                            <td key={colIndex}>
+                              <input
+                                type="text"
+                                value={
+                                  formData[`${fieldName}_${rowIndex}_category`] ||
+                                  row.category ||
+                                  ""
+                                }
+                                onChange={(e) =>
+                                  handleFieldChange(
+                                    `${fieldName}_${rowIndex}_category`,
+                                    e.target.value
+                                  )
+                                }
+                                placeholder="항목"
+                                disabled={readonly}
+                                className={styles.input}
+                              />
+                            </td>
+                          );
+                        } else if (col.id === "amount") {
+                          return (
+                            <td key={colIndex}>
+                              <input
+                                type="text"
+                                value={
+                                  formatCurrency(
+                                    formData[`${fieldName}_${rowIndex}_amount`] ||
+                                    row.amount ||
+                                      ""
+                                  )
+                                }
+                                onChange={(e) =>
+                                  handleFieldChange(
+                                    `${fieldName}_${rowIndex}_amount`,
+                                    formatCurrency(e.target.value)
+                                  )
+                                }
+                                placeholder="금액"
+                                disabled={readonly}
+                                className={styles.input}
+                              />
+                            </td>
+                          );
+                        } else if (col.id === "remarks") {
+                          return (
+                            <td key={colIndex}>
+                              <input
+                                type="text"
+                                value={
+                                  formData[`${fieldName}_${rowIndex}_remarks`] ||
+                                  row.remarks ||
+                                  ""
+                                }
+                                onChange={(e) =>
+                                  handleFieldChange(
+                                    `${fieldName}_${rowIndex}_remarks`,
+                                    e.target.value
+                                  )
+                                }
+                                placeholder="특이사항"
+                                disabled={readonly}
+                                className={styles.input}
+                              />
+                            </td>
+                          );
+                        }
+                        return <td key={colIndex}></td>;
+                      })}
                     </tr>
                   )
                 )}
@@ -897,11 +1111,71 @@ export default function ApprovalFormRenderer({
             </table>
             <div className={styles.expenseSummary}>
               <div className={styles.expenseSummaryBox}>
-                총 합계: {formatCurrency(String(expenseTotal))}원
+                총 합계:{" "}
+                <input
+                  type="text"
+                  value={formatCurrency(expenseTotal)}
+                  onChange={(e) =>
+                    handleFieldChange(
+                      `${fieldName}_total`,
+                      formatCurrency(e.target.value)
+                    )
+                  }
+                  placeholder="합계"
+                  disabled={readonly}
+                  style={{
+                    border: "none",
+                    background: "transparent",
+                    fontSize: "inherit",
+                    fontWeight: "inherit",
+                    color: "inherit",
+                    width: "200px",
+                    outline: "none",
+                  }}
+                  onFocus={(e) => {
+                    e.target.style.background = "rgba(255, 255, 255, 0.3)";
+                    e.target.style.border = "1px solid #ddd";
+                  }}
+                  onBlur={(e) => {
+                    e.target.style.background = "transparent";
+                    e.target.style.border = "none";
+                  }}
+                />
+                원
               </div>
             </div>
             <div className={styles.expenseNote}>
-              ※ 사용한 경비는 영수증 필참
+              <input
+                type="text"
+                value={
+                  formData[`${fieldName}_note`] ||
+                  "※ 사용한 경비는 영수증 필참"
+                }
+                onChange={(e) =>
+                  handleFieldChange(
+                    `${fieldName}_note`,
+                    e.target.value
+                  )
+                }
+                placeholder="안내 문구"
+                disabled={readonly}
+                style={{
+                  border: "none",
+                  background: "transparent",
+                  fontSize: "inherit",
+                  color: "inherit",
+                  width: "100%",
+                  outline: "none",
+                }}
+                onFocus={(e) => {
+                  e.target.style.background = "rgba(255, 255, 255, 0.5)";
+                  e.target.style.border = "1px solid #ddd";
+                }}
+                onBlur={(e) => {
+                  e.target.style.background = "transparent";
+                  e.target.style.border = "none";
+                }}
+              />
             </div>
           </div>
         );
@@ -1026,12 +1300,35 @@ export default function ApprovalFormRenderer({
     normalizedName.includes("법인카드");
 
   const approvalSteps = useMemo<any[]>(() => {
-    let steps = template.approval_flow?.steps || template.approval_flow;
+    // approval_flow가 문자열인 경우 파싱
+    let approvalFlow = template.approval_flow;
+    if (typeof approvalFlow === 'string') {
+      try {
+        approvalFlow = JSON.parse(approvalFlow);
+      } catch (e) {
+        console.error("[ApprovalFormRenderer] approval_flow 파싱 실패:", e);
+      }
+    }
+    
+    let steps = approvalFlow?.steps || approvalFlow;
+    console.log("[ApprovalFormRenderer] 원본 approval_flow:", approvalFlow);
+    console.log("[ApprovalFormRenderer] 추출된 steps (정규화 전):", steps);
+    
+    // steps가 배열이 아니면 approvalFlow 자체가 steps 배열일 수 있음
+    if (!Array.isArray(steps) && Array.isArray(approvalFlow)) {
+      steps = approvalFlow;
+    }
+    
     const normalizedFlowForRender = normalizeFlowLocal(steps);
     if (normalizedFlowForRender?.steps?.length) {
       steps = normalizedFlowForRender.steps as any;
     }
-    return steps as any[];
+    
+    const finalSteps = (Array.isArray(steps) ? steps : []) as any[];
+    console.log("[ApprovalFormRenderer] 최종 approvalSteps:", finalSteps);
+    console.log("[ApprovalFormRenderer] 단계 수:", finalSteps.length);
+    
+    return finalSteps;
   }, [template.approval_flow]);
 
   // 후보자 목록으로부터 이름을 로드해 결재선 상단에 표시

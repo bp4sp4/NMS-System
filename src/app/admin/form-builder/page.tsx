@@ -216,7 +216,7 @@ export default function AdminFormBuilderPage() {
 
   const insertExpenseTablePreset = () => {
     // 렌더러가 지원하는 expense_table 스펙에 맞춰 저장
-    const rows = ENUMS.expenseCategories.map((cat) => ({ category: cat, amount: 0 }));
+    const rows = ENUMS.expenseCategories.map((cat) => ({ category: cat, amount: 0, remarks: "" }));
     insertField({
       id: genId("expenses"),
       type: "expense_table" as any,
@@ -225,6 +225,7 @@ export default function AdminFormBuilderPage() {
       columns: [
         { id: "category", label: "항목", type: "text" },
         { id: "amount", label: "금액", type: "number" },
+        { id: "remarks", label: "특이사항", type: "text" },
       ],
       // 렌더러가 rows 배열을 사용해 금액 합계를 계산
       position: { x: 40, y: 520, width: 520, height: 160 },
@@ -232,13 +233,61 @@ export default function AdminFormBuilderPage() {
     } as unknown as FormField);
   };
 
+  // 필드 조합 프리셋 (복합 필드 타입)
+  const insertTextWithCheckboxPreset = () => {
+    const baseY = formFields.length > 0 
+      ? Math.max(...formFields.map(f => f.position.y + f.position.height), 100) + 20
+      : 100;
+    insertField({
+      id: genId("text_checkbox"),
+      type: "text_with_checkbox" as any,
+      label: "제목",
+      required: false,
+      placeholder: "제목을 입력하세요",
+      position: { x: 40, y: baseY, width: 400, height: 40 },
+      options: ["체크"], // 체크박스 옵션
+      checkboxLabel: "체크 항목",
+    } as any);
+  };
+
+  const insertTextWithSelectPreset = () => {
+    const baseY = formFields.length > 0
+      ? Math.max(...formFields.map(f => f.position.y + f.position.height), 100) + 20
+      : 100;
+    insertField({
+      id: genId("text_select"),
+      type: "text_with_select" as any,
+      label: "제목",
+      required: false,
+      placeholder: "제목을 입력하세요",
+      position: { x: 40, y: baseY, width: 450, height: 40 },
+      options: ["옵션 1", "옵션 2", "옵션 3"], // 드롭다운 옵션
+      selectLabel: "선택",
+    } as any);
+  };
+
+  const insertTextWithRadioPreset = () => {
+    const baseY = formFields.length > 0
+      ? Math.max(...formFields.map(f => f.position.y + f.position.height), 100) + 20
+      : 100;
+    insertField({
+      id: genId("text_radio"),
+      type: "text_with_radio" as any,
+      label: "제목",
+      required: false,
+      placeholder: "제목을 입력하세요",
+      position: { x: 40, y: baseY, width: 500, height: 80 },
+      options: ["옵션 1", "옵션 2", "옵션 3"], // 라디오 옵션
+      radioLabel: "선택",
+    } as any);
+  };
+
+
   // 결재선 설정 상태
   const approverTypeOptions = [
     { value: "general_manager", label: "실장(경영지원본부)" },
     { value: "ceo", label: "대표이사" },
   ];
-  const [minSteps, setMinSteps] = useState<number>(1);
-  const [maxSteps, setMaxSteps] = useState<number>(3);
   const [stepCount, setStepCount] = useState<number>(1);
   const [approvalSteps, setApprovalSteps] = useState<Array<{ step: number; approverType: string; required: boolean }>>([
     { step: 1, approverType: "general_manager", required: true },
@@ -288,12 +337,32 @@ export default function AdminFormBuilderPage() {
   };
 
   const toggleCandidate = (stepIdx: number, userId: string, checked: boolean) => {
-    setApprovalStepCandidates(prev => prev.map((c, i) => {
-      if (i !== stepIdx) return c;
-      const set = new Set(c);
-      if (checked) set.add(userId); else set.delete(userId);
-      return Array.from(set);
-    }));
+    setApprovalStepCandidates(prev => {
+      const updated = prev.map((c, i) => {
+        if (i !== stepIdx) return c;
+        const set = new Set(c);
+        if (checked) set.add(userId); else set.delete(userId);
+        const newCandidates = Array.from(set);
+        
+        // 선택된 사용자에 따라 approverType 자동 설정
+        const hasGm = newCandidates.some(id => gmUsers.some(gm => gm.id === id));
+        const hasCeo = newCandidates.some(id => ceoUsers.some(ceo => ceo.id === id));
+        
+        // 경영지원본부가 하나라도 있으면 general_manager, 아니면 ceo
+        if (hasGm) {
+          setApprovalSteps(prevSteps => prevSteps.map((p, i) => 
+            i === stepIdx ? { ...p, approverType: "general_manager" } : p
+          ));
+        } else if (hasCeo) {
+          setApprovalSteps(prevSteps => prevSteps.map((p, i) => 
+            i === stepIdx ? { ...p, approverType: "ceo" } : p
+          ));
+        }
+        
+        return newCandidates;
+      });
+      return updated;
+    });
   };
 
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -335,24 +404,16 @@ export default function AdminFormBuilderPage() {
   // 필드 타입 정의 (React Form Builder 2 스타일)
   const fieldTypes = [
     // 기본 항목
-    { type: "header", label: "제목", icon: Type, category: "기본" },
     { type: "paragraph", label: "본문 내용", icon: FileText, category: "기본" },
     { type: "text", label: "텍스트", icon: Type, category: "기본" },
     { type: "textarea", label: "멀티텍스트", icon: FileText, category: "기본" },
-    { type: "number", label: "숫자", icon: Hash, category: "숫자" },
-    { type: "currency", label: "통화", icon: Hash, category: "숫자" },
     { type: "date", label: "날짜", icon: Calendar, category: "선택" },
-    { type: "time", label: "시간", icon: Clock, category: "시간" },
     { type: "select", label: "드롭박스", icon: List, category: "선택" },
     { type: "checkbox", label: "체크박스", icon: CheckSquare, category: "선택" },
     { type: "radio", label: "라디오버튼", icon: CheckSquare, category: "선택" },
     { type: "user", label: "사용자선택", icon: User, category: "고급" },
     { type: "department", label: "부서선택", icon: Building, category: "고급" },
-    { type: "file", label: "파일업로드", icon: Upload, category: "고급" },
-    { type: "signature", label: "서명", icon: Edit, category: "고급" },
     { type: "table", label: "표", icon: Table, category: "고급" },
-    { type: "image", label: "이미지", icon: Image, category: "고급" },
-    { type: "link", label: "링크", icon: Link, category: "고급" },
     { type: "divider", label: "구분선", icon: Minus, category: "고급" },
     { type: "spacer", label: "여백", icon: Square, category: "고급" },
   ];
@@ -373,7 +434,7 @@ export default function AdminFormBuilderPage() {
     const x = (e.clientX - rect.left) / zoom;
     const y = (e.clientY - rect.top) / zoom;
 
-    const newField: FormField = {
+    const baseField: Partial<FormField> = {
       id: `field_${Date.now()}`,
       type: draggedField,
       label: `${draggedField} 필드`,
@@ -387,7 +448,21 @@ export default function AdminFormBuilderPage() {
       },
     };
 
-    setFormFields(prev => [...prev, newField]);
+    // 테이블 타입인 경우 기본 컬럼 설정
+    if (draggedField === "table") {
+      (baseField as any).columns = [
+        { id: 'col1', label: '컬럼 1' },
+        { id: 'col2', label: '컬럼 2' },
+        { id: 'col3', label: '컬럼 3' },
+      ];
+      (baseField as any).rows = 3;
+      if (baseField.position) {
+        baseField.position.width = 400;
+        baseField.position.height = 150;
+      }
+    }
+
+    setFormFields(prev => [...prev, baseField as FormField]);
     setDraggedField(null);
   };
 
@@ -490,13 +565,8 @@ export default function AdminFormBuilderPage() {
       return;
     }
 
-    if (minSteps < 1 || maxSteps < 1 || minSteps > 3 || maxSteps > 3 || minSteps > maxSteps) {
-      alert("결재선 최소/최대 단계는 1~3 범위에서 최소가 최대보다 클 수 없습니다.");
-      return;
-    }
-
-    if (stepCount < minSteps || stepCount > maxSteps) {
-      alert("현재 결재 단계 수가 최소/최대 범위를 벗어났습니다.");
+    if (stepCount < 1 || stepCount > 3) {
+      alert("결재 단계 수는 1~3 범위여야 합니다.");
       return;
     }
 
@@ -532,25 +602,13 @@ export default function AdminFormBuilderPage() {
 
       const approvalFlowToSave = {
         steps: stepsToSave,
-        min_steps: minSteps,
-        max_steps: maxSteps,
+        min_steps: stepCount,
+        max_steps: stepCount,
         candidates: filledCandidates,
       };
 
-      // 기본 결재 흐름 설정 (편집 시 기존 유지 로직은 새 구성으로 대체)
-      let 기본결재흐름 = approvalFlowToSave;
-      if (editingTemplate?.approval_flow) {
-        // approval_flow가 문자열이면 파싱, 객체면 그대로 사용
-        if (typeof editingTemplate.approval_flow === 'string') {
-          try {
-            기본결재흐름 = JSON.parse(editingTemplate.approval_flow);
-          } catch (e) {
-            기본결재흐름 = approvalFlowToSave;
-          }
-        } else {
-          기본결재흐름 = editingTemplate.approval_flow;
-        }
-      }
+      // 항상 새로운 approval_flow를 사용 (편집 시에도 사용자가 설정한 값으로 업데이트)
+      const 기본결재흐름 = approvalFlowToSave;
 
       if (editingTemplate) {
         // 수정
@@ -610,24 +668,26 @@ export default function AdminFormBuilderPage() {
 
       // 결재선 설정 로드
       if (template.approval_flow) {
-        const flow = JSON.parse(template.approval_flow);
-        setMinSteps(flow.min_steps || 1);
-        setMaxSteps(flow.max_steps || 3);
+        const flow = typeof template.approval_flow === 'string' 
+          ? JSON.parse(template.approval_flow) 
+          : template.approval_flow;
         setStepCount(flow.steps?.length || 1);
         setApprovalSteps(flow.steps || [
           { step: 1, approverType: "general_manager", required: true },
           { step: 2, approverType: "ceo", required: true },
           { step: 3, approverType: "ceo", required: true },
         ]);
+        if (flow.candidates && Array.isArray(flow.candidates)) {
+          setApprovalStepCandidates(flow.candidates);
+        }
       } else {
-        setMinSteps(1);
-        setMaxSteps(3);
         setStepCount(1);
         setApprovalSteps([
           { step: 1, approverType: "general_manager", required: true },
           { step: 2, approverType: "ceo", required: true },
           { step: 3, approverType: "ceo", required: true },
         ]);
+        setApprovalStepCandidates([[], [], []]);
       }
 
     } catch (error) {
@@ -666,14 +726,13 @@ export default function AdminFormBuilderPage() {
     setCanvasSize({ width: 800, height: 1000 });
     setCanvasBackground("#ffffff");
     setEditingTemplate(null);
-    setMinSteps(1);
-    setMaxSteps(3);
     setStepCount(1);
     setApprovalSteps([
       { step: 1, approverType: "general_manager", required: true },
       { step: 2, approverType: "ceo", required: true },
       { step: 3, approverType: "ceo", required: true },
     ]);
+    setApprovalStepCandidates([[], [], []]);
   };
 
   // 필드별 실제 컴포넌트 렌더링
@@ -703,6 +762,89 @@ export default function AdminFormBuilderPage() {
           />
         );
 
+      case "text_with_checkbox":
+        const checkboxValue = previewData[`${fieldName}_checkbox`] === true || previewData[`${fieldName}_checkbox`] === "true";
+        return (
+          <div className="flex items-center gap-2 w-full">
+            <input
+              type="text"
+              value={typeof previewValue === 'string' ? previewValue : ''}
+              onChange={(e) => setPreviewData(prev => ({ ...prev, [fieldName]: e.target.value }))}
+              placeholder={field.placeholder || "입력하세요"}
+              className="flex-1 px-2 py-1 text-sm border border-gray-300 rounded"
+            />
+            <div className="flex items-center gap-1 whitespace-nowrap">
+              <input
+                type="checkbox"
+                checked={checkboxValue}
+                onChange={(e) => setPreviewData(prev => ({ ...prev, [`${fieldName}_checkbox`]: e.target.checked }))}
+                className="rounded border-gray-300"
+              />
+              <span className="text-sm text-gray-700">{(field as any).checkboxLabel || "체크"}</span>
+            </div>
+          </div>
+        );
+
+      case "text_with_select":
+        const selectValue = previewData[`${fieldName}_select`] || "";
+        return (
+          <div className="flex items-center gap-2 w-full">
+            <input
+              type="text"
+              value={typeof previewValue === 'string' ? previewValue : ''}
+              onChange={(e) => setPreviewData(prev => ({ ...prev, [fieldName]: e.target.value }))}
+              placeholder={field.placeholder || "입력하세요"}
+              className="flex-1 px-2 py-1 text-sm border border-gray-300 rounded"
+            />
+            <select
+              value={typeof selectValue === 'string' ? selectValue : ''}
+              onChange={(e) => setPreviewData(prev => ({ ...prev, [`${fieldName}_select`]: e.target.value }))}
+              className="px-2 py-1 text-sm border border-gray-300 rounded whitespace-nowrap"
+            >
+              <option value="">{(field as any).selectLabel || "선택"}</option>
+              {field.options?.map((option, index) => (
+                <option key={index} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+          </div>
+        );
+
+      case "text_with_radio":
+        const textRadioValue = previewData[`${fieldName}_radio`] || "";
+        return (
+          <div className="w-full">
+            <div className="flex items-center gap-2 mb-2">
+              <input
+                type="text"
+                value={typeof previewValue === 'string' ? previewValue : ''}
+                onChange={(e) => setPreviewData(prev => ({ ...prev, [fieldName]: e.target.value }))}
+                placeholder={field.placeholder || "입력하세요"}
+                className="flex-1 px-2 py-1 text-sm border border-gray-300 rounded"
+              />
+            </div>
+            <div className="flex items-center gap-4">
+              <span className="text-xs text-gray-600 whitespace-nowrap">{(field as any).radioLabel || "선택"}:</span>
+              <div className="flex gap-3">
+                {field.options?.map((option, index) => (
+                  <label key={index} className="flex items-center gap-1 cursor-pointer">
+                    <input
+                      type="radio"
+                      name={`${fieldName}_radio`}
+                      value={option}
+                      checked={typeof textRadioValue === 'string' && textRadioValue === option}
+                      onChange={(e) => setPreviewData(prev => ({ ...prev, [`${fieldName}_radio`]: e.target.value }))}
+                      className="border-gray-300"
+                    />
+                    <span className="text-sm text-gray-700">{option}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          </div>
+        );
+
       case "textarea":
         return (
           <textarea
@@ -711,6 +853,16 @@ export default function AdminFormBuilderPage() {
             placeholder={field.placeholder || "입력하세요"}
             rows={3}
             className="w-full px-2 py-1 text-sm border border-gray-300 rounded resize-none"
+          />
+        );
+
+      case "date":
+        return (
+          <input
+            type="date"
+            value={typeof previewValue === 'string' ? previewValue : ''}
+            onChange={(e) => setPreviewData(prev => ({ ...prev, [fieldName]: e.target.value }))}
+            className="w-full px-2 py-1 text-sm border border-gray-300 rounded"
           />
         );
 
@@ -732,16 +884,6 @@ export default function AdminFormBuilderPage() {
             value={typeof previewValue === 'string' ? previewValue : ''}
             onChange={(e) => setPreviewData(prev => ({ ...prev, [fieldName]: e.target.value }))}
             placeholder={field.placeholder || "금액 입력"}
-            className="w-full px-2 py-1 text-sm border border-gray-300 rounded"
-          />
-        );
-
-      case "date":
-        return (
-          <input
-            type="date"
-            value={typeof previewValue === 'string' ? previewValue : ''}
-            onChange={(e) => setPreviewData(prev => ({ ...prev, [fieldName]: e.target.value }))}
             className="w-full px-2 py-1 text-sm border border-gray-300 rounded"
           />
         );
@@ -787,7 +929,7 @@ export default function AdminFormBuilderPage() {
         );
 
       case "radio":
-        const radioValue = typeof previewValue === 'string' ? previewValue : '';
+        const radioOptionValue = typeof previewValue === 'string' ? previewValue : '';
         return (
           <div className="space-y-1">
             {field.options?.map((option, index) => (
@@ -796,7 +938,7 @@ export default function AdminFormBuilderPage() {
                   type="radio"
                   name={fieldName}
                   value={option}
-                  checked={radioValue === option}
+                  checked={radioOptionValue === option}
                   onChange={(e) => setPreviewData(prev => ({ ...prev, [fieldName]: e.target.value }))}
                   className="border-gray-300"
                 />
@@ -814,6 +956,224 @@ export default function AdminFormBuilderPage() {
       case "spacer":
         return (
           <div className="w-full h-full bg-transparent" />
+        );
+
+      case "table":
+        const tableColumns = (field as any).columns || [];
+        const tableRows = (field as any).rows || 3;
+        return (
+          <div className="w-full">
+            <table className="w-full border-collapse border border-gray-300 text-sm">
+              <thead>
+                <tr>
+                  {tableColumns.map((col: any, colIndex: number) => (
+                    <th
+                      key={colIndex}
+                      className="border border-gray-300 bg-gray-100 px-2 py-1 text-left font-medium"
+                    >
+                      {col.label || `컬럼 ${colIndex + 1}`}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {Array.from({ length: tableRows }).map((_, rowIndex) => (
+                  <tr key={rowIndex}>
+                    {tableColumns.map((col: any, colIndex: number) => (
+                      <td
+                        key={colIndex}
+                        className="border border-gray-300 px-2 py-1"
+                      >
+                        <input
+                          type="text"
+                          value={typeof previewValue === 'string' ? previewValue : ''}
+                          onChange={(e) => setPreviewData(prev => ({ ...prev, [`${fieldName}_${rowIndex}_${col.id || colIndex}`]: e.target.value }))}
+                          placeholder="입력"
+                          className="w-full px-1 py-0.5 text-xs border-none focus:outline-none"
+                        />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        );
+
+      case "expense_table":
+        const expenseRows = Array.isArray((field as any).rows) ? (field as any).rows : [];
+        // 합계 계산
+        const calculatedExpenseTotal = expenseRows.reduce((acc: number, _row: any, idx: number) => {
+          const amountValue = previewData[`${fieldName}_${idx}_amount`] || "";
+          const raw = String(amountValue).replace(/,/g, "");
+          const num = Number(raw || 0);
+          return acc + (isNaN(num) ? 0 : num);
+        }, 0);
+        
+        const expenseTotalValue = previewData[`${fieldName}_total`] || calculatedExpenseTotal;
+        const expenseNoteValue = typeof previewData[`${fieldName}_note`] === 'string' 
+          ? previewData[`${fieldName}_note`] 
+          : "※ 사용한 경비는 영수증 필참";
+
+        const formatCurrencyPreview = (value: string | number): string => {
+          const num = typeof value === 'number' ? value : Number(String(value).replace(/,/g, ''));
+          if (isNaN(num)) return '0';
+          return num.toLocaleString('ko-KR');
+        };
+
+        const handleAddExpenseRow = () => {
+          const currentRows = Array.isArray((field as any).rows) ? (field as any).rows : [];
+          const newRow = { category: "", amount: 0, remarks: "" };
+          handleFieldUpdate(field.id, { rows: [...currentRows, newRow] } as any);
+        };
+
+        const handleDeleteExpenseRow = (rowIndex: number) => {
+          const currentRows = Array.isArray((field as any).rows) ? (field as any).rows : [];
+          if (currentRows.length <= 1) return; // 최소 1개는 유지
+          const newRows = currentRows.filter((_: any, idx: number) => idx !== rowIndex);
+          handleFieldUpdate(field.id, { rows: newRows } as any);
+        };
+
+        return (
+          <div className="w-full border border-gray-300 rounded p-2">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-sm font-medium">{field.label}</span>
+              <button
+                type="button"
+                onClick={handleAddExpenseRow}
+                className="px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors flex items-center gap-1"
+              >
+                <Plus size={12} />
+                항목 추가
+              </button>
+            </div>
+            <table className="w-full border-collapse text-sm">
+              <thead>
+                <tr>
+                  <th className="border border-gray-300 bg-gray-100 px-2 py-1 text-left">항목</th>
+                  <th className="border border-gray-300 bg-gray-100 px-2 py-1 text-left">금액</th>
+                  <th className="border border-gray-300 bg-gray-100 px-2 py-1 text-left">특이사항</th>
+                  <th className="border border-gray-300 bg-gray-100 px-2 py-1 text-left w-16">삭제</th>
+                </tr>
+              </thead>
+              <tbody>
+                {expenseRows.map((row: any, rowIndex: number) => (
+                  <tr key={rowIndex}>
+                    <td className="border border-gray-300 px-2 py-1">
+                      <input
+                        type="text"
+                        value={previewData[`${fieldName}_${rowIndex}_category`] || row.category || ""}
+                        onChange={(e) => setPreviewData(prev => ({ ...prev, [`${fieldName}_${rowIndex}_category`]: e.target.value }))}
+                        placeholder="항목"
+                        className="w-full px-1 py-0.5 text-xs border border-gray-200 rounded"
+                      />
+                    </td>
+                    <td className="border border-gray-300 px-2 py-1">
+                      <input
+                        type="text"
+                        value={formatCurrencyPreview(previewData[`${fieldName}_${rowIndex}_amount`] || row.amount || 0)}
+                        onChange={(e) => {
+                          const raw = e.target.value.replace(/,/g, '');
+                          setPreviewData(prev => ({ ...prev, [`${fieldName}_${rowIndex}_amount`]: raw }));
+                        }}
+                        placeholder="금액"
+                        className="w-full px-1 py-0.5 text-xs border border-gray-200 rounded"
+                      />
+                    </td>
+                    <td className="border border-gray-300 px-2 py-1">
+                      <input
+                        type="text"
+                        value={previewData[`${fieldName}_${rowIndex}_remarks`] || row.remarks || ""}
+                        onChange={(e) => setPreviewData(prev => ({ ...prev, [`${fieldName}_${rowIndex}_remarks`]: e.target.value }))}
+                        placeholder="특이사항"
+                        className="w-full px-1 py-0.5 text-xs border border-gray-200 rounded"
+                      />
+                    </td>
+                    <td className="border border-gray-300 px-2 py-1 text-center">
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteExpenseRow(rowIndex)}
+                        disabled={expenseRows.length <= 1}
+                        className="p-1 text-red-600 hover:text-red-800 hover:bg-red-50 rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        title="삭제"
+                      >
+                        <X size={14} />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div className="mt-2 p-2 bg-gray-100 rounded">
+              총 합계:{" "}
+              <input
+                type="text"
+                value={formatCurrencyPreview(expenseTotalValue)}
+                onChange={(e) => {
+                  const raw = e.target.value.replace(/,/g, '');
+                  setPreviewData(prev => ({ ...prev, [`${fieldName}_total`]: raw }));
+                }}
+                placeholder="합계"
+                className="inline-block px-2 py-1 text-sm border border-gray-300 rounded bg-white"
+                style={{ width: '150px' }}
+              />
+              원
+            </div>
+            <div className="mt-2 p-2 bg-orange-50 rounded">
+              <input
+                type="text"
+                value={typeof expenseNoteValue === 'string' ? expenseNoteValue : "※ 사용한 경비는 영수증 필참"}
+                onChange={(e) => setPreviewData(prev => ({ ...prev, [`${fieldName}_note`]: e.target.value }))}
+                placeholder="안내 문구"
+                className="w-full px-2 py-1 text-xs border border-gray-300 rounded bg-white"
+              />
+            </div>
+          </div>
+        );
+
+      case "file":
+        return (
+          <div className="w-full">
+            <input
+              type="file"
+              onChange={(e) => {
+                const files = e.target.files;
+                if (files && files.length > 0) {
+                  setPreviewData(prev => ({ ...prev, [fieldName]: files[0].name }));
+                }
+              }}
+              className="w-full px-2 py-1 text-sm border border-gray-300 rounded"
+              disabled
+            />
+            {typeof previewValue === 'string' && previewValue && (
+              <span className="text-xs text-gray-600 mt-1 block">{previewValue}</span>
+            )}
+          </div>
+        );
+
+      case "signature":
+        return (
+          <div className="w-full border-2 border-dashed border-gray-300 rounded p-4 text-center text-gray-500 text-sm">
+            서명 필드
+          </div>
+        );
+
+      case "image":
+        return (
+          <div className="w-full border-2 border-dashed border-gray-300 rounded p-4 text-center text-gray-500 text-sm">
+            이미지 필드
+          </div>
+        );
+
+      case "link":
+        return (
+          <input
+            type="url"
+            value={typeof previewValue === 'string' ? previewValue : ''}
+            onChange={(e) => setPreviewData(prev => ({ ...prev, [fieldName]: e.target.value }))}
+            placeholder={field.placeholder || "링크 입력"}
+            className="w-full px-2 py-1 text-sm border border-gray-300 rounded"
+          />
         );
 
       default:
@@ -981,7 +1341,7 @@ export default function AdminFormBuilderPage() {
                 <div className="w-64 bg-gray-50 border-r border-gray-200 p-4 overflow-y-auto">
                   <h3 className="text-sm font-semibold text-gray-700 mb-4">필드 타입</h3>
                   
-                  {["기본", "숫자", "선택", "시간", "고급"].map(category => (
+                  {["기본", "선택", "고급"].map(category => (
                     <div key={category} className="mb-4">
                       <h4 className="text-xs font-medium text-gray-500 mb-2">{category}</h4>
                       <div className="space-y-1">
@@ -1105,137 +1465,78 @@ export default function AdminFormBuilderPage() {
                   <h3 className="text-sm font-semibold text-gray-700 mb-4">결재선 설정</h3>
 
                   <div className="space-y-3 mb-6">
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <label className="block text-xs text-gray-600 mb-1">최소 단계</label>
-                        <select
-                          value={minSteps}
-                          onChange={(e) => {
-                            const v = parseInt(e.target.value) || 1;
-                            setMinSteps(v);
-                            if (stepCount < v) setStepCount(v);
-                          }}
-                          className="w-full px-2 py-1 border border-gray-300 rounded text-sm"
-                        >
-                          {[1,2,3].map(n => (<option key={n} value={n}>{n}단계</option>))}
-                        </select>
-                      </div>
-                      <div>
-                        <label className="block text-xs text-gray-600 mb-1">최대 단계</label>
-                        <select
-                          value={maxSteps}
-                          onChange={(e) => {
-                            const v = parseInt(e.target.value) || 3;
-                            setMaxSteps(v);
-                            if (stepCount > v) setStepCount(v);
-                          }}
-                          className="w-full px-2 py-1 border border-gray-300 rounded text-sm"
-                        >
-                          {[1,2,3].map(n => (<option key={n} value={n}>{n}단계</option>))}
-                        </select>
-                      </div>
-                    </div>
-
                     <div>
-                      <label className="block text-xs text-gray-600 mb-1">현재 단계 수</label>
+                      <label className="block text-xs text-gray-600 mb-1">단계 선택</label>
                       <select
                         value={stepCount}
                         onChange={(e) => {
                           const v = parseInt(e.target.value) || 1;
-                          const bounded = Math.max(minSteps, Math.min(maxSteps, v));
-                          setStepCount(bounded);
-                          ensureStepLength(bounded);
+                          setStepCount(v);
+                          ensureStepLength(v);
                         }}
                         className="w-full px-2 py-1 border border-gray-300 rounded text-sm"
                       >
-                        {Array.from({ length: 3 }, (_, i) => i + 1).map(n => (
-                          <option key={n} value={n}>
-                            {n}단계
-                          </option>
-                        ))}
+                        <option value={1}>1단계</option>
+                        <option value={2}>2단계</option>
+                        <option value={3}>3단계</option>
                       </select>
                     </div>
 
-                    {approvalSteps.slice(0, stepCount).map((s, idx) => (
-                      <div key={idx} className="p-2 border border-gray-200 rounded">
-                        <div className="text-xs font-medium text-gray-700 mb-2">{idx + 1}단계</div>
-                        <div className="flex items-center gap-2 mb-2">
+                    {approvalSteps.slice(0, stepCount).map((s, idx) => {
+                      const allUsers = [...gmUsers.map(u => ({ ...u, branch: '경영지원본부' })), ...ceoUsers.map(u => ({ ...u, branch: '대표이사' }))];
+                      const selectedUserId = approvalStepCandidates[idx]?.[0] || "";
+                      return (
+                        <div key={idx}>
+                          <label className="block text-xs text-gray-600 mb-1">{idx + 1}단계 승인자 선택</label>
                           <select
-                            value={s.approverType}
-                            onChange={(e) => setApprovalSteps(prev => prev.map((p, i) => i === idx ? { ...p, approverType: e.target.value } : p))}
-                            className="flex-1 px-2 py-1 border border-gray-300 rounded text-sm"
+                            value={selectedUserId}
+                            onChange={(e) => {
+                              const selectedId = e.target.value;
+                              setApprovalStepCandidates(prev => prev.map((c, i) => i === idx ? (selectedId ? [selectedId] : []) : c));
+                              
+                              // 선택된 사용자에 따라 approverType 자동 설정
+                              const isGm = gmUsers.some(gm => gm.id === selectedId);
+                              const isCeo = ceoUsers.some(ceo => ceo.id === selectedId);
+                              
+                              if (isGm) {
+                                setApprovalSteps(prevSteps => prevSteps.map((p, i) => 
+                                  i === idx ? { ...p, approverType: "general_manager" } : p
+                                ));
+                              } else if (isCeo) {
+                                setApprovalSteps(prevSteps => prevSteps.map((p, i) => 
+                                  i === idx ? { ...p, approverType: "ceo" } : p
+                                ));
+                              }
+                            }}
+                            className="w-full px-2 py-1 border border-gray-300 rounded text-sm"
                           >
-                            {approverTypeOptions.map(opt => (
-                              <option key={opt.value} value={opt.value}>{opt.label}</option>
+                            <option value="">승인자 선택</option>
+                            {gmUsers.map(u => (
+                              <option key={u.id} value={u.id}>경영지원본부 - {u.name}</option>
+                            ))}
+                            {ceoUsers.map(u => (
+                              <option key={u.id} value={u.id}>대표이사 - {u.name}</option>
                             ))}
                           </select>
-                          <label className="flex items-center gap-1 text-sm text-gray-700">
-                            <input
-                              type="checkbox"
-                              checked={s.required}
-                              onChange={(e) => setApprovalSteps(prev => prev.map((p, i) => i === idx ? { ...p, required: e.target.checked } : p))}
-                              className="rounded border-gray-300"
-                            />
-                            필수
-                          </label>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <label className="text-xs text-gray-600">후보</label>
-                          <select
-                            onChange={(e) => {
-                              const group = e.target.value;
-                              if (group === 'gm') setApprovalStepCandidates(prev => prev.map((c, i) => i === idx ? gmUsers.map(u => u.id) : c));
-                              else if (group === 'ceo') setApprovalStepCandidates(prev => prev.map((c, i) => i === idx ? ceoUsers.map(u => u.id) : c));
-                            }}
-                            className="px-2 py-1 border border-gray-300 rounded text-sm"
-                          >
-                            <option value="">선택</option>
-                            <option value="gm">경영지원본부 전체</option>
-                            <option value="ceo">대표이사</option>
-                          </select>
-                          <span className="text-xs text-gray-500">{approvalStepCandidates[idx]?.length || 0}명 선택됨</span>
-                        </div>
-                        <div className="mt-2 grid grid-cols-2 gap-2 max-h-28 overflow-auto">
-                          {gmUsers.map(u => {
-                            const checked = approvalStepCandidates[idx]?.includes(u.id) || false;
-                            return (
-                              <label key={u.id} className="flex items-center gap-1 text-xs text-gray-700">
-                                <input
-                                  type="checkbox"
-                                  checked={checked}
-                                  onChange={(e) => toggleCandidate(idx, u.id, e.target.checked)}
-                                  className="rounded border-gray-300"
-                                />
-                                경영지원본부 - {u.name}
-                              </label>
-                            );
-                          })}
-                          {ceoUsers.map(u => {
-                            const checked = approvalStepCandidates[idx]?.includes(u.id) || false;
-                            return (
-                              <label key={u.id} className="flex items-center gap-1 text-xs text-gray-700">
-                                <input
-                                  type="checkbox"
-                                  checked={checked}
-                                  onChange={(e) => toggleCandidate(idx, u.id, e.target.checked)}
-                                  className="rounded border-gray-300"
-                                />
-                                대표이사 - {u.name}
-                              </label>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
 
                   <h3 className="text-sm font-semibold text-gray-700 mb-4">본문 프리셋</h3>
-                  <div className="grid grid-cols-2 gap-2 mb-6">
+                  <div className="grid grid-cols-2 gap-2 mb-4">
                     <button onClick={insertOverviewPreset} className="px-2 py-1 border border-gray-300 rounded text-sm hover:bg-gray-100">개요</button>
                     <button onClick={insertPeriodPreset} className="px-2 py-1 border border-gray-300 rounded text-sm hover:bg-gray-100">기간</button>
                     <button onClick={insertContentPreset} className="px-2 py-1 border border-gray-300 rounded text-sm hover:bg-gray-100">내용</button>
                     <button onClick={insertAttachmentsPreset} className="px-2 py-1 border border-gray-300 rounded text-sm hover:bg-gray-100">첨부</button>
                     <button onClick={insertExpenseTablePreset} className="col-span-2 px-2 py-1 border border-gray-300 rounded text-sm hover:bg-gray-100">비용 표(합계)</button>
+                  </div>
+
+                  <h3 className="text-sm font-semibold text-gray-700 mb-4">필드 조합 프리셋</h3>
+                  <div className="grid grid-cols-2 gap-2 mb-6">
+                    <button onClick={insertTextWithCheckboxPreset} className="px-2 py-1 border border-gray-300 rounded text-sm hover:bg-gray-100">텍스트+체크박스</button>
+                    <button onClick={insertTextWithSelectPreset} className="px-2 py-1 border border-gray-300 rounded text-sm hover:bg-gray-100">텍스트+드롭박스</button>
+                    <button onClick={insertTextWithRadioPreset} className="px-2 py-1 border border-gray-300 rounded text-sm hover:bg-gray-100">텍스트+라디오</button>
                   </div>
 
                   <h3 className="text-sm font-semibold text-gray-700 mb-4">필드 속성</h3>
@@ -1263,7 +1564,7 @@ export default function AdminFormBuilderPage() {
                         />
                       </div>
                       
-                      {(selectedField.type === "text" || selectedField.type === "textarea") && (
+                      {(selectedField.type === "text" || selectedField.type === "textarea" || selectedField.type === "text_with_checkbox" || selectedField.type === "text_with_select" || selectedField.type === "text_with_radio") && (
                         <div>
                           <label className="block text-sm font-medium text-gray-700 mb-1">
                             플레이스홀더
@@ -1277,21 +1578,157 @@ export default function AdminFormBuilderPage() {
                         </div>
                       )}
 
+                      {selectedField.type === "text_with_checkbox" && (
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">
+                            체크박스 라벨
+                          </label>
+                          <input
+                            type="text"
+                            value={(selectedField as any).checkboxLabel || "체크"}
+                            onChange={(e) => handleFieldUpdate(selectedField.id, { checkboxLabel: e.target.value } as any)}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                            placeholder="체크박스 옆에 표시될 텍스트"
+                          />
+                        </div>
+                      )}
+
+                      {selectedField.type === "text_with_select" && (
+                        <>
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                              드롭다운 라벨
+                            </label>
+                            <input
+                              type="text"
+                              value={(selectedField as any).selectLabel || "선택"}
+                              onChange={(e) => handleFieldUpdate(selectedField.id, { selectLabel: e.target.value } as any)}
+                              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                              placeholder="드롭다운 옆에 표시될 텍스트"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                              드롭다운 옵션 (줄바꿈으로 구분)
+                            </label>
+                            <textarea
+                              value={((selectedField as any).optionsText !== undefined 
+                                ? (selectedField as any).optionsText 
+                                : (selectedField.options || []).join('\n'))}
+                              onChange={(e) => {
+                                const textValue = e.target.value;
+                                handleFieldUpdate(selectedField.id, { optionsText: textValue } as any);
+                              }}
+                              onBlur={(e) => {
+                                const lines = e.target.value.split('\n');
+                                const options = lines
+                                  .map(line => line.trim())
+                                  .filter(o => o.length > 0);
+                                handleFieldUpdate(selectedField.id, { 
+                                  options,
+                                  optionsText: options.join('\n')
+                                } as any);
+                              }}
+                              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono"
+                              rows={6}
+                              style={{ whiteSpace: 'pre', resize: 'vertical', wordBreak: 'normal' }}
+                              placeholder={`옵션 1
+옵션 2
+옵션 3`}
+                            />
+                            <p className="text-xs text-gray-500 mt-1">
+                              각 옵션을 한 줄씩 입력하세요. Enter로 줄바꿈합니다.
+                            </p>
+                          </div>
+                        </>
+                      )}
+
+                      {selectedField.type === "text_with_radio" && (
+                        <>
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                              라디오 버튼 라벨
+                            </label>
+                            <input
+                              type="text"
+                              value={(selectedField as any).radioLabel || "선택"}
+                              onChange={(e) => handleFieldUpdate(selectedField.id, { radioLabel: e.target.value } as any)}
+                              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                              placeholder="라디오 버튼 앞에 표시될 텍스트"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                              라디오 버튼 옵션 (줄바꿈으로 구분)
+                            </label>
+                            <textarea
+                              value={((selectedField as any).optionsText !== undefined 
+                                ? (selectedField as any).optionsText 
+                                : (selectedField.options || []).join('\n'))}
+                              onChange={(e) => {
+                                const textValue = e.target.value;
+                                handleFieldUpdate(selectedField.id, { optionsText: textValue } as any);
+                              }}
+                              onBlur={(e) => {
+                                const lines = e.target.value.split('\n');
+                                const options = lines
+                                  .map(line => line.trim())
+                                  .filter(o => o.length > 0);
+                                handleFieldUpdate(selectedField.id, { 
+                                  options,
+                                  optionsText: options.join('\n')
+                                } as any);
+                              }}
+                              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono"
+                              rows={6}
+                              style={{ whiteSpace: 'pre', resize: 'vertical', wordBreak: 'normal' }}
+                              placeholder={`옵션 1
+옵션 2
+옵션 3`}
+                            />
+                            <p className="text-xs text-gray-500 mt-1">
+                              각 옵션을 한 줄씩 입력하세요. Enter로 줄바꿈합니다.
+                            </p>
+                          </div>
+                        </>
+                      )}
+
                       {(selectedField.type === "select" || selectedField.type === "radio" || selectedField.type === "checkbox") && (
                         <div>
                           <label className="block text-sm font-medium text-gray-700 mb-1">
                             옵션 (줄바꿈으로 구분)
                           </label>
                           <textarea
-                            value={(selectedField.options || []).join('\n')}
+                            value={((selectedField as any).optionsText !== undefined 
+                              ? (selectedField as any).optionsText 
+                              : (selectedField.options || []).join('\n'))}
                             onChange={(e) => {
-                              const options = e.target.value.split('\n').filter(o => o.trim());
-                              handleFieldUpdate(selectedField.id, { options });
+                              // 원본 텍스트를 그대로 저장하여 엔터 입력이 가능하도록 함
+                              const textValue = e.target.value;
+                              handleFieldUpdate(selectedField.id, { optionsText: textValue } as any);
                             }}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
-                            rows={4}
-                            placeholder="옵션 1&#10;옵션 2&#10;옵션 3"
+                            onBlur={(e) => {
+                              // 포커스를 잃을 때만 필터링하여 최종 옵션 배열 생성
+                              const lines = e.target.value.split('\n');
+                              const options = lines
+                                .map(line => line.trim())
+                                .filter(o => o.length > 0);
+                              // 필터링된 결과를 optionsText에도 반영 (빈 줄 제거)
+                              handleFieldUpdate(selectedField.id, { 
+                                options,
+                                optionsText: options.join('\n')
+                              } as any);
+                            }}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono"
+                            rows={6}
+                            style={{ whiteSpace: 'pre', resize: 'vertical', wordBreak: 'normal' }}
+                            placeholder={`옵션 1
+옵션 2
+옵션 3`}
                           />
+                          <p className="text-xs text-gray-500 mt-1">
+                            각 옵션을 한 줄씩 입력하세요. Enter로 줄바꿈합니다.
+                          </p>
                         </div>
                       )}
 
@@ -1353,6 +1790,83 @@ export default function AdminFormBuilderPage() {
                               })}
                               className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
                             />
+                          </div>
+                        </div>
+                      )}
+
+                      {selectedField.type === "table" && (
+                        <div className="space-y-3">
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                              행 수
+                            </label>
+                            <input
+                              type="number"
+                              min="1"
+                              max="20"
+                              value={(selectedField as any).rows || 3}
+                              onChange={(e) => {
+                                const rows = parseInt(e.target.value) || 3;
+                                handleFieldUpdate(selectedField.id, { rows } as any);
+                              }}
+                              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                            />
+                          </div>
+                          <div>
+                            <div className="flex items-center justify-between mb-2">
+                              <label className="block text-sm font-medium text-gray-700">
+                                컬럼 설정
+                              </label>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const currentColumns = (selectedField as any).columns || [{ id: 'col1', label: '컬럼 1' }];
+                                  const newColumnId = `col${Date.now()}`;
+                                  const newColumns = [...currentColumns, { id: newColumnId, label: `컬럼 ${currentColumns.length + 1}` }];
+                                  handleFieldUpdate(selectedField.id, { columns: newColumns } as any);
+                                }}
+                                className="text-xs px-2 py-1 bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors"
+                              >
+                                + 컬럼 추가
+                              </button>
+                            </div>
+                            <div className="space-y-2 max-h-48 overflow-y-auto">
+                              {((selectedField as any).columns || [{ id: 'col1', label: '컬럼 1' }]).map((col: any, index: number) => (
+                                <div key={col.id || index} className="flex items-center gap-2">
+                                  <input
+                                    type="text"
+                                    value={col.label || ''}
+                                    onChange={(e) => {
+                                      const currentColumns = (selectedField as any).columns || [];
+                                      const updatedColumns = currentColumns.map((c: any, idx: number) =>
+                                        (c.id === col.id || idx === index) ? { ...c, label: e.target.value } : c
+                                      );
+                                      handleFieldUpdate(selectedField.id, { columns: updatedColumns } as any);
+                                    }}
+                                    className="flex-1 px-2 py-1 border border-gray-300 rounded text-sm"
+                                    placeholder={`컬럼 ${index + 1}`}
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const currentColumns = (selectedField as any).columns || [];
+                                      const updatedColumns = currentColumns.filter((c: any, idx: number) => 
+                                        !(c.id === col.id || idx === index)
+                                      );
+                                      // 최소 1개 컬럼은 유지
+                                      if (updatedColumns.length === 0) {
+                                        updatedColumns.push({ id: 'col1', label: '컬럼 1' });
+                                      }
+                                      handleFieldUpdate(selectedField.id, { columns: updatedColumns } as any);
+                                    }}
+                                    className="p-1 text-red-600 hover:text-red-800 hover:bg-red-50 rounded transition-colors"
+                                    title="삭제"
+                                  >
+                                    <X size={16} />
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
                           </div>
                         </div>
                       )}
@@ -1456,8 +1970,8 @@ export default function AdminFormBuilderPage() {
                         fields: formFields,
                         approval_flow: {
                           steps: stepsToSave,
-                          min_steps: minSteps,
-                          max_steps: maxSteps,
+                          min_steps: stepCount,
+                          max_steps: stepCount,
                           candidates: filledCandidates,
                         },
                         required_attachments: [],

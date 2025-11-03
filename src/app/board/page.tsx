@@ -256,13 +256,6 @@ export default function BoardPage() {
           /* 회사 알림 - 카드 형태 */
           <div className={styles.cardList}>
             {posts.map((post, index) => {
-              console.log("게시글 데이터:", { 
-                id: post.id, 
-                user_name: post.user_name, 
-                user_avatar: post.user_avatar,
-                user_id: post.user_id,
-                author_id: (post as any).author_id
-              });
               return (
               <div
                 key={post.id}

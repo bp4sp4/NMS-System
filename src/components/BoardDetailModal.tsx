@@ -92,12 +92,6 @@ export default function BoardDetailModal({ isOpen, onClose, postId }: BoardDetai
           like_count: result.like_count || 0,
           comment_count: result.comment_count || 0,
         };
-        console.log("게시글 데이터 로드:", {
-          id: postData.id,
-          title: postData.title,
-          like_count: postData.like_count,
-          comment_count: postData.comment_count
-        });
         setPost(postData);
         setLikeCount(postData.like_count || 0);
       } else {

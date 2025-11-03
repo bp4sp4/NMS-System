@@ -1194,6 +1194,22 @@ export default function CRMDBPage() {
     courseType: string,
     institution?: string
   ): string[] => {
+    // 특정 기관 선택 시 기관 이름을 세부과정으로 반환
+    const specialInstitutions = [
+      "뉴엠경찰",
+      "뉴엠소방",
+      "뉴엠 전기",
+      "뉴엠전기",
+      "뉴엠 한국어",
+      "뉴엠한국어",
+      "드림미용",
+      "드림한국어",
+    ];
+    
+    if (institution && specialInstitutions.includes(institution)) {
+      return [institution];
+    }
+
     switch (courseType) {
       case "학점은행제":
         return [
@@ -1296,15 +1312,29 @@ export default function CRMDBPage() {
         ) {
           const selectedInstitution =
             filteredInstitutions[institutionSelectedIndex];
+          
+          // 특정 기관인 경우 세부과정도 자동으로 설정
+          const specialInstitutions = [
+            "뉴엠경찰",
+            "뉴엠소방",
+            "뉴엠 전기",
+            "뉴엠전기",
+            "뉴엠 한국어",
+            "뉴엠한국어",
+            "드림미용",
+            "드림한국어",
+          ];
+          
+          const shouldSetCourse = specialInstitutions.includes(selectedInstitution);
 
           setFormData({
             ...formData,
             institution: selectedInstitution,
             courseType: "",
-            course: "",
+            course: shouldSetCourse ? selectedInstitution : "",
           });
           setCourseTypeSearchTerm("");
-          setCourseSearchTerm("");
+          setCourseSearchTerm(shouldSetCourse ? selectedInstitution : "");
           setInstitutionSearchTerm(selectedInstitution);
           setShowInstitutionDropdown(false);
           setInstitutionSelectedIndex(-1);
@@ -1756,12 +1786,26 @@ export default function CRMDBPage() {
                                 : ""
                             }`}
                             onClick={() => {
+                              // 특정 기관인 경우 세부과정도 자동으로 설정
+                              const specialInstitutions = [
+                                "뉴엠경찰",
+                                "뉴엠소방",
+                                "뉴엠 전기",
+                                "뉴엠전기",
+                                "뉴엠 한국어",
+                                "뉴엠한국어",
+                                "드림미용",
+                                "드림한국어",
+                              ];
+                              
+                              const shouldSetCourse = specialInstitutions.includes(institution);
+                              
                               setFormData({
                                 ...formData,
                                 institution: institution,
-                                course: "",
+                                course: shouldSetCourse ? institution : "",
                               });
-                              setCourseSearchTerm("");
+                              setCourseSearchTerm(shouldSetCourse ? institution : "");
                               setInstitutionSearchTerm(institution);
                               setShowInstitutionDropdown(false);
                               setInstitutionSelectedIndex(-1);

@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Header from "@/components/Navigation";
 import ApprovalFormSelectModal from "@/components/ApprovalFormSelectModal";
 import Pagination from "@/components/Pagination";
+import ComingSoon from "@/components/ComingSoon";
 import {
   Plus,
   FileText,
@@ -418,10 +419,23 @@ function ApprovalPageContent() {
     });
   };
 
+  // 관리자 체크: master_admin 또는 is_super_admin인 경우만 접근 허용
+  const isAdmin = user?.is_super_admin || (user as any)?.permission_type === 'master_admin';
+
   if (isLoading) {
     return (
       <div className={styles.loadingContainer}>
         <div className={styles.loading}>로딩 중...</div>
+      </div>
+    );
+  }
+
+  // 관리자가 아니면 Coming Soon 표시
+  if (!isAdmin) {
+    return (
+      <div className={styles.container}>
+        <Header />
+        <ComingSoon />
       </div>
     );
   }

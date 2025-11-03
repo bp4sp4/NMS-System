@@ -100,7 +100,7 @@ export default function Navigation() {
                   className="h-6"
                 />
                 <span
-                  className="absolute top-[-8px] -right-2 text-[11px] text-gray-900 drop-shadow-sm"
+                  className="absolute top-[-5px] -right-[12px] text-[11px] text-gray-900 drop-shadow-sm"
                   style={{ fontFamily: '"pretendard", serif', fontStyle: "italic", fontWeight: 400 }}
                 >
                   Beta

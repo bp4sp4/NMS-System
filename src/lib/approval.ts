@@ -132,15 +132,23 @@ export async function getFormTemplate(
       });
 
     let approvalFlow = safeParse<any>(data.approval_flow, data.approval_flow ?? { steps: [] });
+    console.log("[getFormTemplate] 원본 approval_flow:", approvalFlow);
+    console.log("[getFormTemplate] candidates 존재 여부:", Array.isArray(approvalFlow?.candidates) && approvalFlow.candidates.length > 0);
 
     // 후보자가 비어 있으면 단계의 approverType 기준으로 기본 후보 목록 채우기
+    // 단, 이미 candidates가 있고 값이 있으면 보존 (템플릿에서 설정한 값 우선)
     try {
       const stepsForCandidates: any[] = Array.isArray(approvalFlow?.steps) ? approvalFlow.steps : [];
-      const noCandidatesContainer = !Array.isArray(approvalFlow?.candidates) || approvalFlow.candidates.length === 0;
-      const allEmpty = Array.isArray(approvalFlow?.candidates)
-        ? approvalFlow.candidates.every((c: any) => !Array.isArray(c) || c.length === 0)
-        : true;
-      if (stepsForCandidates.length > 0 && (noCandidatesContainer || allEmpty)) {
+      const hasValidCandidates = Array.isArray(approvalFlow?.candidates) && 
+                                 approvalFlow.candidates.length > 0 &&
+                                 approvalFlow.candidates.some((c: any) => Array.isArray(c) && c.length > 0);
+      
+      console.log("[getFormTemplate] hasValidCandidates:", hasValidCandidates);
+      console.log("[getFormTemplate] 기존 candidates:", approvalFlow?.candidates);
+      
+      // candidates가 없거나 모두 비어있을 때만 자동으로 채우기
+      if (stepsForCandidates.length > 0 && !hasValidCandidates) {
+        console.log("[getFormTemplate] candidates 자동 채우기 실행");
         const { data: userRows, error: userErr } = await supabase
           .from('users')
           .select('id, branch');
@@ -153,11 +161,17 @@ export async function getFormTemplate(
             return [] as string[];
           });
           approvalFlow = { ...approvalFlow, candidates };
+          console.log("[getFormTemplate] 자동 채운 candidates:", candidates);
         }
+      } else {
+        console.log("[getFormTemplate] 기존 candidates 보존:", approvalFlow?.candidates);
       }
-    } catch {
+    } catch (e) {
+      console.error("[getFormTemplate] candidates 처리 오류:", e);
       // ignore enrichment failures
     }
+    
+    console.log("[getFormTemplate] 최종 approval_flow:", approvalFlow);
 
     const normalized: FormTemplate = {
       ...(data as any),
@@ -1124,13 +1138,19 @@ export async function getPendingApprovalDocuments(
       (userBranch === "경영지원본부" && userLevel > 2) || userLevel === 6;
 
     // 경영지원본부 소속 사원(level 2)은 회계 카테고리 문서만 결재 가능
+    // 단, 정채림은 현재 승인자인 모든 문서를 볼 수 있음
     const isAccountingStaff = userBranch === "경영지원본부" && userLevel === 2;
+    const isChaerim = userData.name === "정채림";
     let accountingTemplateIds: string[] = [];
 
+    // 기본적으로 현재 승인자가 자신인 문서만 조회
+    // 특정 권한이 있는 사용자는 추가 필터 적용
     if (canViewAllDocuments) {
-      // 모든 결재 문서 조회 (필터 없음)
-    } else if (isAccountingStaff) {
-      // 경영지원본부 소속 사원은 회계 카테고리 문서만 조회
+      // 경영지원본부 실장 이상 또는 대표이사는 현재 승인자가 자신인 문서만 조회
+      query = query.eq("current_approver_id", userId);
+      logger.log("[getPendingApprovalDocuments] 현재 승인자 필터 적용:", userId);
+    } else if (isAccountingStaff && !isChaerim) {
+      // 경영지원본부 소속 사원(정채림 제외)은 회계 카테고리 문서만 조회
       // 먼저 회계 카테고리 템플릿 ID들을 조회
       const { data: accountingTemplates, error: templateError } = await supabase
         .from("approval_form_templates")
@@ -1163,40 +1183,19 @@ export async function getPendingApprovalDocuments(
       }
 
       accountingTemplateIds = accountingTemplates.map((t) => t.id);
-      query = query.in("template_id", accountingTemplateIds);
+      // 회계 담당자도 현재 승인자가 자신인 문서만 조회
+      query = query
+        .eq("current_approver_id", userId)
+        .in("template_id", accountingTemplateIds);
+      logger.log("[getPendingApprovalDocuments] 회계 담당자(정채림 제외) 필터 적용:", userId, accountingTemplateIds);
+    } else if (isChaerim) {
+      // 정채림은 현재 승인자가 자신인 모든 문서 조회 (회계 템플릿 제한 없음)
+      query = query.eq("current_approver_id", userId);
+      logger.log("[getPendingApprovalDocuments] 정채림 필터 적용 (모든 문서):", userId);
     } else {
-      // 다른 사용자는 자신이 결재해야 할 문서만 조회
-      // 단, 정채림은 회계 문서에 대해서는 예외
-      if (userData.name === "정채림") {
-        // 정채림의 경우: 현재 결재자인 문서 + 회계 문서
-        const { data: accountingTemplates, error: templateError } =
-          await supabase
-            .from("approval_form_templates")
-            .select("id")
-            .in("name", [
-              "[운영비]입금요청서",
-              "[운영비] 입금요청서",
-              "[제휴]입금요청서",
-              "[제휴] 입금요청서",
-              "[적립금] 지출결의서",
-              "[제휴] 환불요청서",
-              "법인카드 사용내역 제출서",
-            ])
-            .eq("is_active", true);
-
-        if (accountingTemplates && accountingTemplates.length > 0) {
-          const accountingTemplateIds = accountingTemplates.map((t) => t.id);
-          query = query.or(
-            `current_approver_id.eq.${userId},template_id.in.(${accountingTemplateIds.join(
-              ","
-            )})`
-          );
-        } else {
-          query = query.eq("current_approver_id", userId);
-        }
-      } else {
-        query = query.eq("current_approver_id", userId);
-      }
+      // 다른 사용자는 자신이 결재해야 할 문서만 조회 (현재 승인자가 자신인 문서)
+      query = query.eq("current_approver_id", userId);
+      logger.log("[getPendingApprovalDocuments] 일반 사용자 필터 적용:", userId);
     }
 
     // 전체 개수 조회 (별도 쿼리)
@@ -1206,12 +1205,18 @@ export async function getPendingApprovalDocuments(
       .in("status", ["submitted", "pending"]);
 
     if (canViewAllDocuments) {
-      // 모든 결재 문서 조회 (필터 없음)
-    } else if (isAccountingStaff) {
-      // 경영지원본부 소속 사원은 회계 카테고리 문서만 조회
+      // 경영지원본부 실장 이상 또는 대표이사는 현재 승인자가 자신인 문서만 조회
+      countQuery = countQuery.eq("current_approver_id", userId);
+      logger.log("[getPendingApprovalDocuments] countQuery 현재 승인자 필터 적용:", userId);
+    } else if (isAccountingStaff && !isChaerim) {
+      // 경영지원본부 소속 사원(정채림 제외)은 회계 카테고리 문서만 조회
       // 위에서 이미 조회한 accountingTemplateIds 사용
       if (accountingTemplateIds && accountingTemplateIds.length > 0) {
-        countQuery = countQuery.in("template_id", accountingTemplateIds);
+        // 회계 담당자도 현재 승인자가 자신인 문서만 조회
+        countQuery = countQuery
+          .eq("current_approver_id", userId)
+          .in("template_id", accountingTemplateIds);
+        logger.log("[getPendingApprovalDocuments] countQuery 회계 담당자(정채림 제외) 필터 적용:", userId, accountingTemplateIds);
       } else {
         // 회계 템플릿이 없으면 빈 결과 반환
         return {
@@ -1223,39 +1228,14 @@ export async function getPendingApprovalDocuments(
           },
         };
       }
+    } else if (isChaerim) {
+      // 정채림은 현재 승인자가 자신인 모든 문서 조회 (회계 템플릿 제한 없음)
+      countQuery = countQuery.eq("current_approver_id", userId);
+      logger.log("[getPendingApprovalDocuments] countQuery 정채림 필터 적용 (모든 문서):", userId);
     } else {
-      // 다른 사용자는 자신이 결재해야 할 문서만 조회
-      // 단, 정채림은 회계 문서에 대해서는 예외
-      if (userData.name === "정채림") {
-        // 정채림의 경우: 현재 결재자인 문서 + 회계 문서
-        const { data: accountingTemplates, error: templateError } =
-          await supabase
-            .from("approval_form_templates")
-            .select("id")
-            .in("name", [
-              "[운영비]입금요청서",
-              "[운영비] 입금요청서",
-              "[제휴]입금요청서",
-              "[제휴] 입금요청서",
-              "[적립금] 지출결의서",
-              "[제휴] 환불요청서",
-              "법인카드 사용내역 제출서",
-            ])
-            .eq("is_active", true);
-
-        if (accountingTemplates && accountingTemplates.length > 0) {
-          const accountingTemplateIds = accountingTemplates.map((t) => t.id);
-          countQuery = countQuery.or(
-            `current_approver_id.eq.${userId},template_id.in.(${accountingTemplateIds.join(
-              ","
-            )})`
-          );
-        } else {
-          countQuery = countQuery.eq("current_approver_id", userId);
-        }
-      } else {
-        countQuery = countQuery.eq("current_approver_id", userId);
-      }
+      // 다른 사용자는 자신이 결재해야 할 문서만 조회 (현재 승인자가 자신인 문서)
+      countQuery = countQuery.eq("current_approver_id", userId);
+      logger.log("[getPendingApprovalDocuments] countQuery 일반 사용자 필터 적용:", userId);
     }
 
     const { count, error: countError } = await countQuery;
@@ -2086,6 +2066,18 @@ export async function createApprovalDocument(
       (request.form_data && (request.form_data as any).approval_flow) ||
       template.approval_flow;
 
+    // approval_flow가 문자열이면 파싱
+    if (typeof effectiveApprovalFlow === 'string') {
+      try {
+        effectiveApprovalFlow = JSON.parse(effectiveApprovalFlow);
+      } catch (e) {
+        logger.error("approval_flow 파싱 실패:", e);
+      }
+    }
+
+    logger.log("createApprovalDocument - effectiveApprovalFlow:", effectiveApprovalFlow);
+    logger.log("createApprovalDocument - candidates:", effectiveApprovalFlow?.candidates);
+
     // 결재선이 비어있거나 첫 스텝이 유효하지 않으면 템플릿 이름 기반 기본 결재선 보정
     const ensureValidFirstStep = (flow: any): boolean => {
       if (!flow) return false;
@@ -2093,6 +2085,12 @@ export async function createApprovalDocument(
       if (flow.steps && Array.isArray(flow.steps)) return flow.steps.length > 0 && typeof flow.steps[0] === "object" && Object.keys(flow.steps[0] || {}).length > 0;
       return false;
     };
+
+    // candidates가 있으면 보존하면서 steps만 보정
+    const hasCandidates = effectiveApprovalFlow?.candidates && 
+                          Array.isArray(effectiveApprovalFlow.candidates) && 
+                          effectiveApprovalFlow.candidates.length > 0 &&
+                          effectiveApprovalFlow.candidates.some((c: any) => Array.isArray(c) && c.length > 0);
 
     if (!ensureValidFirstStep(effectiveApprovalFlow)) {
       // 회계 관련 문서 기본 결재선: 재무담당자 -> 실장 -> 대표이사
@@ -2114,6 +2112,8 @@ export async function createApprovalDocument(
             { step: 2, approverType: "general_manager", required: true },
             { step: 3, approverType: "ceo", required: true },
           ],
+          // candidates가 있으면 보존
+          ...(hasCandidates ? { candidates: effectiveApprovalFlow.candidates } : {}),
         };
       } else {
         // 일반 기본 결재선: 실장 -> 대표이사
@@ -2122,9 +2122,14 @@ export async function createApprovalDocument(
             { step: 1, approverType: "general_manager", required: true },
             { step: 2, approverType: "ceo", required: true },
           ],
+          // candidates가 있으면 보존
+          ...(hasCandidates ? { candidates: effectiveApprovalFlow.candidates } : {}),
         };
       }
       logger.log("결재선 보정 적용:", effectiveApprovalFlow);
+    } else if (hasCandidates) {
+      // candidates가 있으면 보존 (steps는 이미 유효함)
+      logger.log("candidates 보존:", effectiveApprovalFlow.candidates);
     }
 
     const currentApproverId = await determineApprover(
@@ -2305,7 +2310,42 @@ async function determineApprover(
       return null;
     }
 
-    logger.log("첫 번째 결재 단계:", firstStep);
+    logger.log("[determineApprover] 첫 번째 결재 단계:", firstStep);
+    logger.log("[determineApprover] approvalFlow:", approvalFlow);
+    logger.log("[determineApprover] approvalFlow.candidates:", approvalFlow.candidates);
+
+    // candidates가 있으면 첫 번째 단계의 첫 번째 사용자 ID를 직접 사용
+    if (approvalFlow.candidates && Array.isArray(approvalFlow.candidates) && approvalFlow.candidates.length > 0) {
+      const firstStepCandidates = approvalFlow.candidates[0];
+      logger.log("[determineApprover] firstStepCandidates:", firstStepCandidates);
+      
+      if (Array.isArray(firstStepCandidates) && firstStepCandidates.length > 0) {
+        const firstApproverId = firstStepCandidates[0];
+        logger.log("[determineApprover] candidates에서 첫 번째 승인자 ID 사용:", firstApproverId);
+        
+        // ID가 유효한지 확인
+        if (firstApproverId && typeof firstApproverId === 'string') {
+          const { data: approverData, error: approverError } = await supabase
+            .from("users")
+            .select("id, name")
+            .eq("id", firstApproverId)
+            .maybeSingle();
+          
+          logger.log("[determineApprover] 승인자 조회 결과:", { data: approverData, error: approverError });
+          
+          if (approverData) {
+            logger.log("[determineApprover] candidates에서 승인자 ID 확인 성공:", approverData.id, "이름:", approverData.name);
+            return approverData.id;
+          } else {
+            logger.error("[determineApprover] candidates의 ID로 사용자를 찾을 수 없음:", firstApproverId);
+          }
+        }
+      } else {
+        logger.warn("[determineApprover] firstStepCandidates가 비어있음");
+      }
+    } else {
+      logger.warn("[determineApprover] candidates가 없거나 비어있음");
+    }
 
     // 사용자 정보 조회
     const { data: userData, error: userError } = await supabase
@@ -2323,10 +2363,22 @@ async function determineApprover(
     let approverName, approverDept;
 
     if (firstStep.approver_id) {
-      // 새로운 형식: approver_id 직접 사용
+      // approver_id가 사용자 ID인 경우 직접 사용
+      const { data: approverData } = await supabase
+        .from("users")
+        .select("id")
+        .eq("id", firstStep.approver_id)
+        .maybeSingle();
+      
+      if (approverData) {
+        logger.log("approver_id에서 승인자 ID 확인 성공:", approverData.id);
+        return approverData.id;
+      }
+      
+      // approver_id가 이름일 수 있음
       approverName = firstStep.approver_id;
       approverDept = firstStep.approver_type || "specific_user";
-      logger.log("직접 승인자 정보:", {
+      logger.log("approver_id를 이름으로 사용:", {
         name: approverName,
         type: approverDept,
       });
@@ -2356,42 +2408,45 @@ async function determineApprover(
       .select("id")
       .eq("name", approverName);
 
-    // 부서가 일치하는 경우 우선 검색
-    const { data: approverData, error: approverError } = await approverQuery
-      .eq("branch", approverDept)
-      .single();
+    // 부서가 일치하는 경우 우선 검색 (부서 정보가 있을 때만)
+    if (approverDept && approverDept !== "specific_user") {
+      const { data: approverData, error: approverError } = await approverQuery
+        .eq("branch", approverDept)
+        .maybeSingle();
 
-    if (approverError || !approverData) {
-      // 부서가 일치하지 않으면 이름만으로 검색
-      const { data: fallbackData, error: fallbackError } = await supabase
-        .from("users")
-        .select("id")
-        .eq("name", approverName)
-        .single();
-
-      if (fallbackError || !fallbackData) {
-        logger.error("승인자 조회 실패:", {
-          approverError: approverError?.message || approverError,
-          fallbackError: fallbackError?.message || fallbackError,
-          approverName,
-          approverDept,
-        });
-        // 마지막 수단으로 관리자 사용
-        const { data: adminData } = await supabase
-          .from("users")
-          .select("id")
-          .eq("name", "관리자")
-          .single();
-
-        return adminData?.id || null;
+      if (!approverError && approverData) {
+        logger.log("승인자 ID 찾기 성공 (부서 일치):", approverData.id);
+        return approverData.id;
       }
+    }
 
+    // 부서가 일치하지 않거나 specific_user인 경우 이름만으로 검색
+    const { data: fallbackData, error: fallbackError } = await supabase
+      .from("users")
+      .select("id")
+      .eq("name", approverName)
+      .maybeSingle();
+
+    if (!fallbackError && fallbackData) {
       logger.log("승인자 ID 찾기 성공 (이름만으로):", fallbackData.id);
       return fallbackData.id;
     }
 
-    logger.log("승인자 ID 찾기 성공 (부서 일치):", approverData.id);
-    return approverData.id;
+    logger.error("승인자 조회 실패:", {
+      approverError: null,
+      fallbackError: fallbackError?.message || fallbackError,
+      approverName,
+      approverDept,
+    });
+    
+    // 마지막 수단으로 관리자 사용
+    const { data: adminData } = await supabase
+      .from("users")
+      .select("id")
+      .eq("name", "관리자")
+      .maybeSingle();
+
+    return adminData?.id || null;
   } catch (error) {
     logger.error("승인자 결정 오류:", error);
     return null;
@@ -2571,66 +2626,49 @@ export async function processApprovalServer(
       .eq("id", request.document_id)
       .single();
 
-    const approvalFlow = approvalFlowData?.approval_flow;
+    let approvalFlow = approvalFlowData?.approval_flow;
+    
+    // approval_flow가 문자열이면 파싱
+    if (typeof approvalFlow === 'string') {
+      try {
+        approvalFlow = JSON.parse(approvalFlow);
+      } catch (e) {
+        logger.error("[processApprovalServer] approval_flow 파싱 실패:", e);
+      }
+    }
 
-    // 현재 단계 계산 - 현재 승인자가 처리해야 할 단계 찾기
+    // 현재 승인자의 실제 단계를 candidates를 기반으로 정확히 찾기
     let currentStepOrder = 1;
-    if (Array.isArray(approvalFlow)) {
-      // approval_flow가 직접 배열인 경우
-      const currentStepIndex = approvalFlow.findIndex((step: any) => {
-        if (userData.name === "정채림" && step.role === "사원") {
-          return true;
+    
+    // candidates를 우선 사용하여 현재 승인자의 단계 찾기
+    if (approvalFlow?.candidates && Array.isArray(approvalFlow.candidates)) {
+      logger.log("[processApprovalServer] candidates 기반 단계 찾기:", approvalFlow.candidates);
+      for (let i = 0; i < approvalFlow.candidates.length; i++) {
+        const stepCandidates = approvalFlow.candidates[i];
+        if (Array.isArray(stepCandidates) && stepCandidates.includes(userId)) {
+          currentStepOrder = i + 1;
+          logger.log("[processApprovalServer] candidates에서 현재 승인자 단계 찾음:", currentStepOrder, "userId:", userId);
+          break;
         }
-        if (userBranch === "경영지원본부" && step.role === "실장") {
-          return true;
-        }
-        if (userLevel >= 6 && step.role === "대표이사") {
-          return true;
-        }
-        if (userData.name === "양병웅" && step.role === "대표이사") {
-          return true;
-        }
-        return false;
-      });
-      currentStepOrder = currentStepIndex >= 0 ? currentStepIndex + 1 : 1;
-    } else if (approvalFlow?.steps) {
-      // approval_flow.steps 구조인 경우
-      const currentStepIndex = approvalFlow.steps.findIndex((step: any) => {
-        if (userData.name === "정채림" && step.approverType === "staff") {
-          return true;
-        }
-        if (
-          userBranch === "경영지원본부" &&
-          step.approverType === "general_manager"
-        ) {
-          return true;
-        }
-        if (userLevel >= 6 && step.approverType === "ceo") {
-          return true;
-        }
-        if (userData.name === "양병웅" && step.approverType === "ceo") {
-          return true;
-        }
-        return false;
-      });
-      currentStepOrder = currentStepIndex >= 0 ? currentStepIndex + 1 : 1;
+      }
     }
-
-    // 이미 승인된 단계 수를 확인하여 현재 단계 결정
-    const { data: existingHistory } = await supabase
-      .from("approval_history")
-      .select("step_order")
-      .eq("document_id", request.document_id)
-      .eq("action", "approve")
-      .order("step_order", { ascending: true });
-
-    if (existingHistory && existingHistory.length > 0) {
-      // 이미 승인된 단계가 있으면 다음 단계로 설정
-      const maxStepOrder = Math.max(
-        ...existingHistory.map((h) => h.step_order)
-      );
-      currentStepOrder = maxStepOrder + 1;
+    
+    // candidates가 없거나 찾지 못한 경우, current_approver_id를 기반으로 단계 찾기
+    if (currentStepOrder === 1 && currentDocumentData.current_approver_id === userId) {
+      // 현재 승인자가 자신인 경우, candidates를 다시 확인
+      if (approvalFlow?.candidates && Array.isArray(approvalFlow.candidates)) {
+        for (let i = 0; i < approvalFlow.candidates.length; i++) {
+          const stepCandidates = approvalFlow.candidates[i];
+          if (Array.isArray(stepCandidates) && stepCandidates.includes(userId)) {
+            currentStepOrder = i + 1;
+            logger.log("[processApprovalServer] 재확인 후 단계 찾음:", currentStepOrder);
+            break;
+          }
+        }
+      }
     }
+    
+    logger.log("[processApprovalServer] 최종 currentStepOrder:", currentStepOrder);
 
     logger.log("현재 승인자 정보:", {
       userName: userData.name,
@@ -2689,60 +2727,76 @@ export async function processApprovalServer(
         action: request.action,
       });
 
-      // 현재 승인자의 단계 찾기 - currentStepOrder를 기반으로
-      const currentStepIndex = currentStepOrder - 1; // currentStepOrder는 1부터 시작하므로 -1
-      let nextStep = null;
+      // 다음 단계 결정 - candidates를 우선 사용
+      const nextStepIndex = currentStepOrder; // 다음 단계는 currentStepOrder (0-based이므로 다음 단계)
+      logger.log("현재 단계:", currentStepOrder, "다음 단계 인덱스:", nextStepIndex);
 
-      if (Array.isArray(approvalFlow)) {
-        // approval_flow가 직접 배열인 경우
-        nextStep = approvalFlow[currentStepIndex + 1];
-      } else if (approvalFlow?.steps) {
-        // approval_flow.steps 구조인 경우
-        nextStep = approvalFlow.steps[currentStepIndex + 1];
+      // candidates를 우선 사용하여 다음 승인자 ID 직접 가져오기
+      if (approvalFlow?.candidates && Array.isArray(approvalFlow.candidates) && nextStepIndex < approvalFlow.candidates.length) {
+        const nextStepCandidates = approvalFlow.candidates[nextStepIndex];
+        if (Array.isArray(nextStepCandidates) && nextStepCandidates.length > 0) {
+          nextApproverId = nextStepCandidates[0]; // 첫 번째 후보 사용
+          newStatus = "pending";
+          logger.log("[processApprovalServer] candidates에서 다음 승인자 ID 가져옴:", nextApproverId);
+        }
       }
 
-      logger.log("현재 승인자 단계 인덱스:", currentStepIndex);
-      logger.log("다음 단계:", nextStep);
+      // candidates가 없거나 다음 단계가 없는 경우, steps 배열 사용
+      if (!nextApproverId) {
+        const currentStepIndex = currentStepOrder - 1; // currentStepOrder는 1부터 시작하므로 -1
+        let nextStep = null;
 
-      if (nextStep) {
-        // 다음 단계가 있으면 다음 승인자로 넘어감
-        let nextApproverName = "";
-
-        if ((nextStep as any).approver_id) {
-          // 새로운 형식: approver_id 직접 사용
-          nextApproverName = (nextStep as any).approver_id;
-        } else if (Array.isArray(approvalFlow)) {
-          // 직접 배열 구조인 경우
-          nextApproverName = (nextStep as any).name;
-        } else {
-          // steps 구조인 경우
-          const nextApproverInfo = getApproverInfo(
-            (nextStep as any).approverType
-          );
-          nextApproverName = nextApproverInfo.name;
+        if (Array.isArray(approvalFlow)) {
+          // approval_flow가 직접 배열인 경우
+          nextStep = approvalFlow[currentStepIndex + 1];
+        } else if (approvalFlow?.steps) {
+          // approval_flow.steps 구조인 경우
+          nextStep = approvalFlow.steps[currentStepIndex + 1];
         }
 
-        logger.log("다음 승인자 이름:", nextApproverName);
+        logger.log("현재 승인자 단계 인덱스:", currentStepIndex);
+        logger.log("다음 단계:", nextStep);
 
-        // 다음 승인자 ID 찾기
-        const { data: nextApproverData } = await supabase
-          .from("users")
-          .select("id")
-          .eq("name", nextApproverName)
-          .single();
+        if (nextStep) {
+          // 다음 단계가 있으면 다음 승인자로 넘어감
+          let nextApproverName = "";
 
-        if (nextApproverData) {
-          nextApproverId = nextApproverData.id;
-          newStatus = "pending";
-          logger.log("다음 결재자 설정:", nextApproverId, "상태:", newStatus);
+          if ((nextStep as any).approver_id) {
+            // 새로운 형식: approver_id 직접 사용
+            nextApproverName = (nextStep as any).approver_id;
+          } else if (Array.isArray(approvalFlow)) {
+            // 직접 배열 구조인 경우
+            nextApproverName = (nextStep as any).name;
+          } else {
+            // steps 구조인 경우
+            const nextApproverInfo = getApproverInfo(
+              (nextStep as any).approverType
+            );
+            nextApproverName = nextApproverInfo.name;
+          }
+
+          logger.log("다음 승인자 이름:", nextApproverName);
+
+          // 다음 승인자 ID 찾기
+          const { data: nextApproverData } = await supabase
+            .from("users")
+            .select("id")
+            .eq("name", nextApproverName)
+            .maybeSingle();
+
+          if (nextApproverData) {
+            nextApproverId = nextApproverData.id;
+            newStatus = "pending";
+            logger.log("다음 결재자 설정:", nextApproverId, "상태:", newStatus);
+          } else {
+            newStatus = "approved";
+            logger.log("다음 승인자 없음 - 문서 완료");
+          }
         } else {
+          // 다음 단계가 없으면 문서 완료
           newStatus = "approved";
-          logger.log("다음 승인자 없음 - 문서 완료");
+          logger.log("마지막 단계 승인 - 문서 완료");
         }
-      } else {
-        // 다음 단계가 없으면 문서 완료
-        newStatus = "approved";
-        logger.log("마지막 단계 승인 - 문서 완료");
       }
     } else if (request.action === "reject") {
       // 유현모 실장이 반려하면 양병웅 대표이사도 자동 반려 처리

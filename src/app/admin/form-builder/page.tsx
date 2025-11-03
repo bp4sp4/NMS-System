@@ -297,23 +297,49 @@ export default function AdminFormBuilderPage() {
   const [approvalStepCandidates, setApprovalStepCandidates] = useState<Array<string[]>>([[], [], []]);
 
   // 사용자 목록 - 경영지원본부, 대표이사
-  const [gmUsers, setGmUsers] = useState<Array<{ id: string; name: string }>>([]);
-  const [ceoUsers, setCeoUsers] = useState<Array<{ id: string; name: string }>>([]);
+  const [gmUsers, setGmUsers] = useState<Array<{ id: string; name: string; position_id?: string }>>([]);
+  const [ceoUsers, setCeoUsers] = useState<Array<{ id: string; name: string; position_id?: string }>>([]);
+  const [userPositions, setUserPositions] = useState<Map<string, { level: number; name: string }>>(new Map());
 
   useEffect(() => {
     const loadUsers = async () => {
       try {
         const { data: gm, error: gmErr } = await supabase
           .from('users')
-          .select('id,name,branch')
+          .select('id,name,branch,position_id')
           .eq('branch', '경영지원본부');
-        if (!gmErr) setGmUsers((gm || []).map(u => ({ id: u.id, name: u.name })));
+        if (!gmErr) setGmUsers((gm || []).map(u => ({ id: u.id, name: u.name, position_id: u.position_id })));
 
         const { data: ceo, error: ceoErr } = await supabase
           .from('users')
-          .select('id,name,branch')
+          .select('id,name,branch,position_id')
           .eq('branch', '대표이사');
-        if (!ceoErr) setCeoUsers((ceo || []).map(u => ({ id: u.id, name: u.name })));
+        if (!ceoErr) setCeoUsers((ceo || []).map(u => ({ id: u.id, name: u.name, position_id: u.position_id })));
+
+        // 모든 사용자의 직급 정보 로드
+        const allUserIds = [
+          ...(gm || []).map(u => u.id),
+          ...(ceo || []).map(u => u.id)
+        ];
+        const positionIds = [
+          ...(gm || []).filter(u => u.position_id).map(u => u.position_id),
+          ...(ceo || []).filter(u => u.position_id).map(u => u.position_id)
+        ].filter((id, index, self) => self.indexOf(id) === index);
+
+        if (positionIds.length > 0) {
+          const { data: positions, error: posErr } = await supabase
+            .from('positions')
+            .select('id,level,name')
+            .in('id', positionIds);
+          
+          if (!posErr && positions) {
+            const posMap = new Map<string, { level: number; name: string }>();
+            positions.forEach(p => {
+              posMap.set(p.id, { level: p.level || 0, name: p.name || '' });
+            });
+            setUserPositions(posMap);
+          }
+        }
       } catch (e) {
         logger.error('승인자 후보 로드 오류:', e);
       }
@@ -592,13 +618,25 @@ export default function AdminFormBuilderPage() {
 
       // 후보 자동 보완: 사용자가 직접 선택하지 않았으면 approverType에 맞게 기본 후보 채우기
       const baseCandidates = approvalStepCandidates.slice(0, stepCount).map((arr) => Array.isArray(arr) ? arr : []);
+      console.log("[FormBuilder] 저장 시 approvalStepCandidates:", approvalStepCandidates);
+      console.log("[FormBuilder] 저장 시 baseCandidates:", baseCandidates);
+      
       const filledCandidates = baseCandidates.map((arr, idx) => {
-        if (arr.length > 0) return arr;
+        if (arr.length > 0) {
+          console.log(`[FormBuilder] 단계 ${idx + 1}: 사용자가 선택한 후보 사용`, arr);
+          return arr;
+        }
         const step = stepsToSave[idx];
-        if (step.approverType === 'general_manager') return gmUsers.map(u => u.id);
-        if (step.approverType === 'ceo') return ceoUsers.map(u => u.id);
-        return [] as string[];
+        const defaultCandidates = step.approverType === 'general_manager' 
+          ? gmUsers.map(u => u.id)
+          : step.approverType === 'ceo'
+          ? ceoUsers.map(u => u.id)
+          : [];
+        console.log(`[FormBuilder] 단계 ${idx + 1}: 기본 후보 사용 (${step.approverType})`, defaultCandidates);
+        return defaultCandidates;
       });
+
+      console.log("[FormBuilder] 최종 filledCandidates:", filledCandidates);
 
       const approvalFlowToSave = {
         steps: stepsToSave,
@@ -606,6 +644,8 @@ export default function AdminFormBuilderPage() {
         max_steps: stepCount,
         candidates: filledCandidates,
       };
+      
+      console.log("[FormBuilder] 저장할 approval_flow:", approvalFlowToSave);
 
       // 항상 새로운 approval_flow를 사용 (편집 시에도 사용자가 설정한 값으로 업데이트)
       const 기본결재흐름 = approvalFlowToSave;
@@ -1286,7 +1326,7 @@ export default function AdminFormBuilderPage() {
 
         {/* 양식 빌더 모달 */}
         {showCreateModal && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="fixed inset-0 bg-[#00000080] bg-opacity-50 flex items-center justify-center z-50">
             <div className="bg-white rounded-lg w-full max-w-7xl h-[90vh] flex flex-col">
               {/* 모달 헤더 */}
               <div className="flex items-center justify-between p-6 border-b border-gray-200">
@@ -1494,19 +1534,34 @@ export default function AdminFormBuilderPage() {
                               const selectedId = e.target.value;
                               setApprovalStepCandidates(prev => prev.map((c, i) => i === idx ? (selectedId ? [selectedId] : []) : c));
                               
-                              // 선택된 사용자에 따라 approverType 자동 설정
-                              const isGm = gmUsers.some(gm => gm.id === selectedId);
-                              const isCeo = ceoUsers.some(ceo => ceo.id === selectedId);
+                              // 선택된 사용자의 실제 직급을 확인하여 approverType 설정
+                              if (!selectedId) return;
                               
-                              if (isGm) {
-                                setApprovalSteps(prevSteps => prevSteps.map((p, i) => 
-                                  i === idx ? { ...p, approverType: "general_manager" } : p
-                                ));
-                              } else if (isCeo) {
-                                setApprovalSteps(prevSteps => prevSteps.map((p, i) => 
-                                  i === idx ? { ...p, approverType: "ceo" } : p
-                                ));
+                              const selectedGmUser = gmUsers.find(u => u.id === selectedId);
+                              const selectedCeoUser = ceoUsers.find(u => u.id === selectedId);
+                              const selectedUser = selectedGmUser || selectedCeoUser;
+                              if (!selectedUser) return;
+                              
+                              const userBranch = selectedGmUser ? '경영지원본부' : '대표이사';
+                              const userPosition = selectedUser.position_id ? userPositions.get(selectedUser.position_id) : null;
+                              const userLevel = userPosition?.level || 0;
+                              
+                              // 직급에 따라 approverType 결정
+                              // level 6 이상: CEO, level 5 이상: general_manager, 그 외: specific_user
+                              let approverType = "specific_user";
+                              if (userBranch === '대표이사' || userLevel >= 6) {
+                                approverType = "ceo";
+                              } else if (userLevel >= 5) {
+                                approverType = "general_manager";
+                              } else {
+                                approverType = "specific_user";
                               }
+                              
+                              console.log(`[FormBuilder] 사용자 ${selectedUser.name} (level: ${userLevel}) → approverType: ${approverType}`);
+                              
+                              setApprovalSteps(prevSteps => prevSteps.map((p, i) => 
+                                i === idx ? { ...p, approverType, approver_id: selectedId } : p
+                              ));
                             }}
                             className="w-full px-2 py-1 border border-gray-300 rounded text-sm"
                           >
@@ -1938,7 +1993,7 @@ export default function AdminFormBuilderPage() {
             </div>
             {/* 미리보기 오버레이 */}
             {showPreview && (
-              <div className="absolute inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50">
+              <div className="absolute inset-0 bg-[#00000080] bg-opacity-60 flex items-center justify-center z-50">
                 <div className="bg-white rounded-lg w-[1000px] max-h-[90vh] overflow-auto p-6 relative">
                   <button
                     onClick={() => setShowPreview(false)}

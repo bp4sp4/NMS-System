@@ -55,16 +55,37 @@ export default function ApprovalFormRenderer({
   };
 }) {
   // 결재선 정규화 유틸 - {name}만 있는 스텝을 {approver_type, approver_id}로 변환
-  const normalizeFlowLocal = (flow: any): { steps: any[] } | undefined => {
+  const normalizeFlowLocal = (flow: any): { steps: any[]; candidates?: any[] } | undefined => {
     if (!flow) return undefined;
-    const steps = Array.isArray((flow as any).steps) ? (flow as any).steps : flow;
+    
+    // approval_flow가 문자열이면 파싱
+    let parsedFlow = flow;
+    if (typeof flow === 'string') {
+      try {
+        parsedFlow = JSON.parse(flow);
+      } catch (e) {
+        logger.error("[normalizeFlowLocal] approval_flow 파싱 실패:", e);
+        return undefined;
+      }
+    }
+    
+    const steps = Array.isArray((parsedFlow as any).steps) ? (parsedFlow as any).steps : parsedFlow;
     if (!Array.isArray(steps)) return undefined;
+    
     const normalized = steps.map((s: any) => {
       if (s?.approver_id || s?.role || s?.approver_type) return s;
       if (s?.name) return { approver_type: "specific_user", approver_id: s.name };
       return s;
     });
-    return { steps: normalized };
+    
+    // candidates가 있으면 보존
+    const result: { steps: any[]; candidates?: any[] } = { steps: normalized };
+    if (parsedFlow?.candidates && Array.isArray(parsedFlow.candidates)) {
+      result.candidates = parsedFlow.candidates;
+      logger.log("[normalizeFlowLocal] candidates 보존:", parsedFlow.candidates);
+    }
+    
+    return result;
   };
   const { user } = useAuth();
   const [formData, setFormData] = useState<Record<string, any>>(initialData);
@@ -347,8 +368,10 @@ export default function ApprovalFormRenderer({
         ...(enforcedApprovalFlow ? { approval_flow: enforcedApprovalFlow } : {}),
       };
 
-      logger.log("제출할 데이터:", formDataWithFiles);
-      logger.log("선택된 긴급도:", formData.priority);
+      logger.log("[handleSubmit] 제출할 데이터:", formDataWithFiles);
+      logger.log("[handleSubmit] enforcedApprovalFlow:", enforcedApprovalFlow);
+      logger.log("[handleSubmit] enforcedApprovalFlow.candidates:", enforcedApprovalFlow?.candidates);
+      logger.log("[handleSubmit] 선택된 긴급도:", formData.priority);
 
       if (action === "submit") {
         // 결재요청 - 바로 결재 프로세스 시작
@@ -1325,8 +1348,8 @@ export default function ApprovalFormRenderer({
     }
     
     const finalSteps = (Array.isArray(steps) ? steps : []) as any[];
-    console.log("[ApprovalFormRenderer] 최종 approvalSteps:", finalSteps);
-    console.log("[ApprovalFormRenderer] 단계 수:", finalSteps.length);
+    // console.log("[ApprovalFormRenderer] 최종 approvalSteps:", finalSteps);
+    // console.log("[ApprovalFormRenderer] 단계 수:", finalSteps.length);
     
     return finalSteps;
   }, [template.approval_flow]);
@@ -1339,21 +1362,30 @@ export default function ApprovalFormRenderer({
     const loadCandidateNames = async () => {
       try {
         const candidates: string[][] = (template as any)?.approval_flow?.candidates || [];
+        // console.log("[ApprovalFormRenderer] candidates 로드:", candidates);
 
         if (Array.isArray(candidates) && candidates.length > 0) {
           const allIds = Array.from(new Set(candidates.flat().filter(Boolean)));
+          // console.log("[ApprovalFormRenderer] 추출된 사용자 ID들:", allIds);
+          
           if (allIds.length > 0) {
             const { data, error } = await supabase
               .from("users")
               .select("id,name,branch")
               .in("id", allIds);
+            
+            // console.log("[ApprovalFormRenderer] 사용자 조회 결과:", data);
+            // console.log("[ApprovalFormRenderer] 사용자 조회 오류:", error);
+            
             if (error) {
               logger.error("결재선 후보 이름 조회 실패", error);
             } else {
               const idToName = new Map<string, string>((data || []).map((u: any) => [u.id, u.name]));
               const idToBranch = new Map<string, string>((data || []).map((u: any) => [u.id, u.branch]));
+              
               const names = candidates.map((ids) => ids.map((id) => idToName.get(id) || id).join(" / "));
               const branches = candidates.map((ids) => ids.map((id) => idToBranch.get(id) || "").join(" / "));
+              
               setCandidateNamesByStep(names);
               setCandidateDeptsByStep(branches);
               return;
@@ -1367,7 +1399,8 @@ export default function ApprovalFormRenderer({
 
         const namesByStep: string[] = [];
         const deptsByStep: string[] = [];
-        for (const step of steps) {
+        for (let idx = 0; idx < steps.length; idx++) {
+          const step = steps[idx];
           const approverType = step?.approverType || step?.approver_type || "";
           let branch = "";
           
@@ -1375,29 +1408,43 @@ export default function ApprovalFormRenderer({
             branch = "경영지원본부";
           } else if (approverType === "ceo") {
             branch = "대표이사";
-          } else if (approverType === "specific_user" && step?.approver_id) {
-            // specific_user인 경우 approver_id로 사용자 조회 (ID 또는 이름으로 검색)
-            // 먼저 ID로 시도
-            let { data: userData, error: userError } = await supabase
-              .from("users")
-              .select("name,branch")
-              .eq("id", step.approver_id)
-              .single();
+          } else if (approverType === "specific_user") {
+            // specific_user인 경우 candidates에서 먼저 확인, 없으면 approver_id 사용
+            const stepCandidates = Array.isArray(candidates) && candidates.length > idx ? candidates[idx] : [];
+            const userIdToQuery = stepCandidates.length > 0 ? stepCandidates[0] : step?.approver_id;
             
-            // ID로 못 찾으면 이름으로 시도
-            if (userError) {
-              const result = await supabase
+            if (userIdToQuery) {
+              // ID로 사용자 조회
+              const { data: userData, error: userError } = await supabase
                 .from("users")
                 .select("name,branch")
-                .eq("name", step.approver_id)
-                .single();
-              userData = result.data;
-              userError = result.error;
-            }
-            
-            if (!userError && userData) {
-              namesByStep.push(userData.name);
-              deptsByStep.push(userData.branch || "");
+                .eq("id", userIdToQuery)
+                .maybeSingle(); // single() 대신 maybeSingle() 사용 (결과가 없을 수 있음)
+              
+              if (!userError && userData) {
+                namesByStep.push(userData.name);
+                deptsByStep.push(userData.branch || "");
+              } else {
+                // ID로 못 찾으면 이름으로 시도 (approver_id가 이름일 수 있음)
+                if (step?.approver_id && typeof step.approver_id === 'string') {
+                  const { data: nameData, error: nameError } = await supabase
+                    .from("users")
+                    .select("name,branch")
+                    .eq("name", step.approver_id)
+                    .maybeSingle();
+                  
+                  if (!nameError && nameData) {
+                    namesByStep.push(nameData.name);
+                    deptsByStep.push(nameData.branch || "");
+                  } else {
+                    namesByStep.push(step.approver_id); // 이름 자체를 표시
+                    deptsByStep.push("");
+                  }
+                } else {
+                  namesByStep.push("");
+                  deptsByStep.push("");
+                }
+              }
             } else {
               namesByStep.push("");
               deptsByStep.push("");
@@ -2899,18 +2946,54 @@ export default function ApprovalFormRenderer({
             {/* 동적 결재선 */}
             {Array.isArray(approvalSteps) &&
               approvalSteps.map((step, index) => {
-                const fallbackName =
-                  (step as any).name || (step as any).approver_id || "승인자";
-                const approverName = candidateNamesByStep[index] || fallbackName;
+                // candidates에서 먼저 확인
+                let approverName = candidateNamesByStep[index];
+                let approverDept = candidateDeptsByStep[index];
+                
+                // candidates에서 못 찾았으면 step의 정보 활용
+                if (!approverName) {
+                  const candidates = (template as any)?.approval_flow?.candidates || [];
+                  const stepCandidates = Array.isArray(candidates) && candidates.length > index ? candidates[index] : [];
+                  
+                  // stepCandidates에서 첫 번째 사용자 ID로 조회 시도
+                  if (stepCandidates.length > 0) {
+                    const userId = stepCandidates[0];
+                    // 이미 로드된 candidates가 있으면 사용, 없으면 임시로 ID 표시
+                    approverName = userId; // 나중에 매핑될 때까지 임시로 ID 표시
+                  } else {
+                    // step.approver_id나 step.name 확인
+                    approverName = (step as any).approver_id || (step as any).name || "승인자";
+                  }
+                }
+                
+                // 부서도 확인
+                if (!approverDept) {
+                  const approverType = (step as any).approverType || (step as any).approver_type || "";
+                  const approverInfo = getApproverInfo(approverType);
+                  approverDept = approverInfo.dept || "부서";
+                }
+                
+                // 디버깅 로그 (필요시 주석 해제)
+                // console.log(`[ApprovalFormRenderer] 사이드바 단계 ${index + 1}:`, {
+                //   step,
+                //   candidateName: candidateNamesByStep[index],
+                //   candidateDept: candidateDeptsByStep[index],
+                //   finalName: approverName,
+                //   finalDept: approverDept,
+                // });
 
                 // approverType 기반 부서/직책 표기
                 const approverType = (step as any).approverType || (step as any).approver_type || "";
                 const approverInfo = getApproverInfo(approverType);
                 const title = getApproverTitle(approverType);
-                const approverDept = candidateDeptsByStep[index] || approverInfo.dept;
+                // approverDept는 위에서 이미 설정됨
 
                 // 승인 이력에서 해당 승인자의 상태 확인
                 const approvalHistory = documentInfo?.approval_history || [];
+                
+                // step_order로 매칭: 배열 인덱스 + 1을 step_order로 사용 (1부터 시작)
+                const stepOrder = index + 1;
+                
                 const approverHistory = approvalHistory.find((history) => {
                   if (
                     history.action !== "approve" &&
@@ -2919,11 +3002,8 @@ export default function ApprovalFormRenderer({
                     return false;
                   }
 
-                  // step_order로 매칭 (더 안전한 방식)
-                  // 회계 카테고리 문서들은 step_order 필드를 사용
+                  // step_order로 매칭
                   const historyStepOrder = (history as any).step_order;
-                  const stepOrder =
-                    (step as any).step_order || (step as any).step;
                   return historyStepOrder === stepOrder;
                 });
 
@@ -2947,7 +3027,7 @@ export default function ApprovalFormRenderer({
                     statusText = "결재 반려";
                     statusClass = styles.rejected;
                   }
-                } else if (index === 0) {
+                } else if (index === 0 && !approvalDate) {
                   statusText = "결재 대기";
                 }
 

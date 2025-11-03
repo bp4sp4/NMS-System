@@ -203,7 +203,11 @@ function ApprovalDetailContent() {
       document.current_approver_id === user?.id
     );
 
+    // 현재 결재자인지 확인
+    const isCurrentApprover = document.current_approver_id === user?.id;
+
     // 정채림의 경우 회계 관련 문서에 대해서만 승인 권한 부여
+    // 단, 정채림이 현재 승인자인 경우는 모든 문서 승인 가능
     const isAccountingDocument =
       document.template?.name &&
       [
@@ -216,21 +220,21 @@ function ApprovalDetailContent() {
         "법인카드 사용내역 제출서",
       ].includes(document.template.name);
 
+    const isChaerim = user?.name === "정채림";
     const hasChaerimAccountingPermission =
-      user?.name === "정채림" && isAccountingDocument;
+      isChaerim && isAccountingDocument;
 
     // 경영지원본부 사원 레벨(level 2)은 참조자 역할이므로 승인 권한 없음
     // 단, 회계 담당자(정채림)는 예외
+    // 정채림이 현재 승인자인 경우는 모든 문서 승인 가능
     if (
       user?.branch === "경영지원본부" &&
       userLevel === 2 &&
-      !hasChaerimAccountingPermission
+      !hasChaerimAccountingPermission &&
+      !(isChaerim && isCurrentApprover)
     ) {
       return false;
     }
-
-    // 현재 결재자인지 확인
-    const isCurrentApprover = document.current_approver_id === user?.id;
 
     // 사용자 역할 체크 (향후 역할 테이블로 대체 예정)
     const isCEO = userLevel >= 6 || user?.name === "양병웅"; // 대표이사 레벨 또는 양병웅 (임시)
@@ -257,9 +261,11 @@ function ApprovalDetailContent() {
 
     // 경영지원본부는 직급과 관계없이 승인 가능
     // 단, 회계 담당자와 CEO는 별도 처리 (CEO 권한이 우선)
+    // 정채림이 현재 승인자인 경우도 포함
     const hasGeneralApprovalPermission =
       (user?.branch === "경영지원본부" && !isAccountingManager && !isCEO) ||
-      hasChaerimAccountingPermission;
+      hasChaerimAccountingPermission ||
+      (isChaerim && isCurrentApprover);
 
     // 순서대로 승인하도록 수정: 현재 결재자만 승인 가능
     // 단, currentApproverId가 null인 경우는 일반 권한 사용 (임시 해결책)

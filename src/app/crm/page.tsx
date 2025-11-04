@@ -344,10 +344,37 @@ export default function CRMDBPage() {
 
       setAllCrmData(convertedData);
       
-      // master_admin과 유현모는 전체 데이터 표시, 나머지는 본인 데이터만
+      // 권한 확인 후 데이터 필터링
+      let permission: string | null = null;
+      try {
+        const { data: permissionData, error: permissionError } = await supabase
+          .from("user_permissions")
+          .select("permission_type")
+          .eq("user_id", user.id)
+          .single();
+        
+        if (!permissionError && permissionData) {
+          permission = permissionData.permission_type;
+        }
+      } catch (error) {
+        logger.error("권한 조회 오류:", error);
+      }
+      
+      // 권한에 따른 데이터 필터링
       if (user.is_super_admin || user.name === "유현모") {
+        // master_admin과 유현모는 전체 데이터 표시
         setCrmData(convertedData);
+      } else if (permission === 'branch_manager' && user.branch) {
+        // 본부장은 같은 지점(branch) 데이터만 표시
+        const branchData = convertedData.filter(item => item.branch === user.branch);
+        setCrmData(branchData);
+        logger.log("본부장 데이터 필터링:", {
+          userBranch: user.branch,
+          totalData: convertedData.length,
+          filteredData: branchData.length
+        });
       } else {
+        // 나머지는 본인 데이터만
         const myData = convertedData.filter(item => item.manager === user.name);
         setCrmData(myData);
       }

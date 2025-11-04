@@ -58,6 +58,7 @@ export default function ProfilePage() {
   const [showAddressResults, setShowAddressResults] = useState(false);
   const [availableBranches, setAvailableBranches] = useState<string[]>([]);
   const [availableTeams, setAvailableTeams] = useState<string[]>([]);
+  const [isResidentNumberFocused, setIsResidentNumberFocused] = useState(false);
 
   // 주민번호 포맷팅 함수
   const formatResidentNumber = (value: string) => {
@@ -72,28 +73,38 @@ export default function ProfilePage() {
     }
   };
 
-  // 주민번호 표시용 함수 (뒷자리 마스킹)
-  const displayResidentNumber = (value: string) => {
-    if (value.length <= 6) {
-      return value;
-    } else if (value.length === 7) {
-      return value.slice(0, 6) + '-';
+  // 주민번호 마스킹 함수 (앞 6자리만 표시, 나머지는 ***)
+  const maskResidentNumber = (value: string) => {
+    if (!value) return '';
+    
+    // 하이픈 제거하고 숫자만 추출
+    const numbers = value.replace(/[^0-9]/g, '');
+    
+    if (numbers.length <= 6) {
+      return numbers;
     } else {
-      const front = value.slice(0, 6);
-      const back = value.slice(7);
-      if (back.length === 0) {
-        return front + '-';
+      // 앞 6자리 + 하이픈 + 나머지 7자리는 별표 처리
+      return numbers.slice(0, 6) + '-*******';
+    }
+  };
+
+  // 주민번호 표시용 함수 (포커스 상태에 따라 마스킹 또는 실제 값 표시)
+  const displayResidentNumber = (value: string, isFocused: boolean) => {
+    if (!value) return '';
+    
+    // 포커스가 있으면 실제 값 표시 (입력 중)
+    if (isFocused) {
+      // 입력 중일 때는 포맷팅된 값 표시
+      const numbers = value.replace(/[^0-9]/g, '');
+      if (numbers.length <= 6) {
+        return numbers;
       } else {
-        // 입력 중일 때는 실제 값 표시, 완료 후에만 마스킹
-        // 7자리 미만이면 실제 값 표시, 7자리 이상이면 마스킹
-        if (back.length < 7) {
-          return front + '-' + back;
-        } else {
-          const maskedBack = '*'.repeat(7);
-          return front + '-' + maskedBack;
-        }
+        return numbers.slice(0, 6) + '-' + numbers.slice(6, 13);
       }
     }
+    
+    // 포커스가 없으면 마스킹된 값 표시
+    return maskResidentNumber(value);
   };
 
   // 전화번호 포맷팅 함수
@@ -966,7 +977,7 @@ export default function ProfilePage() {
                       </label>
                       <input
                         type="text"
-                        value={displayResidentNumber(formData.residentNumber)}
+                        value={displayResidentNumber(formData.residentNumber, isResidentNumberFocused)}
                         onChange={(e) => {
                           const formatted = formatResidentNumber(e.target.value);
                           setFormData({
@@ -974,6 +985,8 @@ export default function ProfilePage() {
                             residentNumber: formatted,
                           });
                         }}
+                        onFocus={() => setIsResidentNumberFocused(true)}
+                        onBlur={() => setIsResidentNumberFocused(false)}
                         onKeyDown={(e) => {
                           // 백스페이스나 삭제 키는 허용
                           if (e.key === 'Backspace' || e.key === 'Delete') {

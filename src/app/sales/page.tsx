@@ -490,8 +490,8 @@ export default function CRMPage() {
         // Master Admin - 전체 데이터에서 필터링
         return allCrmData;
       } else if (userPermission === 'branch_manager') {
-        // Branch Manager - 전체 데이터에서 필터링 (필터 사용 시에만)
-        return allCrmData;
+        // Branch Manager - 같은 지점(branch) 데이터만 필터링
+        return allCrmData.filter(item => item.branch === user.branch);
       } else if (userPermission === 'team_leader' && user.team) {
         // Team Leader - 팀 내 데이터에서 필터링 (필터 사용 시에만)
         return allCrmData.filter(item => 
@@ -593,8 +593,8 @@ export default function CRMPage() {
           teamData = currentData;
           showTeamData = true;
         } else if (dataAccess.canViewBranch) {
-          // Branch Manager - 전체 데이터 (본부장은 전체 매출도 볼 수 있음)
-          teamData = currentData;
+          // Branch Manager - 같은 지점(branch) 데이터만 표시
+          teamData = currentData.filter(item => item.branch === user.branch);
           showTeamData = true;
         } else {
           // Team Leader, Employee, Freelancer - 자신의 매출만 표시
@@ -2953,7 +2953,7 @@ export default function CRMPage() {
                   <>
                     <div className="text-gray-600">
                       {userPermission === 'master_admin' ? "전체 매출" : 
-                       userPermission === 'branch_manager' ? "전체 매출" :
+                       userPermission === 'branch_manager' ? `${user.branch} 매출` :
                        userPermission === 'team_leader' ? `${user.team} 매출` : "팀 매출"}:{" "}
                       <span className="font-semibold text-blue-600">
                         {personalSummaryData.teamSales.toLocaleString()}원
@@ -2963,7 +2963,7 @@ export default function CRMPage() {
                     {false && (
                       <div className="text-gray-600">
                         {userPermission === 'master_admin' ? "전체 수수료" : 
-                         userPermission === 'branch_manager' ? "전체 수수료" :
+                         userPermission === 'branch_manager' ? `${user?.branch ?? ''} 수수료` :
                          userPermission === 'team_leader' ? `${user?.team ?? ''} 수수료` : "팀 수수료"}:{" "}
                         <span className="font-semibold text-blue-600">
                           {personalSummaryData.teamCommission.toLocaleString()}원

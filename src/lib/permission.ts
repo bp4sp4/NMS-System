@@ -143,15 +143,21 @@ export class PermissionManager {
         dataAccess.canViewBranch = true;
         dataAccess.canViewTeam = true;
         dataAccess.canViewSubTeams = true;
-        // 본부장은 모든 지점의 데이터를 볼 수 있도록 수정
-        const { data: branchTeams } = await supabase
-          .from('teams')
-          .select('name');
-        const { data: branchUsers } = await supabase
-          .from('users')
-          .select('id');
-        dataAccess.accessibleTeams = branchTeams?.map(t => t.name) || [];
-        dataAccess.accessibleUsers = branchUsers?.map(u => u.id) || [];
+        // 본부장은 자신의 지점(branch) 데이터만 볼 수 있도록 수정
+        if (user.branch) {
+          // 같은 지점의 팀들만 접근 가능
+          const { data: branchTeams } = await supabase
+            .from('teams')
+            .select('name')
+            .eq('branch', user.branch);
+          // 같은 지점의 사용자들만 접근 가능
+          const { data: branchUsers } = await supabase
+            .from('users')
+            .select('id')
+            .eq('branch', user.branch);
+          dataAccess.accessibleTeams = branchTeams?.map(t => t.name) || [];
+          dataAccess.accessibleUsers = branchUsers?.map(u => u.id) || [];
+        }
         break;
 
       case 'team_leader':
@@ -239,6 +245,11 @@ export class PermissionManager {
       // manager 필드(사용자 이름)로 필터링
       const canViewByManager = accessibleNames.includes(item.manager);
       const canViewByTeam = dataAccess.accessibleTeams.includes(item.team);
+      
+      // 본부장의 경우 같은 지점인지 확인 (canViewBranch가 true여도 같은 지점만 접근)
+      if (dataAccess.canViewBranch && !dataAccess.canViewAll) {
+        return (canViewByManager || canViewByTeam) && item.branch === currentUser.branch;
+      }
       
       // 팀장/하위팀장의 경우 같은 지점인지도 확인
       if (dataAccess.canViewTeam && !dataAccess.canViewBranch) {

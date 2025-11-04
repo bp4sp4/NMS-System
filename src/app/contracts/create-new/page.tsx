@@ -8,6 +8,7 @@ import { logger } from "@/lib/logger";
 import { parseTemplate, renderTemplate, type ParsedTemplate } from "@/lib/templateParser";
 import { FileText, Download, Save, Eye } from "lucide-react";
 import styles from "./page.module.css";
+import ComingSoon from "@/components/ComingSoon";
 
 interface Template {
   id: string;
@@ -33,11 +34,6 @@ export default function CreateContractNewPage() {
   const [error, setError] = useState<string | null>(null);
   const [showPreview, setShowPreview] = useState(false);
 
-  useEffect(() => {
-    if (!user && !isLoading) {
-      router.push("/auth/login");
-    }
-  }, [user, isLoading, router]);
 
   useEffect(() => {
     loadTemplates();
@@ -189,6 +185,10 @@ export default function CreateContractNewPage() {
       setLoading(false);
     }
   };
+
+  if (!user || (!user.is_admin && !user.is_super_admin)) {
+    return <ComingSoon message="전자계약 서비스 준비중입니다" />;
+  }
 
   if (isLoading && templates.length === 0) {
     return (

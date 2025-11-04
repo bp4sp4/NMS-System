@@ -9,6 +9,7 @@ import { supabase } from "@/lib/supabase";
 import { FileText, Plus, Eye, Download, Trash2, Edit, ExternalLink } from "lucide-react";
 import styles from "./page.module.css";
 import Pagination from "@/components/Pagination";
+import ComingSoon from "@/components/ComingSoon";
 
 interface Contract {
   id: string;
@@ -33,11 +34,6 @@ export default function ContractsPage() {
   const [totalCount, setTotalCount] = useState(0);
   const pageSize = 6;
 
-  useEffect(() => {
-    if (!user && !isLoading) {
-      router.push("/auth/login");
-    }
-  }, [user, isLoading, router]);
 
   useEffect(() => {
     // 사용자 인증이 완료된 후에만 계약서 로드
@@ -202,7 +198,7 @@ export default function ContractsPage() {
     }
   };
 
-  if (isLoading || (!user && !isLoading)) {
+  if (isLoading) {
     return (
       <div className={styles.loading}>
         <div className={styles.loadingSpinner}></div>
@@ -211,9 +207,18 @@ export default function ContractsPage() {
     );
   }
 
+  if (!user || (!user.is_admin && !user.is_super_admin)) {
+    return (
+      <div className={styles.container}>
+        <Header />
+        <ComingSoon message="전자계약 서비스 준비중입니다" />
+      </div>
+    );
+  }
+
   return (
     <div className={styles.container}>
-      <Header />
+    
       
       <div className={styles.content}>
         <div className={styles.header}>

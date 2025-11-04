@@ -9,6 +9,9 @@ import styles from "./page.module.css";
 // 대면 기관 목록
 const FACE_TO_FACE_INSTITUTIONS = ["서사평대면", "이젠대면"];
 
+// 제외할 기관 목록
+const EXCLUDED_INSTITUTIONS = ["드림원격", "드림한국어", "드림미용"];
+
 interface InstitutionCommissionData {
   institution: string;
   rules: CommissionRule[];
@@ -37,7 +40,11 @@ export default function CommissionGuidePage() {
         getAllInstitutions()
       ]);
 
-      setInstitutions(institutionList);
+      // 제외할 기관을 제외한 기관 목록
+      const filteredInstitutions = institutionList.filter(
+        inst => !EXCLUDED_INSTITUTIONS.includes(inst)
+      );
+      setInstitutions(filteredInstitutions);
 
       // 기관별로 데이터 그룹화
       const groupedData: { [key: string]: CommissionRule[] } = {};
@@ -48,16 +55,18 @@ export default function CommissionGuidePage() {
         groupedData[rule.institution_name].push(rule);
       });
 
-      // 각 기관의 실제 규칙들을 정렬하여 저장
-      const processedData: InstitutionCommissionData[] = Object.entries(groupedData).map(([institution, institutionRules]) => {
-        // 매출금액 높은 순으로 정렬 (어드민과 동일)
-        const sortedRules = institutionRules.sort((a, b) => b.sales_amount - a.sales_amount);
+      // 각 기관의 실제 규칙들을 정렬하여 저장 (제외 기관 제외)
+      const processedData: InstitutionCommissionData[] = Object.entries(groupedData)
+        .filter(([institution]) => !EXCLUDED_INSTITUTIONS.includes(institution))
+        .map(([institution, institutionRules]) => {
+          // 매출금액 높은 순으로 정렬 (어드민과 동일)
+          const sortedRules = institutionRules.sort((a, b) => b.sales_amount - a.sales_amount);
 
-        return {
-          institution,
-          rules: sortedRules
-        };
-      });
+          return {
+            institution,
+            rules: sortedRules
+          };
+        });
 
       // 기관명 순으로 정렬
       processedData.sort((a, b) => a.institution.localeCompare(b.institution));
@@ -73,20 +82,18 @@ export default function CommissionGuidePage() {
   // 우선 표시할 기관 목록
   const priorityInstitutions = ["서사평", "올티칭", "이젠에듀", "해밀"];
 
-  // 필터링된 데이터
+  // 필터링된 데이터 (수당표 안내용)
   const filteredData = commissionData
     .filter(data => {
-      const matchesInstitution = selectedInstitution === "전체" || data.institution === selectedInstitution;
-      const matchesSearch = data.institution.toLowerCase().includes(searchTerm.toLowerCase());
+      // 제외할 기관 필터
+      if (EXCLUDED_INSTITUTIONS.includes(data.institution)) {
+        return false;
+      }
       
-      // 대면/비대면 필터 적용
-      const isFaceToFace = FACE_TO_FACE_INSTITUTIONS.includes(data.institution);
-      if (institutionTypeFilter === "대면" && !isFaceToFace) {
-        return false;
-      }
-      if (institutionTypeFilter === "비대면" && isFaceToFace) {
-        return false;
-      }
+      // 기관 필터 적용
+      const matchesInstitution = selectedInstitution === "전체" || data.institution === selectedInstitution;
+      // 검색 필터 적용
+      const matchesSearch = data.institution.toLowerCase().includes(searchTerm.toLowerCase());
       
       return matchesInstitution && matchesSearch;
     })
@@ -118,7 +125,9 @@ export default function CommissionGuidePage() {
       bestRule: CommissionRule;
     }> = [];
 
-    commissionData.forEach(data => {
+    commissionData
+      .filter(data => !EXCLUDED_INSTITUTIONS.includes(data.institution))
+      .forEach(data => {
       // 각 기관에서 가장 높은 1과목 수당 찾기
       let maxCommission = 0;
       let bestRule = data.rules[0];
@@ -146,6 +155,11 @@ export default function CommissionGuidePage() {
 
   // 필터링된 수당 순위
   const filteredRanking = commissionRanking.filter(item => {
+    // 제외할 기관 필터 (이미 calculateCommissionRanking에서 필터링되었지만 안전을 위해)
+    if (EXCLUDED_INSTITUTIONS.includes(item.institution)) {
+      return false;
+    }
+    
     const matchesInstitution = selectedInstitution === "전체" || item.institution === selectedInstitution;
     const matchesSearch = item.institution.toLowerCase().includes(searchTerm.toLowerCase());
     
@@ -233,27 +247,29 @@ export default function CommissionGuidePage() {
                 </select>
               </div>
 
-              {/* 유형 필터 */}
-              <div className={styles.typeFilter}>
-                <button
-                  onClick={() => setInstitutionTypeFilter("전체")}
-                  className={`${styles.typeButton} ${institutionTypeFilter === "전체" ? styles.typeButtonActive : ''}`}
-                >
-                  전체
-                </button>
-                <button
-                  onClick={() => setInstitutionTypeFilter("대면")}
-                  className={`${styles.typeButton} ${institutionTypeFilter === "대면" ? styles.typeButtonActive : ''}`}
-                >
-                  대면
-                </button>
-                <button
-                  onClick={() => setInstitutionTypeFilter("비대면")}
-                  className={`${styles.typeButton} ${institutionTypeFilter === "비대면" ? styles.typeButtonActive : ''}`}
-                >
-                  비대면
-                </button>
-              </div>
+              {/* 유형 필터 - 수당 순위 탭에서만 표시 */}
+              {activeTab === 'ranking' ? (
+                <div className={styles.typeFilter}>
+                  <button
+                    onClick={() => setInstitutionTypeFilter("전체")}
+                    className={`${styles.typeButton} ${institutionTypeFilter === "전체" ? styles.typeButtonActive : ''}`}
+                  >
+                    전체
+                  </button>
+                  <button
+                    onClick={() => setInstitutionTypeFilter("대면")}
+                    className={`${styles.typeButton} ${institutionTypeFilter === "대면" ? styles.typeButtonActive : ''}`}
+                  >
+                    대면
+                  </button>
+                  <button
+                    onClick={() => setInstitutionTypeFilter("비대면")}
+                    className={`${styles.typeButton} ${institutionTypeFilter === "비대면" ? styles.typeButtonActive : ''}`}
+                  >
+                    비대면
+                  </button>
+                </div>
+              ) : null}
 
               {/* 초기화 */}
               <div className={styles.searchFilter}>

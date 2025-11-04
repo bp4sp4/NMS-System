@@ -8,6 +8,7 @@ import { logger } from "@/lib/logger";
 import { supabase } from "@/lib/supabase";
 import { Download, Edit, Trash2, ArrowLeft } from "lucide-react";
 import styles from "./page.module.css";
+import ComingSoon from "@/components/ComingSoon";
 
 interface Contract {
   id: string;
@@ -31,11 +32,6 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
   
   const resolvedParams = use(params);
 
-  useEffect(() => {
-    if (!user && !isLoading) {
-      router.push("/auth/login");
-    }
-  }, [user, isLoading, router]);
 
   useEffect(() => {
     if (resolvedParams.id) {
@@ -383,6 +379,10 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
         <p>로딩 중...</p>
       </div>
     );
+  }
+
+  if (!user || (!user.is_admin && !user.is_super_admin)) {
+    return <ComingSoon message="전자계약 서비스 준비중입니다" />;
   }
 
   if (error) {

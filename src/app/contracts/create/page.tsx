@@ -10,6 +10,7 @@ import { FileText, Download, Save } from "lucide-react";
 import SignaturePad from "@/components/SignaturePad";
 import { supabase } from "@/lib/supabase";
 import styles from "./page.module.css";
+import ComingSoon from "@/components/ComingSoon";
 
 interface Template {
   id: string;
@@ -36,11 +37,6 @@ export default function CreateContractNewPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!user && !isLoading) {
-      router.push("/auth/login");
-    }
-  }, [user, isLoading, router]);
 
   useEffect(() => {
     loadTemplates();
@@ -388,6 +384,15 @@ export default function CreateContractNewPage() {
       setLoading(false);
     }
   };
+
+  if (!user || (!user.is_admin && !user.is_super_admin)) {
+    return (
+      <div className={styles.container}>
+        <Header />
+        <ComingSoon message="전자계약 서비스 준비중입니다" />
+      </div>
+    );
+  }
 
   if (isLoading && (!templates || templates.length === 0)) {
     return (

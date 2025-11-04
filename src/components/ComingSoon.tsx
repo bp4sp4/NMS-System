@@ -3,6 +3,7 @@
 import React from "react";
 import { useRouter } from "next/navigation";
 import { Home } from "lucide-react";
+import Header from "@/components/Navigation";
 import styles from "./ComingSoon.module.css";
 
 interface ComingSoonProps {
@@ -16,6 +17,7 @@ export default function ComingSoon({
 
   return (
     <div className={styles.container}>
+      
       <div className={styles.content}>
         <h1 className={styles.title}>{message}</h1>
         <button

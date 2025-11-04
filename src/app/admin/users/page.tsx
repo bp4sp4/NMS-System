@@ -24,9 +24,11 @@ interface UserData {
   hire_date?: string;
   bank?: string;
   bank_account?: string;
+  contact?: string;
   address?: string;
+  detail_address?: string;
   resident_number?: string;
-  emergency_contact?: string;
+  resident_number_raw?: string; // 마스터 어드민용 실제 주민번호
 }
 
 export default function SuperAdminUsersPage() {
@@ -50,6 +52,8 @@ export default function SuperAdminUsersPage() {
     null
   );
   const [isDeleting, setIsDeleting] = useState(false);
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [selectedUserProfile, setSelectedUserProfile] = useState<UserData | null>(null);
 
   // 검색 텍스트 하이라이트 함수
   const highlightSearchTerm = (text: string, searchTerm: string) => {
@@ -118,7 +122,7 @@ export default function SuperAdminUsersPage() {
             const { data: profileData, error: profileError } = await supabase
               .from("user_profiles")
               .select(
-                "hire_date, bank, bank_account, address, detail_address, resident_number, emergency_contact"
+                "hire_date, bank, bank_account, contact, address, detail_address, resident_number, resident_number_raw"
               )
               .eq("user_id", user.id)
               .single();
@@ -147,10 +151,11 @@ export default function SuperAdminUsersPage() {
               hire_date: profileData?.hire_date || "",
               bank: profileData?.bank || "",
               bank_account: profileData?.bank_account || "",
+              contact: profileData?.contact || "",
               address: profileData?.address || "",
               detail_address: profileData?.detail_address || "",
               resident_number: profileData?.resident_number || "",
-              emergency_contact: profileData?.emergency_contact || "",
+              resident_number_raw: profileData?.resident_number_raw || "",
             };
           } catch (error) {
             logger.error(`사용자 ${user.name}의 프로필 처리 오류:`, error);
@@ -172,9 +177,11 @@ export default function SuperAdminUsersPage() {
               hire_date: "",
               bank: "",
               bank_account: "",
+              contact: "",
               address: "",
+              detail_address: "",
               resident_number: "",
-              emergency_contact: "",
+              resident_number_raw: "",
             };
           }
         })
@@ -341,9 +348,10 @@ export default function SuperAdminUsersPage() {
         입사일: item.hire_date,
         은행: item.bank,
         계좌번호: item.bank_account,
+        연락처: item.contact,
         주소: item.address,
-        주민번호: item.resident_number,
-        비상연락처: item.emergency_contact,
+        상세주소: item.detail_address,
+        주민번호: item.resident_number_raw || item.resident_number,
         가입일: item.created_at,
         수정일: item.updated_at,
       }));
@@ -670,6 +678,34 @@ export default function SuperAdminUsersPage() {
                         <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                           <div className="flex space-x-2">
                             <button
+                              onClick={() => {
+                                setSelectedUserProfile(item);
+                                setShowProfileModal(true);
+                              }}
+                              className="text-green-600 hover:text-green-900 transition-colors"
+                              title="상세정보"
+                            >
+                              <svg
+                                className="w-4 h-4"
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                              >
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  strokeWidth={2}
+                                  d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                                />
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  strokeWidth={2}
+                                  d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                                />
+                              </svg>
+                            </button>
+                            <button
                               onClick={() =>
                                 router.push(`/admin/users/${item.id}/edit`)
                               }
@@ -780,6 +816,157 @@ export default function SuperAdminUsersPage() {
                     {isDeleting ? "삭제 중..." : "삭제"}
                   </button>
                 </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 프로필 상세 정보 모달 */}
+        {showProfileModal && selectedUserProfile && (
+          <div className="fixed inset-0 bg-[#00000070] bg-opacity-50 flex items-center justify-center z-50">
+            <div className="bg-white rounded-lg p-6 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+              <div className="flex items-center justify-between mb-6">
+                <h3 className="text-xl font-bold text-gray-900">
+                  {selectedUserProfile.name}님의 상세 정보
+                </h3>
+                <button
+                  onClick={() => {
+                    setShowProfileModal(false);
+                    setSelectedUserProfile(null);
+                  }}
+                  className="text-gray-400 hover:text-gray-600 transition-colors"
+                >
+                  <svg
+                    className="w-6 h-6"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M6 18L18 6M6 6l12 12"
+                    />
+                  </svg>
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                {/* 기본 정보 */}
+                <div className="border-b pb-4">
+                  <h4 className="text-lg font-semibold text-gray-900 mb-3">기본 정보</h4>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="text-sm font-medium text-gray-500">이름</label>
+                      <p className="text-gray-900">{selectedUserProfile.name}</p>
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium text-gray-500">이메일</label>
+                      <p className="text-gray-900">{selectedUserProfile.email}</p>
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium text-gray-500">지점</label>
+                      <p className="text-gray-900">{selectedUserProfile.branch || "-"}</p>
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium text-gray-500">팀</label>
+                      <p className="text-gray-900">{selectedUserProfile.team || "-"}</p>
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium text-gray-500">직급</label>
+                      <p className="text-gray-900">{selectedUserProfile.position_name || "미지정"}</p>
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium text-gray-500">입사일</label>
+                      <p className="text-gray-900">{selectedUserProfile.hire_date || "-"}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 인사카드 정보 */}
+                <div className="border-b pb-4">
+                  <h4 className="text-lg font-semibold text-gray-900 mb-3">인사카드 정보</h4>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="text-sm font-medium text-gray-500">은행</label>
+                      <p className="text-gray-900">{selectedUserProfile.bank || "-"}</p>
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium text-gray-500">계좌번호</label>
+                      <p className="text-gray-900">{selectedUserProfile.bank_account || "-"}</p>
+                    </div>
+                    <div className="col-span-2">
+                      <label className="text-sm font-medium text-gray-500">연락처</label>
+                      <p className="text-gray-900">{selectedUserProfile.contact || "-"}</p>
+                    </div>
+                    <div className="col-span-2">
+                      <label className="text-sm font-medium text-gray-500">주소</label>
+                      <p className="text-gray-900">
+                        {selectedUserProfile.address || "-"}
+                        {selectedUserProfile.detail_address ? ` ${selectedUserProfile.detail_address}` : ""}
+                      </p>
+                    </div>
+                    <div className="col-span-2">
+                      <label className="text-sm font-medium text-gray-500">주민번호</label>
+                      <p className="text-gray-900">
+                        {selectedUserProfile.resident_number_raw || selectedUserProfile.resident_number || "-"}
+                      </p>
+                      {selectedUserProfile.resident_number_raw && selectedUserProfile.resident_number && (
+                        <p className="text-xs text-gray-400 mt-1">
+                          (표시용: {selectedUserProfile.resident_number})
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* 시스템 정보 */}
+                <div>
+                  <h4 className="text-lg font-semibold text-gray-900 mb-3">시스템 정보</h4>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="text-sm font-medium text-gray-500">권한</label>
+                      <div className="flex flex-wrap gap-2 mt-1">
+                        {selectedUserProfile.is_super_admin && (
+                          <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-purple-100 text-purple-800">
+                            어드민
+                          </span>
+                        )}
+                        {selectedUserProfile.is_admin && !selectedUserProfile.is_super_admin && (
+                          <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800">
+                            관리자
+                          </span>
+                        )}
+                        {!selectedUserProfile.is_admin && !selectedUserProfile.is_super_admin && (
+                          <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-gray-100 text-gray-800">
+                            일반 사용자
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium text-gray-500">가입일</label>
+                      <p className="text-gray-900">{selectedUserProfile.created_at}</p>
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium text-gray-500">수정일</label>
+                      <p className="text-gray-900">{selectedUserProfile.updated_at}</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-6 flex justify-end">
+                <button
+                  onClick={() => {
+                    setShowProfileModal(false);
+                    setSelectedUserProfile(null);
+                  }}
+                  className="px-4 py-2 bg-gray-200 text-gray-800 rounded-lg hover:bg-gray-300 transition-colors"
+                >
+                  닫기
+                </button>
               </div>
             </div>
           </div>

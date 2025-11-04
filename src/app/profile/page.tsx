@@ -16,10 +16,10 @@ interface ProfileFormData {
   hireDate: string;
   bank: string;
   bankAccount: string;
+  contact: string;
   address: string;
   detailAddress: string;
   residentNumber: string;
-  emergencyContact: string;
   currentPassword: string;
   newPassword: string;
   confirmPassword: string;
@@ -37,10 +37,10 @@ export default function ProfilePage() {
     hireDate: "",
     bank: "",
     bankAccount: "",
+    contact: "",
     address: "",
     detailAddress: "",
     residentNumber: "",
-    emergencyContact: "",
     currentPassword: "",
     newPassword: "",
     confirmPassword: "",
@@ -342,12 +342,11 @@ export default function ProfilePage() {
             hireDate: profileData?.hire_date || prevData.hireDate,
             bank: profileData?.bank || prevData.bank,
             bankAccount: profileData?.bank_account || prevData.bankAccount,
+            contact: profileData?.contact || prevData.contact,
             address: profileData?.address || prevData.address,
             detailAddress: profileData?.detail_address || prevData.detailAddress,
             residentNumber:
               profileData?.resident_number || prevData.residentNumber,
-            emergencyContact:
-              profileData?.emergency_contact || prevData.emergencyContact,
             currentPassword: "",
             newPassword: "",
             confirmPassword: "",
@@ -529,16 +528,21 @@ export default function ProfilePage() {
 
       // 주민번호 마스킹 처리 (DB 저장용)
       const maskedResidentNumber = maskResidentNumber(formData.residentNumber);
+      // 실제 주민번호 (마스터 어드민용)
+      const rawResidentNumber = formData.residentNumber.replace(/[^0-9]/g, '').length >= 13 
+        ? formatResidentNumber(formData.residentNumber) 
+        : null;
 
       logger.log("Updating profile with data:", {
         user_id: user.id,
         hire_date: formData.hireDate || null,
         bank: formData.bank,
         bank_account: formData.bankAccount,
+        contact: formData.contact,
         address: formData.address,
         detail_address: formData.detailAddress,
         resident_number: maskedResidentNumber,
-        emergency_contact: formData.emergencyContact,
+        resident_number_raw: rawResidentNumber,
         updated_at: new Date().toISOString(),
         avatar: avatarUrl,
       });
@@ -551,10 +555,11 @@ export default function ProfilePage() {
             hire_date: formData.hireDate || null,
             bank: formData.bank,
             bank_account: formData.bankAccount,
+            contact: formData.contact,
             address: formData.address,
             detail_address: formData.detailAddress,
             resident_number: maskedResidentNumber, // 마스킹된 주민번호 저장
-            emergency_contact: formData.emergencyContact,
+            resident_number_raw: rawResidentNumber || null, // 실제 주민번호 저장 (마스터 어드민용)
             updated_at: new Date().toISOString(),
             avatar: avatarUrl, // 기존 avatarUrl 상태 유지
           },
@@ -584,10 +589,10 @@ export default function ProfilePage() {
         hireDate: formData.hireDate,
         bank: formData.bank,
         bankAccount: formData.bankAccount,
+        contact: formData.contact,
         address: formData.address,
         detailAddress: formData.detailAddress,
         residentNumber: formData.residentNumber,
-        emergencyContact: formData.emergencyContact,
       }));
 
       updateUser({
@@ -941,6 +946,35 @@ export default function ProfilePage() {
                         className="w-full bg-white dark:bg-gray-700 border-2 border-gray-200 dark:border-gray-600 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 hover:border-gray-300 dark:hover:border-gray-500"
                       />
                     </div>
+                    <div>
+                      <label className="block text-sm font-semibold text-gray-900 dark:text-gray-200 mb-3">
+                        연락처
+                      </label>
+                      <input
+                        type="tel"
+                        value={formatPhoneNumber(formData.contact)}
+                        onChange={(e) => {
+                          const formatted = formatPhoneNumber(e.target.value);
+                          setFormData({
+                            ...formData,
+                            contact: formatted,
+                          });
+                        }}
+                        onKeyDown={(e) => {
+                          // 백스페이스나 삭제 키는 허용
+                          if (e.key === 'Backspace' || e.key === 'Delete') {
+                            return;
+                          }
+                          // 숫자만 허용
+                          if (!/[0-9]/.test(e.key)) {
+                            e.preventDefault();
+                          }
+                        }}
+                        placeholder="010-0000-0000"
+                        maxLength={13}
+                        className="w-full bg-white dark:bg-gray-700 border-2 border-gray-200 dark:border-gray-600 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 hover:border-gray-300 dark:hover:border-gray-500"
+                      />
+                    </div>
                   </div>
                 </div>
 
@@ -1019,38 +1053,6 @@ export default function ProfilePage() {
                   </div>
                 </div>
 
-                <div className=" rounded-2xl mb-6">
-              
-                  <div>
-                    <label className="block text-sm font-semibold text-gray-900 dark:text-gray-200 mb-3">
-                      비상연락망
-                    </label>
-                    <input
-                      type="tel"
-                      value={formatPhoneNumber(formData.emergencyContact)}
-                      onChange={(e) => {
-                        const formatted = formatPhoneNumber(e.target.value);
-                        setFormData({
-                          ...formData,
-                          emergencyContact: formatted,
-                        });
-                      }}
-                      onKeyDown={(e) => {
-                        // 백스페이스나 삭제 키는 허용
-                        if (e.key === 'Backspace' || e.key === 'Delete') {
-                          return;
-                        }
-                        // 숫자만 허용
-                        if (!/[0-9]/.test(e.key)) {
-                          e.preventDefault();
-                        }
-                      }}
-                      placeholder="010-0000-0000"
-                      maxLength={13}
-                      className="w-full bg-white dark:bg-gray-700 border-2 border-gray-200 dark:border-gray-600 rounded-xl px-4 py-3 text-gray-900 dark:text-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 hover:border-gray-300 dark:hover:border-gray-500"
-                    />
-                  </div>
-                </div>
 
                 <div className="text-center">
                   <button

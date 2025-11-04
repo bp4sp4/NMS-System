@@ -77,6 +77,11 @@ export default function ProfilePage() {
   const maskResidentNumber = (value: string) => {
     if (!value) return '';
     
+    // 이미 마스킹되어 있는지 확인 (*******가 포함되어 있으면 이미 마스킹된 것)
+    if (value.includes('*******')) {
+      return value; // 이미 마스킹되어 있으면 그대로 반환
+    }
+    
     // 하이픈 제거하고 숫자만 추출
     const numbers = value.replace(/[^0-9]/g, '');
     
@@ -91,6 +96,12 @@ export default function ProfilePage() {
   // 주민번호 표시용 함수 (포커스 상태에 따라 마스킹 또는 실제 값 표시)
   const displayResidentNumber = (value: string, isFocused: boolean) => {
     if (!value) return '';
+    
+    // 이미 마스킹되어 있는 경우 (DB에서 가져온 마스킹된 값)
+    if (value.includes('*******')) {
+      // 포커스가 있어도 마스킹된 값은 그대로 표시 (실제 값은 DB에 없음)
+      return value;
+    }
     
     // 포커스가 있으면 실제 값 표시 (입력 중)
     if (isFocused) {
@@ -516,6 +527,9 @@ export default function ProfilePage() {
         throw userError;
       }
 
+      // 주민번호 마스킹 처리 (DB 저장용)
+      const maskedResidentNumber = maskResidentNumber(formData.residentNumber);
+
       logger.log("Updating profile with data:", {
         user_id: user.id,
         hire_date: formData.hireDate || null,
@@ -523,7 +537,7 @@ export default function ProfilePage() {
         bank_account: formData.bankAccount,
         address: formData.address,
         detail_address: formData.detailAddress,
-        resident_number: formData.residentNumber,
+        resident_number: maskedResidentNumber,
         emergency_contact: formData.emergencyContact,
         updated_at: new Date().toISOString(),
         avatar: avatarUrl,
@@ -539,7 +553,7 @@ export default function ProfilePage() {
             bank_account: formData.bankAccount,
             address: formData.address,
             detail_address: formData.detailAddress,
-            resident_number: formData.residentNumber,
+            resident_number: maskedResidentNumber, // 마스킹된 주민번호 저장
             emergency_contact: formData.emergencyContact,
             updated_at: new Date().toISOString(),
             avatar: avatarUrl, // 기존 avatarUrl 상태 유지

@@ -218,8 +218,7 @@ export default function ContractsPage() {
 
   return (
     <div className={styles.container}>
-    
-      
+      <Header />
       <div className={styles.content}>
         <div className={styles.header}>
           <h1 className={styles.title}>계약서 관리</h1>

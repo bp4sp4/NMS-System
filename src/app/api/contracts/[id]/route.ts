@@ -178,7 +178,7 @@ export async function PUT(
     }
 
     const body = await request.json();
-    const { title, form_data, rendered_content } = body;
+    const { title, form_data, rendered_content, resident_certificate_full, resident_certificate_summary } = body;
 
     if (!title || !form_data || !rendered_content) {
       return NextResponse.json({ 
@@ -191,12 +191,20 @@ export async function PUT(
       }, { status: 400 });
     }
 
-    const updateData = {
+    const updateData: any = {
       title,
       form_data,
       rendered_content,
       updated_at: new Date().toISOString()
     };
+
+    // 주민등록증 등본/초본 필드 추가
+    if (resident_certificate_full !== undefined) {
+      updateData.resident_certificate_full = resident_certificate_full;
+    }
+    if (resident_certificate_summary !== undefined) {
+      updateData.resident_certificate_summary = resident_certificate_summary;
+    }
 
     const { data: contract, error } = await supabaseAdmin
       .from('contracts')

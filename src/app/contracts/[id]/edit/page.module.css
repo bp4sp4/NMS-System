@@ -67,7 +67,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 1.5rem;
+  padding: 1.5rem 0;
   border-bottom: 1px solid #e5e7eb;
   background: #f9fafb;
 }
@@ -282,6 +282,98 @@
 }
 
 /* 서명 섹션 */
+/* 파일 업로드 섹션 스타일 */
+.fileUploadSection {
+  margin-top: 2rem;
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  
+}
+
+.sectionTitle {
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: #1f2937;
+  margin-bottom: 1rem;
+}
+
+.fileUploadGrid {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.fileUploadItem {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.fileUploadLabel {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #374151;
+}
+
+.fileInput {
+  padding: 0.75rem;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: border-color 0.2s ease;
+}
+
+.fileInput:hover:not(:disabled) {
+  border-color: #3b82f6;
+}
+
+.fileInput:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.fileInfo {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem;
+  background: #f3f4f6;
+  border-radius: 6px;
+}
+
+.fileName {
+  font-size: 0.875rem;
+  color: #374151;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fileLink {
+  font-size: 0.875rem;
+  color: #3b82f6;
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.fileLink:hover {
+  text-decoration: underline;
+}
+
+.uploadingMessage {
+  margin-top: 1rem;
+  padding: 0.75rem;
+  background: #dbeafe;
+  color: #1e40af;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  text-align: center;
+}
+
 .signatureSection {
   margin-top: 2rem;
   padding-top: 2rem;
@@ -443,6 +535,7 @@
   .headerTop {
     flex-direction: column;
     gap: 1rem;
+    padding: 1.5rem 0;
     align-items: stretch;
   }
   
@@ -472,4 +565,16 @@
   .previewContent {
     padding: 1rem;
   }
+}
+
+.siginaure__wrapper page_siginaureWrapper__9tLYM {
+  display: flex !important;
+  justify-content: center !important;
+  align-items: center !important;
+  gap: 1rem !important;
+  margin: 2rem 0 !important;
+  padding: 1rem 0 !important;
+  width: 100% !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
 }

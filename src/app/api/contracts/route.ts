@@ -206,7 +206,7 @@ export async function POST(request: NextRequest) {
     const contractNumber = `${dateStr}-${randomNum}`;
 
     // contracts 테이블에 맞는 필드만 사용
-    const insertData = {
+    const insertData: any = {
       template_id,
       title: contractTitle,
       contract_number: contractNumber,
@@ -217,6 +217,14 @@ export async function POST(request: NextRequest) {
       status: 'draft',
       applicant_id: user.id // 생성자 ID 추가 (created_by 대신 applicant_id 사용)
     };
+
+    // 주민등록증 등본/초본 필드 추가
+    if (body.resident_certificate_full) {
+      insertData.resident_certificate_full = body.resident_certificate_full;
+    }
+    if (body.resident_certificate_summary) {
+      insertData.resident_certificate_summary = body.resident_certificate_summary;
+    }
 
     const { data: contract, error } = await supabaseAdmin
       .from('contracts')

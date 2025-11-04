@@ -7,6 +7,7 @@ import Header from "@/components/Navigation";
 import { logger } from "@/lib/logger";
 import { supabase } from "@/lib/supabase";
 import { Download, Edit, Trash2, ArrowLeft } from "lucide-react";
+import { parseTemplate, type ParsedTemplate } from "@/lib/templateParser";
 import styles from "./page.module.css";
 import ComingSoon from "@/components/ComingSoon";
 
@@ -19,6 +20,8 @@ interface Contract {
   status: string;
   form_data: { [key: string]: string };
   rendered_content: string;
+  resident_certificate_full?: string;
+  resident_certificate_summary?: string;
   created_at: string;
   updated_at: string;
 }
@@ -29,6 +32,7 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
   const [contract, setContract] = useState<Contract | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [finalRenderedContent, setFinalRenderedContent] = useState<string>("");
   
   const resolvedParams = use(params);
 
@@ -77,7 +81,98 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
       
       if (response.ok) {
         const data = await response.json();
-        setContract(data.contract);
+        const contractData = data.contract;
+        setContract(contractData);
+        
+        // rendered_content를 form_data로 다시 렌더링 (변수가 남아있을 수 있으므로)
+        if (contractData.form_data) {
+          // 템플릿 내용 가져오기 (템플릿이 있으면 사용, 없으면 rendered_content를 템플릿으로 사용)
+          let templateContent = contractData.template_content || contractData.rendered_content || '';
+          
+          // 템플릿이 없으면 API에서 가져오기
+          if (!contractData.template_content && contractData.template_id) {
+            try {
+              const templateResponse = await fetch(`/api/contract-templates/${contractData.template_id}`);
+              if (templateResponse.ok) {
+                const templateData = await templateResponse.json();
+                templateContent = templateData.template?.template_content || templateData.template?.content || templateContent;
+              }
+            } catch (error) {
+              logger.error('템플릿 로드 실패:', error);
+            }
+          }
+          
+          // 템플릿 파싱
+          const parsedTemplate = parseTemplate(templateContent);
+          
+          // form_data를 사용하여 렌더링 (create 페이지와 동일한 로직)
+          let rendered = parsedTemplate.content;
+          
+          // 서명 변수 처리
+          const signatureMapping: { [key: string]: string } = {};
+          if (contractData.form_data.signature) {
+            signatureMapping.signature = contractData.form_data.signature;
+            signatureMapping.worker_signature = contractData.form_data.signature;
+            signatureMapping.ceo_name = contractData.form_data.signature;
+          }
+          
+          const dataWithSignature = { ...contractData.form_data, ...signatureMapping };
+          
+          // 서명 변수 처리
+          rendered = rendered.replace(/\{\{(signature|worker_signature|ceo_name|employee_signature|company_signature|employer_signature|user_signature)\}\}/g, (match, variableName) => {
+            const value = dataWithSignature[variableName];
+            if (value && value.trim()) {
+              return `<img src="${value}" alt="서명" style="width: 100px !important; height: 50px !important; object-fit: contain !important;" />`;
+            }
+            return match;
+          });
+          
+          // 일반 변수 치환
+          Object.keys(dataWithSignature).forEach(key => {
+            if (!['signature', 'worker_signature', 'ceo_name', 'employee_signature', 'company_signature', 'employer_signature', 'user_signature'].includes(key)) {
+              const value = dataWithSignature[key];
+              if (value !== undefined && value !== null && value !== '') {
+                const regex = new RegExp(`\\{\\{${key}\\}\\}`, 'g');
+                rendered = rendered.replace(regex, value);
+              }
+            }
+          });
+          
+          // Markdown 스타일 처리
+          rendered = rendered.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+          rendered = rendered.replace(/\*(.*?)\*/g, '<em>$1</em>');
+          rendered = rendered.replace(/`(.*?)`/g, '<code>$1</code>');
+          
+          // 줄바꿈 처리
+          rendered = rendered.replace(/\n/g, '<br>');
+          
+          // siginaure__wrapper에 flex row 스타일 적용하여 내부 요소들을 한 줄로 배치
+          rendered = rendered.replace(/<div class="siginaure__wrapper[^"]*"[^>]*>(.*?)<\/div>/gi, (match, content) => {
+            return `<div class="siginaure__wrapper" style="display: flex !important; flex-direction: row !important; align-items: center !important; justify-content: center !important; gap: 1rem !important; flex-wrap: nowrap !important; width: 100% !important;">${content}</div>`;
+          });
+          
+          // 서명 그룹이 있는 경우 그 스타일을 확실하게 설정
+          rendered = rendered.replace(/<div class="signature-group"[^>]*>(.*?)<\/div>/gi, (match, content) => {
+            return `<div class="signature-group" style="display: flex !important; flex-direction: row !important; align-items: center !important; justify-content: center !important; gap: 1rem !important; margin: 0 !important; flex-wrap: nowrap !important;">${content}</div>`;
+          });
+          
+          // 동의 섹션 가운데 정렬 처리 (동의 텍스트와 버튼이 함께 있는 경우)
+          rendered = rendered.replace(/(동의[^<]*?)(<button[^>]*>.*?<\/button>|<span[^>]*>.*?<\/span>|[\d]+)/gi, (match, text, button) => {
+            return `<div style="display: flex; align-items: center; flex-direction: row; justify-content: center; gap: 0.5rem; margin: 0; text-align: center;">${text}${button}</div>`;
+          });
+          
+          // 동의가 포함된 줄 가운데 정렬
+          rendered = rendered.replace(/(<p[^>]*>.*?동의.*?<\/p>)/gi, (match) => {
+            if (!match.includes('text-align')) {
+              return match.replace('<p', '<p style="text-align: center;"');
+            }
+            return match;
+          });
+          
+          setFinalRenderedContent(rendered);
+        } else {
+          setFinalRenderedContent(contractData.rendered_content || '');
+        }
       } else if (response.status === 401) {
         setError('인증이 필요합니다.');
         router.push('/auth/login');
@@ -553,15 +648,50 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
                 });
               })()}
             </div>
+                {/* 주민등록증 첨부 파일 다운로드 */}
+          {(contract.resident_certificate_full || contract.resident_certificate_summary) && (
+            <div className={styles.attachmentSection}>
+              <h3 className={styles.sectionTitle}>주민등록증 첨부 파일</h3>
+              <div className={styles.attachmentButtons}>
+                {contract.resident_certificate_full && (
+                  <a
+                    href={contract.resident_certificate_full}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={styles.downloadAttachmentBtn}
+                    download
+                  >
+                    <Download size={16} />
+                    주민등록증 등본 다운로드
+                  </a>
+                )}
+                {contract.resident_certificate_summary && (
+                  <a
+                    href={contract.resident_certificate_summary}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={styles.downloadAttachmentBtn}
+                    download
+                  >
+                    <Download size={16} />
+                    통장사본 다운로드
+                  </a>
+                )}
+              </div>
+            </div>
+          )}
           </div>
 
           <div className={styles.renderedSection}>
             <h3 className={styles.sectionTitle}>계약서 내용</h3>
             <div 
               className={styles.renderedContent}
-              dangerouslySetInnerHTML={{ __html: contract.rendered_content }}
+              dangerouslySetInnerHTML={{ __html: finalRenderedContent || contract.rendered_content }}
             />
+            
           </div>
+
+      
         </div>
       </div>
     </div>

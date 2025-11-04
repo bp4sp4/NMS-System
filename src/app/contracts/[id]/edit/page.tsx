@@ -8,6 +8,7 @@ import { logger } from "@/lib/logger";
 import { parseTemplate, renderTemplate, type ParsedTemplate } from "@/lib/templateParser";
 import { Download, Save, ArrowLeft, FileText } from "lucide-react";
 import SignaturePad from "@/components/SignaturePad";
+import { supabase } from "@/lib/supabase";
 import styles from "./page.module.css";
 import ComingSoon from "@/components/ComingSoon";
 
@@ -20,6 +21,8 @@ interface Contract {
   status: string;
   form_data: { [key: string]: string };
   rendered_content: string;
+  resident_certificate_full?: string;
+  resident_certificate_summary?: string;
   created_at: string;
   updated_at: string;
 }
@@ -36,6 +39,11 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
   
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [residentCertFull, setResidentCertFull] = useState<File | null>(null);
+  const [residentCertFullUrl, setResidentCertFullUrl] = useState<string | null>(null);
+  const [residentCertSummary, setResidentCertSummary] = useState<File | null>(null);
+  const [residentCertSummaryUrl, setResidentCertSummaryUrl] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
   
   // 서명 변수 확인
   const hasSignatureVariables = parsedTemplate?.variables.some(v => v.name === 'signature' || v.name === 'worker_signature' || v.name === 'company_signature' || v.name === 'employee_signature' || v.name === 'employer_signature' || v.name === 'user_signature') || 
@@ -76,6 +84,14 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
         
         setFormData(contractData.form_data || {});
         setSignatureData(contractData.form_data?.signature || "");
+        
+        // 기존 주민등록증 파일 URL 로드
+        if (contractData.resident_certificate_full) {
+          setResidentCertFullUrl(contractData.resident_certificate_full);
+        }
+        if (contractData.resident_certificate_summary) {
+          setResidentCertSummaryUrl(contractData.resident_certificate_summary);
+        }
         
         // 템플릿 파싱 - 최신 양식을 가져오기 위해 템플릿 API 호출
         let templateContent = contractData.template_content;
@@ -251,6 +267,39 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
     };
   };
 
+  // 파일 업로드 핸들러
+  const handleFileUpload = async (file: File, type: 'full' | 'summary'): Promise<string | null> => {
+    if (!user) return null;
+    
+    try {
+      setUploading(true);
+      const fileExt = file.name.split('.').pop();
+      const fileName = `${Math.random()}.${fileExt}`;
+      const filePath = `contracts/resident-certificates/${fileName}`;
+
+      const { data, error: uploadError } = await supabase.storage
+        .from('post-attachments')
+        .upload(filePath, file, {
+          cacheControl: '3600',
+          upsert: false
+        });
+
+      if (uploadError) throw uploadError;
+
+      const { data: { publicUrl } } = supabase.storage
+        .from('post-attachments')
+        .getPublicUrl(filePath);
+
+      return publicUrl;
+    } catch (error) {
+      logger.error('파일 업로드 오류:', error);
+      alert('파일 업로드 중 오류가 발생했습니다.');
+      return null;
+    } finally {
+      setUploading(false);
+    }
+  };
+
   // 계약서 저장
   const handleSaveContract = async () => {
     if (!contract) {
@@ -261,12 +310,34 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
     try {
       setLoading(true);
       
+      // 파일 업로드
+      let fullCertUrl = residentCertFullUrl;
+      let summaryCertUrl = residentCertSummaryUrl;
+      
+      if (residentCertFull && !residentCertFullUrl) {
+        fullCertUrl = await handleFileUpload(residentCertFull, 'full');
+        if (fullCertUrl) setResidentCertFullUrl(fullCertUrl);
+      }
+      
+      if (residentCertSummary && !residentCertSummaryUrl) {
+        summaryCertUrl = await handleFileUpload(residentCertSummary, 'summary');
+        if (summaryCertUrl) setResidentCertSummaryUrl(summaryCertUrl);
+      }
+      
       const signatureMapping = getSignatureMapping();
-      const contractData = {
+      const contractData: any = {
         title: contract.title,
         form_data: { ...formData, ...signatureMapping },
         rendered_content: renderedContent
       };
+
+      // 주민등록증 등본/초본 필드 추가
+      if (fullCertUrl) {
+        contractData.resident_certificate_full = fullCertUrl;
+      }
+      if (summaryCertUrl) {
+        contractData.resident_certificate_summary = summaryCertUrl;
+      }
 
       const response = await fetch(`/api/contracts/${resolvedParams.id}`, {
         method: 'PUT',
@@ -784,6 +855,108 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
                 ))}
               </div>
               
+              {/* 주민등록증 등본/초본 업로드 */}
+              <div className={styles.fileUploadSection}>
+                <h4 className={styles.sectionTitle}>주민등록증 첨부</h4>
+                <div className={styles.fileUploadGrid}>
+                  <div className={styles.fileUploadItem}>
+                    <label className={styles.fileUploadLabel}>
+                      주민등록증 등본
+                    </label>
+                    <input
+                      type="file"
+                      accept="image/*,.pdf"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) {
+                          setResidentCertFull(file);
+                          setResidentCertFullUrl(null);
+                        }
+                      }}
+                      className={styles.fileInput}
+                      disabled={uploading}
+                    />
+                    {residentCertFull && (
+                      <div className={styles.fileInfo}>
+                        <span className={styles.fileName}>{residentCertFull.name}</span>
+                        {residentCertFullUrl && (
+                          <a
+                            href={residentCertFullUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={styles.fileLink}
+                          >
+                            보기
+                          </a>
+                        )}
+                      </div>
+                    )}
+                    {!residentCertFull && residentCertFullUrl && (
+                      <div className={styles.fileInfo}>
+                        <span className={styles.fileName}>기존 파일</span>
+                        <a
+                          href={residentCertFullUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={styles.fileLink}
+                        >
+                          보기
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                  <div className={styles.fileUploadItem}>
+                    <label className={styles.fileUploadLabel}>
+                      통장사본
+                    </label>
+                    <input
+                      type="file"
+                      accept="image/*,.pdf"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) {
+                          setResidentCertSummary(file);
+                          setResidentCertSummaryUrl(null);
+                        }
+                      }}
+                      className={styles.fileInput}
+                      disabled={uploading}
+                    />
+                    {residentCertSummary && (
+                      <div className={styles.fileInfo}>
+                        <span className={styles.fileName}>{residentCertSummary.name}</span>
+                        {residentCertSummaryUrl && (
+                          <a
+                            href={residentCertSummaryUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={styles.fileLink}
+                          >
+                            보기
+                          </a>
+                        )}
+                      </div>
+                    )}
+                    {!residentCertSummary && residentCertSummaryUrl && (
+                      <div className={styles.fileInfo}>
+                        <span className={styles.fileName}>기존 파일</span>
+                        <a
+                          href={residentCertSummaryUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={styles.fileLink}
+                        >
+                          보기
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                </div>
+                {uploading && (
+                  <div className={styles.uploadingMessage}>파일 업로드 중...</div>
+                )}
+              </div>
+
               {/* 서명 패드 - 서명 변수가 있을 때만 표시 */}
               {hasSignatureVariables && (
                 <div className={styles.signatureSection}>

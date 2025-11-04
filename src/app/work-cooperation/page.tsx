@@ -508,7 +508,7 @@ export default function WorkCooperationPage() {
       });
 
       if (result.success) {
-        alert("응답이 완료되었습니다.");
+        alert(selectedRequest.response_message ? "응답이 수정되었습니다." : "응답이 완료되었습니다.");
         setShowResponseModal(false);
         setSelectedRequest(null);
         setResponseData({ status: "approved", response_message: "" });
@@ -644,10 +644,10 @@ export default function WorkCooperationPage() {
   const getStatusBadge = (status: string) => {
     const statusMap = {
       pending: { label: "대기중", className: styles.statusPending },
-      approved: { label: "승인됨", className: styles.statusApproved },
+      approved: { label: "진행중", className: styles.statusApproved },
       rejected: { label: "거절됨", className: styles.statusRejected },
       on_hold: { label: "보류", className: styles.statusOnHold },
-      completed: { label: "완료", className: styles.statusCompleted },
+      completed: { label: "완료됨", className: styles.statusCompleted },
       extended: { label: "연장", className: styles.statusExtended },
     };
 
@@ -741,10 +741,10 @@ export default function WorkCooperationPage() {
               >
                 <option value="all">모든 상태</option>
                 <option value="pending">대기중</option>
-                <option value="approved">승인됨</option>
+                <option value="approved">진행중</option>
                 <option value="rejected">거절됨</option>
                 <option value="on_hold">보류</option>
-                <option value="completed">완료</option>
+                <option value="completed">완료됨</option>
                 <option value="extended">연장</option>
               </select>
 
@@ -1161,12 +1161,30 @@ export default function WorkCooperationPage() {
         <div className={styles.modalOverlay}>
           <div className={styles.modalContent}>
             <div className={styles.modalHeader}>
-              <h3 className={styles.modalTitle}>요청 응답</h3>
+              <div className={styles.modalTitleSection}>
+                <h3 className={styles.modalTitle}>
+                  {selectedRequest.response_message ? "응답 수정" : "요청 응답"}
+                </h3>
+                <p className={styles.modalSubtitle}>
+                  {selectedRequest.response_message 
+                    ? "응답 내용과 상태를 수정할 수 있습니다"
+                    : "요청에 대한 응답을 작성해주세요"}
+                </p>
+              </div>
+              <button
+                className={styles.modalCloseButton}
+                onClick={() => {
+                  setShowResponseModal(false);
+                  setResponseData({ status: "approved", response_message: "" });
+                }}
+              >
+                <X size={20} />
+              </button>
             </div>
 
             <div className={styles.modalForm}>
               <div className={styles.formGroup}>
-                <label className={styles.formLabel}>응답</label>
+                <label className={styles.formLabel}>응답 상태</label>
                 <select
                   value={responseData.status}
                   onChange={(e) =>
@@ -1177,7 +1195,7 @@ export default function WorkCooperationPage() {
                   }
                   className={styles.formSelect}
                 >
-                  <option value="approved">승인</option>
+                  <option value="approved">진행중</option>
                   <option value="rejected">거절</option>
                   <option value="on_hold">보류</option>
                 </select>
@@ -1212,7 +1230,11 @@ export default function WorkCooperationPage() {
                 disabled={responding}
                 className={`${styles.modalButton} ${styles.submitButton}`}
               >
-                {responding ? "처리 중..." : "응답"}
+                {responding 
+                  ? "처리 중..." 
+                  : selectedRequest.response_message 
+                    ? "수정 완료" 
+                    : "응답"}
               </button>
             </div>
           </div>
@@ -1326,6 +1348,53 @@ export default function WorkCooperationPage() {
                 >
                   수정하기
                 </button>
+              )}
+              {selectedRequest.recipient_id === user?.id && (
+                <>
+                  {selectedRequest.status === "pending" && (
+                    <button
+                      onClick={() => {
+                        setShowDetailModal(false);
+                        setShowResponseModal(true);
+                        setResponseData({
+                          status: "approved",
+                          response_message: "",
+                        });
+                      }}
+                      className={`${styles.modalButton} ${styles.submitButton}`}
+                    >
+                      <MessageSquare size={16} />
+                      답변하기
+                    </button>
+                  )}
+                  {(selectedRequest.status === "approved" || selectedRequest.response_message) && (
+                    <>
+                      <button
+                        onClick={() => {
+                          setShowDetailModal(false);
+                          setShowResponseModal(true);
+                          setResponseData({
+                            status: selectedRequest.status as "approved" | "rejected" | "on_hold",
+                            response_message: selectedRequest.response_message || "",
+                          });
+                        }}
+                        className={`${styles.modalButton} ${styles.editButton}`}
+                      >
+                       
+                        응답 수정
+                      </button>
+                      {selectedRequest.status !== "completed" && (
+                        <button
+                          onClick={() => handleStatusUpdate(selectedRequest.id, "completed")}
+                          className={`${styles.modalButton} ${styles.submitButton}`}
+                        >
+                          <CheckCircle size={16} />
+                          완료 처리
+                        </button>
+                      )}
+                    </>
+                  )}
+                </>
               )}
             </div>
           </div>

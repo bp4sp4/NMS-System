@@ -3,8 +3,8 @@
 import { useState, useEffect } from "react";
 import { getCommissionRules, getAllInstitutions } from "@/lib/commission";
 import { CommissionRule } from "@/lib/commission";
-import { ThemeWrapper } from "@/components/ThemeWrapper";
 import Header from "@/components/Navigation";
+import styles from "./page.module.css";
 
 // 대면 기관 목록
 const FACE_TO_FACE_INSTITUTIONS = ["서사평대면", "이젠대면"];
@@ -70,22 +70,45 @@ export default function CommissionGuidePage() {
     }
   };
 
+  // 우선 표시할 기관 목록
+  const priorityInstitutions = ["서사평", "올티칭", "이젠에듀", "해밀"];
+
   // 필터링된 데이터
-  const filteredData = commissionData.filter(data => {
-    const matchesInstitution = selectedInstitution === "전체" || data.institution === selectedInstitution;
-    const matchesSearch = data.institution.toLowerCase().includes(searchTerm.toLowerCase());
-    
-    // 대면/비대면 필터 적용
-    const isFaceToFace = FACE_TO_FACE_INSTITUTIONS.includes(data.institution);
-    if (institutionTypeFilter === "대면" && !isFaceToFace) {
-      return false;
-    }
-    if (institutionTypeFilter === "비대면" && isFaceToFace) {
-      return false;
-    }
-    
-    return matchesInstitution && matchesSearch;
-  });
+  const filteredData = commissionData
+    .filter(data => {
+      const matchesInstitution = selectedInstitution === "전체" || data.institution === selectedInstitution;
+      const matchesSearch = data.institution.toLowerCase().includes(searchTerm.toLowerCase());
+      
+      // 대면/비대면 필터 적용
+      const isFaceToFace = FACE_TO_FACE_INSTITUTIONS.includes(data.institution);
+      if (institutionTypeFilter === "대면" && !isFaceToFace) {
+        return false;
+      }
+      if (institutionTypeFilter === "비대면" && isFaceToFace) {
+        return false;
+      }
+      
+      return matchesInstitution && matchesSearch;
+    })
+    .sort((a, b) => {
+      const aPriority = priorityInstitutions.indexOf(a.institution);
+      const bPriority = priorityInstitutions.indexOf(b.institution);
+      
+      // 둘 다 우선순위 리스트에 있으면 순서대로
+      if (aPriority !== -1 && bPriority !== -1) {
+        return aPriority - bPriority;
+      }
+      // a만 우선순위에 있으면 앞으로
+      if (aPriority !== -1) {
+        return -1;
+      }
+      // b만 우선순위에 있으면 뒤로
+      if (bPriority !== -1) {
+        return 1;
+      }
+      // 둘 다 없으면 기존 순서 유지 (기관명 순)
+      return a.institution.localeCompare(b.institution);
+    });
 
   // 수당 순위 계산 (1과목 기준)
   const calculateCommissionRanking = () => {
@@ -140,134 +163,110 @@ export default function CommissionGuidePage() {
 
   if (loading) {
     return (
-      <ThemeWrapper>
-        <div className="min-h-screen bg-white dark:bg-gray-900 flex items-center justify-center">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-blue-500 mx-auto"></div>
-            <p className="mt-4 text-gray-600">수당표를 불러오는 중...</p>
-          </div>
+      <div className={styles.container}>
+        <div className={styles.loadingContainer}>
+          <div className={styles.spinner}></div>
+          <p className={styles.loadingText}>수당표를 불러오는 중...</p>
         </div>
-      </ThemeWrapper>
+      </div>
     );
   }
 
   return (
-    <ThemeWrapper>
-      <div className="min-h-screen bg-white dark:bg-gray-900">
-        <Header />
-        
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div className={styles.container}>
+      <Header />
+
+      <div className={styles.layout}>
+        {/* 메인 콘텐츠 */}
+        <div className={styles.mainContent}>
           {/* 헤더 */}
-          <div className="mb-8">
-            <h1 className="text-4xl font-bold text-black mb-4">
-              수당표 안내
-            </h1>
-            
-            {/* 탭 메뉴 */}
-            <div className="flex  mb-6">
-              <div className="border-b border-gray-200 w-full max-w-md">
-                <nav className="flex space-x-8">
-                  <button
-                    onClick={() => setActiveTab('ranking')}
-                    className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
-                      activeTab === 'ranking'
-                        ? 'border-blue-500 text-blue-600'
-                        : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                    }`}
-                  >
-                    수당 순위
-                  </button>
-                  <button
-                    onClick={() => setActiveTab('guide')}
-                    className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
-                      activeTab === 'guide'
-                        ? 'border-blue-500 text-blue-600'
-                        : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                    }`}
-                  >
-                    수당표 안내
-                  </button>
-                </nav>
-              </div>
-            </div>
+          <div className={styles.header}>
+            <h1 className={styles.title}>수당표 안내</h1>
+            <p className={styles.subtitle}>
+              기관별 수당 정보를 확인하세요
+            </p>
           </div>
 
-          {/* 필터 및 검색 */}
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 mb-8">
-            <div className="flex flex-col sm:flex-row gap-4 items-center justify-between">
-              <div className="flex flex-col sm:flex-row gap-4 items-center">
-                <div className="flex items-center space-x-2">
-                  <label className="text-sm font-medium text-black">
-                    기관 필터:
-                  </label>
-                  <select
-                    value={selectedInstitution}
-                    onChange={(e) => setSelectedInstitution(e.target.value)}
-                    className="px-3 py-2 border border-gray-300 rounded-lg bg-white text-black focus:ring-2 focus:ring-gray-500 focus:border-gray-500"
-                  >
-                    <option value="전체">전체 기관</option>
-                    {institutions.map(institution => (
-                      <option key={institution} value={institution}>
-                        {institution}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                
-                <div className="flex items-center space-x-2">
-                  <label className="text-sm font-medium text-black">
-                    유형:
-                  </label>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => setInstitutionTypeFilter("전체")}
-                      className={`px-3 py-2 border rounded-lg text-sm font-medium transition-colors ${
-                        institutionTypeFilter === "전체"
-                          ? "bg-blue-500 text-white border-blue-500"
-                          : "bg-white text-black border-gray-300 hover:bg-gray-50"
-                      }`}
-                    >
-                      전체
-                    </button>
-                    <button
-                      onClick={() => setInstitutionTypeFilter("대면")}
-                      className={`px-3 py-2 border rounded-lg text-sm font-medium transition-colors ${
-                        institutionTypeFilter === "대면"
-                          ? "bg-blue-500 text-white border-blue-500"
-                          : "bg-white text-black border-gray-300 hover:bg-gray-50"
-                      }`}
-                    >
-                      대면
-                    </button>
-                    <button
-                      onClick={() => setInstitutionTypeFilter("비대면")}
-                      className={`px-3 py-2 border rounded-lg text-sm font-medium transition-colors ${
-                        institutionTypeFilter === "비대면"
-                          ? "bg-blue-500 text-white border-blue-500"
-                          : "bg-white text-black border-gray-300 hover:bg-gray-50"
-                      }`}
-                    >
-                      비대면
-                    </button>
-                  </div>
-                </div>
-                
-                <div className="flex items-center space-x-2">
-                  <label className="text-sm font-medium text-black">
-                    검색:
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="기관명으로 검색..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="px-3 py-2 border border-gray-300 rounded-lg bg-white text-black focus:ring-2 focus:ring-gray-500 focus:border-gray-500 w-48"
-                  />
-                </div>
+          {/* 탭 메뉴 */}
+          <div className={styles.tabsContainer}>
+            <button
+              onClick={() => setActiveTab('ranking')}
+              className={`${styles.tab} ${activeTab === 'ranking' ? styles.tabActive : ''}`}
+            >
+              수당 순위
+            </button>
+            <button
+              onClick={() => setActiveTab('guide')}
+              className={`${styles.tab} ${activeTab === 'guide' ? styles.tabActive : ''}`}
+            >
+              수당표 안내
+            </button>
+          </div>
+
+          {/* 필터 섹션 */}
+          <div className={styles.filterSection}>
+            <div className={styles.filterOptions}>
+              {/* 검색 */}
+              <div className={styles.searchInputWrapper}>
+                <input
+                  type="text"
+                  className={styles.tossSearchInput}
+                  placeholder="기관명 검색"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                />
               </div>
-              
-              <div className="text-sm text-gray-600">
-                총 {filteredData.length}개 기관
+
+              {/* 기관 필터 */}
+              <div className={styles.locationFilter}>
+                <select
+                  className={styles.tossSelect}
+                  value={selectedInstitution}
+                  onChange={(e) => setSelectedInstitution(e.target.value)}
+                >
+                  <option value="전체">전체 기관</option>
+                  {institutions.map(institution => (
+                    <option key={institution} value={institution}>
+                      {institution}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* 유형 필터 */}
+              <div className={styles.typeFilter}>
+                <button
+                  onClick={() => setInstitutionTypeFilter("전체")}
+                  className={`${styles.typeButton} ${institutionTypeFilter === "전체" ? styles.typeButtonActive : ''}`}
+                >
+                  전체
+                </button>
+                <button
+                  onClick={() => setInstitutionTypeFilter("대면")}
+                  className={`${styles.typeButton} ${institutionTypeFilter === "대면" ? styles.typeButtonActive : ''}`}
+                >
+                  대면
+                </button>
+                <button
+                  onClick={() => setInstitutionTypeFilter("비대면")}
+                  className={`${styles.typeButton} ${institutionTypeFilter === "비대면" ? styles.typeButtonActive : ''}`}
+                >
+                  비대면
+                </button>
+              </div>
+
+              {/* 초기화 */}
+              <div className={styles.searchFilter}>
+                <button
+                  className={styles.tossResetButton}
+                  onClick={() => {
+                    setSelectedInstitution("전체");
+                    setSearchTerm("");
+                    setInstitutionTypeFilter("전체");
+                  }}
+                >
+                  초기화
+                </button>
               </div>
             </div>
           </div>
@@ -275,201 +274,100 @@ export default function CommissionGuidePage() {
           {/* 탭별 콘텐츠 */}
           {activeTab === 'ranking' ? (
             /* 수당 순위 탭 */
-            <div className="space-y-6">
-              <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-                <h2 className="text-2xl font-bold text-black mb-6 text-center">
-                  1과목 기준 수당 순위
-                </h2>
-                <p className="text-gray-600 text-center mb-6">
-                  각 기관에서 가장 높은 1과목 수당을 기준으로 순위를 매겼습니다.
-                </p>
-                
-                {/* 순위 테이블 */}
-                <div className="overflow-x-auto">
-                  <table className="min-w-full divide-y divide-gray-200">
-                    <thead className="bg-gray-50">
-                      <tr>
-                        <th className="px-6 py-4 text-center text-xs font-semibold text-black uppercase tracking-wider">
-                          순위
-                        </th>
-                        <th className="px-6 py-4 text-left text-xs font-semibold text-black uppercase tracking-wider">
-                          기관명
-                        </th>
-                        <th className="px-6 py-4 text-center text-xs font-semibold text-black uppercase tracking-wider">
-                          최고 수당
-                        </th>
-                        <th className="px-6 py-4 text-center text-xs font-semibold text-black uppercase tracking-wider">
-                          매출금액
-                        </th>
-                        <th className="px-6 py-4 text-center text-xs font-semibold text-black uppercase tracking-wider">
-                          적용매출
-                        </th>
-                        <th className="px-6 py-4 text-center text-xs font-semibold text-black uppercase tracking-wider">
-                          수당비율
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="bg-white divide-y divide-gray-200">
-                      {filteredRanking.map((item, index) => (
-                        <tr key={item.institution} className="hover:bg-gray-50 transition-colors">
-                          <td className="px-6 py-4 whitespace-nowrap text-center">
-                            <div className="inline-flex items-center justify-center w-8 h-8 rounded-full text-sm font-bold bg-blue-100 text-blue-800">
-                              {index + 1}
-                            </div>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-black">
-                            {item.institution}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-center">
-                            <span className="text-lg font-bold text-black-600">
-                              {item.maxCommission.toLocaleString()}원
-                            </span>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-black text-center">
-                            {item.bestRule.sales_amount.toLocaleString()}원
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-black text-center">
-                            {item.bestRule.applied_sales.toLocaleString()}원
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-black text-center">
-                            {item.bestRule.commission_rate}%
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+            <div className={styles.rankingList}>
+              <div className={styles.rankingHeader}>
+                <div className="text-center">순위</div>
+                <div>기관명</div>
+                <div className={styles.metricValue}>최고 수당</div>
+                <div className={styles.metricValue}>매출금액</div>
+                <div className={styles.metricValue}>적용매출</div>
+                <div className={styles.metricValue}>수당비율</div>
               </div>
+
+              {filteredRanking.map((item, index) => (
+                <div key={item.institution} className={styles.rankingItem}>
+                  <div className={styles.rankNumber}>
+                    {index + 1}
+                  </div>
+                  <div className={styles.userInfo}>
+                    <div className={styles.userDetails}>
+                      <div className={styles.userName}>
+                        {item.institution}
+                      </div>
+                    </div>
+                  </div>
+                  <div className={styles.metricValue} style={{ fontWeight: 700 }}>
+                    {item.maxCommission.toLocaleString()}원
+                  </div>
+                  <div className={styles.metricValue}>
+                    {item.bestRule.sales_amount.toLocaleString()}원
+                  </div>
+                  <div className={styles.metricValue}>
+                    {item.bestRule.applied_sales.toLocaleString()}원
+                  </div>
+                  <div className={styles.metricValue}>
+                    {item.bestRule.commission_rate}%
+                  </div>
+                </div>
+              ))}
             </div>
           ) : (
             /* 수당표 안내 탭 */
-            <div className="space-y-8">
+            <div className={styles.guideContent}>
               {filteredData.map((data) => (
-              <div key={data.institution} className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-                {/* 기관 헤더 */}
-                <div className="bg-gray-800 px-6 py-4">
-                  <h3 className="text-xl font-bold text-white flex items-center">
-                    <div className="w-4 h-4 bg-white rounded-full mr-3"></div>
-                    {data.institution} 수당표
-                  </h3>
-                </div>
-                
-                {/* 데스크톱 테이블 */}
-                <div className="hidden lg:block overflow-x-auto">
-                  <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                    <thead className="bg-gray-100">
-                      <tr>
-                        <th className="px-6 py-4 text-left text-xs font-semibold text-black uppercase tracking-wider">
-                          매출(1과목)
-                        </th>
-                        <th className="px-6 py-4 text-left text-xs font-semibold text-black uppercase tracking-wider">
-                          적용매출
-                        </th>
-                        <th className="px-6 py-4 text-left text-xs font-semibold text-black uppercase tracking-wider">
-                          수당비율
-                        </th>
-                        <th className="px-6 py-4 text-left text-xs font-semibold text-black uppercase tracking-wider">
-                          계산된 수당
-                        </th>
-                        <th className="px-6 py-4 text-center text-xs font-semibold text-black uppercase tracking-wider">
-                          2과목 수당
-                        </th>
-                        <th className="px-6 py-4 text-center text-xs font-semibold text-black uppercase tracking-wider">
-                          3과목 수당
-                        </th>
-                        <th className="px-6 py-4 text-center text-xs font-semibold text-black uppercase tracking-wider">
-                          4과목 수당
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="bg-white divide-y divide-gray-200">
-                      {data.rules.map((rule, index) => (
-                        <tr key={rule.id} className="hover:bg-gray-50 transition-colors">
-                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-black bg-gray-50">
-                            {rule.sales_amount.toLocaleString()}원
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-black">
-                            {rule.applied_sales.toLocaleString()}원
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-black">
-                            {rule.commission_rate}%
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-black bg-yellow-100">
-                            {Math.floor((rule.applied_sales * rule.commission_rate) / 100).toLocaleString()}원
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-black text-center">
-                            {Math.floor((rule.applied_sales * 2 * rule.commission_rate) / 100).toLocaleString()}원
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-black text-center">
-                            {Math.floor((rule.applied_sales * 3 * rule.commission_rate) / 100).toLocaleString()}원
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-black text-center">
-                            {Math.floor((rule.applied_sales * 4 * rule.commission_rate) / 100).toLocaleString()}원
-                          </td>
+                <div key={data.institution} className={styles.institutionCard}>
+                  {/* 기관 헤더 */}
+                  <div className={styles.institutionHeader}>
+                    <h3 className={styles.institutionTitle}>
+                      {data.institution} 수당표
+                    </h3>
+                  </div>
+                  
+                  {/* 테이블 */}
+                  <div className={styles.tableWrapper}>
+                    <table className={styles.dataTable}>
+                      <thead>
+                        <tr>
+                          <th>매출(1과목)</th>
+                          <th>적용매출</th>
+                          <th>수당비율</th>
+                          <th>계산된 수당</th>
+                          <th className="text-center">2과목 수당</th>
+                          <th className="text-center">3과목 수당</th>
+                          <th className="text-center">4과목 수당</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                
-                {/* 모바일 카드 */}
-                <div className="lg:hidden p-4">
-                  <div className="space-y-4">
-                    {data.rules.map((rule, index) => (
-                      <div key={rule.id} className="bg-gray-50 rounded-lg p-4">
-                        <div className="flex items-center justify-between mb-3">
-                          <span className="font-semibold text-black">
-                            {rule.sales_amount.toLocaleString()}원
-                          </span>
-                          <span className="text-black">
-                            {rule.commission_rate}%
-                          </span>
-                        </div>
-                        <div className="space-y-2 text-sm">
-                          <div className="flex justify-between">
-                            <span className="text-gray-600">적용매출:</span>
-                            <span className="font-semibold text-black">
-                              {rule.applied_sales.toLocaleString()}원
-                            </span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-gray-600">1과목 수당:</span>
-                            <span className="font-bold text-black bg-yellow-100 px-2 py-1 rounded">
+                      </thead>
+                      <tbody>
+                        {data.rules.map((rule, index) => (
+                          <tr key={rule.id}>
+                            <td className={styles.salesAmount}>
+                              {rule.sales_amount.toLocaleString()}원
+                            </td>
+                            <td>{rule.applied_sales.toLocaleString()}원</td>
+                            <td>{rule.commission_rate}%</td>
+                            <td className={styles.commissionAmount}>
                               {Math.floor((rule.applied_sales * rule.commission_rate) / 100).toLocaleString()}원
-                            </span>
-                          </div>
-                          <div className="grid grid-cols-3 gap-2 mt-3">
-                            <div className="text-center p-2 bg-white rounded">
-                              <div className="text-xs text-gray-600">2과목</div>
-                              <div className="font-semibold text-black text-sm">
-                                {Math.floor((rule.applied_sales * 2 * rule.commission_rate) / 100).toLocaleString()}원
-                              </div>
-                            </div>
-                            <div className="text-center p-2 bg-white rounded">
-                              <div className="text-xs text-gray-600">3과목</div>
-                              <div className="font-semibold text-black text-sm">
-                                {Math.floor((rule.applied_sales * 3 * rule.commission_rate) / 100).toLocaleString()}원
-                              </div>
-                            </div>
-                            <div className="text-center p-2 bg-white rounded">
-                              <div className="text-xs text-gray-600">4과목</div>
-                              <div className="font-semibold text-black text-sm">
-                                {Math.floor((rule.applied_sales * 4 * rule.commission_rate) / 100).toLocaleString()}원
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
+                            </td>
+                            <td className="text-center">
+                              {Math.floor((rule.applied_sales * 2 * rule.commission_rate) / 100).toLocaleString()}원
+                            </td>
+                            <td className="text-center">
+                              {Math.floor((rule.applied_sales * 3 * rule.commission_rate) / 100).toLocaleString()}원
+                            </td>
+                            <td className="text-center">
+                              {Math.floor((rule.applied_sales * 4 * rule.commission_rate) / 100).toLocaleString()}원
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
                 </div>
-              </div>
               ))}
             </div>
           )}
-      
         </div>
       </div>
-    </ThemeWrapper>
+    </div>
   );
 }

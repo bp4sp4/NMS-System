@@ -925,7 +925,7 @@ export default function HomePage() {
                 <ProfileAvatar user={user} size="lg" showStatus={true} />
                 <div className="flex-1">
                   <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-                    {user.name} {user.positions?.name || user.position || "사원"}
+                    {user.name}{user.positions?.name || user.position ? ` ${user.positions?.name || user.position}` : ''}
                   </h3>
                   {/* 지점 정보 숨김 - 나중에 필요시 주석 해제
                   <p className="text-sm text-gray-600 dark:text-gray-300">{user.branch}</p>

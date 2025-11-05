@@ -3,7 +3,7 @@
 import { useAuth } from "@/components/AuthContext";
 import { logger } from "@/lib/logger";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useCallback, useMemo } from "react";
+import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import Header from "@/components/Navigation";
 import BulkUploadModal from "@/components/BulkUploadModal";
 import { supabase } from "@/lib/supabase";
@@ -131,8 +131,112 @@ export default function CRMPage() {
   const [isTeamDropdownOpen, setIsTeamDropdownOpen] = useState(false);
   const [isManagerDropdownOpen, setIsManagerDropdownOpen] = useState(false);
 
+  // 전역 스크롤 위치 저장 (모든 드롭다운이 공유)
+  const globalScrollPositionRef = useRef<number>(0);
+  
+  // 열려있는 드롭다운 개수 추적
+  const openDropdownsRef = useRef<number>(0);
+  
+  // 스크롤 위치 지속 추적 (매 프레임마다)
+  useEffect(() => {
+    const handleScroll = () => {
+      const scroll = window.scrollY || window.pageYOffset || document.documentElement.scrollTop;
+      if (scroll > 0) {
+        globalScrollPositionRef.current = scroll;
+        localStorage.setItem('scrollPosition', scroll.toString());
+      }
+    };
+    
+    // 스크롤 이벤트 리스너
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    
+    // requestAnimationFrame으로 지속적으로 추적 (더 확실하게)
+    let rafId: number;
+    const trackScroll = () => {
+      const scroll = window.scrollY || window.pageYOffset || document.documentElement.scrollTop;
+      if (scroll > 0) {
+        globalScrollPositionRef.current = scroll;
+        localStorage.setItem('scrollPosition', scroll.toString());
+      }
+      rafId = requestAnimationFrame(trackScroll);
+    };
+    rafId = requestAnimationFrame(trackScroll);
+    
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      cancelAnimationFrame(rafId);
+    };
+  }, []);
+  
+  // 전역 마우스 다운/마우스 오버 리스너 - 드롭다운 관련 요소 접근 시 스크롤 위치 저장
+  useEffect(() => {
+    const saveScrollPosition = () => {
+      const scroll = window.scrollY || window.pageYOffset || document.documentElement.scrollTop;
+      if (scroll > 0) {
+        globalScrollPositionRef.current = scroll;
+        localStorage.setItem('scrollPosition', scroll.toString());
+        return scroll;
+      } else {
+        // 스크롤이 0이어도 localStorage에서 이전 값 확인
+        const saved = localStorage.getItem('scrollPosition');
+        if (saved) {
+          const savedNum = parseInt(saved, 10);
+          if (savedNum > 0) {
+            globalScrollPositionRef.current = savedNum;
+            return savedNum;
+          }
+        }
+      }
+      return 0;
+    };
+    
+    const handleGlobalMouseDown = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      
+      // 드롭다운 관련 요소인지 확인
+      const isDropdownElement = target.closest('.relative') || 
+                                 target.closest('[role="button"]') ||
+                                 target.closest('.cursor-pointer');
+      
+      if (isDropdownElement) {
+        saveScrollPosition();
+      }
+    };
+    
+    const handleGlobalMouseOver = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      
+      // 드롭다운 관련 요소인지 확인
+      const isDropdownElement = target.closest('.relative') || 
+                                 target.closest('[role="button"]') ||
+                                 target.closest('.cursor-pointer');
+      
+      if (isDropdownElement) {
+        // 마우스가 드롭다운 위에 올라가면 스크롤 위치 저장
+        saveScrollPosition();
+      }
+    };
+    
+    // capture phase에서 리스너 등록 (가장 먼저 실행)
+    document.addEventListener('mousedown', handleGlobalMouseDown, { capture: true });
+    document.addEventListener('mouseover', handleGlobalMouseOver, { capture: true });
+    
+    return () => {
+      document.removeEventListener('mousedown', handleGlobalMouseDown, { capture: true });
+      document.removeEventListener('mouseover', handleGlobalMouseOver, { capture: true });
+    };
+  }, []);
+
   // 드롭다운 토글 함수들 - 하나가 열릴 때 다른 것들 닫기
   const toggleYearDropdown = () => {
+    // localStorage에서 최신 스크롤 위치 확인
+    const saved = localStorage.getItem('scrollPosition');
+    if (saved) {
+      const savedNum = parseInt(saved, 10);
+      if (savedNum > 0) {
+        globalScrollPositionRef.current = savedNum;
+      }
+    }
     setIsYearDropdownOpen(!isYearDropdownOpen);
     setIsMonthDropdownOpen(false);
     setIsTeamDropdownOpen(false);
@@ -140,6 +244,14 @@ export default function CRMPage() {
   };
 
   const toggleMonthDropdown = () => {
+    // localStorage에서 최신 스크롤 위치 확인
+    const saved = localStorage.getItem('scrollPosition');
+    if (saved) {
+      const savedNum = parseInt(saved, 10);
+      if (savedNum > 0) {
+        globalScrollPositionRef.current = savedNum;
+      }
+    }
     setIsMonthDropdownOpen(!isMonthDropdownOpen);
     setIsYearDropdownOpen(false);
     setIsTeamDropdownOpen(false);
@@ -147,6 +259,14 @@ export default function CRMPage() {
   };
 
   const toggleTeamDropdown = () => {
+    // localStorage에서 최신 스크롤 위치 확인
+    const saved = localStorage.getItem('scrollPosition');
+    if (saved) {
+      const savedNum = parseInt(saved, 10);
+      if (savedNum > 0) {
+        globalScrollPositionRef.current = savedNum;
+      }
+    }
     setIsTeamDropdownOpen(!isTeamDropdownOpen);
     setIsYearDropdownOpen(false);
     setIsMonthDropdownOpen(false);
@@ -154,6 +274,14 @@ export default function CRMPage() {
   };
 
   const toggleManagerDropdown = () => {
+    // localStorage에서 최신 스크롤 위치 확인
+    const saved = localStorage.getItem('scrollPosition');
+    if (saved) {
+      const savedNum = parseInt(saved, 10);
+      if (savedNum > 0) {
+        globalScrollPositionRef.current = savedNum;
+      }
+    }
     setIsManagerDropdownOpen(!isManagerDropdownOpen);
     setIsYearDropdownOpen(false);
     setIsMonthDropdownOpen(false);
@@ -199,11 +327,431 @@ export default function CRMPage() {
     onToggle: () => void;
     placeholder?: string;
   }) => {
-    const handleOptionClick = (value: string) => {
+    const buttonRef = useRef<HTMLDivElement>(null);
+    const scrollPositionRef = useRef<number>(0);
+    const containerRef = useRef<HTMLDivElement>(null);
+    const dropdownScrollRef = useRef<HTMLDivElement>(null);
+    const dropdownScrollPositionRef = useRef<number>(0);
+    
+    // 컴포넌트 마운트 시 현재 스크롤 위치 저장
+    useEffect(() => {
+      const currentScroll = window.scrollY || window.pageYOffset || document.documentElement.scrollTop;
+      if (currentScroll > 0 && scrollPositionRef.current === 0) {
+        scrollPositionRef.current = currentScroll;
+      }
+      
+      // 스크롤 이벤트 리스너로 지속적으로 스크롤 위치 추적 (드롭다운이 닫혀있을 때만)
+      const handleScroll = () => {
+        if (!isOpen) {
+          const scroll = window.scrollY || window.pageYOffset || document.documentElement.scrollTop;
+          if (scroll > 0) {
+            scrollPositionRef.current = scroll;
+          }
+        }
+      };
+      
+      window.addEventListener('scroll', handleScroll, { passive: true });
+      return () => {
+        window.removeEventListener('scroll', handleScroll);
+      };
+    }, [isOpen, label]);
+    
+    // 드롭다운 열림/닫힘에 따른 body 스크롤 고정 (margin-top 방식)
+    useEffect(() => {
+      if (isOpen) {
+        // 드롭다운이 열릴 때 이전 내부 스크롤 위치 복원
+        const dropdownScrollKey = `dropdownScroll_${label}`;
+        const savedDropdownScroll = localStorage.getItem(dropdownScrollKey);
+        const savedDropdownScrollNum = savedDropdownScroll ? parseInt(savedDropdownScroll, 10) : 0;
+        
+        // 약간의 지연 후 복원 (DOM 렌더링 대기)
+        setTimeout(() => {
+          if (dropdownScrollRef.current && savedDropdownScrollNum > 0) {
+            dropdownScrollRef.current.scrollTop = savedDropdownScrollNum;
+            dropdownScrollPositionRef.current = savedDropdownScrollNum;
+          }
+        }, 0);
+        
+        requestAnimationFrame(() => {
+          if (dropdownScrollRef.current && savedDropdownScrollNum > 0) {
+            dropdownScrollRef.current.scrollTop = savedDropdownScrollNum;
+            dropdownScrollPositionRef.current = savedDropdownScrollNum;
+          }
+        });
+        
+        const scrollAtEffectStart = window.scrollY || window.pageYOffset || document.documentElement.scrollTop;
+        
+        // localStorage에서 저장된 스크롤 위치 확인 (가장 우선)
+        const savedPageScroll = localStorage.getItem('scrollPosition');
+        const savedPageScrollNum = savedPageScroll ? parseInt(savedPageScroll, 10) : 0;
+        
+        // localStorage에서 스크롤 위치 복원 (우선순위 1)
+        if (savedPageScrollNum > 0) {
+          scrollPositionRef.current = savedPageScrollNum;
+        } else if (scrollPositionRef.current === 0) {
+          // body의 실제 스크롤 위치 계산 (position: fixed로 인해 window.scrollY가 0일 수 있음)
+          const bodyScrollTop = document.body.scrollTop || document.documentElement.scrollTop || 0;
+          const computedTop = document.body.style.top ? parseInt(document.body.style.top.replace('px', '').replace('-', '')) || 0 : 0;
+          const actualScroll = computedTop > 0 ? computedTop : scrollAtEffectStart;
+          
+          // 여러 소스 중 가장 큰 값 사용 (실제 스크롤 위치)
+          const finalScroll = Math.max(actualScroll, savedPageScrollNum, scrollPositionRef.current);
+          
+          if (finalScroll > 0) {
+            scrollPositionRef.current = finalScroll;
+          }
+        }
+        
+        // 모든 포커스 요소 blur (포커스 이동으로 인한 스크롤 방지)
+        if (document.activeElement instanceof HTMLElement) {
+          document.activeElement.blur();
+        }
+        
+        // body 스크롤을 막고 position fixed 적용 (스크롤 위치가 있을 때만)
+        if (scrollPositionRef.current > 0) {
+          document.body.style.overflow = 'hidden';
+          document.body.style.position = 'fixed';
+          document.body.style.top = `-${scrollPositionRef.current}px`;
+          document.body.style.width = '100%';
+        }
+        
+        // 스크롤 위치 복원 함수
+        const restoreScroll = () => {
+          // localStorage에서 최신 값 확인
+          const savedPage = localStorage.getItem('scrollPosition');
+          const savedPageNum = savedPage ? parseInt(savedPage, 10) : 0;
+          const targetScroll = savedPageNum > 0 ? savedPageNum : scrollPositionRef.current;
+          
+          if (targetScroll > 0) {
+            // scrollPositionRef 업데이트
+            if (savedPageNum > 0 && savedPageNum !== scrollPositionRef.current) {
+              scrollPositionRef.current = savedPageNum;
+            }
+            
+            // body가 position: fixed 상태라면 top 값 수정
+            if (document.body.style.position === 'fixed') {
+              const currentTop = document.body.style.top;
+              const topValue = currentTop ? parseInt(currentTop.replace('px', '').replace('-', '')) || 0 : 0;
+              if (Math.abs(topValue - targetScroll) > 1) {
+                document.body.style.top = `-${targetScroll}px`;
+              }
+            } else {
+              // position: fixed가 아니면 스크롤 복원
+              const current = window.scrollY || window.pageYOffset || document.documentElement.scrollTop;
+              if (Math.abs(current - targetScroll) > 1) {
+                window.scrollTo(0, targetScroll);
+                document.documentElement.scrollTop = targetScroll;
+                document.body.scrollTop = targetScroll;
+              }
+            }
+          }
+        };
+        
+        // 즉시 복원
+        restoreScroll();
+        
+        // 스크롤 이벤트를 완전히 차단하고 복원 (드롭다운 내부 스크롤은 허용)
+        const preventScroll = (e: Event) => {
+          const target = e.target as HTMLElement;
+          // 드롭다운 내부에서 발생한 스크롤은 허용
+          if (containerRef.current && containerRef.current.contains(target)) {
+            return;
+          }
+          e.preventDefault();
+          e.stopPropagation();
+          restoreScroll();
+          return false;
+        };
+        
+        // 스크롤 이벤트 리스너 추가 (드롭다운이 열려있는 동안 외부 스크롤 완전 차단)
+        const handleScroll = () => {
+          restoreScroll();
+        };
+        
+        window.addEventListener('scroll', handleScroll, { passive: false, capture: true });
+        window.addEventListener('wheel', preventScroll, { passive: false, capture: true });
+        document.addEventListener('scroll', handleScroll, { passive: false, capture: true });
+        
+        // 여러 프레임에 걸쳐 복원
+        requestAnimationFrame(() => {
+          restoreScroll();
+          requestAnimationFrame(() => {
+            restoreScroll();
+            requestAnimationFrame(() => {
+              restoreScroll();
+            });
+          });
+        });
+        
+        // 짧은 지연 후에도 복원
+        [0, 1, 5, 10, 20, 50, 100, 200].forEach(delay => {
+          setTimeout(restoreScroll, delay);
+        });
+        
+        // 지속적으로 스크롤 위치 모니터링 및 복원 (5ms마다)
+        const scrollInterval = setInterval(() => {
+          const currentScroll = window.scrollY || window.pageYOffset || document.documentElement.scrollTop;
+          if (scrollPositionRef.current > 0 && Math.abs(currentScroll - scrollPositionRef.current) > 1) {
+            restoreScroll();
+          }
+        }, 5);
+        
+        return () => {
+          clearInterval(scrollInterval);
+          window.removeEventListener('scroll', handleScroll, { capture: true } as any);
+          window.removeEventListener('wheel', preventScroll, { capture: true } as any);
+          document.removeEventListener('scroll', handleScroll, { capture: true } as any);
+        };
+      }
+      
+      // 컴포넌트 언마운트 시 스타일 초기화 (드롭다운이 열려있을 때만)
+      // 닫힐 때는 전역 useEffect에서 처리하므로 여기서는 아무것도 하지 않음
+    }, [isOpen, label]);
+
+    const handleOptionClick = (value: string, e?: React.MouseEvent) => {
+      // 드롭다운 내부 스크롤 위치 복원 (여러 번 시도)
+      const restoreDropdownScroll = () => {
+        if (dropdownScrollRef.current && dropdownScrollPositionRef.current >= 0) {
+          dropdownScrollRef.current.scrollTop = dropdownScrollPositionRef.current;
+        }
+      };
+      
+      // 즉시 복원
+      restoreDropdownScroll();
+      
+      // 약간의 지연 후에도 복원 (React 리렌더링 대기)
+      setTimeout(restoreDropdownScroll, 0);
+      setTimeout(restoreDropdownScroll, 10);
+      setTimeout(restoreDropdownScroll, 50);
+      
+      requestAnimationFrame(() => {
+        restoreDropdownScroll();
+        requestAnimationFrame(restoreDropdownScroll);
+      });
+      
+      // localStorage에서도 복원 시도
+      const dropdownScrollKey = `dropdownScroll_${label}`;
+      const savedDropdownScroll = localStorage.getItem(dropdownScrollKey);
+      const savedDropdownScrollNum = savedDropdownScroll ? parseInt(savedDropdownScroll, 10) : dropdownScrollPositionRef.current;
+      if (savedDropdownScrollNum >= 0 && dropdownScrollRef.current) {
+        setTimeout(() => {
+          if (dropdownScrollRef.current) {
+            dropdownScrollRef.current.scrollTop = savedDropdownScrollNum;
+          }
+        }, 0);
+      }
+      
+      // 클릭 전에 스크롤 위치 저장 (localStorage에서 가져오기)
+      const savedPageScroll = localStorage.getItem('scrollPosition');
+      const savedPageScrollNum = savedPageScroll ? parseInt(savedPageScroll, 10) : scrollPositionRef.current;
+      if (savedPageScrollNum > 0) {
+        scrollPositionRef.current = savedPageScrollNum;
+      }
+      
+      if (e) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      
+      // 스크롤 위치 복원 함수
+      const restoreScrollPosition = () => {
+        const targetScroll = scrollPositionRef.current;
+        if (targetScroll > 0) {
+          // body가 position: fixed 상태라면 top 값만 수정
+          if (document.body.style.position === 'fixed') {
+            const currentTop = document.body.style.top;
+            const topValue = currentTop ? parseInt(currentTop.replace('px', '').replace('-', '')) || 0 : 0;
+            if (Math.abs(topValue - targetScroll) > 1) {
+              document.body.style.top = `-${targetScroll}px`;
+            }
+          } else {
+            // position: fixed가 아니면 스크롤 복원
+            const current = window.scrollY || window.pageYOffset || document.documentElement.scrollTop;
+            if (Math.abs(current - targetScroll) > 1) {
+              window.scrollTo(0, targetScroll);
+              document.documentElement.scrollTop = targetScroll;
+              document.body.scrollTop = targetScroll;
+            }
+          }
+        }
+      };
+      
+      // 클릭 전에 즉시 스크롤 위치 고정
+      restoreScrollPosition();
+      
+      // 옵션 선택 처리
       if (selectedValues.includes(value)) {
         onSelectionChange(selectedValues.filter(v => v !== value));
       } else {
         onSelectionChange([...selectedValues, value]);
+      }
+      
+      // 옵션 선택 후 스크롤 위치 복원 (여러 방법으로 시도)
+      restoreScrollPosition();
+      
+      setTimeout(() => {
+        restoreScrollPosition();
+      }, 0);
+      
+      requestAnimationFrame(() => {
+        restoreScrollPosition();
+        requestAnimationFrame(() => {
+          restoreScrollPosition();
+        });
+      });
+    };
+
+    const handleSelectAll = (e: React.MouseEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (selectedValues.length === options.length) {
+        // 모두 선택되어 있으면 모두 해제
+        onSelectionChange([]);
+      } else {
+        // 모두 선택
+        onSelectionChange(options.map(opt => opt.value));
+      }
+    };
+
+    // 포인터 다운 시점에 스크롤 위치 저장 (가장 먼저!)
+    const handlePointerDown = (e: React.PointerEvent) => {
+      // localStorage에서 스크롤 위치 먼저 확인
+      const saved = localStorage.getItem('scrollPosition');
+      const savedNum = saved ? parseInt(saved, 10) : 0;
+      const currentScroll = window.scrollY || window.pageYOffset || document.documentElement.scrollTop;
+      
+      if (!isOpen) {
+        // localStorage에 저장된 값이 있으면 그것을 사용, 없으면 현재 스크롤 위치 사용
+        const scrollToSave = savedNum > 0 ? savedNum : currentScroll;
+        scrollPositionRef.current = scrollToSave;
+        if (scrollToSave > 0) {
+          localStorage.setItem('scrollPosition', scrollToSave.toString());
+          
+          // 스크롤 위치가 0보다 크면 즉시 스크롤 고정
+          document.body.style.overflow = 'hidden';
+          document.body.style.position = 'fixed';
+          document.body.style.top = `-${scrollPositionRef.current}px`;
+          document.body.style.width = '100%';
+        }
+      }
+    };
+
+    // 마우스 다운 시점에 스크롤 위치 저장 (클릭 전에!)
+    const handleMouseDown = (e: React.MouseEvent) => {
+      // localStorage에서 스크롤 위치 먼저 확인
+      const saved = localStorage.getItem('scrollPosition');
+      const savedNum = saved ? parseInt(saved, 10) : 0;
+      const currentScroll = window.scrollY || window.pageYOffset || document.documentElement.scrollTop;
+      
+      if (!isOpen) {
+        // localStorage에 저장된 값이 있으면 그것을 사용, 없으면 현재 스크롤 위치 사용
+        const scrollToSave = savedNum > 0 ? savedNum : currentScroll;
+        scrollPositionRef.current = scrollToSave;
+        if (scrollToSave > 0) {
+          localStorage.setItem('scrollPosition', scrollToSave.toString());
+          
+          // 스크롤 위치가 0보다 크면 즉시 스크롤 고정
+          document.body.style.overflow = 'hidden';
+          document.body.style.position = 'fixed';
+          document.body.style.top = `-${scrollPositionRef.current}px`;
+          document.body.style.width = '100%';
+        }
+      }
+    };
+
+    const handleToggle = (e: React.MouseEvent) => {
+      e.preventDefault(); // 기본 클릭 동작 방지 (예: # 앵커 이동 방지)
+      e.stopPropagation(); // 이벤트 버블링 중단
+      e.nativeEvent.stopImmediatePropagation(); // 즉각적인 이벤트 전파 중단
+      
+      // 드롭다운이 열릴 때 (현재 닫혀있는 상태에서 열 때)
+      if (!isOpen) {
+        // localStorage에서 스크롤 위치 확인
+        const saved = localStorage.getItem('scrollPosition');
+        const savedNum = saved ? parseInt(saved, 10) : 0;
+        const currentScroll = window.scrollY || window.pageYOffset || document.documentElement.scrollTop;
+        const scrollToSave = savedNum > 0 ? savedNum : currentScroll;
+        
+        if (scrollToSave > 0) {
+          scrollPositionRef.current = scrollToSave;
+        }
+        
+        // 모든 포커스 요소 즉시 blur (포커스 이동으로 인한 스크롤 방지)
+        if (document.activeElement instanceof HTMLElement) {
+          document.activeElement.blur();
+        }
+        
+        // body 스크롤을 즉시 막고 position fixed 적용
+        if (scrollPositionRef.current > 0) {
+          document.body.style.overflow = 'hidden';
+          document.body.style.position = 'fixed';
+          document.body.style.top = `-${scrollPositionRef.current}px`;
+          document.body.style.width = '100%';
+          
+          // 스크롤 위치를 즉시 고정
+          window.scrollTo(0, scrollPositionRef.current);
+          document.documentElement.scrollTop = scrollPositionRef.current;
+          document.body.scrollTop = scrollPositionRef.current;
+        }
+        
+        // 스크롤 위치 복원 함수
+        const restoreScroll = () => {
+          if (scrollPositionRef.current > 0) {
+            const current = window.scrollY || window.pageYOffset || document.documentElement.scrollTop;
+            if (Math.abs(current - scrollPositionRef.current) > 1) {
+              if (document.body.style.position === 'fixed') {
+                const currentTop = document.body.style.top;
+                const topValue = currentTop ? parseInt(currentTop.replace('px', '').replace('-', '')) || 0 : 0;
+                if (Math.abs(topValue - scrollPositionRef.current) > 1) {
+                  document.body.style.top = `-${scrollPositionRef.current}px`;
+                }
+              } else {
+                window.scrollTo(0, scrollPositionRef.current);
+                document.documentElement.scrollTop = scrollPositionRef.current;
+                document.body.scrollTop = scrollPositionRef.current;
+              }
+            }
+          }
+        };
+        
+        // onToggle 호출 전에 한 번 더 복원
+        restoreScroll();
+        
+        // onToggle 호출 (비동기로 처리하여 스크롤 고정 후 실행)
+        setTimeout(() => {
+          onToggle();
+          
+          // onToggle 호출 직후 즉시 스크롤 위치 복원
+          restoreScroll();
+          
+          // 여러 프레임에 걸쳐 복원
+          requestAnimationFrame(() => {
+            restoreScroll();
+            requestAnimationFrame(() => {
+              restoreScroll();
+              requestAnimationFrame(() => {
+                restoreScroll();
+              });
+            });
+          });
+          
+          // 짧은 지연 후에도 복원
+          [0, 1, 5, 10, 20, 50, 100, 200, 500].forEach(delay => {
+            setTimeout(restoreScroll, delay);
+          });
+        }, 0);
+      } else {
+        // 드롭다운이 닫힐 때
+        const savedScroll = scrollPositionRef.current;
+        
+        onToggle(); // 부모 컴포넌트의 토글 함수 호출
+        
+        // 저장된 스크롤 위치로 복원
+        if (savedScroll > 0) {
+          window.scrollTo(0, savedScroll);
+          document.documentElement.scrollTop = savedScroll;
+          document.body.scrollTop = savedScroll;
+        }
       }
     };
 
@@ -212,11 +760,37 @@ export default function CRMPage() {
         <label className="text-sm font-medium text-gray-700 dark:text-gray-300 whitespace-nowrap">
           {label}:
         </label>
-        <div className="relative">
-          <button
-            type="button"
-            onClick={onToggle}
-            className="px-3 py-2 text-left bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg  focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm min-w-[120px]"
+        <div className="relative" ref={containerRef}>
+          <div
+            ref={buttonRef}
+            role="button"
+            onMouseEnter={() => {
+              // 마우스가 버튼 위에 올라가면 스크롤 위치 저장 (클릭 전에!)
+              const saved = localStorage.getItem('scrollPosition');
+              const savedNum = saved ? parseInt(saved, 10) : 0;
+              const currentScroll = window.scrollY || window.pageYOffset || document.documentElement.scrollTop;
+              const scrollToSave = savedNum > 0 ? savedNum : currentScroll;
+              if (scrollToSave > 0 && !isOpen) {
+                scrollPositionRef.current = scrollToSave;
+                localStorage.setItem('scrollPosition', scrollToSave.toString());
+              }
+            }}
+            onPointerDown={handlePointerDown}
+            onMouseDown={handleMouseDown}
+            onClick={handleToggle}
+            tabIndex={-1}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                handleToggle(e as any);
+              }
+            }}
+            className="px-3 py-2 text-left bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-600 text-sm min-w-[120px] select-none"
+            style={{ 
+              userSelect: 'none', 
+              WebkitUserSelect: 'none',
+              outline: 'none'
+            }}
           >
             <span className="block truncate">
               {selectedValues.length === 0 
@@ -236,10 +810,102 @@ export default function CRMPage() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
               </svg>
             </span>
-          </button>
+          </div>
           
           {isOpen && (
-            <div className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg max-h-60 overflow-y-auto">
+            <div 
+              ref={(el) => {
+                containerRef.current = el;
+                dropdownScrollRef.current = el;
+                // 드롭다운이 열릴 때 현재 스크롤 위치 저장
+                if (el && isOpen) {
+                  dropdownScrollPositionRef.current = el.scrollTop;
+                }
+              }}
+              className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg max-h-60 overflow-y-auto"
+              onClick={(e) => e.stopPropagation()}
+              onMouseDown={(e) => e.preventDefault()}
+              onFocus={(e) => {
+                // 드롭다운 컨테이너에 포커스가 가면 blur
+                if (e.target instanceof HTMLElement && e.target !== e.currentTarget) {
+                  // 내부 요소에 포커스가 가는 것은 허용하되, 컨테이너 자체는 blur
+                  return;
+                }
+                e.currentTarget.blur();
+              }}
+              onScroll={(e) => {
+                // 드롭다운 내부 스크롤 위치 저장 (실시간)
+                if (e.currentTarget instanceof HTMLElement) {
+                  const scrollTop = e.currentTarget.scrollTop;
+                  dropdownScrollPositionRef.current = scrollTop;
+                  // localStorage에도 저장 (다음에 열릴 때 복원하기 위해)
+                  const scrollKey = `dropdownScroll_${label}`;
+                  localStorage.setItem(scrollKey, scrollTop.toString());
+                }
+              }}
+              tabIndex={-1}
+            >
+              {/* 모두 선택 버튼 */}
+              <div className="sticky top-0 bg-white dark:bg-gray-700  dark:border-gray-600 z-10">
+                <button
+                  type="button"
+                  onMouseDown={(e) => {
+                    // 드롭다운 내부 스크롤 위치 저장
+                    if (dropdownScrollRef.current) {
+                      const scrollTop = dropdownScrollRef.current.scrollTop;
+                      dropdownScrollPositionRef.current = scrollTop;
+                      // localStorage에도 저장
+                      const scrollKey = `dropdownScroll_${label}`;
+                      localStorage.setItem(scrollKey, scrollTop.toString());
+                    }
+                    e.preventDefault();
+                  }}
+                  onClick={(e) => {
+                    // 클릭 시 드롭다운 내부 스크롤 위치 복원 (여러 번 시도)
+                    const restoreDropdownScroll = () => {
+                      if (dropdownScrollRef.current && dropdownScrollPositionRef.current >= 0) {
+                        dropdownScrollRef.current.scrollTop = dropdownScrollPositionRef.current;
+                      }
+                    };
+                    
+                    // 즉시 복원
+                    restoreDropdownScroll();
+                    
+                    // 약간의 지연 후 복원
+                    setTimeout(restoreDropdownScroll, 0);
+                    setTimeout(restoreDropdownScroll, 10);
+                    setTimeout(restoreDropdownScroll, 50);
+                    
+                    requestAnimationFrame(() => {
+                      restoreDropdownScroll();
+                      requestAnimationFrame(restoreDropdownScroll);
+                    });
+                    
+                    // localStorage에서도 복원 시도
+                    const dropdownScrollKey = `dropdownScroll_${label}`;
+                    const savedDropdownScroll = localStorage.getItem(dropdownScrollKey);
+                    const savedDropdownScrollNum = savedDropdownScroll ? parseInt(savedDropdownScroll, 10) : dropdownScrollPositionRef.current;
+                    if (savedDropdownScrollNum >= 0 && dropdownScrollRef.current) {
+                      setTimeout(() => {
+                        if (dropdownScrollRef.current) {
+                          dropdownScrollRef.current.scrollTop = savedDropdownScrollNum;
+                        }
+                      }, 0);
+                    }
+                    
+                    handleSelectAll(e);
+                  }}
+                  onFocus={(e) => {
+                    // 포커스 시 즉시 blur (스크롤 방지)
+                    e.target.blur();
+                  }}
+                  tabIndex={-1}
+                  className="w-full px-3 py-2 text-sm text-left  dark:text-gray-700 hover:bg-gray-100 dark:hover:bg-gray-600 font-medium"
+                >
+                  모두 선택
+                </button>
+              </div>
+              
               {options.map((option) => (
                 <div
                   key={option.value}
@@ -248,7 +914,86 @@ export default function CRMPage() {
                       ? 'bg-blue-50 dark:bg-blue-900 text-blue-700 dark:text-blue-300' 
                       : 'text-gray-900 dark:text-gray-200'
                   }`}
-                  onClick={() => handleOptionClick(option.value)}
+                  onMouseDown={(e) => {
+                    // 마우스 다운 시 드롭다운 내부 스크롤 위치 저장
+                    if (dropdownScrollRef.current) {
+                      const scrollTop = dropdownScrollRef.current.scrollTop;
+                      dropdownScrollPositionRef.current = scrollTop;
+                      // localStorage에도 저장
+                      const scrollKey = `dropdownScroll_${label}`;
+                      localStorage.setItem(scrollKey, scrollTop.toString());
+                    }
+                    
+                    // 페이지 스크롤 위치 저장
+                    const savedPage = localStorage.getItem('scrollPosition');
+                    const savedPageNum = savedPage ? parseInt(savedPage, 10) : 0;
+                    const scroll = window.scrollY || window.pageYOffset || document.documentElement.scrollTop;
+                    const scrollToSave = savedPageNum > 0 ? savedPageNum : scroll;
+                    
+                    if (scrollToSave > 0) {
+                      scrollPositionRef.current = scrollToSave;
+                      localStorage.setItem('scrollPosition', scrollToSave.toString());
+                    }
+                    
+                    // 즉시 스크롤 고정
+                    if (scrollPositionRef.current > 0 && document.body.style.position === 'fixed') {
+                      document.body.style.top = `-${scrollPositionRef.current}px`;
+                    }
+                    
+                    e.preventDefault();
+                  }}
+                  onClick={(e) => {
+                    // 클릭 시 드롭다운 내부 스크롤 위치 복원 (여러 번 시도)
+                    const restoreDropdownScroll = () => {
+                      if (dropdownScrollRef.current && dropdownScrollPositionRef.current >= 0) {
+                        dropdownScrollRef.current.scrollTop = dropdownScrollPositionRef.current;
+                      }
+                    };
+                    
+                    // 즉시 복원
+                    restoreDropdownScroll();
+                    
+                    // 약간의 지연 후 복원 (React 리렌더링 대기)
+                    setTimeout(restoreDropdownScroll, 0);
+                    setTimeout(restoreDropdownScroll, 10);
+                    setTimeout(restoreDropdownScroll, 50);
+                    
+                    requestAnimationFrame(() => {
+                      restoreDropdownScroll();
+                      requestAnimationFrame(restoreDropdownScroll);
+                    });
+                    
+                    // localStorage에서도 복원 시도
+                    const dropdownScrollKey = `dropdownScroll_${label}`;
+                    const savedDropdownScroll = localStorage.getItem(dropdownScrollKey);
+                    const savedDropdownScrollNum = savedDropdownScroll ? parseInt(savedDropdownScroll, 10) : dropdownScrollPositionRef.current;
+                    if (savedDropdownScrollNum >= 0 && dropdownScrollRef.current) {
+                      setTimeout(() => {
+                        if (dropdownScrollRef.current) {
+                          dropdownScrollRef.current.scrollTop = savedDropdownScrollNum;
+                        }
+                      }, 0);
+                    }
+                    
+                    // 페이지 스크롤 위치 복원
+                    const savedPage = localStorage.getItem('scrollPosition');
+                    const savedPageNum = savedPage ? parseInt(savedPage, 10) : 0;
+                    if (savedPageNum > 0) {
+                      scrollPositionRef.current = savedPageNum;
+                      if (document.body.style.position === 'fixed') {
+                        document.body.style.top = `-${savedPageNum}px`;
+                      }
+                    }
+                    
+                    handleOptionClick(option.value, e);
+                  }}
+                  onFocus={(e) => {
+                    // 포커스 시 즉시 blur (스크롤 방지)
+                    if (e.target instanceof HTMLElement) {
+                      e.target.blur();
+                    }
+                  }}
+                  tabIndex={-1}
                 >
                   <div className="flex items-center">
                     <div className={`w-4 h-4 border rounded mr-2 flex items-center justify-center ${
@@ -668,6 +1413,87 @@ export default function CRMPage() {
   useEffect(() => {
     setCurrentPage(1);
   }, [pageSize, searchTerm, filters.years, filters.months, filters.teams, filters.managers]);
+
+  // 모든 드롭다운이 닫혔는지 확인하고 body 스타일 복원
+  useEffect(() => {
+    const allClosed = !isYearDropdownOpen && !isMonthDropdownOpen && !isTeamDropdownOpen && !isManagerDropdownOpen;
+    
+    if (allClosed) {
+      // 모든 드롭다운이 닫혔을 때만 body 스타일 복원
+      const saved = localStorage.getItem('scrollPosition');
+      const savedScrollNum = saved ? parseInt(saved, 10) : 0;
+      
+      // body 스타일 복원
+      document.body.style.overflow = '';
+      document.body.style.position = '';
+      document.body.style.top = '';
+      document.body.style.width = '';
+      
+      // 저장된 스크롤 위치로 복원
+      if (savedScrollNum > 0) {
+        const restoreScroll = () => {
+          window.scrollTo(0, savedScrollNum);
+          document.documentElement.scrollTop = savedScrollNum;
+          document.body.scrollTop = savedScrollNum;
+        };
+        
+        // 여러 방법으로 복원 시도
+        restoreScroll();
+        
+        // 약간의 지연 후에도 복원 (브라우저 렌더링 대기)
+        setTimeout(restoreScroll, 0);
+        setTimeout(restoreScroll, 10);
+        setTimeout(restoreScroll, 50);
+        setTimeout(restoreScroll, 100);
+        
+        requestAnimationFrame(() => {
+          restoreScroll();
+          requestAnimationFrame(() => {
+            restoreScroll();
+          });
+        });
+      }
+    } else {
+      // 드롭다운이 하나라도 열려있으면 body 스타일은 각 드롭다운의 useEffect에서 관리
+      // 여기서는 아무것도 하지 않음
+    }
+  }, [isYearDropdownOpen, isMonthDropdownOpen, isTeamDropdownOpen, isManagerDropdownOpen]);
+  
+  // 필터 변경 후 스크롤 위치 복원 (드롭다운이 닫혀있을 때만)
+  useEffect(() => {
+    const allClosed = !isYearDropdownOpen && !isMonthDropdownOpen && !isTeamDropdownOpen && !isManagerDropdownOpen;
+    
+    if (allClosed) {
+      const savedScroll = localStorage.getItem('scrollPosition');
+      const savedScrollNum = savedScroll ? parseInt(savedScroll, 10) : 0;
+      
+      if (savedScrollNum > 0) {
+        // 필터 변경 후 약간의 지연을 두고 스크롤 복원 (리렌더링 완료 후)
+        const restoreScroll = () => {
+          window.scrollTo(0, savedScrollNum);
+          document.documentElement.scrollTop = savedScrollNum;
+          document.body.scrollTop = savedScrollNum;
+        };
+        
+        // 즉시 복원
+        restoreScroll();
+        
+        // 여러 프레임에 걸쳐 복원
+        requestAnimationFrame(() => {
+          restoreScroll();
+          requestAnimationFrame(() => {
+            restoreScroll();
+          });
+        });
+        
+        // 짧은 지연 후에도 복원
+        setTimeout(restoreScroll, 0);
+        setTimeout(restoreScroll, 10);
+        setTimeout(restoreScroll, 50);
+        setTimeout(restoreScroll, 100);
+      }
+    }
+  }, [filters.years, filters.months, filters.teams, filters.managers, searchTerm, isYearDropdownOpen, isMonthDropdownOpen, isTeamDropdownOpen, isManagerDropdownOpen]);
 
   // 전체선택 기능 (권한이 있는 항목만 선택)
   const handleSelectAll = (checked: boolean) => {
@@ -2783,6 +3609,12 @@ export default function CRMPage() {
                   ]}
                   selectedValues={filters.years}
                   onSelectionChange={(years) => {
+                    // 필터 변경 전에 스크롤 위치 저장
+                    const scroll = window.scrollY || window.pageYOffset || document.documentElement.scrollTop;
+                    if (scroll > 0) {
+                      localStorage.setItem('scrollPosition', scroll.toString());
+                    }
+                    
                     setFilters(prev => ({ ...prev, years }));
                     setHasFilterInteraction(true);
                   }}
@@ -2798,6 +3630,12 @@ export default function CRMPage() {
                   }))}
                   selectedValues={filters.months}
                   onSelectionChange={(months) => {
+                    // 필터 변경 전에 스크롤 위치 저장
+                    const scroll = window.scrollY || window.pageYOffset || document.documentElement.scrollTop;
+                    if (scroll > 0) {
+                      localStorage.setItem('scrollPosition', scroll.toString());
+                    }
+                    
                     setFilters(prev => ({ ...prev, months }));
                     setHasFilterInteraction(true);
                   }}
@@ -2832,6 +3670,12 @@ export default function CRMPage() {
                   })()}
                   selectedValues={filters.teams}
                   onSelectionChange={(teams) => {
+                    // 필터 변경 전에 스크롤 위치 저장
+                    const scroll = window.scrollY || window.pageYOffset || document.documentElement.scrollTop;
+                    if (scroll > 0) {
+                      localStorage.setItem('scrollPosition', scroll.toString());
+                    }
+                    
                     setFilters(prev => ({ ...prev, teams }));
                     setHasFilterInteraction(true);
                   }}
@@ -2851,6 +3695,12 @@ export default function CRMPage() {
                   )).map(manager => ({ value: manager, label: manager }))}
                   selectedValues={filters.managers}
                   onSelectionChange={(managers) => {
+                    // 필터 변경 전에 스크롤 위치 저장
+                    const scroll = window.scrollY || window.pageYOffset || document.documentElement.scrollTop;
+                    if (scroll > 0) {
+                      localStorage.setItem('scrollPosition', scroll.toString());
+                    }
+                    
                     setFilters(prev => ({ ...prev, managers }));
                     setHasFilterInteraction(true);
                   }}
@@ -3261,3 +4111,4 @@ export default function CRMPage() {
     </ThemeWrapper>
   );
 }
+

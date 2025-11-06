@@ -3,7 +3,7 @@
 import { useAuth } from "@/components/AuthContext";
 import { logger } from "@/lib/logger";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useCallback, useMemo } from "react";
+import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import Header from "@/components/Navigation";
 import BulkUploadModal from "@/components/BulkUploadModal";
 import { supabase } from "@/lib/supabase";
@@ -21,6 +21,7 @@ import {
 import { ThemeWrapper } from "@/components/ThemeWrapper";
 import Pagination from "@/components/Pagination";
 import * as XLSX from "xlsx";
+import ExcelTable from "@/components/ExcelTable";
 import styles from "./page.module.css";
 
 interface CRMDBData {
@@ -43,6 +44,7 @@ interface CRMDBData {
   paymentDate: string;
   classStartDate: string;
   studentId: string;
+  practiceScheduledDate: string;
   paymentAmount: number;
   commission: number;
   // 학점은행제 계약고객용 필드들
@@ -73,6 +75,35 @@ export default function CRMDBPage() {
   const [selectedNotesItem, setSelectedNotesItem] = useState<CRMDBData | null>(null);
   const [isNotesModalOpen, setIsNotesModalOpen] = useState(false);
   const [userPermission, setUserPermission] = useState<string | null>(null);
+  
+  // 등록 모달 상태
+  const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const [registerRows, setRegisterRows] = useState<Array<Partial<CRMDBData>>>(() => {
+    // 초기에 빈 행 10개 생성
+    return Array(10).fill(null).map(() => ({
+      team: user?.team || "",
+      manager: user?.name || "",
+      courseType: "",
+      course: "",
+      institution: "",
+      classStartDate: "",
+      studentId: "",
+      customerName: "",
+      contact: "",
+      education: "",
+      region: "",
+      subRegion: "",
+      practiceScheduledDate: "",
+      paymentDate: "",
+      paymentAmount: 0,
+      subjectTheoryCount: 0,
+      subjectFaceToFaceCount: 0,
+      subjectPracticeCount: 0,
+      notes: "",
+    }));
+  });
 
   const [formData, setFormData] = useState({
     customerType: "계약고객", // CRM에서는 계약고객만 등록
@@ -215,7 +246,8 @@ export default function CRMDBPage() {
       item.institution
         .replace(/\s+/g, "")
         .toLowerCase()
-        .includes(searchTerm.toLowerCase());
+        .includes(searchTerm.toLowerCase()) ||
+      item.manager.toLowerCase().includes(searchTerm.toLowerCase());
 
     // 날짜 필터링 - 등록일자 기준으로 변경
     let registrationDate;
@@ -329,6 +361,7 @@ export default function CRMDBPage() {
           paymentDate: item.payment_date || "",
           classStartDate: item.class_start_date || "",
           studentId: item.student_id || "",
+          practiceScheduledDate: item.practice_scheduled_date || "",
           paymentAmount: item.payment_amount || 0,
           commission: item.commission || 0,
           // 학점은행제 계약고객용 필드들
@@ -1673,604 +1706,20 @@ export default function CRMDBPage() {
       <div className="min-h-screen bg-white dark:bg-gray-900">
         <Header />
 
-        <div className="flex h-screen">
-          {/* 왼쪽 패널 - 매출 등록 폼 */}
-          <div className="w-1/4 bg-gray-50 dark:bg-gray-800 p-6 overflow-y-auto relative form-container border-r border-gray-200 dark:border-gray-700">
-          {/* 고객 정보 입력 폼 */}
-          <div className="mb-6 relative">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100">학생 등록</h3>
-              <button
-                type="button"
-                onClick={() => {
-                  setFormData({
-                    customerType: "계약고객",
-                    courseType: "",
-                    course: "",
-                    institution: "",
-                    customerName: "",
-                    contact: "",
-                    education: "고등학교 졸업",
-                    region: "서울",
-                    subRegion: "도봉구",
-                    paymentDate: "",
-                    classStartDate: "",
-                    studentId: "",
-                    paymentAmount: "",
-                    subjectTheoryCount: 0,
-                    subjectFaceToFaceCount: 0,
-                    subjectPracticeCount: 0,
-                    inflowPath: "기타",
-                    notes: "",
-                  });
-                  setCalculatedCommission(null);
-                  setInstitutionSearchTerm("");
-                  setCourseTypeSearchTerm("");
-                  setCourseSearchTerm("");
-                  setRegionSearchTerm("");
-                  setSubRegionSearchTerm("");
-                }}
-                className="px-3 py-1.5 text-sm font-medium text-[#64748b] border border-[0.1] rounded-lg hover:bg-gray-300 hover:text-gray-700 transition-colors focus:outline-none focus:ring-2 focus:ring-gray-300 cursor-pointer"
-              >
-                초기화
-              </button>
-            </div>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {/* 과정분류 */}
-              <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">
-                  과정분류 *
-                </label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    className="w-full bg-white border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600 transition-all shadow-sm"
-                    value={formData.courseType}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      setFormData({
-                        ...formData,
-                        courseType: value,
-                        institution: "",
-                        course: "",
-                      });
-                      setCourseTypeSearchTerm(value);
-                      setInstitutionSearchTerm("");
-                      setShowCourseTypeDropdown(true);
-                      setCourseSearchTerm("");
-                      setCourseTypeSelectedIndex(-1);
-                    }}
-                    onFocus={() => {
-                      setShowCourseTypeDropdown(true);
-                      setCourseTypeSelectedIndex(-1);
-                    }}
-                    onBlur={() =>
-                      setTimeout(() => {
-                        setShowCourseTypeDropdown(false);
-                        setCourseTypeSelectedIndex(-1);
-                      }, 200)
-                    }
-                    onKeyDown={handleCourseTypeKeyDown}
-                    placeholder="과정분류를 입력하세요"
-                    disabled={false}
-                    required
-                  />
-                {showCourseTypeDropdown &&
-                    getFilteredCourseTypes()
-                      .filter((courseType) => courseType === "학점은행제")
-                      .length > 0 && (
-                      <div className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg max-h-48 overflow-y-auto">
-                        {getFilteredCourseTypes()
-                          .filter((courseType) => courseType === "학점은행제")
-                          .map((courseType, index) => (
-                          <div
-                            key={courseType}
-                            className={`px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600 cursor-pointer ${
-                              index === courseTypeSelectedIndex
-                                ? "bg-gray-100 dark:bg-gray-600 text-gray-800 dark:text-gray-200"
-                                : ""
-                            }`}
-                            onClick={() => {
-                              setFormData({
-                                ...formData,
-                                courseType: courseType,
-                                institution: "",
-                                course: "",
-                              });
-                              setCourseSearchTerm("");
-                      setCourseTypeSearchTerm(courseType);
-                      setInstitutionSearchTerm("");
-                              setShowCourseTypeDropdown(false);
-                              setCourseTypeSelectedIndex(-1);
-                            }}
-                          >
-                            {courseType}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                </div>
-              </div>
-
-              {/* 세부과정 */}
-              <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">
-                  세부과정 *
-                </label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
-                    value={formData.course}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      setFormData({
-                        ...formData,
-                        course: value,
-                      });
-                      setCourseSearchTerm(value);
-                      setShowCourseDropdown(true);
-                      setCourseSelectedIndex(-1);
-                    }}
-                    onFocus={() => {
-                      setShowCourseDropdown(true);
-                      setCourseSelectedIndex(-1);
-                    }}
-                    onBlur={() =>
-                      setTimeout(() => {
-                        setShowCourseDropdown(false);
-                        setCourseSelectedIndex(-1);
-                      }, 200)
-                    }
-                    onKeyDown={handleCourseKeyDown}
-                    placeholder="세부과정명을 입력하세요"
-                    required
-                    disabled={false}
-                  />
-                  {showCourseDropdown &&
-                    formData.courseType &&
-                    getFilteredCourses().length > 0 && (
-                   <div className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg max-h-48 overflow-y-auto">
-                    {getFilteredCourses().map((course, index) => (
-                      <div
-                        key={course}
-                        className={`px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600 cursor-pointer ${
-                          index === courseSelectedIndex
-                            ? "bg-gray-100 dark:bg-gray-600 text-gray-800 dark:text-gray-200"
-                            : ""
-                        }`}
-                        onClick={() => {
-                          setFormData({
-                            ...formData,
-                            course: course,
-                          });
-                          setCourseSearchTerm(course);
-                          setShowCourseDropdown(false);
-                          setCourseSelectedIndex(-1);
-                        }}
-                      >
-                        {course}
-                      </div>
-                    ))}
-                  </div>
-                )}
-                </div>
-              </div>
-
-              {/* 기관 */}
-              <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">
-                  기관
-                </label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
-                    value={formData.institution}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      setFormData({
-                        ...formData,
-                        institution: value,
-                      });
-                      setInstitutionSearchTerm(value);
-                      setShowInstitutionDropdown(true);
-                      setInstitutionSelectedIndex(-1);
-                    }}
-                    onFocus={() => {
-                      setShowInstitutionDropdown(true);
-                      setInstitutionSelectedIndex(-1);
-                    }}
-                    onBlur={() =>
-                      setTimeout(() => {
-                        setShowInstitutionDropdown(false);
-                        setInstitutionSelectedIndex(-1);
-                      }, 200)
-                    }
-                    onKeyDown={handleInstitutionKeyDown}
-                    placeholder="기관명을 입력하세요"
-                    required
-                  />
-                  {showInstitutionDropdown &&
-                    getFilteredInstitutions().length > 0 && (
-                      <div className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg max-h-48 overflow-y-auto">
-                        {getFilteredInstitutions().map((institution, index) => (
-                          <div
-                            key={institution}
-                            className={`px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600 cursor-pointer ${
-                              index === institutionSelectedIndex
-                                ? "bg-gray-100 dark:bg-gray-600 text-gray-800 dark:text-gray-200"
-                                : ""
-                            }`}
-                            onClick={() => {
-                              // 특정 기관인 경우 세부과정도 자동으로 설정
-                              const specialInstitutions = [
-                                "뉴엠경찰",
-                                "뉴엠소방",
-                                "뉴엠 전기",
-                                "뉴엠전기",
-                                "뉴엠 한국어",
-                                "뉴엠한국어",
-                                "드림미용",
-                                "드림한국어",
-                              ];
-                              
-                              const shouldSetCourse = specialInstitutions.includes(institution);
-                              
-                              setFormData({
-                                ...formData,
-                                institution: institution,
-                                course: shouldSetCourse ? institution : formData.course,
-                              });
-                              setCourseSearchTerm(shouldSetCourse ? institution : formData.course);
-                              setInstitutionSearchTerm(institution);
-                              setShowInstitutionDropdown(false);
-                              setInstitutionSelectedIndex(-1);
-                            }}
-                          >
-                            {institution}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                </div>
-              </div>
-
-              {/* 개강반 */}
-              <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">
-                  개강반 *
-                </label>
-                <input
-                  type="date"
-                  className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
-                  value={formData.classStartDate}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      classStartDate: e.target.value,
-                    })
-                  }
-                  required
-                />
-              </div>
-
-              {/* 학생아이디 */}
-              <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">
-                  학생아이디
-                </label>
-                <input
-                  type="text"
-                  className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
-                  value={formData.studentId}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      studentId: e.target.value,
-                    })
-                  }
-                  placeholder="학생아이디를 입력하세요"
-                />
-              </div>
-
-              {/* 고객명 */}
-              <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">
-                  고객명 *
-                </label>
-                <input
-                  type="text"
-                  className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
-                  value={formData.customerName}
-                  onChange={(e) =>
-                    setFormData({ ...formData, customerName: e.target.value })
-                  }
-                  required
-                />
-              </div>
-
-              {/* 연락처 */}
-              <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">
-                  연락처 *
-                </label>
-                <input
-                  type="text"
-                  className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
-                  value={formData.contact}
-                  onChange={(e) => {
-                    const formatted = formatPhoneNumber(e.target.value);
-                    setFormData({ ...formData, contact: formatted });
-                  }}
-                  placeholder="010-0000-0000"
-                  maxLength={13}
-                  required
-                />
-              </div>
-
-              {/* 최종학력 */}
-              <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">
-                  최종학력 *
-                </label>
-                <select
-                  className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
-                  value={formData.education}
-                  onChange={(e) =>
-                    setFormData({ ...formData, education: e.target.value })
-                  }
-                  required
-                >
-                  <option value="고등학교 졸업">고등학교 졸업</option>
-                  <option value="2년제 졸업">2년제 졸업</option>
-                  <option value="3년제 졸업">3년제 졸업</option>
-                  <option value="4년제 졸업">4년제 졸업</option>
-                  <option value="2년제 중퇴">2년제 중퇴</option>
-                  <option value="3년제 중퇴">3년제 중퇴</option>
-                  <option value="4년제 중퇴">4년제 중퇴</option>
-                </select>
-              </div>
-
-              {/* 지역 */}
-              <div className="grid grid-cols-2 gap-3">
-                <div className="relative">
-                  <label className="block text-xs font-medium text-gray-600 mb-1">
-                    지역
-                  </label>
-                  <input
-                    type="text"
-                    className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
-                    placeholder="지역을 입력하세요"
-                    value={regionSearchTerm}
-                    onChange={(e) => {
-                      setRegionSearchTerm(e.target.value);
-                      setShowRegionDropdown(true);
-                      setRegionSelectedIndex(-1);
-                    }}
-                    onFocus={() => setShowRegionDropdown(true)}
-                    onKeyDown={handleRegionKeyDown}
-                  />
-                  {showRegionDropdown && getFilteredRegions().length > 0 && (
-                    <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-48 overflow-y-auto">
-                      {getFilteredRegions().map((region, index) => (
-                        <div
-                          key={region}
-                          className={`px-3 py-2 text-sm cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-600 ${
-                            index === regionSelectedIndex ? "bg-gray-100 dark:bg-gray-600" : ""
-                          }`}
-                          onClick={() => {
-                            setFormData({
-                              ...formData,
-                              region: region,
-                              subRegion: "", // 지역이 바뀌면 세부지역 초기화
-                            });
-                            setRegionSearchTerm(region);
-                            setSubRegionSearchTerm("");
-                            setShowRegionDropdown(false);
-                            setRegionSelectedIndex(-1);
-                          }}
-                        >
-                          {region}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                <div className="relative">
-                  <label className="block text-xs font-medium text-gray-600 mb-1">
-                    세부지역
-                  </label>
-                  <input
-                    type="text"
-                    className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600 
-                    
-                    transition-all shadow-sm"
-                    placeholder="세부지역을 입력하세요"
-                    value={subRegionSearchTerm}
-                    onChange={(e) => {
-                      setSubRegionSearchTerm(e.target.value);
-                      setShowSubRegionDropdown(true);
-                      setSubRegionSelectedIndex(-1);
-                    }}
-                    onFocus={() => setShowSubRegionDropdown(true)}
-                    onKeyDown={handleSubRegionKeyDown}
-                  />
-                  {showSubRegionDropdown &&
-                    getFilteredSubRegions().length > 0 && (
-                      <div className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg max-h-48 overflow-y-auto">
-                        {getFilteredSubRegions().map((subRegion, index) => (
-                          <div
-                            key={subRegion}
-                            className={`px-3 py-2 text-sm cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-600 ${
-                              index === subRegionSelectedIndex
-                                ? "bg-gray-100 dark:bg-gray-600"
-                                : ""
-                            }`}
-                            onClick={() => {
-                              setFormData({
-                                ...formData,
-                                subRegion: subRegion,
-                              });
-                              setSubRegionSearchTerm(subRegion);
-                              setShowSubRegionDropdown(false);
-                              setSubRegionSelectedIndex(-1);
-                            }}
-                          >
-                            {subRegion}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                </div>
-              </div>
-
-              {/* 결제일자 */}
-              <div className="relative">
-                <label className="block text-xs font-medium text-gray-600 mb-1 relative">
-                  결제일자 *
-                </label>
-                <input
-                  type="date"
-                  className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600 
-                  
-                  transition-all shadow-sm"
-                  value={formData.paymentDate}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      paymentDate: e.target.value,
-                    })
-                  }
-                />
-              </div>
-
-              {/* 결제금액 */}
-              <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">
-                  결제금액 *
-                </label>
-                <input
-                  type="text"
-                  className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600 transition-all shadow-sm"
-                  value={formData.paymentAmount}
-                  onChange={(e) => {
-                    const value = e.target.value.replace(/[^0-9]/g, "");
-                    const formattedValue = value.replace(
-                      /\B(?=(\d{3})+(?!\d))/g,
-                      ","
-                    );
-                    setFormData({
-                      ...formData,
-                      paymentAmount: formattedValue,
-                    });
-                  }}
-                  placeholder="600,000"
-                />
-                {/* 예상 수수료 표시 - 추후 복구 예정 */}
-               
-              </div>
-
-              {/* 과목수 */}
-              {(formData.courseType === "학점은행제" ||
-                formData.courseType === "민간자격증" ||
-                formData.courseType === "인터넷강의" ||
-                formData.courseType === "실습서비스" ||
-                formData.courseType === "일반과목" ||
-                formData.courseType === "일반" ||
-                formData.courseType === "원격" ||
-                formData.courseType === "한국어교원" ||
-                formData.courseType === "대면과목" ||
-                formData.courseType === "경찰" ||
-                formData.courseType === "전기" ||
-                formData.courseType === "소방" ||
-                formData.courseType === "컴퓨터공학" ||
-                formData.courseType === "문헌정보학") && (
-                <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">
-                    과목수 *
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    max="8"
-                    className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
-                    value={
-                      formData.subjectTheoryCount + 
-                        formData.subjectFaceToFaceCount +
-                        formData.subjectPracticeCount || ""
-                    }
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      if (value === "") {
-                        // 빈 값일 때는 0으로 설정
-                        setFormData({
-                          ...formData,
-                          subjectTheoryCount: 0,
-                          subjectFaceToFaceCount: 0,
-                          subjectPracticeCount: 0,
-                        });
-                      } else {
-                        const totalCount = parseInt(value) || 0;
-                        // 이론과목을 우선으로 설정 (실제로는 사용자가 선택할 수 있도록 수정 필요)
-                        setFormData({
-                          ...formData,
-                          subjectTheoryCount: Math.min(
-                            Math.max(totalCount, 0),
-                            8
-                          ),
-                          subjectFaceToFaceCount: 0,
-                          subjectPracticeCount: 0,
-                        });
-                      }
-                    }}
-                    placeholder="과목수 입력"
-                  />
-                </div>
-              )}
-
-              {/* 기타사항/특이사항 */}
-              <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">
-                  기타사항/특이사항
-                </label>
-                <textarea
-                  className="w-full bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all shadow-sm resize-none"
-                  value={formData.notes}
-                  onChange={(e) =>
-                    setFormData({ ...formData, notes: e.target.value })
-                  }
-                  placeholder="특이사항이나 기타사항을 입력하세요..."
-                  rows={3}
-                />
-              </div>
-
-              {/* 버튼 */}
-              <div className="flex space-x-3 pt-6">
-                <button
-                  type="button"
-                  onClick={() => setIsBulkUploadOpen(true)}
-                  className="flex-1 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 py-3 px-4 rounded-xl hover:bg-gray-200 dark:hover:bg-gray-600 transition-all font-semibold shadow-sm"
-                >
-                  일괄등록
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 !bg-blue-600 dark:!bg-blue-700 text-white py-3 px-4 rounded-xl hover:!bg-blue-700 dark:hover:!bg-blue-800 transition-all font-semibold shadow-sm"
-                >
-                  {editingItem ? "수정" : "등록"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-
-        {/* 오른쪽 메인 콘텐츠 */}
-        <div className="flex-1 p-8 min-w-0">
+        <div className="w-full p-8">
+          {/* 학생 등록 폼 제거됨 - 엑셀 스타일 편집으로 대체 */}
           {/* 헤더 */}
           <div className="mb-6">
             <div className="flex justify-between items-center mb-6">
               <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">학생 관리</h2>
+              <button
+                onClick={() => {
+                  setIsRegisterModalOpen(true);
+                }}
+                className="!bg-blue-600 dark:!bg-blue-700 text-white px-6 py-2 rounded-lg hover:!bg-blue-700 dark:hover:!bg-blue-800 transition-all font-semibold shadow-sm"
+              >
+                학생등록
+              </button>
             </div>
 
             <div className="flex items-center mb-6">
@@ -2278,7 +1727,7 @@ export default function CRMDBPage() {
                 <div className="relative">
                   <input
                     type="text"
-                    placeholder="고객명, 연락처, 기관명으로 검색..."
+                    placeholder="고객명, 연락처, 기관명, 담당자로 검색..."
                     className="pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 dark:text-gray-100 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent w-80"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
@@ -2421,8 +1870,8 @@ export default function CRMDBPage() {
 
           {/* 데이터 테이블 */}
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-200" style={{ minWidth: '1400px' }}>
+            <div className="overflow-x-auto min-w-full">
+              <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-200">
                 <thead className="bg-gray-50 dark:bg-gray-800">
                   <tr>
                     <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 uppercase tracking-wider">
@@ -2487,6 +1936,9 @@ export default function CRMDBPage() {
                       세부지역
                     </th>
                     <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                      실습예정일
+                    </th>
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       결제일자
                     </th>
                     <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
@@ -2535,7 +1987,9 @@ export default function CRMDBPage() {
                         {item.team}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 text-center">
-                        {item.manager}
+                        <div>
+                          {highlightSearchTerm(item.manager, searchTerm)}
+                        </div>
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 text-center">
                         {item.courseType || "-"}
@@ -2575,6 +2029,9 @@ export default function CRMDBPage() {
                         {item.subRegion || "-"}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 text-center">
+                        {item.practiceScheduledDate || "-"}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 text-center">
                         {item.paymentDate || "-"}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 text-center">
@@ -2611,116 +2068,437 @@ export default function CRMDBPage() {
             />
           </div>
         </div>
-      </div>
 
-      {/* 일괄 업로드 모달 */}
-      <BulkUploadModal
-        isOpen={isBulkUploadOpen}
-        onClose={() => setIsBulkUploadOpen(false)}
-        onSuccess={fetchCRMData}
-        user={user!}
-      />
+        {/* 일괄 업로드 모달 */}
+        <BulkUploadModal
+          isOpen={isBulkUploadOpen}
+          onClose={() => setIsBulkUploadOpen(false)}
+          onSuccess={fetchCRMData}
+          user={user!}
+        />
 
-      {/* 특이사항 모달 */}
-      {isNotesModalOpen && selectedNotesItem && (
-        <div className="fixed inset-0 bg-[#00000070] bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-2xl p-6 w-full max-w-2xl mx-4">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100">
-                특이사항 / 기타사항
-              </h3>
-              <button
-                onClick={() => {
-                  setIsNotesModalOpen(false);
-                  setSelectedNotesItem(null);
-                }}
-                className="text-gray-400 hover:text-gray-600"
-              >
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-            
-            <div className="mb-4">
-              <div className="grid grid-cols-2 gap-4 text-sm">
-                <div>
-                  <span className="font-medium text-gray-600">고객명:</span>
-                  <span className="ml-2 text-gray-900 dark:text-gray-100">{selectedNotesItem.customerName}</span>
-                </div>
-                <div>
-                  <span className="font-medium text-gray-600">연락처:</span>
-                  <span className="ml-2 text-gray-900 dark:text-gray-100">{selectedNotesItem.contact}</span>
-                </div>
-                <div>
-                  <span className="font-medium text-gray-600">기관:</span>
-                  <span className="ml-2 text-gray-900 dark:text-gray-100">{selectedNotesItem.institution}</span>
-                </div>
-                <div>
-                  <span className="font-medium text-gray-600">과정:</span>
-                  <span className="ml-2 text-gray-900 dark:text-gray-100">{selectedNotesItem.course}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="mb-6">
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                특이사항 / 기타사항
-              </label>
-              <textarea
-                value={selectedNotesItem.notes || ""}
-                onChange={(e) => {
-                  setSelectedNotesItem({
-                    ...selectedNotesItem,
-                    notes: e.target.value
-                  });
-                }}
-                className="w-full h-32 p-3 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
-                placeholder="특이사항이나 기타사항을 입력하세요..."
-              />
-            </div>
-
-            <div className="flex justify-end space-x-3">
-              <button
-                onClick={() => {
-                  setIsNotesModalOpen(false);
-                  setSelectedNotesItem(null);
-                }}
-                className="px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
-              >
-                취소
-              </button>
-              <button
-                onClick={async () => {
-                  try {
-                    const { error } = await supabase
-                      .from("customers")
-                      .update({ notes: selectedNotesItem.notes })
-                      .eq("id", selectedNotesItem.id);
-
-                    if (error) {
-                      logger.error("특이사항 업데이트 오류:", error);
-                      alert("특이사항 저장 중 오류가 발생했습니다.");
-                      return;
-                    }
-
-                    alert("특이사항이 성공적으로 저장되었습니다.");
+        {/* 특이사항 모달 */}
+        {isNotesModalOpen && selectedNotesItem && (
+          <div className="fixed inset-0 bg-[#00000070] bg-opacity-50 flex items-center justify-center z-50">
+            <div className="bg-white rounded-2xl p-6 w-full max-w-2xl mx-4">
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100">
+                  특이사항 / 기타사항
+                </h3>
+                <button
+                  onClick={() => {
                     setIsNotesModalOpen(false);
                     setSelectedNotesItem(null);
-                    fetchCRMData();
-                  } catch (error) {
-                    logger.error("특이사항 저장 오류:", error);
-                    alert("특이사항 저장 중 오류가 발생했습니다.");
-                  }
-                }}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-              >
-                저장
-              </button>
+                  }}
+                  className="text-gray-400 hover:text-gray-600"
+                >
+                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+              
+              <div className="mb-4">
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <span className="font-medium text-gray-600">고객명:</span>
+                    <span className="ml-2 text-gray-900 dark:text-gray-100">{selectedNotesItem.customerName}</span>
+                  </div>
+                  <div>
+                    <span className="font-medium text-gray-600">연락처:</span>
+                    <span className="ml-2 text-gray-900 dark:text-gray-100">{selectedNotesItem.contact}</span>
+                  </div>
+                  <div>
+                    <span className="font-medium text-gray-600">기관:</span>
+                    <span className="ml-2 text-gray-900 dark:text-gray-100">{selectedNotesItem.institution}</span>
+                  </div>
+                  <div>
+                    <span className="font-medium text-gray-600">과정:</span>
+                    <span className="ml-2 text-gray-900 dark:text-gray-100">{selectedNotesItem.course}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mb-6">
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  특이사항 / 기타사항
+                </label>
+                <textarea
+                  value={selectedNotesItem.notes || ""}
+                  onChange={(e) => {
+                    setSelectedNotesItem({
+                      ...selectedNotesItem,
+                      notes: e.target.value
+                    });
+                  }}
+                  className="w-full h-32 p-3 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
+                  placeholder="특이사항이나 기타사항을 입력하세요..."
+                />
+              </div>
+
+              <div className="flex justify-end space-x-3">
+                <button
+                  onClick={() => {
+                    setIsNotesModalOpen(false);
+                    setSelectedNotesItem(null);
+                  }}
+                  className="px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+                >
+                  취소
+                </button>
+                <button
+                  onClick={async () => {
+                    try {
+                      const { error } = await supabase
+                        .from("customers")
+                        .update({ notes: selectedNotesItem.notes })
+                        .eq("id", selectedNotesItem.id);
+
+                      if (error) {
+                        logger.error("특이사항 업데이트 오류:", error);
+                        alert("특이사항 저장 중 오류가 발생했습니다.");
+                        return;
+                      }
+
+                      alert("특이사항이 성공적으로 저장되었습니다.");
+                      setIsNotesModalOpen(false);
+                      setSelectedNotesItem(null);
+                      fetchCRMData();
+                    } catch (error) {
+                      logger.error("특이사항 저장 오류:", error);
+                      alert("특이사항 저장 중 오류가 발생했습니다.");
+                    }
+                  }}
+                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                >
+                  저장
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
+
+        {/* 등록 모달 - 엑셀 스타일 */}
+        {isRegisterModalOpen && (
+          <div className="fixed inset-0 bg-[#00000070] bg-opacity-50 flex items-center justify-center z-50">
+            <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-full overflow-hidden flex flex-col h-[65vh]">
+              <div className="flex justify-between items-center p-4 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 flex-shrink-0">
+                <div>
+                  <h3 className="text-xl font-bold text-gray-900 dark:text-white">학생 등록</h3>
+                  <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                    <strong>자동완성:</strong> 과정분류, 세부과정, 기관명, 최종학력, 지역, 세부지역 입력 시 자동완성 목록 표시 (예: "서울" 입력 → "서울" 선택)
+                    <br />
+                    <strong>단축키:</strong> Delete/Backspace로 셀 삭제 | 행 번호 클릭 후 Delete로 행 삭제 | Ctrl+C/V로 복사/붙여넣기 | 드래그로 범위 복사
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <button
+                    onClick={() => {
+                      const newRow: Partial<CRMDBData> = {
+                        team: user?.team || "",
+                        manager: user?.name || "",
+                        courseType: "",
+                        course: "",
+                        institution: "",
+                        classStartDate: "",
+                        studentId: "",
+                        customerName: "",
+                        contact: "",
+                        education: "",
+                        region: "",
+                        subRegion: "",
+                        practiceScheduledDate: "",
+                        paymentDate: "",
+                        paymentAmount: 0,
+                        subjectTheoryCount: 0,
+                        subjectFaceToFaceCount: 0,
+                        subjectPracticeCount: 0,
+                        notes: "",
+                      };
+                      const newRows = [...registerRows, newRow];
+                      setRegisterRows(newRows);
+                      
+                      // 스크롤을 새로 추가된 행으로 이동
+                      setTimeout(() => {
+                        if (scrollContainerRef.current) {
+                          scrollContainerRef.current.scrollTop = scrollContainerRef.current.scrollHeight;
+                        }
+                      }, 0);
+                    }}
+                    className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-semibold"
+                  >
+                    행 추가
+                  </button>
+                  <button
+                    onClick={async () => {
+                      // 모든 행 저장
+                      const rowsToSave = registerRows.filter(row => 
+                        row.institution && row.institution.trim() !== "" && 
+                        row.customerName && row.customerName.trim() !== ""
+                      );
+                      
+                      if (rowsToSave.length === 0) {
+                        alert("저장할 데이터가 없습니다.");
+                        return;
+                      }
+                      
+                      // 허용된 기관명 목록
+                      const allowedInstitutions = [
+                        '서사평',
+                        '서사평대면',
+                        '올티칭',
+                        '해밀',
+                        '이젠에듀',
+                        '이젠대면',
+                        '올패스',
+                        '라인원격',
+                        '케이스터디',
+                        '에이스',
+                        '뉴엠경찰',
+                        '뉴엠소방',
+                        '뉴엠전기',
+                        '뉴엠한국어',
+                        '서사에',
+                        '아이티뱅크',
+                        '영산대',
+                        '이젠문헌정보'
+                      ];
+                      
+                      // 날짜 유효성 검사 함수
+                      const isValidDate = (dateString: string): boolean => {
+                        if (!dateString || dateString.trim() === "") return true; // 빈 값은 허용
+                        // YYYY-MM-DD 형식 검증
+                        const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
+                        if (!dateRegex.test(dateString)) return false;
+                        
+                        const date = new Date(dateString);
+                        // 날짜가 유효한지 확인 (Invalid Date 체크)
+                        if (isNaN(date.getTime())) return false;
+                        
+                        // 입력된 날짜와 실제 날짜가 일치하는지 확인 (예: 2025-15-15는 2025-03-15로 변환되므로 검출)
+                        const [year, month, day] = dateString.split('-').map(Number);
+                        return date.getFullYear() === year && 
+                               date.getMonth() + 1 === month && 
+                               date.getDate() === day;
+                      };
+                      
+                      // 각 행 검증
+                      const validationErrors: string[] = [];
+                      for (let i = 0; i < rowsToSave.length; i++) {
+                        const row = rowsToSave[i];
+                        
+                        // 기관명 검증
+                        if (row.institution && row.institution.trim() !== "") {
+                          const institutionName = row.institution.trim();
+                          if (!allowedInstitutions.includes(institutionName)) {
+                            validationErrors.push(`${i + 1}번째 행: 기관명 "${institutionName}"이 올바르지 않습니다.`);
+                          }
+                        }
+                        
+                        // 날짜 검증
+                        if (row.classStartDate && row.classStartDate.trim() !== "") {
+                          if (!isValidDate(row.classStartDate.trim())) {
+                            validationErrors.push(`${i + 1}번째 행: 개강반 날짜 "${row.classStartDate}"가 올바르지 않습니다. (예: 2025-01-15)`);
+                          }
+                        }
+                        if (row.paymentDate && row.paymentDate.trim() !== "") {
+                          if (!isValidDate(row.paymentDate.trim())) {
+                            validationErrors.push(`${i + 1}번째 행: 결제일자 "${row.paymentDate}"가 올바르지 않습니다. (예: 2025-01-15)`);
+                          }
+                        }
+                        if (row.practiceScheduledDate && row.practiceScheduledDate.trim() !== "") {
+                          // 실습예정일은 "25년도 1학기 03월" 형식 검증
+                          const practiceDateRegex = /(\d{2})년도\s*(\d)학기\s*(\d{1,2})월/;
+                          const match = row.practiceScheduledDate.trim().match(practiceDateRegex);
+                          if (match) {
+                            const month = parseInt(match[3]);
+                            if (month < 1 || month > 12) {
+                              validationErrors.push(`${i + 1}번째 행: 실습예정일 "${row.practiceScheduledDate}"의 월이 올바르지 않습니다. (1-12월)`);
+                            }
+                          } else {
+                            // 형식이 맞지 않는 경우도 검증 (예: "25년도 1학기"만 있는 경우는 허용하지만, 월이 있으면 1-12여야 함)
+                            // 월이 포함된 경우에만 검증
+                            if (row.practiceScheduledDate.includes('월')) {
+                              const monthMatch = row.practiceScheduledDate.match(/(\d{1,2})월/);
+                              if (monthMatch) {
+                                const month = parseInt(monthMatch[1]);
+                                if (month < 1 || month > 12) {
+                                  validationErrors.push(`${i + 1}번째 행: 실습예정일 "${row.practiceScheduledDate}"의 월이 올바르지 않습니다. (1-12월)`);
+                                }
+                              }
+                            }
+                          }
+                        }
+                        
+                        // 과목수 검증
+                        const totalSubjects = ((row.subjectTheoryCount || 0) + (row.subjectFaceToFaceCount || 0) + (row.subjectPracticeCount || 0));
+                        if (totalSubjects > 8) {
+                          validationErrors.push(`${i + 1}번째 행: 과목수는 8개를 초과할 수 없습니다. (현재: ${totalSubjects}개)`);
+                        }
+                      }
+                      
+                      if (validationErrors.length > 0) {
+                        alert(`입력 오류:\n${validationErrors.join('\n')}`);
+                        return;
+                      }
+
+                      setIsSubmitting(true);
+                      try {
+                        const insertData = rowsToSave.map(row => ({
+                          branch: user?.branch || "",
+                          team: row.team?.trim() || user?.team || "",
+                          manager: row.manager?.trim() || user?.name || "",
+                          customer_type: "계약고객",
+                          course_type: row.courseType?.trim() || "학점은행제",
+                          detail_course: row.course?.trim() || "미지정",
+                          institution: row.institution?.trim() || "미지정",
+                          customer_name: row.customerName?.trim() || "미지정",
+                          contact: row.contact?.trim() || "",
+                          education: row.education?.trim() || "고등학교 졸업",
+                          region: row.region?.trim() || "서울",
+                          sub_region: row.subRegion?.trim() || null,
+                          practice_scheduled_date: row.practiceScheduledDate || null,
+                          payment_date: row.paymentDate || null,
+                          class_start_date: row.classStartDate || null,
+                          student_id: row.studentId?.trim() || null,
+                          payment_amount: row.paymentAmount || 0,
+                          commission: 0,
+                          subject_theory_count: row.subjectTheoryCount || 0,
+                          subject_face_to_face_count: row.subjectFaceToFaceCount || 0,
+                          subject_practice_count: row.subjectPracticeCount || 0,
+                          inflow_path: "기타",
+                          notes: row.notes?.trim() || null,
+                        }));
+
+                        const { error } = await supabase.from("customers").insert(insertData).select("*");
+
+                        if (error) {
+                          logger.error("등록 오류:", error);
+                          alert(`등록 중 오류가 발생했습니다: ${error.message}`);
+                          return;
+                        }
+
+                        alert(`${rowsToSave.length}개의 학생이 성공적으로 등록되었습니다.`);
+                        
+                        // 등록된 행들 초기화
+                        const updatedRows = [...registerRows];
+                        rowsToSave.forEach((row, index) => {
+                          const rowIndex = registerRows.findIndex(r => r === row);
+                          if (rowIndex !== -1) {
+                            updatedRows[rowIndex] = {
+                              team: user?.team || "",
+                              manager: user?.name || "",
+                              institution: "",
+                              classStartDate: "",
+                              studentId: "",
+                              customerName: "",
+                              contact: "",
+                              practiceScheduledDate: "",
+                              paymentDate: "",
+                              paymentAmount: 0,
+                              subjectTheoryCount: 0,
+                              subjectFaceToFaceCount: 0,
+                              subjectPracticeCount: 0,
+                              notes: "",
+                            };
+                          }
+                        });
+                        setRegisterRows(updatedRows);
+                        
+                        // 데이터 새로고침
+                        fetchCRMData();
+                        
+                        // 모달 닫기
+                        setIsRegisterModalOpen(false);
+                      } catch (error) {
+                        logger.error("등록 오류:", error);
+                        alert("등록 중 오류가 발생했습니다.");
+                      } finally {
+                        setIsSubmitting(false);
+                      }
+                    }}
+                    disabled={isSubmitting}
+                    className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed font-semibold"
+                  >
+                    {isSubmitting ? "저장 중..." : "전체 저장"}
+                  </button>
+                  <button
+                    onClick={() => {
+                      setIsRegisterModalOpen(false);
+                      // 모달 닫을 때 registerRows 초기화
+                      if (user) {
+                        setRegisterRows(Array(10).fill(null).map(() => ({
+                          team: user.team || "",
+                          manager: user.name || "",
+                          courseType: "",
+                          course: "",
+                          institution: "",
+                          classStartDate: "",
+                          studentId: "",
+                          customerName: "",
+                          contact: "",
+                          education: "",
+                          region: "",
+                          subRegion: "",
+                          practiceScheduledDate: "",
+                          paymentDate: "",
+                          paymentAmount: 0,
+                          subjectTheoryCount: 0,
+                          subjectFaceToFaceCount: 0,
+                          subjectPracticeCount: 0,
+                          notes: "",
+                        })));
+                      }
+                    }}
+                    className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                  >
+                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+              
+              <div ref={scrollContainerRef} className="flex-1 overflow-y-auto p-4 flex-shrink" style={{ minHeight: 0 }}>
+                <ExcelTable
+                  rows={registerRows}
+                  setRows={setRegisterRows}
+                  user={user}
+                  showCheckboxes={true}
+                  onDeleteRows={(rowIndices) => {
+                    // 선택된 행 삭제
+                    const newRows = registerRows.filter((_, index) => !rowIndices.includes(index));
+                    // 최소 10개 행 유지
+                    while (newRows.length < 10) {
+                      newRows.push({
+                        team: user?.team || "",
+                        manager: user?.name || "",
+                        courseType: "",
+                        course: "",
+                        institution: "",
+                        classStartDate: "",
+                        studentId: "",
+                        customerName: "",
+                        contact: "",
+                        education: "",
+                        region: "",
+                        subRegion: "",
+                        practiceScheduledDate: "",
+                        paymentDate: "",
+                        paymentAmount: 0,
+                        subjectTheoryCount: 0,
+                        subjectFaceToFaceCount: 0,
+                        subjectPracticeCount: 0,
+                        notes: "",
+                      });
+                    }
+                    setRegisterRows(newRows);
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </ThemeWrapper>
   );

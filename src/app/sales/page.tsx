@@ -23,6 +23,7 @@ import { filterCRMDataByPermission, getUserDataAccessPermission, PermissionManag
 import Pagination from "@/components/Pagination";
 import * as XLSX from "xlsx";
 import { logCustomerCreate, logCustomerUpdate, logCustomerDelete } from "@/lib/customerActivityLog";
+import ExcelTable from "@/components/ExcelTable";
 import styles from "./page.module.css";
 
 interface CRMData {
@@ -39,6 +40,7 @@ interface CRMData {
   education: string;
   region: string;
   subRegion: string;
+  practiceScheduledDate: string;
   status: string;
   registrationDate: string;
   lastContactDate: string;
@@ -79,6 +81,65 @@ export default function CRMPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   // 기관별 기본 금액(1배 금액들) 캐시
   const [institutionBaseMap, setInstitutionBaseMap] = useState<Record<string, number[]>>({});
+  
+  // 등록 모달 상태
+  const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
+  // 수정 모달 상태
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [editRow, setEditRow] = useState<Partial<CRMData> | null>(null);
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const [registerRows, setRegisterRows] = useState<Array<Partial<CRMData>>>(() => {
+    // 초기에 빈 행 10개 생성
+    return Array(10).fill(null).map(() => ({
+      team: user?.team || "",
+      manager: user?.name || "",
+      courseType: "",
+      course: "",
+      institution: "",
+      classStartDate: "",
+      studentId: "",
+      customerName: "",
+      contact: "",
+      education: "",
+      region: "",
+      subRegion: "",
+      practiceScheduledDate: "",
+      paymentDate: "",
+      paymentAmount: 0,
+      subjectTheoryCount: 0,
+      subjectFaceToFaceCount: 0,
+      subjectPracticeCount: 0,
+      notes: "",
+    }));
+  });
+  
+  // user가 로드되면 registerRows 초기화
+  useEffect(() => {
+    if (user) {
+      setRegisterRows(Array(10).fill(null).map(() => ({
+        team: user.team || "",
+        manager: user.name || "",
+        courseType: "",
+        course: "",
+        institution: "",
+        classStartDate: "",
+        studentId: "",
+        customerName: "",
+        contact: "",
+        education: "",
+        region: "",
+        subRegion: "",
+        practiceScheduledDate: "",
+        paymentDate: "",
+        paymentAmount: 0,
+        subjectTheoryCount: 0,
+        subjectFaceToFaceCount: 0,
+        subjectPracticeCount: 0,
+        notes: "",
+      })));
+    }
+  }, [user]);
 
   const [formData, setFormData] = useState({
     customerType: "계약고객", // CRM에서는 계약고객만 등록
@@ -356,7 +417,7 @@ export default function CRMPage() {
       };
     }, [isOpen, label]);
     
-    // 드롭다운 열림/닫힘에 따른 body 스크롤 고정 (margin-top 방식)
+    // 드롭다운 내부 스크롤 위치 복원만 수행 (페이지 스크롤 고정 제거)
     useEffect(() => {
       if (isOpen) {
         // 드롭다운이 열릴 때 이전 내부 스크롤 위치 복원
@@ -378,134 +439,7 @@ export default function CRMPage() {
             dropdownScrollPositionRef.current = savedDropdownScrollNum;
           }
         });
-        
-        const scrollAtEffectStart = window.scrollY || window.pageYOffset || document.documentElement.scrollTop;
-        
-        // localStorage에서 저장된 스크롤 위치 확인 (가장 우선)
-        const savedPageScroll = localStorage.getItem('scrollPosition');
-        const savedPageScrollNum = savedPageScroll ? parseInt(savedPageScroll, 10) : 0;
-        
-        // localStorage에서 스크롤 위치 복원 (우선순위 1)
-        if (savedPageScrollNum > 0) {
-          scrollPositionRef.current = savedPageScrollNum;
-        } else if (scrollPositionRef.current === 0) {
-          // body의 실제 스크롤 위치 계산 (position: fixed로 인해 window.scrollY가 0일 수 있음)
-          const bodyScrollTop = document.body.scrollTop || document.documentElement.scrollTop || 0;
-          const computedTop = document.body.style.top ? parseInt(document.body.style.top.replace('px', '').replace('-', '')) || 0 : 0;
-          const actualScroll = computedTop > 0 ? computedTop : scrollAtEffectStart;
-          
-          // 여러 소스 중 가장 큰 값 사용 (실제 스크롤 위치)
-          const finalScroll = Math.max(actualScroll, savedPageScrollNum, scrollPositionRef.current);
-          
-          if (finalScroll > 0) {
-            scrollPositionRef.current = finalScroll;
-          }
-        }
-        
-        // 모든 포커스 요소 blur (포커스 이동으로 인한 스크롤 방지)
-        if (document.activeElement instanceof HTMLElement) {
-          document.activeElement.blur();
-        }
-        
-        // body 스크롤을 막고 position fixed 적용 (스크롤 위치가 있을 때만)
-        if (scrollPositionRef.current > 0) {
-          document.body.style.overflow = 'hidden';
-          document.body.style.position = 'fixed';
-          document.body.style.top = `-${scrollPositionRef.current}px`;
-          document.body.style.width = '100%';
-        }
-        
-        // 스크롤 위치 복원 함수
-        const restoreScroll = () => {
-          // localStorage에서 최신 값 확인
-          const savedPage = localStorage.getItem('scrollPosition');
-          const savedPageNum = savedPage ? parseInt(savedPage, 10) : 0;
-          const targetScroll = savedPageNum > 0 ? savedPageNum : scrollPositionRef.current;
-          
-          if (targetScroll > 0) {
-            // scrollPositionRef 업데이트
-            if (savedPageNum > 0 && savedPageNum !== scrollPositionRef.current) {
-              scrollPositionRef.current = savedPageNum;
-            }
-            
-            // body가 position: fixed 상태라면 top 값 수정
-            if (document.body.style.position === 'fixed') {
-              const currentTop = document.body.style.top;
-              const topValue = currentTop ? parseInt(currentTop.replace('px', '').replace('-', '')) || 0 : 0;
-              if (Math.abs(topValue - targetScroll) > 1) {
-                document.body.style.top = `-${targetScroll}px`;
-              }
-            } else {
-              // position: fixed가 아니면 스크롤 복원
-              const current = window.scrollY || window.pageYOffset || document.documentElement.scrollTop;
-              if (Math.abs(current - targetScroll) > 1) {
-                window.scrollTo(0, targetScroll);
-                document.documentElement.scrollTop = targetScroll;
-                document.body.scrollTop = targetScroll;
-              }
-            }
-          }
-        };
-        
-        // 즉시 복원
-        restoreScroll();
-        
-        // 스크롤 이벤트를 완전히 차단하고 복원 (드롭다운 내부 스크롤은 허용)
-        const preventScroll = (e: Event) => {
-          const target = e.target as HTMLElement;
-          // 드롭다운 내부에서 발생한 스크롤은 허용
-          if (containerRef.current && containerRef.current.contains(target)) {
-            return;
-          }
-          e.preventDefault();
-          e.stopPropagation();
-          restoreScroll();
-          return false;
-        };
-        
-        // 스크롤 이벤트 리스너 추가 (드롭다운이 열려있는 동안 외부 스크롤 완전 차단)
-        const handleScroll = () => {
-          restoreScroll();
-        };
-        
-        window.addEventListener('scroll', handleScroll, { passive: false, capture: true });
-        window.addEventListener('wheel', preventScroll, { passive: false, capture: true });
-        document.addEventListener('scroll', handleScroll, { passive: false, capture: true });
-        
-        // 여러 프레임에 걸쳐 복원
-        requestAnimationFrame(() => {
-          restoreScroll();
-          requestAnimationFrame(() => {
-            restoreScroll();
-            requestAnimationFrame(() => {
-              restoreScroll();
-            });
-          });
-        });
-        
-        // 짧은 지연 후에도 복원
-        [0, 1, 5, 10, 20, 50, 100, 200].forEach(delay => {
-          setTimeout(restoreScroll, delay);
-        });
-        
-        // 지속적으로 스크롤 위치 모니터링 및 복원 (5ms마다)
-        const scrollInterval = setInterval(() => {
-          const currentScroll = window.scrollY || window.pageYOffset || document.documentElement.scrollTop;
-          if (scrollPositionRef.current > 0 && Math.abs(currentScroll - scrollPositionRef.current) > 1) {
-            restoreScroll();
-          }
-        }, 5);
-        
-        return () => {
-          clearInterval(scrollInterval);
-          window.removeEventListener('scroll', handleScroll, { capture: true } as any);
-          window.removeEventListener('wheel', preventScroll, { capture: true } as any);
-          document.removeEventListener('scroll', handleScroll, { capture: true } as any);
-        };
       }
-      
-      // 컴포넌트 언마운트 시 스타일 초기화 (드롭다운이 열려있을 때만)
-      // 닫힐 때는 전역 useEffect에서 처리하므로 여기서는 아무것도 하지 않음
     }, [isOpen, label]);
 
     const handleOptionClick = (value: string, e?: React.MouseEvent) => {
@@ -541,43 +475,10 @@ export default function CRMPage() {
         }, 0);
       }
       
-      // 클릭 전에 스크롤 위치 저장 (localStorage에서 가져오기)
-      const savedPageScroll = localStorage.getItem('scrollPosition');
-      const savedPageScrollNum = savedPageScroll ? parseInt(savedPageScroll, 10) : scrollPositionRef.current;
-      if (savedPageScrollNum > 0) {
-        scrollPositionRef.current = savedPageScrollNum;
-      }
-      
       if (e) {
         e.preventDefault();
         e.stopPropagation();
       }
-      
-      // 스크롤 위치 복원 함수
-      const restoreScrollPosition = () => {
-        const targetScroll = scrollPositionRef.current;
-        if (targetScroll > 0) {
-          // body가 position: fixed 상태라면 top 값만 수정
-          if (document.body.style.position === 'fixed') {
-            const currentTop = document.body.style.top;
-            const topValue = currentTop ? parseInt(currentTop.replace('px', '').replace('-', '')) || 0 : 0;
-            if (Math.abs(topValue - targetScroll) > 1) {
-              document.body.style.top = `-${targetScroll}px`;
-            }
-          } else {
-            // position: fixed가 아니면 스크롤 복원
-            const current = window.scrollY || window.pageYOffset || document.documentElement.scrollTop;
-            if (Math.abs(current - targetScroll) > 1) {
-              window.scrollTo(0, targetScroll);
-              document.documentElement.scrollTop = targetScroll;
-              document.body.scrollTop = targetScroll;
-            }
-          }
-        }
-      };
-      
-      // 클릭 전에 즉시 스크롤 위치 고정
-      restoreScrollPosition();
       
       // 옵션 선택 처리
       if (selectedValues.includes(value)) {
@@ -585,20 +486,6 @@ export default function CRMPage() {
       } else {
         onSelectionChange([...selectedValues, value]);
       }
-      
-      // 옵션 선택 후 스크롤 위치 복원 (여러 방법으로 시도)
-      restoreScrollPosition();
-      
-      setTimeout(() => {
-        restoreScrollPosition();
-      }, 0);
-      
-      requestAnimationFrame(() => {
-        restoreScrollPosition();
-        requestAnimationFrame(() => {
-          restoreScrollPosition();
-        });
-      });
     };
 
     const handleSelectAll = (e: React.MouseEvent) => {
@@ -613,146 +500,23 @@ export default function CRMPage() {
       }
     };
 
-    // 포인터 다운 시점에 스크롤 위치 저장 (가장 먼저!)
+    // 포인터 다운 핸들러 - 스크롤 고정 제거
     const handlePointerDown = (e: React.PointerEvent) => {
-      // localStorage에서 스크롤 위치 먼저 확인
-      const saved = localStorage.getItem('scrollPosition');
-      const savedNum = saved ? parseInt(saved, 10) : 0;
-      const currentScroll = window.scrollY || window.pageYOffset || document.documentElement.scrollTop;
-      
-      if (!isOpen) {
-        // localStorage에 저장된 값이 있으면 그것을 사용, 없으면 현재 스크롤 위치 사용
-        const scrollToSave = savedNum > 0 ? savedNum : currentScroll;
-        scrollPositionRef.current = scrollToSave;
-        if (scrollToSave > 0) {
-          localStorage.setItem('scrollPosition', scrollToSave.toString());
-          
-          // 스크롤 위치가 0보다 크면 즉시 스크롤 고정
-          document.body.style.overflow = 'hidden';
-          document.body.style.position = 'fixed';
-          document.body.style.top = `-${scrollPositionRef.current}px`;
-          document.body.style.width = '100%';
-        }
-      }
+      // 스크롤 고정 없음
     };
 
-    // 마우스 다운 시점에 스크롤 위치 저장 (클릭 전에!)
+    // 마우스 다운 핸들러 - 스크롤 고정 제거
     const handleMouseDown = (e: React.MouseEvent) => {
-      // localStorage에서 스크롤 위치 먼저 확인
-      const saved = localStorage.getItem('scrollPosition');
-      const savedNum = saved ? parseInt(saved, 10) : 0;
-      const currentScroll = window.scrollY || window.pageYOffset || document.documentElement.scrollTop;
-      
-      if (!isOpen) {
-        // localStorage에 저장된 값이 있으면 그것을 사용, 없으면 현재 스크롤 위치 사용
-        const scrollToSave = savedNum > 0 ? savedNum : currentScroll;
-        scrollPositionRef.current = scrollToSave;
-        if (scrollToSave > 0) {
-          localStorage.setItem('scrollPosition', scrollToSave.toString());
-          
-          // 스크롤 위치가 0보다 크면 즉시 스크롤 고정
-          document.body.style.overflow = 'hidden';
-          document.body.style.position = 'fixed';
-          document.body.style.top = `-${scrollPositionRef.current}px`;
-          document.body.style.width = '100%';
-        }
-      }
+      // 스크롤 고정 없음
     };
 
     const handleToggle = (e: React.MouseEvent) => {
-      e.preventDefault(); // 기본 클릭 동작 방지 (예: # 앵커 이동 방지)
-      e.stopPropagation(); // 이벤트 버블링 중단
-      e.nativeEvent.stopImmediatePropagation(); // 즉각적인 이벤트 전파 중단
+      e.preventDefault();
+      e.stopPropagation();
+      e.nativeEvent.stopImmediatePropagation();
       
-      // 드롭다운이 열릴 때 (현재 닫혀있는 상태에서 열 때)
-      if (!isOpen) {
-        // localStorage에서 스크롤 위치 확인
-        const saved = localStorage.getItem('scrollPosition');
-        const savedNum = saved ? parseInt(saved, 10) : 0;
-        const currentScroll = window.scrollY || window.pageYOffset || document.documentElement.scrollTop;
-        const scrollToSave = savedNum > 0 ? savedNum : currentScroll;
-        
-        if (scrollToSave > 0) {
-          scrollPositionRef.current = scrollToSave;
-        }
-        
-        // 모든 포커스 요소 즉시 blur (포커스 이동으로 인한 스크롤 방지)
-        if (document.activeElement instanceof HTMLElement) {
-          document.activeElement.blur();
-        }
-        
-        // body 스크롤을 즉시 막고 position fixed 적용
-        if (scrollPositionRef.current > 0) {
-          document.body.style.overflow = 'hidden';
-          document.body.style.position = 'fixed';
-          document.body.style.top = `-${scrollPositionRef.current}px`;
-          document.body.style.width = '100%';
-          
-          // 스크롤 위치를 즉시 고정
-          window.scrollTo(0, scrollPositionRef.current);
-          document.documentElement.scrollTop = scrollPositionRef.current;
-          document.body.scrollTop = scrollPositionRef.current;
-        }
-        
-        // 스크롤 위치 복원 함수
-        const restoreScroll = () => {
-          if (scrollPositionRef.current > 0) {
-            const current = window.scrollY || window.pageYOffset || document.documentElement.scrollTop;
-            if (Math.abs(current - scrollPositionRef.current) > 1) {
-              if (document.body.style.position === 'fixed') {
-                const currentTop = document.body.style.top;
-                const topValue = currentTop ? parseInt(currentTop.replace('px', '').replace('-', '')) || 0 : 0;
-                if (Math.abs(topValue - scrollPositionRef.current) > 1) {
-                  document.body.style.top = `-${scrollPositionRef.current}px`;
-                }
-              } else {
-                window.scrollTo(0, scrollPositionRef.current);
-                document.documentElement.scrollTop = scrollPositionRef.current;
-                document.body.scrollTop = scrollPositionRef.current;
-              }
-            }
-          }
-        };
-        
-        // onToggle 호출 전에 한 번 더 복원
-        restoreScroll();
-        
-        // onToggle 호출 (비동기로 처리하여 스크롤 고정 후 실행)
-        setTimeout(() => {
-          onToggle();
-          
-          // onToggle 호출 직후 즉시 스크롤 위치 복원
-          restoreScroll();
-          
-          // 여러 프레임에 걸쳐 복원
-          requestAnimationFrame(() => {
-            restoreScroll();
-            requestAnimationFrame(() => {
-              restoreScroll();
-              requestAnimationFrame(() => {
-                restoreScroll();
-              });
-            });
-          });
-          
-          // 짧은 지연 후에도 복원
-          [0, 1, 5, 10, 20, 50, 100, 200, 500].forEach(delay => {
-            setTimeout(restoreScroll, delay);
-          });
-        }, 0);
-      } else {
-        // 드롭다운이 닫힐 때
-        const savedScroll = scrollPositionRef.current;
-        
-        onToggle(); // 부모 컴포넌트의 토글 함수 호출
-        
-        // 저장된 스크롤 위치로 복원
-        if (savedScroll > 0) {
-          window.scrollTo(0, savedScroll);
-          document.documentElement.scrollTop = savedScroll;
-          document.body.scrollTop = savedScroll;
-        }
-      }
+      // 스크롤 고정 없이 바로 토글
+      onToggle();
     };
 
     return (
@@ -765,15 +529,7 @@ export default function CRMPage() {
             ref={buttonRef}
             role="button"
             onMouseEnter={() => {
-              // 마우스가 버튼 위에 올라가면 스크롤 위치 저장 (클릭 전에!)
-              const saved = localStorage.getItem('scrollPosition');
-              const savedNum = saved ? parseInt(saved, 10) : 0;
-              const currentScroll = window.scrollY || window.pageYOffset || document.documentElement.scrollTop;
-              const scrollToSave = savedNum > 0 ? savedNum : currentScroll;
-              if (scrollToSave > 0 && !isOpen) {
-                scrollPositionRef.current = scrollToSave;
-                localStorage.setItem('scrollPosition', scrollToSave.toString());
-              }
+              // 스크롤 고정 제거됨
             }}
             onPointerDown={handlePointerDown}
             onMouseDown={handleMouseDown}
@@ -924,21 +680,7 @@ export default function CRMPage() {
                       localStorage.setItem(scrollKey, scrollTop.toString());
                     }
                     
-                    // 페이지 스크롤 위치 저장
-                    const savedPage = localStorage.getItem('scrollPosition');
-                    const savedPageNum = savedPage ? parseInt(savedPage, 10) : 0;
-                    const scroll = window.scrollY || window.pageYOffset || document.documentElement.scrollTop;
-                    const scrollToSave = savedPageNum > 0 ? savedPageNum : scroll;
-                    
-                    if (scrollToSave > 0) {
-                      scrollPositionRef.current = scrollToSave;
-                      localStorage.setItem('scrollPosition', scrollToSave.toString());
-                    }
-                    
-                    // 즉시 스크롤 고정
-                    if (scrollPositionRef.current > 0 && document.body.style.position === 'fixed') {
-                      document.body.style.top = `-${scrollPositionRef.current}px`;
-                    }
+                    // 스크롤 고정 제거됨
                     
                     e.preventDefault();
                   }}
@@ -975,15 +717,7 @@ export default function CRMPage() {
                       }, 0);
                     }
                     
-                    // 페이지 스크롤 위치 복원
-                    const savedPage = localStorage.getItem('scrollPosition');
-                    const savedPageNum = savedPage ? parseInt(savedPage, 10) : 0;
-                    if (savedPageNum > 0) {
-                      scrollPositionRef.current = savedPageNum;
-                      if (document.body.style.position === 'fixed') {
-                        document.body.style.top = `-${savedPageNum}px`;
-                      }
-                    }
+                    // 스크롤 고정 제거됨
                     
                     handleOptionClick(option.value, e);
                   }}
@@ -1414,86 +1148,8 @@ export default function CRMPage() {
     setCurrentPage(1);
   }, [pageSize, searchTerm, filters.years, filters.months, filters.teams, filters.managers]);
 
-  // 모든 드롭다운이 닫혔는지 확인하고 body 스타일 복원
-  useEffect(() => {
-    const allClosed = !isYearDropdownOpen && !isMonthDropdownOpen && !isTeamDropdownOpen && !isManagerDropdownOpen;
-    
-    if (allClosed) {
-      // 모든 드롭다운이 닫혔을 때만 body 스타일 복원
-      const saved = localStorage.getItem('scrollPosition');
-      const savedScrollNum = saved ? parseInt(saved, 10) : 0;
-      
-      // body 스타일 복원
-      document.body.style.overflow = '';
-      document.body.style.position = '';
-      document.body.style.top = '';
-      document.body.style.width = '';
-      
-      // 저장된 스크롤 위치로 복원
-      if (savedScrollNum > 0) {
-        const restoreScroll = () => {
-          window.scrollTo(0, savedScrollNum);
-          document.documentElement.scrollTop = savedScrollNum;
-          document.body.scrollTop = savedScrollNum;
-        };
-        
-        // 여러 방법으로 복원 시도
-        restoreScroll();
-        
-        // 약간의 지연 후에도 복원 (브라우저 렌더링 대기)
-        setTimeout(restoreScroll, 0);
-        setTimeout(restoreScroll, 10);
-        setTimeout(restoreScroll, 50);
-        setTimeout(restoreScroll, 100);
-        
-        requestAnimationFrame(() => {
-          restoreScroll();
-          requestAnimationFrame(() => {
-            restoreScroll();
-          });
-        });
-      }
-    } else {
-      // 드롭다운이 하나라도 열려있으면 body 스타일은 각 드롭다운의 useEffect에서 관리
-      // 여기서는 아무것도 하지 않음
-    }
-  }, [isYearDropdownOpen, isMonthDropdownOpen, isTeamDropdownOpen, isManagerDropdownOpen]);
-  
-  // 필터 변경 후 스크롤 위치 복원 (드롭다운이 닫혀있을 때만)
-  useEffect(() => {
-    const allClosed = !isYearDropdownOpen && !isMonthDropdownOpen && !isTeamDropdownOpen && !isManagerDropdownOpen;
-    
-    if (allClosed) {
-      const savedScroll = localStorage.getItem('scrollPosition');
-      const savedScrollNum = savedScroll ? parseInt(savedScroll, 10) : 0;
-      
-      if (savedScrollNum > 0) {
-        // 필터 변경 후 약간의 지연을 두고 스크롤 복원 (리렌더링 완료 후)
-        const restoreScroll = () => {
-          window.scrollTo(0, savedScrollNum);
-          document.documentElement.scrollTop = savedScrollNum;
-          document.body.scrollTop = savedScrollNum;
-        };
-        
-        // 즉시 복원
-        restoreScroll();
-        
-        // 여러 프레임에 걸쳐 복원
-        requestAnimationFrame(() => {
-          restoreScroll();
-          requestAnimationFrame(() => {
-            restoreScroll();
-          });
-        });
-        
-        // 짧은 지연 후에도 복원
-        setTimeout(restoreScroll, 0);
-        setTimeout(restoreScroll, 10);
-        setTimeout(restoreScroll, 50);
-        setTimeout(restoreScroll, 100);
-      }
-    }
-  }, [filters.years, filters.months, filters.teams, filters.managers, searchTerm, isYearDropdownOpen, isMonthDropdownOpen, isTeamDropdownOpen, isManagerDropdownOpen]);
+  // 드롭다운 열림/닫힘에 따른 body 스크롤 고정 제거됨
+  // 스크롤 고정 기능이 없으므로 body 스타일 복원 및 스크롤 위치 복원 불필요
 
   // 전체선택 기능 (권한이 있는 항목만 선택)
   const handleSelectAll = (checked: boolean) => {
@@ -1846,6 +1502,7 @@ export default function CRMPage() {
           education: item.education,
           region: item.region,
           subRegion: item.sub_region || "",
+          practiceScheduledDate: item.practice_scheduled_date || "",
           status: item.status,
           registrationDate: item.created_at?.split("T")[0] || "",
           lastContactDate: item.updated_at?.split("T")[0] || "",
@@ -1929,78 +1586,7 @@ export default function CRMPage() {
         return;
       }
 
-      // 등록 모드인 경우
-      const paymentAmountNum =
-        parseInt(formData.paymentAmount.replace(/,/g, "")) || 0;
-
-      // 과목 수 계산
-      const totalSubjects = Math.min(
-        formData.subjectTheoryCount +
-          formData.subjectFaceToFaceCount +
-          formData.subjectPracticeCount,
-        8
-      );
-
-      // 데이터베이스에서 기관별 금액 규칙 검증
-      const validation = await validatePaymentAmount(
-        formData.institution,
-        paymentAmountNum,
-        totalSubjects
-      );
-
-      if (!validation.isValid) {
-        alert(validation.message);
-        return;
-      }
-
-      const { data, error } = await supabase.from("customers").insert([
-        {
-          branch: user.branch || "",
-          team: user.team || "",
-          manager: user.name,
-          customer_type: "계약고객",
-          course_type: formData.courseType?.trim() || "학점은행제",
-          detail_course: formData.course?.trim() || "미지정",
-          institution: formData.institution?.trim() || "미지정",
-          customer_name: formData.customerName?.trim() || "미지정",
-          contact: formData.contact?.trim() || "",
-          education: formData.education?.trim() || "미지정",
-          region: formData.region?.trim() || "미지정",
-          sub_region: formData.subRegion?.trim() || null,
-          payment_date: formData.paymentDate || null,
-          class_start_date: formData.classStartDate || null,
-          student_id: formData.studentId?.trim() || null,
-          payment_amount: paymentAmountNum,
-          commission: calculatedCommission || 0,
-          subject_theory_count: formData.subjectTheoryCount,
-          subject_face_to_face_count: formData.subjectFaceToFaceCount,
-          subject_practice_count: formData.subjectPracticeCount,
-          inflow_path: formData.inflowPath?.trim() || "기타",
-          notes: formData.notes?.trim() || null,
-        },
-      ]).select("*");
-
-      if (error) {
-        logger.error("등록 오류:", error);
-        logger.error("오류 상세:", JSON.stringify(error, null, 2));
-        alert(`등록 중 오류가 발생했습니다: ${error.message}`);
-        return;
-      }
-
-      // 로그 기록
-      if (data && data.length > 0) {
-        const newCustomer = data[0];
-        await logCustomerCreate(
-          newCustomer.id,
-          newCustomer,
-          user.id,
-          user.name,
-          user.branch,
-          user.team
-        );
-      }
-
-      alert("고객이 성공적으로 등록되었습니다.");
+      // 등록 모드는 모달에서 처리하므로 여기서는 수정만 처리
 
       // 폼 초기화
       setFormData({
@@ -2023,18 +1609,6 @@ export default function CRMPage() {
         inflowPath: "기타",
         notes: "",
       });
-
-      // 자동완성 검색어 초기화
-      setInstitutionSearchTerm("");
-      setCourseTypeSearchTerm("");
-      setCourseSearchTerm("");
-      setRegionSearchTerm("서울");
-      setSubRegionSearchTerm("도봉구");
-      setShowInstitutionDropdown(false);
-      setShowCourseTypeDropdown(false);
-      setShowCourseDropdown(false);
-      setShowRegionDropdown(false);
-      setShowSubRegionDropdown(false);
 
       // 데이터 새로고침
       fetchCRMData();
@@ -2061,14 +1635,14 @@ export default function CRMPage() {
         8
       );
 
-      const validation = await validatePaymentAmount(
-        formData.institution,
-        paymentAmountNum,
-        totalSubjects
-      );
+      // 간단한 검증: 기관명과 과목수만 체크
+      if (!formData.institution || formData.institution.trim() === "") {
+        alert("기관명을 입력해주세요.");
+        return;
+      }
 
-      if (!validation.isValid) {
-        alert(validation.message);
+      if (totalSubjects > 8) {
+        alert("과목수는 8개를 초과할 수 없습니다.");
         return;
       }
 
@@ -2248,40 +1822,37 @@ export default function CRMPage() {
     }
   };
 
-  // 수정 모드 처리
+  // 수정 모드 처리 - 모달 열기
   const handleEdit = (itemId: string) => {
     const item = crmData.find((data) => data.id === itemId);
     if (!item) return;
 
-    setFormData({
-      customerType: item.customerType,
-      courseType: item.courseType,
-      course: item.course,
-      institution: item.institution,
-      customerName: item.customerName,
-      contact: item.contact,
-      education: item.education,
-      region: item.region,
-      subRegion: item.subRegion,
-      paymentDate: item.paymentDate,
+    // ExcelTable 형식으로 데이터 변환
+    const editRowData: Partial<CRMData> = {
+      team: item.team || user?.team || "",
+      manager: item.manager || user?.name || "",
+      courseType: item.courseType || "",
+      course: item.course || "",
+      institution: item.institution || "",
       classStartDate: item.classStartDate || "",
       studentId: item.studentId || "",
-      paymentAmount: item.paymentAmount.toString(),
-      subjectTheoryCount: item.subjectTheoryCount,
-      subjectFaceToFaceCount: item.subjectFaceToFaceCount,
-      subjectPracticeCount: item.subjectPracticeCount,
-      inflowPath: item.inflowPath,
+      customerName: item.customerName || "",
+      contact: item.contact || "",
+      education: item.education || "",
+      region: item.region || "",
+      subRegion: item.subRegion || "",
+      practiceScheduledDate: item.practiceScheduledDate || "",
+      paymentDate: item.paymentDate || "",
+      paymentAmount: item.paymentAmount || 0,
+      subjectTheoryCount: item.subjectTheoryCount || 0,
+      subjectFaceToFaceCount: item.subjectFaceToFaceCount || 0,
+      subjectPracticeCount: item.subjectPracticeCount || 0,
       notes: item.notes || "",
-    });
+    };
 
-    // 자동완성 검색어 설정
-    setInstitutionSearchTerm(item.institution);
-    setCourseTypeSearchTerm(item.courseType);
-    setCourseSearchTerm(item.course);
-    setRegionSearchTerm(item.region);
-    setSubRegionSearchTerm(item.subRegion);
-
-    setEditingItem(itemId);
+    setEditRow(editRowData);
+    setEditingItemId(itemId);
+    setIsEditModalOpen(true);
   };
 
   // 수당 계산
@@ -2871,646 +2442,21 @@ export default function CRMPage() {
       <div className="min-h-screen bg-white dark:bg-gray-900">
         <Header />
 
-        <div className="flex h-screen">
-          {/* 왼쪽 패널 */}
-        <div className="w-1/4 bg-gray-50 dark:bg-gray-800 p-6 overflow-y-auto relative form-container">
-          {/* 고객 정보 입력 폼 */}
-          <div className="mb-6 relative">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-gray-900 dark:text-white">매출 등록</h3>
-              <button
-                type="button"
-                onClick={resetForm}
-                className="px-3 py-1.5 text-sm font-medium text-[#64748b] dark:text-gray-300 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 hover:text-gray-700 dark:hover:text-white transition-colors focus:outline-none focus:ring-2 focus:ring-gray-300 dark:focus:ring-gray-500 cursor-pointer"
-              >
-                초기화
-              </button>
-            </div>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {/* 과정분류 */}
-              <div>
-                <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
-                  과정분류 *
-                </label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
-                    style={{ backgroundColor: 'white !important' }}
-                    value={formData.courseType}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      setFormData({
-                        ...formData,
-                        courseType: value,
-                        institution: "", // 과정분류 변경 시 기관 초기화
-                        course: "",
-                      });
-                      setCourseSearchTerm("");
-                      setCourseTypeSearchTerm(value);
-                      setInstitutionSearchTerm(""); // 기관 검색어도 초기화
-                      setShowCourseTypeDropdown(true);
-                      setCourseTypeSelectedIndex(-1);
-                    }}
-                    onFocus={() => {
-                      setShowCourseTypeDropdown(true);
-                      setCourseTypeSelectedIndex(-1);
-                    }}
-                    onBlur={() =>
-                      setTimeout(() => {
-                        setShowCourseTypeDropdown(false);
-                        setCourseTypeSelectedIndex(-1);
-                      }, 200)
-                    }
-                    onKeyDown={handleCourseTypeKeyDown}
-                    placeholder="과정분류를 입력하세요"
-                    disabled={false}
-                    required
-                  />
-                  {showCourseTypeDropdown &&
-                    getFilteredCourseTypes().length > 0 && (
-                      <div className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg max-h-48 overflow-y-auto">
-                        {getFilteredCourseTypes().map((courseType, index) => (
-                          <div
-                            key={courseType}
-                            className={`px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600 cursor-pointer ${
-                              index === courseTypeSelectedIndex
-                                ? "bg-gray-100 dark:bg-gray-600 text-gray-800 dark:text-gray-200"
-                                : ""
-                            }`}
-                            onClick={() => {
-                              setFormData({
-                                ...formData,
-                                courseType: courseType,
-                                institution: "", // 과정분류 선택 시 기관 초기화
-                                course: "",
-                              });
-                              setCourseSearchTerm("");
-                              setCourseTypeSearchTerm(courseType);
-                              setInstitutionSearchTerm(""); // 기관 검색어도 초기화
-                              setShowCourseTypeDropdown(false);
-                              setCourseTypeSelectedIndex(-1);
-                            }}
-                          >
-                            {courseType}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                </div>
-              </div>
-
-              {/* 세부과정 */}
-              <div>
-                <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
-                  세부과정 *
-                </label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
-                    value={formData.course}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      setFormData({
-                        ...formData,
-                        course: value,
-                      });
-                      setCourseSearchTerm(value);
-                      setShowCourseDropdown(true);
-                      setCourseSelectedIndex(-1);
-                    }}
-                    onFocus={() => {
-                      setShowCourseDropdown(true);
-                      setCourseSelectedIndex(-1);
-                    }}
-                    onBlur={() =>
-                      setTimeout(() => {
-                        setShowCourseDropdown(false);
-                        setCourseSelectedIndex(-1);
-                      }, 200)
-                    }
-                    onKeyDown={handleCourseKeyDown}
-                    placeholder="세부과정명을 입력하세요"
-                    required
-                    disabled={false}
-                  />
-                  {showCourseDropdown &&
-                    formData.courseType &&
-                    getFilteredCourses().length > 0 && (
-                      <div className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg max-h-48 overflow-y-auto">
-                        {getFilteredCourses().map((course, index) => (
-                          <div
-                            key={course}
-                            className={`px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600 cursor-pointer ${
-                              index === courseSelectedIndex
-                                ? "bg-gray-100 dark:bg-gray-600 text-gray-800 dark:text-gray-200"
-                                : ""
-                            }`}
-                            onClick={() => {
-                              setFormData({
-                                ...formData,
-                                course: course,
-                              });
-                              setCourseSearchTerm(course);
-                              setShowCourseDropdown(false);
-                              setCourseSelectedIndex(-1);
-                            }}
-                          >
-                            {course}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                </div>
-              </div>
-
-              {/* 기관 */}
-              <div>
-                <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
-                  기관
-                </label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600 transition-all shadow-sm"
-                    value={formData.institution}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      setFormData({
-                        ...formData,
-                        institution: value,
-                      });
-                      setInstitutionSearchTerm(value);
-                      setShowInstitutionDropdown(true);
-                      setInstitutionSelectedIndex(-1);
-                    }}
-                    onFocus={() => {
-                      setShowInstitutionDropdown(true);
-                      setInstitutionSelectedIndex(-1);
-                    }}
-                    onBlur={() =>
-                      setTimeout(() => {
-                        setShowInstitutionDropdown(false);
-                        setInstitutionSelectedIndex(-1);
-                      }, 200)
-                    }
-                    onKeyDown={handleInstitutionKeyDown}
-                    placeholder="기관명을 입력하세요"
-                    required
-                  />
-                  {showInstitutionDropdown &&
-                    getFilteredInstitutions().length > 0 && (
-                      <div className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg max-h-48 overflow-y-auto">
-                        {getFilteredInstitutions().map((institution, index) => (
-                          <div
-                            key={institution}
-                            className={`px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600 cursor-pointer ${
-                              index === institutionSelectedIndex
-                                ? "bg-gray-100 dark:bg-gray-600 text-gray-800 dark:text-gray-200"
-                                : ""
-                            }`}
-                            onClick={() => {
-                              // 특정 기관인 경우 세부과정도 자동으로 설정
-                              const specialInstitutions = [
-                                "뉴엠경찰",
-                                "뉴엠소방",
-                                "뉴엠 전기",
-                                "뉴엠전기",
-                                "뉴엠 한국어",
-                                "뉴엠한국어",
-                                "드림미용",
-                                "드림한국어",
-                              ];
-                              
-                              const shouldSetCourse = specialInstitutions.includes(institution);
-                              
-                              setFormData({
-                                ...formData,
-                                institution: institution,
-                                course: shouldSetCourse ? institution : formData.course,
-                              });
-                              setCourseSearchTerm(shouldSetCourse ? institution : formData.course);
-                              setInstitutionSearchTerm(institution);
-                              setShowInstitutionDropdown(false);
-                              setInstitutionSelectedIndex(-1);
-                            }}
-                          >
-                            {institution}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                </div>
-              </div>
-
-              {/* 개강반 */}
-              <div>
-                <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
-                  개강반 *
-                </label>
-                <input
-                  type="date"
-                  className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
-                  value={formData.classStartDate}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      classStartDate: e.target.value,
-                    })
-                  }
-                  required
-                />
-              </div>
-
-              {/* 학생아이디 */}
-              <div>
-                <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
-                  학생아이디
-                </label>
-                <input
-                  type="text"
-                  className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
-                  value={formData.studentId}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      studentId: e.target.value,
-                    })
-                  }
-                  placeholder="학생아이디를 입력하세요"
-                />
-              </div>
-
-              {/* 고객명 */}
-              <div>
-                <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
-                  고객명 *
-                </label>
-                <input
-                  type="text"
-                  className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600 transition-all shadow-sm"
-                  value={formData.customerName}
-                  onChange={(e) =>
-                    setFormData({ ...formData, customerName: e.target.value })
-                  }
-                  required
-                />
-              </div>
-
-              {/* 연락처 */}
-              <div>
-                <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
-                  연락처 *
-                </label>
-                <input
-                  type="text"
-                  className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
-                  value={formData.contact}
-                  onChange={(e) => {
-                    const formatted = formatPhoneNumber(e.target.value);
-                    setFormData({ ...formData, contact: formatted });
-                  }}
-                  placeholder="010-0000-0000"
-                  maxLength={13}
-                  required
-                />
-              </div>
-
-              {/* 최종학력 */}
-              <div>
-                <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
-                  최종학력 *
-                </label>
-                <select
-                  className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
-                  value={formData.education}
-                  onChange={(e) =>
-                    setFormData({ ...formData, education: e.target.value })
-                  }
-                  required
-                >
-                  <option value="고등학교 졸업">고등학교 졸업</option>
-                  <option value="2년제 졸업">2년제 졸업</option>
-                  <option value="3년제 졸업">3년제 졸업</option>
-                  <option value="4년제 졸업">4년제 졸업</option>
-                  <option value="2년제 중퇴">2년제 중퇴</option>
-                  <option value="3년제 중퇴">3년제 중퇴</option>
-                  <option value="4년제 중퇴">4년제 중퇴</option>
-                </select>
-              </div>
-
-              {/* 지역 */}
-              <div className="grid grid-cols-2 gap-3">
-                <div className="relative">
-                  <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
-                    지역
-                  </label>
-                  <input
-                    type="text"
-                    className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
-                    placeholder="지역을 입력하세요"
-                    value={regionSearchTerm}
-                    onChange={(e) => {
-                      setRegionSearchTerm(e.target.value);
-                      setShowRegionDropdown(true);
-                      setRegionSelectedIndex(-1);
-                    }}
-                    onFocus={() => setShowRegionDropdown(true)}
-                    onKeyDown={handleRegionKeyDown}
-                  />
-                  {showRegionDropdown && getFilteredRegions().length > 0 && (
-                    <div 
-                      className="absolute z-10 w-full mt-1 border border-gray-300 rounded-lg shadow-lg max-h-48 overflow-y-auto"
-                      style={{ backgroundColor: 'white' }}
-                    >
-                      {getFilteredRegions().map((region, index) => (
-                        <div
-                          key={region}
-                          className={`px-3 py-2 text-sm cursor-pointer ${
-                            index === regionSelectedIndex ? "bg-blue-100" : ""
-                          }`}
-                          style={{ 
-                            color: '#111827',
-                            backgroundColor: index === regionSelectedIndex ? '#dbeafe' : 'transparent'
-                          }}
-                          onMouseEnter={(e) => {
-                            if (index !== regionSelectedIndex) {
-                              e.currentTarget.style.backgroundColor = '#eff6ff';
-                            }
-                          }}
-                          onMouseLeave={(e) => {
-                            if (index !== regionSelectedIndex) {
-                              e.currentTarget.style.backgroundColor = 'transparent';
-                            }
-                          }}
-                          onClick={() => {
-                            setFormData({
-                              ...formData,
-                              region: region,
-                              subRegion: "", // 지역이 바뀌면 세부지역 초기화
-                            });
-                            setRegionSearchTerm(region);
-                            setSubRegionSearchTerm("");
-                            setShowRegionDropdown(false);
-                            setRegionSelectedIndex(-1);
-                          }}
-                        >
-                          {region}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                <div className="relative">
-                  <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
-                    세부지역
-                  </label>
-                  <input
-                    type="text"
-                    className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
-                    placeholder="세부지역을 입력하세요"
-                    value={subRegionSearchTerm}
-                    onChange={(e) => {
-                      setSubRegionSearchTerm(e.target.value);
-                      setShowSubRegionDropdown(true);
-                      setSubRegionSelectedIndex(-1);
-                    }}
-                    onFocus={() => setShowSubRegionDropdown(true)}
-                    onKeyDown={handleSubRegionKeyDown}
-                  />
-                  {showSubRegionDropdown &&
-                    getFilteredSubRegions().length > 0 && (
-                      <div 
-                        className="absolute z-10 w-full mt-1 border border-gray-300 rounded-lg shadow-lg max-h-48 overflow-y-auto"
-                        style={{ backgroundColor: 'white' }}
-                      >
-                        {getFilteredSubRegions().map((subRegion, index) => (
-                          <div
-                            key={subRegion}
-                            className={`px-3 py-2 text-sm cursor-pointer ${
-                              index === subRegionSelectedIndex ? "bg-blue-100" : ""
-                            }`}
-                            style={{ 
-                              color: '#111827',
-                              backgroundColor: index === subRegionSelectedIndex ? '#dbeafe' : 'transparent'
-                            }}
-                            onMouseEnter={(e) => {
-                              if (index !== subRegionSelectedIndex) {
-                                e.currentTarget.style.backgroundColor = '#eff6ff';
-                              }
-                            }}
-                            onMouseLeave={(e) => {
-                              if (index !== subRegionSelectedIndex) {
-                                e.currentTarget.style.backgroundColor = 'transparent';
-                              }
-                            }}
-                            onClick={() => {
-                              setFormData({
-                                ...formData,
-                                subRegion: subRegion,
-                              });
-                              setSubRegionSearchTerm(subRegion);
-                              setShowSubRegionDropdown(false);
-                              setSubRegionSelectedIndex(-1);
-                            }}
-                          >
-                            {subRegion}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                </div>
-              </div>
-
-              {/* 결제일자 */}
-              <div className="relative">
-                <label className="block text-xs font-medium text-gray-600 mb-1 relative">
-                  결제일자 *
-                </label>
-                <input
-                  type="date"
-                  className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
-                  value={formData.paymentDate}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      paymentDate: e.target.value,
-                    })
-                  }
-                />
-              </div>
-
-              {/* 결제금액 */}
-              <div>
-                <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
-                  결제금액 *
-                </label>
-                <input
-                  type="text"
-                  className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
-                  value={formData.paymentAmount}
-                  onChange={(e) => {
-                    const value = e.target.value.replace(/[^0-9]/g, "");
-                    const formattedValue = value.replace(
-                      /\B(?=(\d{3})+(?!\d))/g,
-                      ","
-                    );
-                    setFormData({
-                      ...formData,
-                      paymentAmount: formattedValue,
-                    });
-                  }}
-                  placeholder="600,000"
-                />
-                {/* 예상 수수료 표시 - 전체 주석 처리 (나중에 복구) */}
-                {false && formData.institution && (
-                  <div className="mt-2 p-2 border rounded-lg">
-                    {formData.paymentAmount ? (
-                      false ? (
-                        <></>
-                      ) : (
-                        <div className="text-xs text-red-600 font-medium">
-                          {commissionMessage ||
-                            "⚠️ 과목 수를 입력해야 수수료가 계산됩니다"}
-                        </div>
-                      )
-                    ) : (
-                      <div className="text-xs text-blue-600 font-medium">
-                        {(() => {
-                          const inst = formData.institution;
-                          const bases = institutionBaseMap[inst] || [];
-                          const baseStr = bases.length > 0 ? bases.map(n => n.toLocaleString()).join(', ') : '등록된 기준 금액';
-                          const amountNum = formData.paymentAmount ? parseInt(formData.paymentAmount.replace(/,/g, ''), 10) : 0;
-                          const totalSubjects = (formData.subjectTheoryCount || 0) + (formData.subjectFaceToFaceCount || 0) + (formData.subjectPracticeCount || 0);
-                          const expected: number[] = [];
-                          if (amountNum && bases.length) {
-                            for (const b of bases) {
-                              for (let i = 1; i <= 8; i++) {
-                                if (b * i === amountNum && !expected.includes(i)) expected.push(i);
-                              }
-                            }
-                          }
-                          return (
-                            <>
-                              💡 {inst} 기관은 {baseStr}원의 1~8배 금액만 허용됩니다
-                              {amountNum > 0 && (
-                                <>
-                                  <br />
-                                  {amountNum.toLocaleString()}원은 과목수 {expected.length > 0 ? expected.join(' 또는 ') : 'N'}개와 일치해야 합니다 (현재: {totalSubjects}개)
-                                </>
-                              )}
-                            </>
-                          );
-                        })()}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* 과목수 */}
-              {(formData.courseType === "학점은행제" ||
-                formData.courseType === "민간자격증" ||
-                formData.courseType === "인터넷강의" ||
-                formData.courseType === "실습서비스" ||
-                formData.courseType === "일반과목" ||
-                formData.courseType === "일반" ||
-                formData.courseType === "원격" ||
-                formData.courseType === "한국어교원" ||
-                formData.courseType === "대면과목" ||
-                formData.courseType === "경찰" ||
-                formData.courseType === "전기" ||
-                formData.courseType === "소방" ||
-                formData.courseType === "컴퓨터공학" ||
-                formData.courseType === "문헌정보학") && (
-                <div>
-                  <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
-                    과목수 *
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    max="8"
-                    className="w-full bg-white dark:bg-gray-700 border border-gray-100 dark:border dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:bg-white dark:focus:bg-gray-600  transition-all shadow-sm"
-                    value={
-                      formData.subjectTheoryCount +
-                        formData.subjectFaceToFaceCount +
-                        formData.subjectPracticeCount || ""
-                    }
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      if (value === "") {
-                        // 빈 값일 때는 0으로 설정
-                        setFormData({
-                          ...formData,
-                          subjectTheoryCount: 0,
-                          subjectFaceToFaceCount: 0,
-                          subjectPracticeCount: 0,
-                        });
-                      } else {
-                        const totalCount = parseInt(value) || 0;
-                        // 이론과목을 우선으로 설정 (실제로는 사용자가 선택할 수 있도록 수정 필요)
-                        setFormData({
-                          ...formData,
-                          subjectTheoryCount: Math.min(
-                            Math.max(totalCount, 0),
-                            8
-                          ),
-                          subjectFaceToFaceCount: 0,
-                          subjectPracticeCount: 0,
-                        });
-                      }
-                    }}
-                    placeholder="과목수 입력"
-                  />
-                </div>
-              )}
-
-              {/* 기타사항/특이사항 */}
-              <div>
-                <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
-                  기타사항/특이사항
-                </label>
-                <textarea
-                  className="w-full bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all shadow-sm resize-none"
-                  value={formData.notes}
-                  onChange={(e) =>
-                    setFormData({ ...formData, notes: e.target.value })
-                  }
-                  placeholder="특이사항이나 기타사항을 입력하세요..."
-                  rows={3}
-                />
-              </div>
-
-              {/* 버튼 */}
-              <div className="flex space-x-3 pt-6">
-                <button
-                  type="button"
-                  onClick={() => setIsBulkUploadOpen(true)}
-                  className="flex-1 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 py-3 px-4 rounded-xl hover:bg-gray-200 dark:hover:bg-gray-600 transition-all font-semibold shadow-sm"
-                >
-                  일괄등록
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 !bg-blue-600 dark:!bg-blue-700 text-white py-3 px-4 rounded-xl hover:!bg-blue-700 dark:hover:!bg-blue-800 transition-all font-semibold shadow-sm"
-                >
-                  {editingItem ? "수정" : "등록"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-
-        {/* 오른쪽 메인 콘텐츠 */}
-        <div className="flex-1 p-8  min-w-0">
+        <div className="w-full p-8">
+          {/* 매출 등록 폼 제거됨 - 엑셀 스타일 편집으로 대체 */}
           {/* 헤더 */}
           <div className="mb-6">
             <div className="flex justify-between items-center mb-6">
               <h2 className="text-2xl font-bold text-gray-900 dark:text-white">매출관리</h2>
-            </div>
-
+              <button
+                            onClick={() => {
+                  setIsRegisterModalOpen(true);
+                }}
+                className="!bg-blue-600 dark:!bg-blue-700 text-white px-6 py-2 rounded-lg hover:!bg-blue-700 dark:hover:!bg-blue-800 transition-all font-semibold shadow-sm"
+              >
+                등록하기
+                </button>
+        </div>
 
             {/* 첫 번째 줄: 검색(왼쪽) + 액션 버튼들(오른쪽) */}
             <div className="flex items-center justify-between mb-4">
@@ -3544,7 +2490,6 @@ export default function CRMPage() {
                   </div>
                   
                 </div>
-          
               </div>
               
               <div className="flex items-center space-x-3">
@@ -3851,6 +2796,12 @@ export default function CRMPage() {
                       담당자
                     </th>
                     <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                      과정분류
+                    </th>
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                      세부과정
+                    </th>
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       기관명
                     </th>
                     <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
@@ -3864,6 +2815,18 @@ export default function CRMPage() {
                     </th>
                     <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       연락처
+                    </th>
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                      최종학력
+                    </th>
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                      지역
+                    </th>
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                      세부지역
+                    </th>
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                      실습예정일
                     </th>
                     <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       결제일자
@@ -3925,6 +2888,12 @@ export default function CRMPage() {
                         {highlightSearchTerm(item.manager, searchTerm)}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
+                        {item.courseType || "-"}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
+                        {item.course || "-"}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
                         <div>
                           {highlightSearchTerm(
                             getInstitutionAbbreviation(item.institution),
@@ -3945,6 +2914,18 @@ export default function CRMPage() {
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
                         {highlightSearchTerm(item.contact, searchTerm)}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
+                        {item.education || "-"}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
+                        {item.region || "-"}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
+                        {item.subRegion || "-"}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
+                        {item.practiceScheduledDate || "-"}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
                         {item.paymentDate || "-"}
@@ -4105,9 +3086,520 @@ export default function CRMPage() {
             </div>
           </div>
         </div>
-      
       )}
+
+      {/* 수정 모달 - 엑셀 스타일 */}
+      {isEditModalOpen && editRow && (
+        <div
+          className="fixed inset-0 flex items-center justify-center z-50"
+          style={{
+            backgroundColor: 'rgba(0, 0, 0, 0.5)',
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            width: '100vw',
+            height: '100vh',
+            zIndex: 9999,
+            background: 'rgba(0, 0, 0, 0.5)'
+          } as React.CSSProperties}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setIsEditModalOpen(false);
+              setEditRow(null);
+              setEditingItemId(null);
+            }
+          }}
+        >
+          <div
+            className="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-[95%] max-w-[1800px] max-h-[70vh] flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex justify-between items-center p-4 border-b border-gray-200 dark:border-gray-700 h-[70vh]">
+              <div>
+                <h3 className="text-xl font-bold text-gray-900 dark:text-white">매출 수정</h3>
+                <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                  <strong>자동완성:</strong> 과정분류, 세부과정, 기관명, 최종학력, 지역, 세부지역 입력 시 자동완성 목록 표시 (예: "서울" 입력 → "서울" 선택)
+                  <br />
+                  <strong>단축키:</strong> Delete/Backspace로 셀 삭제 | 행 번호 클릭 후 Delete로 행 삭제 | Ctrl+C/V로 복사/붙여넣기 | 드래그로 범위 복사
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={async () => {
+                    if (!editRow || !editingItemId) return;
+                    
+                    try {
+                      // 검증
+                      if (!editRow.institution || editRow.institution.trim() === "") {
+                        alert("기관명을 입력해주세요.");
+                        return;
+                      }
+                      
+                      const totalSubjects = ((editRow.subjectTheoryCount || 0) + (editRow.subjectFaceToFaceCount || 0) + (editRow.subjectPracticeCount || 0));
+                      if (totalSubjects > 8) {
+                        alert("과목수는 8개를 초과할 수 없습니다.");
+                        return;
+                      }
+                      
+                      // 허용된 기관명 목록
+                      const allowedInstitutions = [
+                        '서사평',
+                        '올티칭',
+                        '이젠에듀',
+                        '해밀',
+                        '이젠문헌정보',
+                        '이젠대면',
+                        '뉴엠경찰',
+                        '뉴엠소방',
+                        '뉴엠 전기',
+                        '뉴엠 한국어',
+                        '라인원격',
+                        '서사에',
+                        '서사평대면',
+                        '아이티뱅크',
+                        '영산대',
+                        '올패스',
+                        '케이스터디'
+                      ];
+                      
+                      const institutionName = editRow.institution.trim();
+                      if (!allowedInstitutions.includes(institutionName)) {
+                        alert(`기관명 "${institutionName}"이 올바르지 않습니다.`);
+                        return;
+                      }
+
+                      setIsSubmitting(true);
+                      
+                      // 기존 데이터 가져오기 (로그용)
+                      const { data: oldData } = await supabase
+                        .from("customers")
+                        .select("*")
+                        .eq("id", editingItemId)
+                        .single();
+
+                      const paymentAmountNum = editRow.paymentAmount || 0;
+                      
+                      // 수당 계산
+                      const subjectCountForCommission = Math.min(totalSubjects, 8);
+                      
+                      const commissionResult = await calculateCommission(
+                        editRow.institution || "",
+                        paymentAmountNum,
+                        subjectCountForCommission
+                      );
+                      
+                      const calculatedCommission = commissionResult.commission || 0;
+
+                      const updateData = {
+                        course_type: editRow.courseType?.trim() || "학점은행제",
+                        detail_course: editRow.course?.trim() || "미지정",
+                        institution: editRow.institution?.trim() || "미지정",
+                        customer_name: editRow.customerName?.trim() || "미지정",
+                        contact: editRow.contact?.trim() || "",
+                        education: editRow.education?.trim() || "미지정",
+                      region: editRow.region?.trim() || "미지정",
+                      sub_region: editRow.subRegion?.trim() || null,
+                      practice_scheduled_date: editRow.practiceScheduledDate || null,
+                      payment_date: editRow.paymentDate || null,
+                        class_start_date: editRow.classStartDate || null,
+                        student_id: editRow.studentId?.trim() || null,
+                        payment_amount: paymentAmountNum,
+                        commission: calculatedCommission || 0,
+                        subject_theory_count: editRow.subjectTheoryCount || 0,
+                        subject_face_to_face_count: editRow.subjectFaceToFaceCount || 0,
+                        subject_practice_count: editRow.subjectPracticeCount || 0,
+                        notes: editRow.notes?.trim() || null,
+                      };
+
+                      const { error } = await supabase
+                        .from("customers")
+                        .update(updateData)
+                        .eq("id", editingItemId);
+
+                      if (error) {
+                        logger.error("수정 오류:", error);
+                        alert("수정 중 오류가 발생했습니다.");
+                        setIsSubmitting(false);
+                        return;
+                      }
+
+                      // 로그 기록
+                      if (oldData) {
+                        await logCustomerUpdate(
+                          editingItemId,
+                          oldData,
+                          updateData,
+                          user?.id || "",
+                          user?.name || "",
+                          user?.branch || "",
+                          user?.team || ""
+                        );
+                      }
+
+                      alert("고객 정보가 성공적으로 수정되었습니다.");
+                      setIsEditModalOpen(false);
+                      setEditRow(null);
+                      setEditingItemId(null);
+                      fetchCRMData();
+                    } catch (error) {
+                      logger.error("수정 오류:", error);
+                      alert("수정 중 오류가 발생했습니다.");
+                    } finally {
+                      setIsSubmitting(false);
+                    }
+                  }}
+                  disabled={isSubmitting}
+                  className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isSubmitting ? "저장 중..." : "저장"}
+                </button>
+                <button
+                  onClick={() => {
+                    setIsEditModalOpen(false);
+                    setEditRow(null);
+                    setEditingItemId(null);
+                  }}
+                  className="px-4 py-2 bg-gray-300 dark:bg-gray-600 text-gray-700 dark:text-gray-200 rounded-lg hover:bg-gray-400 dark:hover:bg-gray-500 transition-colors"
+                >
+                  취소
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 overflow-auto p-4">
+              <ExcelTable
+                rows={[editRow]}
+                setRows={(newRows) => {
+                  if (newRows.length > 0) {
+                    setEditRow(newRows[0]);
+                  }
+                }}
+                user={user}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 등록 모달 - 엑셀 스타일 */}
+      {isRegisterModalOpen && (
+        <div className="fixed inset-0 bg-[#00000070] bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-full overflow-hidden flex flex-col h-[65vh]">
+            <div className="flex justify-between items-center p-4 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 flex-shrink-0">
+              <div>
+                <h3 className="text-xl font-bold text-gray-900 dark:text-white">매출 등록</h3>
+                <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                  <strong>자동완성:</strong> 과정분류, 세부과정, 기관명, 최종학력, 지역, 세부지역 입력 시 자동완성 목록 표시 (예: "서울" 입력 → "서울" 선택)
+                  <br />
+                  <strong>단축키:</strong> Delete/Backspace로 셀 삭제 | 행 번호 클릭 후 Delete로 행 삭제 | Ctrl+C/V로 복사/붙여넣기 | 드래그로 범위 복사
+                </p>
       </div>
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={() => {
+                    const newRow: Partial<CRMData> = {
+                      team: user?.team || "",
+                      manager: user?.name || "",
+                      courseType: "",
+                      course: "",
+                      institution: "",
+                      classStartDate: "",
+                      studentId: "",
+                      customerName: "",
+                      contact: "",
+                      education: "",
+                      region: "",
+                      subRegion: "",
+                      practiceScheduledDate: "",
+                      paymentDate: "",
+                      paymentAmount: 0,
+                      subjectTheoryCount: 0,
+                      subjectFaceToFaceCount: 0,
+                      subjectPracticeCount: 0,
+                      notes: "",
+                    };
+                    const newRows = [...registerRows, newRow];
+                    setRegisterRows(newRows);
+                    
+                    // 스크롤을 새로 추가된 행으로 이동
+                    setTimeout(() => {
+                      if (scrollContainerRef.current) {
+                        scrollContainerRef.current.scrollTop = scrollContainerRef.current.scrollHeight;
+                      }
+                    }, 0);
+                  }}
+                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-semibold"
+                >
+                  행 추가
+                </button>
+                <button
+                  onClick={async () => {
+                    // 모든 행 저장
+                    const rowsToSave = registerRows.filter(row => 
+                      row.institution && row.institution.trim() !== "" && 
+                      row.customerName && row.customerName.trim() !== ""
+                    );
+                    
+                    if (rowsToSave.length === 0) {
+                      alert("저장할 데이터가 없습니다.");
+                      return;
+                    }
+                    
+                    // 허용된 기관명 목록
+                    const allowedInstitutions = [
+                      '서사평',
+                      '올티칭',
+                      '이젠에듀',
+                      '해밀',
+                      '이젠문헌정보',
+                      '이젠대면',
+                      '뉴엠경찰',
+                      '뉴엠소방',
+                      '뉴엠 전기',
+                      '뉴엠 한국어',
+                      '라인원격',
+                      '서사에',
+                      '서사평대면',
+                      '아이티뱅크',
+                      '영산대',
+                      '올패스',
+                      '케이스터디'
+                    ];
+                    
+                    // 날짜 유효성 검사 함수
+                    const isValidDate = (dateString: string): boolean => {
+                      if (!dateString || dateString.trim() === "") return true; // 빈 값은 허용
+                      // YYYY-MM-DD 형식 검증
+                      const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
+                      if (!dateRegex.test(dateString)) return false;
+                      
+                      const date = new Date(dateString);
+                      // 날짜가 유효한지 확인 (Invalid Date 체크)
+                      if (isNaN(date.getTime())) return false;
+                      
+                      // 입력된 날짜와 실제 날짜가 일치하는지 확인 (예: 2025-15-15는 2025-03-15로 변환되므로 검출)
+                      const [year, month, day] = dateString.split('-').map(Number);
+                      return date.getFullYear() === year && 
+                             date.getMonth() + 1 === month && 
+                             date.getDate() === day;
+                    };
+                    
+                    // 각 행 검증
+                    const validationErrors: string[] = [];
+                    for (let i = 0; i < rowsToSave.length; i++) {
+                      const row = rowsToSave[i];
+                      
+                      // 기관명 검증
+                      if (row.institution && row.institution.trim() !== "") {
+                        const institutionName = row.institution.trim();
+                        if (!allowedInstitutions.includes(institutionName)) {
+                          validationErrors.push(`${i + 1}번째 행: 기관명 "${institutionName}"이 올바르지 않습니다.`);
+                        }
+                      }
+                      
+                      // 날짜 검증
+                      if (row.classStartDate && row.classStartDate.trim() !== "") {
+                        if (!isValidDate(row.classStartDate.trim())) {
+                          validationErrors.push(`${i + 1}번째 행: 개강반 날짜 "${row.classStartDate}"가 올바르지 않습니다. (예: 2025-01-15)`);
+                        }
+                      }
+                      if (row.paymentDate && row.paymentDate.trim() !== "") {
+                        if (!isValidDate(row.paymentDate.trim())) {
+                          validationErrors.push(`${i + 1}번째 행: 결제일자 "${row.paymentDate}"가 올바르지 않습니다. (예: 2025-01-15)`);
+                        }
+                      }
+                      if (row.practiceScheduledDate && row.practiceScheduledDate.trim() !== "") {
+                        // 실습예정일은 "25년도 1학기 03월" 형식 검증
+                        const practiceDateRegex = /(\d{2})년도\s*(\d)학기\s*(\d{1,2})월/;
+                        const match = row.practiceScheduledDate.trim().match(practiceDateRegex);
+                        if (match) {
+                          const month = parseInt(match[3]);
+                          if (month < 1 || month > 12) {
+                            validationErrors.push(`${i + 1}번째 행: 실습예정일 "${row.practiceScheduledDate}"의 월이 올바르지 않습니다. (1-12월)`);
+                          }
+                        } else {
+                          // 형식이 맞지 않는 경우도 검증 (예: "25년도 1학기"만 있는 경우는 허용하지만, 월이 있으면 1-12여야 함)
+                          // 월이 포함된 경우에만 검증
+                          if (row.practiceScheduledDate.includes('월')) {
+                            const monthMatch = row.practiceScheduledDate.match(/(\d{1,2})월/);
+                            if (monthMatch) {
+                              const month = parseInt(monthMatch[1]);
+                              if (month < 1 || month > 12) {
+                                validationErrors.push(`${i + 1}번째 행: 실습예정일 "${row.practiceScheduledDate}"의 월이 올바르지 않습니다. (1-12월)`);
+                              }
+                            }
+                          }
+                        }
+                      }
+                      
+                      // 과목수 검증
+                      const totalSubjects = ((row.subjectTheoryCount || 0) + (row.subjectFaceToFaceCount || 0) + (row.subjectPracticeCount || 0));
+                      if (totalSubjects > 8) {
+                        validationErrors.push(`${i + 1}번째 행: 과목수는 8개를 초과할 수 없습니다. (현재: ${totalSubjects}개)`);
+                      }
+                    }
+                    
+                    if (validationErrors.length > 0) {
+                      alert(`입력 오류:\n${validationErrors.join('\n')}`);
+                      return;
+                    }
+
+                    setIsSubmitting(true);
+                    try {
+                      const insertData = rowsToSave.map(row => ({
+                        branch: user?.branch || "",
+                        team: row.team?.trim() || user?.team || "",
+                        manager: row.manager?.trim() || user?.name || "",
+                        customer_type: "계약고객",
+                        course_type: row.courseType?.trim() || "학점은행제",
+                        detail_course: row.course?.trim() || "미지정",
+                        institution: row.institution?.trim() || "미지정",
+                        customer_name: row.customerName?.trim() || "미지정",
+                        contact: row.contact?.trim() || "",
+                        education: row.education?.trim() || "고등학교 졸업",
+                        region: row.region?.trim() || "서울",
+                        sub_region: row.subRegion?.trim() || null,
+                        practice_scheduled_date: row.practiceScheduledDate || null,
+                        payment_date: row.paymentDate || null,
+                        class_start_date: row.classStartDate || null,
+                        student_id: row.studentId?.trim() || null,
+                        payment_amount: row.paymentAmount || 0,
+                        commission: 0,
+                        subject_theory_count: row.subjectTheoryCount || 0,
+                        subject_face_to_face_count: row.subjectFaceToFaceCount || 0,
+                        subject_practice_count: row.subjectPracticeCount || 0,
+                        inflow_path: "기타",
+                        notes: row.notes?.trim() || null,
+                      }));
+
+                      const { error } = await supabase.from("customers").insert(insertData).select("*");
+
+                      if (error) {
+                        logger.error("등록 오류:", error);
+                        alert(`등록 중 오류가 발생했습니다: ${error.message}`);
+                        return;
+                      }
+
+                      alert(`${rowsToSave.length}개의 고객이 성공적으로 등록되었습니다.`);
+                      
+                      // 등록된 행들 초기화
+                      const updatedRows = [...registerRows];
+                      rowsToSave.forEach((row, index) => {
+                        const rowIndex = registerRows.findIndex(r => r === row);
+                        if (rowIndex !== -1) {
+                          updatedRows[rowIndex] = {
+                            team: user?.team || "",
+                            manager: user?.name || "",
+                            institution: "",
+                            classStartDate: "",
+                            studentId: "",
+                            customerName: "",
+                            contact: "",
+                            paymentDate: "",
+                            paymentAmount: 0,
+                            subjectTheoryCount: 0,
+                            subjectFaceToFaceCount: 0,
+                            subjectPracticeCount: 0,
+                            notes: "",
+                          };
+                        }
+                      });
+                      setRegisterRows(updatedRows);
+                      
+                      // 데이터 새로고침
+                      fetchCRMData();
+                      
+                      // 모달 닫기
+                      setIsRegisterModalOpen(false);
+                    } catch (error) {
+                      logger.error("등록 오류:", error);
+                      alert("등록 중 오류가 발생했습니다.");
+                    } finally {
+                      setIsSubmitting(false);
+                    }
+                  }}
+                  disabled={isSubmitting}
+                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed font-semibold"
+                >
+                  {isSubmitting ? "저장 중..." : "전체 저장"}
+                </button>
+                <button
+                  onClick={() => {
+                    setIsRegisterModalOpen(false);
+                    // 모달 닫을 때 registerRows 초기화
+                    if (user) {
+                      setRegisterRows(Array(10).fill(null).map(() => ({
+                        team: user.team || "",
+                        manager: user.name || "",
+                        courseType: "",
+                        course: "",
+                        institution: "",
+                        classStartDate: "",
+                        studentId: "",
+                        customerName: "",
+                        contact: "",
+                        education: "",
+                        region: "",
+                        subRegion: "",
+                        paymentDate: "",
+                        paymentAmount: 0,
+                        subjectTheoryCount: 0,
+                        subjectFaceToFaceCount: 0,
+                        subjectPracticeCount: 0,
+                        notes: "",
+                      })));
+                    }
+                  }}
+                  className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                >
+                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+            
+            <div ref={scrollContainerRef} className="flex-1 overflow-y-auto p-4 flex-shrink" style={{ minHeight: 0 }}>
+              <ExcelTable
+                rows={registerRows}
+                setRows={setRegisterRows}
+                user={user}
+                showCheckboxes={true}
+                onDeleteRows={(rowIndices) => {
+                  // 선택된 행 삭제
+                  const newRows = registerRows.filter((_, index) => !rowIndices.includes(index));
+                  // 최소 10개 행 유지
+                  while (newRows.length < 10) {
+                    newRows.push({
+                      team: user?.team || "",
+                      manager: user?.name || "",
+                      courseType: "",
+                      course: "",
+                      institution: "",
+                      classStartDate: "",
+                      studentId: "",
+                      customerName: "",
+                      contact: "",
+                      education: "",
+                      region: "",
+                      subRegion: "",
+                      practiceScheduledDate: "",
+                      paymentDate: "",
+                      paymentAmount: 0,
+                      subjectTheoryCount: 0,
+                      subjectFaceToFaceCount: 0,
+                      subjectPracticeCount: 0,
+                      notes: "",
+                    });
+                  }
+                  setRegisterRows(newRows);
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </ThemeWrapper>
   );
 }

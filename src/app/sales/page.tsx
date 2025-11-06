@@ -3120,7 +3120,7 @@ export default function CRMPage() {
               <div>
                 <h3 className="text-xl font-bold text-gray-900 dark:text-white">매출 수정</h3>
                 <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                  <strong>자동완성:</strong> 과정분류, 세부과정, 기관명, 최종학력, 지역, 세부지역 입력 시 자동완성 목록 표시 (예: "서울" 입력 → "서울" 선택)
+                  <strong>자동완성:</strong> 과정분류, 세부과정, 기관명, 최종학력, 지역, 세부지역 입력 시 자동완성 목록 표시 (예: &quot;서울&quot; 입력 → &quot;서울&quot; 선택)
                   <br />
                   <strong>단축키:</strong> Delete/Backspace로 셀 삭제 | 행 번호 클릭 후 Delete로 행 삭제 | Ctrl+C/V로 복사/붙여넣기 | 드래그로 범위 복사
                 </p>
@@ -3290,7 +3290,7 @@ export default function CRMPage() {
               <div>
                 <h3 className="text-xl font-bold text-gray-900 dark:text-white">매출 등록</h3>
                 <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                  <strong>자동완성:</strong> 과정분류, 세부과정, 기관명, 최종학력, 지역, 세부지역 입력 시 자동완성 목록 표시 (예: "서울" 입력 → "서울" 선택)
+                  <strong>자동완성:</strong> 과정분류, 세부과정, 기관명, 최종학력, 지역, 세부지역 입력 시 자동완성 목록 표시 (예: &quot;서울&quot; 입력 → &quot;서울&quot; 선택)
                   <br />
                   <strong>단축키:</strong> Delete/Backspace로 셀 삭제 | 행 번호 클릭 후 Delete로 행 삭제 | Ctrl+C/V로 복사/붙여넣기 | 드래그로 범위 복사
                 </p>

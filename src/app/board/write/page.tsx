@@ -38,7 +38,7 @@ function WritePostForm() {
   const [formData, setFormData] = useState({
     title: "",
     content: "",
-    category: defaultCategory,
+    category: "공지사항",
     is_pinned: false,
   });
   const [attachedFiles, setAttachedFiles] = useState<File[]>([]);
@@ -256,7 +256,6 @@ function WritePostForm() {
               className={styles.prefixSelect}
               disabled={loading}
             >
-              <option value="">말머리 선택</option>
               {prefixes
                 .filter((prefix) => prefix !== "전체")
                 .map((prefix) => (

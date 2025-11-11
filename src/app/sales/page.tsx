@@ -267,7 +267,7 @@ export default function CRMPage() {
     }
 
     if (userPermission === "branch_manager") {
-      let personalData = baseData.filter(item => item.manager === user.name);
+      const personalData = baseData.filter(item => item.manager === user.name);
       let data = excludeForBranchHead(personalData);
       if (assignedSet && assignedSet.size > 0) {
         const additional = baseData.filter(

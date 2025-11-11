@@ -3,11 +3,12 @@
 import { useAuth } from "@/components/AuthContext";
 import { logger } from "@/lib/logger";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import { supabase } from "@/lib/supabase";
 import * as XLSX from "xlsx";
 import Pagination from "@/components/Pagination";
 import styles from "./page.module.css";
+import { getUserAffiliation, getTeamLeader, buildAffiliationOptions } from "@/constants/teamAffiliations";
 
 interface UserData {
   id: string;
@@ -35,8 +36,7 @@ export default function SuperAdminUsersPage() {
   const { user, isLoading, removeUser } = useAuth();
   const router = useRouter();
   const [filters, setFilters] = useState({
-    branch: "전체",
-    team: "전체",
+    affiliation: "전체",
     position: "전체",
     adminStatus: "전체",
   });
@@ -54,6 +54,11 @@ export default function SuperAdminUsersPage() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [selectedUserProfile, setSelectedUserProfile] = useState<UserData | null>(null);
+
+  const affiliationOptions = useMemo(
+    () => buildAffiliationOptions(usersData),
+    [usersData]
+  );
 
   // 검색 텍스트 하이라이트 함수
   const highlightSearchTerm = (text: string, searchTerm: string) => {
@@ -204,15 +209,17 @@ export default function SuperAdminUsersPage() {
   // 필터링된 데이터 계산
   const filteredUsersData = usersData.filter((item) => {
     const searchLower = searchTerm.toLowerCase();
+    const affiliation = getUserAffiliation(item);
     const matchesSearch =
       item.name.toLowerCase().includes(searchLower) ||
       item.email.toLowerCase().includes(searchLower) ||
-      item.branch.toLowerCase().includes(searchLower) ||
-      item.team.toLowerCase().includes(searchLower);
+      (item.branch && item.branch.toLowerCase().includes(searchLower)) ||
+      affiliation.toLowerCase().includes(searchLower);
 
-    const matchesBranch =
-      filters.branch === "전체" || item.branch === filters.branch;
-    const matchesTeam = filters.team === "전체" || item.team === filters.team;
+    const matchesAffiliation =
+      filters.affiliation === "전체" ||
+      (filters.affiliation === "소속 없음" && affiliation === "-") ||
+      filters.affiliation === affiliation;
     const matchesPosition =
       filters.position === "전체" || item.position_name === filters.position;
     const matchesAdminStatus =
@@ -225,8 +232,7 @@ export default function SuperAdminUsersPage() {
 
     return (
       matchesSearch &&
-      matchesBranch &&
-      matchesTeam &&
+      matchesAffiliation &&
       matchesPosition &&
       matchesAdminStatus
     );
@@ -340,8 +346,7 @@ export default function SuperAdminUsersPage() {
       const excelData = filteredUsersData.map((item) => ({
         이메일: item.email,
         이름: item.name,
-        지점: item.branch,
-        팀: item.team,
+        소속: getUserAffiliation(item),
         직급: item.position_name || "미지정",
         관리자여부: item.is_admin ? "예" : "아니오",
         슈퍼어드민여부: item.is_super_admin ? "예" : "아니오",
@@ -465,30 +470,18 @@ export default function SuperAdminUsersPage() {
             <div className="flex gap-4 items-center">
               <select
                 className="bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
-                value={filters.branch}
+                value={filters.affiliation}
                 onChange={(e) =>
-                  setFilters({ ...filters, branch: e.target.value })
+                  setFilters({ ...filters, affiliation: e.target.value })
                 }
               >
-                <option value="전체">전체</option>
-                <option value="브랜드마케팅본부">브랜드마케팅본부</option>
-                <option value="경영지원본부">경영지원본부</option>
-                <option value="AIO지점">AIO지점</option>
-                <option value="에듀바이저스">에듀바이저스</option>
-              </select>
-              <select
-                className="bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
-                value={filters.team}
-                onChange={(e) =>
-                  setFilters({ ...filters, team: e.target.value })
-                }
-              >
-                <option value="전체">전체 팀</option>
-                <option value="">팀 없음</option>
-                <option value="1팀">1팀</option>
-                <option value="2팀">2팀</option>
-                <option value="3팀">3팀</option>
-                <option value="4팀">4팀</option>
+                <option value="전체">전체 소속</option>
+                <option value="소속 없음">소속 없음</option>
+                {affiliationOptions.map((affiliation) => (
+                  <option key={affiliation} value={affiliation}>
+                    {affiliation}
+                  </option>
+                ))}
               </select>
               <select
                 className="bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
@@ -514,7 +507,7 @@ export default function SuperAdminUsersPage() {
             <div className="flex-1 min-w-64">
               <input
                 type="text"
-                placeholder="이름, 이메일, 지점, 팀으로 검색..."
+                placeholder="이름, 이메일, 소속 팀장/본부로 검색..."
                 className="w-full bg-white border-0 rounded-lg px-4 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
@@ -587,7 +580,7 @@ export default function SuperAdminUsersPage() {
                         이름/이메일
                       </th>
                       <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        지점/팀
+                        소속 팀장/본부
                       </th>
                       <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                         직급
@@ -630,11 +623,8 @@ export default function SuperAdminUsersPage() {
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                           <div className="font-medium">
-                            {highlightSearchTerm(item.branch, searchTerm)}
-                          </div>
-                          <div className="text-gray-500">
                             {highlightSearchTerm(
-                              item.team || "팀 없음",
+                              getUserAffiliation(item),
                               searchTerm
                             )}
                           </div>

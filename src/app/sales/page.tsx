@@ -9,22 +9,78 @@ import BulkUploadModal from "@/components/BulkUploadModal";
 import { supabase } from "@/lib/supabase";
 import {
   getInstitutionAbbreviation,
-  formatPhoneNumber,
-  unformatPhoneNumber,
+
 } from "@/lib/utils";
 import {
   getInstitutionBaseAmounts,
-  validatePaymentAmount,
+  
   calculateCommission,
   getAllInstitutions,
 } from "@/lib/commission";
 import { ThemeWrapper } from "@/components/ThemeWrapper";
-import { filterCRMDataByPermission, getUserDataAccessPermission, PermissionManager } from "@/lib/permission";
+import { PermissionManager } from "@/lib/permission";
 import Pagination from "@/components/Pagination";
 import * as XLSX from "xlsx";
 import { logCustomerCreate, logCustomerUpdate, logCustomerDelete } from "@/lib/customerActivityLog";
 import ExcelTable from "@/components/ExcelTable";
 import styles from "./page.module.css";
+
+const teamLeaderMap: Record<string, string> = {
+  "장은혜": "장은혜",
+  "서인식": "장은혜",
+  "신푸른": "장은혜",
+  "강도연": "장은혜",
+  "강보람": "장은혜",
+  "권성범": "장은혜",
+  "김정원": "장은혜",
+  "김하준": "장은혜",
+  "오상훈": "장은혜",
+  "윤수경": "장은혜",
+  "이재준": "장은혜",
+  "임주영": "장은혜",
+  "조상현": "장은혜",
+  "조성혁": "장은혜",
+  "홍성찬": "장은혜",
+  "이하은": "이하은",
+  "이영조": "이하은",
+  "이준구": "이하은",
+  "김채완": "김채완",
+  "조민서": "김채완",
+  "김정현": "김채완",
+  "배상욱": "배상욱",
+  "박서연": "배상욱",
+  "장윤희": "배상욱",
+};
+
+const getTeamLeader = (manager: string) => {
+  if (!manager) return "-";
+  return teamLeaderMap[manager.trim()] ?? "-";
+};
+
+const BRANCH_HEAD_NAME = "장은혜";
+const EXCLUDED_INSTITUTIONS_FOR_BRANCH_HEAD = ["원수사"];
+const EXCLUDED_MANAGERS_FOR_BRANCH_HEAD = ["송예영"];
+
+const SPECIAL_MASTER_BRANCH = "경영지원본부";
+
+const resolvePermission = (permission: string | null | undefined, user: { name?: string; is_super_admin?: boolean; is_admin?: boolean; team?: string | null; }): string => {
+  if (permission && permission.trim() !== "") {
+    return permission;
+  }
+  if (user.name === BRANCH_HEAD_NAME) {
+    return "branch_manager";
+  }
+  if (user.is_super_admin) {
+    return "master_admin";
+  }
+  if (user.is_admin) {
+    return "branch_manager";
+  }
+  if (user.team && user.team.trim() !== "") {
+    return "team_leader";
+  }
+  return "employee";
+};
 
 interface CRMData {
   id: string;
@@ -68,7 +124,6 @@ export default function CRMPage() {
   const [filters, setFilters] = useState({
     years: [] as string[], // 다중 연도 선택
     months: [] as string[], // 다중 월 선택
-    teams: [] as string[], // 다중 팀 선택
     managers: [] as string[], // 다중 담당자 선택
   });
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
@@ -181,6 +236,103 @@ export default function CRMPage() {
     number | null
   >(null);
   const [commissionMessage, setCommissionMessage] = useState<string>("");
+  const [userPermission, setUserPermission] = useState<string | null>(null);
+  const [accessibleManagerNames, setAccessibleManagerNames] = useState<string[]>([]);
+
+  const accessibleManagerData = useMemo(() => {
+    if (!user) return [] as CRMData[];
+
+    const baseData = allCrmData;
+    const assignedSet =
+      accessibleManagerNames.length > 0 ? new Set(accessibleManagerNames) : null;
+
+    const excludeForBranchHead = (data: CRMData[]) => {
+      if (user.name === BRANCH_HEAD_NAME) {
+        return data.filter(
+          item =>
+            !EXCLUDED_INSTITUTIONS_FOR_BRANCH_HEAD.includes(item.institution) &&
+            !EXCLUDED_MANAGERS_FOR_BRANCH_HEAD.includes(item.manager)
+        );
+      }
+      return data;
+    };
+
+    if (
+      user.is_super_admin ||
+      user.name === "유현모" ||
+      userPermission === "master_admin" ||
+      (userPermission === "branch_manager" && user.branch === SPECIAL_MASTER_BRANCH)
+    ) {
+      return baseData;
+    }
+
+    if (userPermission === "branch_manager") {
+      let personalData = baseData.filter(item => item.manager === user.name);
+      let data = excludeForBranchHead(personalData);
+      if (assignedSet && assignedSet.size > 0) {
+        const additional = baseData.filter(
+          item =>
+            assignedSet.has(item.manager) &&
+            item.manager !== user.name &&
+            (!user.branch || user.name === BRANCH_HEAD_NAME || item.branch === user.branch)
+        );
+        data = data.concat(additional);
+      }
+      return data;
+    }
+
+    if (userPermission === "team_leader" || userPermission === "sub_team_leader") {
+      let data = baseData.filter(item => item.manager === user.name);
+      if (assignedSet && assignedSet.size > 0) {
+        data = data.concat(
+          baseData.filter(item => assignedSet.has(item.manager) && item.manager !== user.name)
+        );
+      }
+      return data;
+    }
+
+    return baseData.filter(item => item.manager === user.name);
+  }, [allCrmData, user, userPermission, accessibleManagerNames]);
+
+  const managerDropdownOptions = useMemo(() => {
+    const managers = new Set<string>();
+
+    accessibleManagerData.forEach(item => {
+      if (
+        item.manager &&
+        item.manager.trim() !== "" &&
+      !(user?.name === BRANCH_HEAD_NAME && EXCLUDED_INSTITUTIONS_FOR_BRANCH_HEAD.includes(item.institution))
+      ) {
+        managers.add(item.manager);
+      }
+    });
+
+    // 팀장/본부장은 본인 이름을 선택지에서 제외
+    if (
+      user?.name &&
+      (userPermission === "team_leader" ||
+        userPermission === "sub_team_leader" ||
+        userPermission === "branch_manager")
+    ) {
+      managers.delete(user.name);
+    }
+
+    // 직원이나 프리랜서는 자신의 데이터만 보기 때문에 본인만 유지
+    if (
+      user?.name &&
+      (!userPermission ||
+        userPermission === "employee" ||
+        userPermission === "freelancer")
+    ) {
+      managers.clear();
+      managers.add(user.name);
+    }
+
+    return Array.from(managers)
+      .filter(manager => manager.trim() !== "")
+      .sort((a, b) => a.localeCompare(b))
+      .map(manager => ({ value: manager, label: manager }));
+  }, [accessibleManagerData, user?.name, userPermission]);
   
   // 페이지네이션 상태
   const [currentPage, setCurrentPage] = useState(1);
@@ -189,7 +341,6 @@ export default function CRMPage() {
   // 다중 선택 상태 관리
   const [isYearDropdownOpen, setIsYearDropdownOpen] = useState(false);
   const [isMonthDropdownOpen, setIsMonthDropdownOpen] = useState(false);
-  const [isTeamDropdownOpen, setIsTeamDropdownOpen] = useState(false);
   const [isManagerDropdownOpen, setIsManagerDropdownOpen] = useState(false);
 
   // 전역 스크롤 위치 저장 (모든 드롭다운이 공유)
@@ -300,7 +451,6 @@ export default function CRMPage() {
     }
     setIsYearDropdownOpen(!isYearDropdownOpen);
     setIsMonthDropdownOpen(false);
-    setIsTeamDropdownOpen(false);
     setIsManagerDropdownOpen(false);
   };
 
@@ -315,22 +465,6 @@ export default function CRMPage() {
     }
     setIsMonthDropdownOpen(!isMonthDropdownOpen);
     setIsYearDropdownOpen(false);
-    setIsTeamDropdownOpen(false);
-    setIsManagerDropdownOpen(false);
-  };
-
-  const toggleTeamDropdown = () => {
-    // localStorage에서 최신 스크롤 위치 확인
-    const saved = localStorage.getItem('scrollPosition');
-    if (saved) {
-      const savedNum = parseInt(saved, 10);
-      if (savedNum > 0) {
-        globalScrollPositionRef.current = savedNum;
-      }
-    }
-    setIsTeamDropdownOpen(!isTeamDropdownOpen);
-    setIsYearDropdownOpen(false);
-    setIsMonthDropdownOpen(false);
     setIsManagerDropdownOpen(false);
   };
 
@@ -346,10 +480,9 @@ export default function CRMPage() {
     setIsManagerDropdownOpen(!isManagerDropdownOpen);
     setIsYearDropdownOpen(false);
     setIsMonthDropdownOpen(false);
-    setIsTeamDropdownOpen(false);
   };
 
-  // 필터 조작 여부 (사용자가 팀/담당자 필터를 한번이라도 조작했는지)
+  // 필터 조작 여부 (사용자가 필터를 한번이라도 조작했는지)
   const [hasFilterInteraction, setHasFilterInteraction] = useState(false);
 
   // 드롭다운 외부 클릭 시 닫기
@@ -359,7 +492,6 @@ export default function CRMPage() {
       if (!target.closest('.relative')) {
         setIsYearDropdownOpen(false);
         setIsMonthDropdownOpen(false);
-        setIsTeamDropdownOpen(false);
         setIsManagerDropdownOpen(false);
       }
     };
@@ -758,7 +890,6 @@ export default function CRMPage() {
     setFilters({
       years: [],
       months: [],
-      teams: [],
       managers: [],
     });
     setSearchTerm("");
@@ -897,9 +1028,6 @@ export default function CRMPage() {
     return item.manager === user.name;
   };
 
-  // 권한 확인을 위한 상태
-  const [userPermission, setUserPermission] = useState<string | null>(null);
-
   // 현재 년월이 지나간 데이터인지 확인
   const isPastMonth = (item: CRMData) => {
     const currentDate = new Date();
@@ -934,11 +1062,30 @@ export default function CRMPage() {
       try {
         const { data: permissionData } = await supabase
           .from('user_permissions')
-          .select('permission_type')
+          .select('permission_type, accessible_user_ids')
           .eq('user_id', user.id)
           .single();
         
-        setUserPermission(permissionData?.permission_type || null);
+        const resolvedPermission = resolvePermission(permissionData?.permission_type, user);
+        setUserPermission(resolvedPermission);
+
+        const assignedUserIds = permissionData?.accessible_user_ids || [];
+        if (assignedUserIds.length > 0) {
+          const { data: assignedUsers } = await supabase
+            .from('users')
+            .select('name')
+            .in('id', assignedUserIds);
+          const names =
+            assignedUsers
+              ?.map(u => u.name)
+              .filter((name): name is string => Boolean(name)) || [];
+          if (user.name) {
+            names.push(user.name);
+          }
+          setAccessibleManagerNames(Array.from(new Set(names)));
+        } else {
+          setAccessibleManagerNames(user.name ? [user.name] : []);
+        }
         
       } catch (error) {
         console.error('Permission check error:', error);
@@ -955,7 +1102,7 @@ export default function CRMPage() {
     // master_admin과 유현모는 항상 전체 데이터 사용
     if (user.is_super_admin || user.name === "유현모") {
       // 필터가 적용된 경우 전체 데이터에서 필터링
-      if (hasFilterInteraction || filters.years.length > 0 || filters.months.length > 0 || filters.teams.length > 0 || filters.managers.length > 0) {
+      if (hasFilterInteraction || filters.years.length > 0 || filters.months.length > 0 || filters.managers.length > 0) {
         return allCrmData;
       }
       // 필터가 없으면 기본 데이터 사용 (이미 전체 데이터로 설정됨)
@@ -963,14 +1110,23 @@ export default function CRMPage() {
     }
     
     // 필터가 적용된 경우(또는 조작 후 전체로 되돌린 경우) 권한별 소스 사용
-    if (hasFilterInteraction || filters.years.length > 0 || filters.months.length > 0 || filters.teams.length > 0 || filters.managers.length > 0) {
+    if (hasFilterInteraction || filters.years.length > 0 || filters.months.length > 0 || filters.managers.length > 0) {
       // 권한 체크를 위해 user_permissions 테이블의 권한 사용 (기본값 처리)
       if (userPermission === 'master_admin') {
         // Master Admin - 전체 데이터에서 필터링
         return allCrmData;
       } else if (userPermission === 'branch_manager') {
-        // Branch Manager - 같은 지점(branch) 데이터만 필터링
-        return allCrmData.filter(item => item.branch === user.branch);
+        if (user.name === BRANCH_HEAD_NAME) {
+          return allCrmData.filter(
+            item =>
+              !EXCLUDED_INSTITUTIONS_FOR_BRANCH_HEAD.includes(item.institution) &&
+              !EXCLUDED_MANAGERS_FOR_BRANCH_HEAD.includes(item.manager)
+          );
+        }
+        if (user.branch) {
+          return allCrmData.filter(item => item.branch === user.branch);
+        }
+        return allCrmData.filter(item => item.manager === user.name);
       } else if (userPermission === 'team_leader' && user.team) {
         // Team Leader - 팀 내 데이터에서 필터링 (필터 사용 시에만)
         return allCrmData.filter(item => 
@@ -1000,7 +1156,8 @@ export default function CRMPage() {
         .replace(/\s+/g, "")
         .toLowerCase()
         .includes(searchTerm.toLowerCase()) ||
-      item.manager.toLowerCase().includes(searchTerm.toLowerCase());
+      item.manager.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      getTeamLeader(item.manager).toLowerCase().includes(searchTerm.toLowerCase());
 
     // 날짜 필터링 - 결제일자 기준으로 변경
     const paymentDate = new Date(item.paymentDate);
@@ -1013,13 +1170,43 @@ export default function CRMPage() {
     // 월 필터링 (다중 선택)
     const monthMatch = filters.months.length === 0 || filters.months.includes(itemMonth.toString());
 
-    // 팀 필터링 (다중 선택)
-    const teamMatch = filters.teams.length === 0 || filters.teams.includes(item.team);
-    
     // 담당자 필터링 (다중 선택)
-    const managerMatch = filters.managers.length === 0 || filters.managers.includes(item.manager);
+    let managerMatch = true;
+    if (
+      userPermission === 'master_admin' ||
+      (userPermission === 'branch_manager' && user?.branch === SPECIAL_MASTER_BRANCH)
+    ) {
+      managerMatch =
+        filters.managers.length === 0 || filters.managers.includes(item.manager);
+    } else {
+      const accessibleSet =
+        accessibleManagerNames.length > 0
+          ? new Set(accessibleManagerNames)
+          : new Set(user?.name ? [user.name] : []);
+      const defaultManagerSet =
+        userPermission === 'master_admin' ||
+        (userPermission === 'branch_manager' && user?.branch === SPECIAL_MASTER_BRANCH) ||
+        userPermission === 'team_leader' ||
+        userPermission === 'sub_team_leader'
+          ? new Set(accessibleSet)
+          : user?.name
+          ? new Set([user.name])
+          : new Set<string>();
+      const activeManagerSet =
+        filters.managers.length > 0
+          ? new Set(
+              [
+                ...defaultManagerSet,
+                ...filters.managers.filter(manager => accessibleSet.has(manager)),
+              ]
+            )
+          : defaultManagerSet;
 
-    return searchMatch && yearMatch && monthMatch && teamMatch && managerMatch;
+      managerMatch =
+        accessibleSet.has(item.manager) && activeManagerSet.has(item.manager);
+    }
+
+    return searchMatch && yearMatch && monthMatch && managerMatch;
   });
 
   // 권한에 따른 매출 정보를 위한 상태
@@ -1111,7 +1298,7 @@ export default function CRMPage() {
     };
 
     calculateSummaryData();
-  }, [crmData, user, filters.years, filters.months, filters.teams, filters.managers, hasFilterInteraction]);
+  }, [crmData, user, filters.years, filters.months, filters.managers, hasFilterInteraction]);
 
   // 총 수당과 매출 계산 (필터링된 데이터 기준)
   const summaryData = useMemo(() => {
@@ -1146,7 +1333,7 @@ export default function CRMPage() {
   // 페이지 변경 시 첫 페이지로 이동
   useEffect(() => {
     setCurrentPage(1);
-  }, [pageSize, searchTerm, filters.years, filters.months, filters.teams, filters.managers]);
+  }, [pageSize, searchTerm, filters.years, filters.months, filters.managers]);
 
   // 드롭다운 열림/닫힘에 따른 body 스크롤 고정 제거됨
   // 스크롤 고정 기능이 없으므로 body 스타일 복원 및 스크롤 위치 복원 불필요
@@ -1172,13 +1359,6 @@ export default function CRMPage() {
       setSelectAll(false);
     }
   };
-
-  // 팀 변경 시 담당자 필터 초기화
-  useEffect(() => {
-    if (filters.teams.length === 0) {
-      setFilters(prev => ({ ...prev, managers: [] }));
-    }
-  }, [filters.teams]);
 
   // 자동완성 필터링 함수들
   const getFilteredInstitutions = () => {
@@ -1538,23 +1718,78 @@ export default function CRMPage() {
           try {
             const { data: permissionData } = await supabase
               .from('user_permissions')
-              .select('permission_type')
+              .select('permission_type, accessible_user_ids')
               .eq('user_id', user.id)
               .single();
             
-            const permission = permissionData?.permission_type;
-            
+            const permission = resolvePermission(permissionData?.permission_type, user);
+            setUserPermission(permission);
+
+            const assignedUserIds = permissionData?.accessible_user_ids || [];
+            let assignedManagerNames: string[] = [];
+            if (assignedUserIds.length > 0) {
+              const { data: assignedUsers } = await supabase
+                .from('users')
+                .select('name')
+                .in('id', assignedUserIds);
+              assignedManagerNames =
+                assignedUsers
+                  ?.map(u => u.name)
+                  .filter((name): name is string => Boolean(name)) || [];
+            }
+            if (user.name) {
+              assignedManagerNames.push(user.name);
+            }
+
+            if (permission === "master_admin") {
+              assignedManagerNames = convertedData
+                .map(item => item.manager)
+                .filter((manager): manager is string => Boolean(manager));
+            } else if (
+              permission === "branch_manager" &&
+              user.branch === SPECIAL_MASTER_BRANCH &&
+              assignedManagerNames.length === 0
+            ) {
+              assignedManagerNames = convertedData
+                .map(item => item.manager)
+                .filter((manager): manager is string => Boolean(manager));
+            }
+
+            assignedManagerNames = Array.from(new Set(assignedManagerNames));
+            setAccessibleManagerNames(assignedManagerNames);
+
             if (permission === 'master_admin') {
-              // Master Admin - 전체 데이터 표시
               defaultData = convertedData;
             } else if (permission === 'branch_manager') {
-              // Branch Manager - 자신의 매출만 표시 (매출 등록 필요)
-              defaultData = convertedData.filter(item => item.manager === user.name);
-            } else if (permission === 'team_leader' && user.team) {
-              // Team Leader - 자신의 매출만 표시 (매출 등록 필요)
-              defaultData = convertedData.filter(item => item.manager === user.name);
+              if (user.branch === SPECIAL_MASTER_BRANCH) {
+                defaultData = convertedData;
+              } else {
+                const accessibleSet =
+                  assignedManagerNames.length > 0
+                    ? new Set(assignedManagerNames)
+                    : new Set([user.name]);
+
+                let branchData = convertedData.filter(item => accessibleSet.has(item.manager));
+                if (user.name !== BRANCH_HEAD_NAME && user.branch) {
+                  branchData = branchData.filter(item => item.branch === user.branch);
+                }
+                if (user.name === BRANCH_HEAD_NAME) {
+                  branchData = branchData.filter(
+                    item =>
+                      !EXCLUDED_INSTITUTIONS_FOR_BRANCH_HEAD.includes(item.institution) &&
+                      !EXCLUDED_MANAGERS_FOR_BRANCH_HEAD.includes(item.manager)
+                  );
+                }
+                defaultData = branchData;
+              }
+            } else if (permission === 'team_leader' || permission === 'sub_team_leader') {
+              const accessibleSet =
+                assignedManagerNames.length > 0
+                  ? new Set(assignedManagerNames)
+                  : new Set([user.name]);
+              const leaderData = convertedData.filter(item => accessibleSet.has(item.manager));
+              defaultData = leaderData;
             } else {
-              // Employee, Freelancer - 자신이 등록한 매출만 표시
               defaultData = convertedData.filter(item => item.manager === user.name);
             }
           } catch (error) {
@@ -1913,7 +2148,6 @@ export default function CRMPage() {
     setFilters({
       years: [],
       months: [],
-      teams: [],
       managers: [],
     });
   }, []);
@@ -2522,7 +2756,7 @@ export default function CRMPage() {
                         실습과목수: item.subjectPracticeCount,
                         유입경로: item.inflowPath,
                         비고: item.notes || "-",
-                        팀: item.team || "4팀",
+                        팀장: getTeamLeader(item.manager),
                         담당자: item.manager,
                         등록일: item.registrationDate || "-"
                       }));
@@ -2589,55 +2823,8 @@ export default function CRMPage() {
                   placeholder="월 선택"
                 />
                 <MultiSelectDropdown
-                  label="팀"
-                  options={(() => {
-                    const teams = Array.from(new Set(
-                      ((userPermission === 'master_admin' || userPermission === 'branch_manager')
-                        ? allCrmData.map(item => item.team || '4팀')
-                        : allCrmData.filter(item => item.team === user?.team).map(item => item.team || '4팀')
-                      )
-                    )).filter(team => team && team.trim() !== "");
-                    
-                    // 원하는 순서로 정렬
-                    const teamOrder = ['1팀', '1-1팀', '2팀', '3팀', '4팀'];
-                    const sortedTeams = teams.sort((a, b) => {
-                      const indexA = teamOrder.indexOf(a);
-                      const indexB = teamOrder.indexOf(b);
-                      
-                      // 순서에 있는 팀은 순서대로, 없는 팀은 뒤에
-                      if (indexA === -1 && indexB === -1) return a.localeCompare(b);
-                      if (indexA === -1) return 1;
-                      if (indexB === -1) return -1;
-                      return indexA - indexB;
-                    });
-                    
-                    return sortedTeams.map(team => ({ value: team, label: team }));
-                  })()}
-                  selectedValues={filters.teams}
-                  onSelectionChange={(teams) => {
-                    // 필터 변경 전에 스크롤 위치 저장
-                    const scroll = window.scrollY || window.pageYOffset || document.documentElement.scrollTop;
-                    if (scroll > 0) {
-                      localStorage.setItem('scrollPosition', scroll.toString());
-                    }
-                    
-                    setFilters(prev => ({ ...prev, teams }));
-                    setHasFilterInteraction(true);
-                  }}
-                  isOpen={isTeamDropdownOpen}
-                  onToggle={toggleTeamDropdown}
-                  placeholder="팀 선택"
-                />
-                <MultiSelectDropdown
                   label="담당자"
-                  options={Array.from(new Set(
-                    (filters.teams.length > 0
-                      ? allCrmData.filter(item => filters.teams.includes(item.team)).map(item => item.manager)
-                      : ((userPermission === 'master_admin' || userPermission === 'branch_manager')
-                          ? allCrmData.map(item => item.manager)
-                          : allCrmData.filter(item => item.team === user?.team).map(item => item.manager))
-                    ).filter(manager => manager && manager.trim() !== "")
-                  )).map(manager => ({ value: manager, label: manager }))}
+                  options={managerDropdownOptions}
                   selectedValues={filters.managers}
                   onSelectionChange={(managers) => {
                     // 필터 변경 전에 스크롤 위치 저장
@@ -2790,7 +2977,7 @@ export default function CRMPage() {
                       />
                     </th>
                     <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
-                      팀
+                      소속팀장
                     </th>
                     <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       담당자
@@ -2882,7 +3069,7 @@ export default function CRMPage() {
                         />
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
-                        {item.team}
+                        {highlightSearchTerm(getTeamLeader(item.manager), searchTerm)}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
                         {highlightSearchTerm(item.manager, searchTerm)}

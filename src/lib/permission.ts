@@ -114,7 +114,12 @@ export class PermissionManager {
       return this.permissionCache.get(cacheKey)!;
     }
 
-    const permissionType = await this.getUserPermissionType(user);
+    const permissionRecord = await this.getUserPermission(user.id);
+    const customAccessibleTeams = permissionRecord?.accessible_team_ids || [];
+    const customAccessibleUsers = permissionRecord?.accessible_user_ids || [];
+    const permissionType = permissionRecord?.permission_type
+      ? (permissionRecord.permission_type as PermissionType)
+      : await this.getUserPermissionType(user);
     
     const dataAccess: DataAccessPermission = {
       canViewAll: false,
@@ -132,63 +137,68 @@ export class PermissionManager {
         dataAccess.canViewBranch = true;
         dataAccess.canViewTeam = true;
         dataAccess.canViewSubTeams = true;
-        // 모든 팀과 사용자에 접근 가능
-        const { data: allTeams } = await supabase.from('teams').select('name');
-        const { data: allUsers } = await supabase.from('users').select('id');
-        dataAccess.accessibleTeams = allTeams?.map(t => t.name) || [];
-        dataAccess.accessibleUsers = allUsers?.map(u => u.id) || [];
+        if (customAccessibleTeams.length > 0) {
+          dataAccess.accessibleTeams = customAccessibleTeams;
+        } else {
+          const { data: allTeams } = await supabase.from('teams').select('name');
+          dataAccess.accessibleTeams = allTeams?.map(t => t.name) || [];
+        }
+        if (customAccessibleUsers.length > 0) {
+          dataAccess.accessibleUsers = customAccessibleUsers;
+        } else {
+          const { data: allUsers } = await supabase.from('users').select('id');
+          dataAccess.accessibleUsers = allUsers?.map(u => u.id) || [];
+        }
         break;
 
       case 'branch_manager':
         dataAccess.canViewBranch = true;
         dataAccess.canViewTeam = true;
         dataAccess.canViewSubTeams = true;
-        // 본부장은 자신의 지점(branch) 데이터만 볼 수 있도록 수정
-        if (user.branch) {
-          // 같은 지점의 팀들만 접근 가능
+        if (customAccessibleTeams.length > 0) {
+          dataAccess.accessibleTeams = customAccessibleTeams;
+        } else if (user.branch) {
           const { data: branchTeams } = await supabase
             .from('teams')
             .select('name')
             .eq('branch', user.branch);
-          // 같은 지점의 사용자들만 접근 가능
+          dataAccess.accessibleTeams = branchTeams?.map(t => t.name) || [];
+        }
+
+        if (customAccessibleUsers.length > 0) {
+          dataAccess.accessibleUsers = Array.from(new Set([...customAccessibleUsers, user.id]));
+        } else if (user.branch) {
           const { data: branchUsers } = await supabase
             .from('users')
             .select('id')
             .eq('branch', user.branch);
-          dataAccess.accessibleTeams = branchTeams?.map(t => t.name) || [];
           dataAccess.accessibleUsers = branchUsers?.map(u => u.id) || [];
+        } else {
+          dataAccess.accessibleUsers = [user.id];
         }
         break;
 
       case 'team_leader':
-        dataAccess.canViewTeam = true;
-        dataAccess.canViewSubTeams = false; // 독립된 팀이므로 하위 팀 조회 불가
-        // 같은 지점의 같은 팀 사용자에만 접근 가능
-        if (user.team) {
-          dataAccess.accessibleTeams = [user.team];
-          
-          const { data: teamUsers } = await supabase
-            .from('users')
-            .select('id')
-            .eq('team', user.team)
-            .eq('branch', user.branch); // 같은 지점 조건 추가
-          dataAccess.accessibleUsers = teamUsers?.map(u => u.id) || [];
-        }
-        break;
-
       case 'sub_team_leader':
         dataAccess.canViewTeam = true;
         dataAccess.canViewSubTeams = false; // 독립된 팀이므로 하위 팀 조회 불가
-        // 같은 지점의 같은 팀 사용자에만 접근 가능
-        if (user.team) {
+        if (customAccessibleTeams.length > 0) {
+          dataAccess.accessibleTeams = customAccessibleTeams;
+        } else if (user.team) {
           dataAccess.accessibleTeams = [user.team];
-          
+        }
+
+        if (customAccessibleUsers.length > 0) {
+          dataAccess.accessibleUsers = Array.from(new Set([...customAccessibleUsers, user.id]));
+        } else if (user.team) {
           const { data: teamUsers } = await supabase
             .from('users')
             .select('id')
             .eq('team', user.team)
             .eq('branch', user.branch); // 같은 지점 조건 추가
           dataAccess.accessibleUsers = teamUsers?.map(u => u.id) || [];
+        } else {
+          dataAccess.accessibleUsers = [user.id];
         }
         break;
 

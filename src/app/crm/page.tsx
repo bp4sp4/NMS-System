@@ -24,6 +24,38 @@ import * as XLSX from "xlsx";
 import ExcelTable from "@/components/ExcelTable";
 import styles from "./page.module.css";
 
+const teamLeaderMap: Record<string, string> = {
+  "장은혜": "장은혜",
+  "서인식": "장은혜",
+  "신푸른": "장은혜",
+  "강도연": "장은혜",
+  "강보람": "장은혜",
+  "권성범": "장은혜",
+  "김정원": "장은혜",
+  "김하준": "장은혜",
+  "오상훈": "장은혜",
+  "윤수경": "장은혜",
+  "이재준": "장은혜",
+  "임주영": "장은혜",
+  "조상현": "장은혜",
+  "조성혁": "장은혜",
+  "홍성찬": "장은혜",
+  "이하은": "이하은",
+  "이영조": "이하은",
+  "이준구": "이하은",
+  "김채완": "김채완",
+  "조민서": "김채완",
+  "김정현": "김채완",
+  "배상욱": "배상욱",
+  "박서연": "배상욱",
+  "장윤희": "배상욱",
+};
+
+const getTeamLeader = (manager: string) => {
+  if (!manager) return "-";
+  return teamLeaderMap[manager.trim()] ?? "-";
+};
+
 interface CRMDBData {
   id: string;
   branch: string;
@@ -247,7 +279,8 @@ export default function CRMDBPage() {
         .replace(/\s+/g, "")
         .toLowerCase()
         .includes(searchTerm.toLowerCase()) ||
-      item.manager.toLowerCase().includes(searchTerm.toLowerCase());
+      item.manager.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      getTeamLeader(item.manager).toLowerCase().includes(searchTerm.toLowerCase());
 
     // 날짜 필터링 - 등록일자 기준으로 변경
     let registrationDate;
@@ -1607,7 +1640,7 @@ export default function CRMDBPage() {
     try {
       // 필터링된 데이터를 엑셀 형식으로 변환
       const excelData = displayData.map((item) => ({
-        팀: item.team,
+        팀장: getTeamLeader(item.manager),
         담당자: item.manager,
         과정분류: item.courseType,
         과정: item.course,
@@ -1644,7 +1677,7 @@ export default function CRMDBPage() {
 
       // 열 너비 자동 조정
       const colWidths = [
-        { wch: 8 }, // 팀
+        { wch: 10 }, // 팀장
         { wch: 10 }, // 담당자
         { wch: 12 }, // 과정분류
         { wch: 15 }, // 과정
@@ -1900,7 +1933,7 @@ export default function CRMDBPage() {
                       />
                     </th>
                     <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
-                      팀
+                      소속팀장
                     </th>
                     <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       담당자
@@ -1984,7 +2017,9 @@ export default function CRMDBPage() {
                         />
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 text-center">
-                        {item.team}
+                        <div>
+                          {highlightSearchTerm(getTeamLeader(item.manager), searchTerm)}
+                        </div>
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 text-center">
                         <div>

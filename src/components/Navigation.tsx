@@ -81,6 +81,37 @@ export default function Navigation() {
     }
   };
 
+  useEffect(() => {
+    if (!mounted) {
+      return;
+    }
+
+    const handleClickOutside = (event: Event) => {
+      const target = event.target as HTMLElement | null;
+      if (!target) return;
+      if (!target.closest('[data-dropdown="customer"]')) {
+        setIsCustomerDropdownOpen(false);
+      }
+      if (!target.closest('[data-dropdown="work"]')) {
+        setIsWorkDropdownOpen(false);
+      }
+      if (!target.closest('[data-dropdown="approval"]')) {
+        setIsApprovalDropdownOpen(false);
+      }
+      if (!target.closest('[data-dropdown="cooperation"]')) {
+        setIsCooperationDropdownOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("touchstart", handleClickOutside);
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("touchstart", handleClickOutside);
+    };
+  }, [mounted]);
+
   if (!mounted) {
     // SSR 단계에서 사용자/테마 등에 의해 달라질 수 있는 영역을 렌더하지 않아
     // hydration mismatch를 방지한다.
@@ -120,7 +151,7 @@ export default function Navigation() {
               </Link>
               {/* 고객관리 드롭다운 - 모든 부서 표시 */}
               {
-                <div className="relative">
+                <div className="relative" data-dropdown="customer">
                   <button
                     className="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-all duration-200 border-none bg-none cursor-pointer gap-1"
                     onClick={() => {
@@ -170,7 +201,7 @@ export default function Navigation() {
               </Link>
               
               {/* 업무관리 드롭다운 */}
-              <div className={styles.dropdownContainer}>
+              <div className={styles.dropdownContainer} data-dropdown="work">
                 <button
                   className={`${styles.menuLink} ${styles.menuLinkInactive} ${styles.dropdownButton}`}
                   onClick={() => {
@@ -206,7 +237,7 @@ export default function Navigation() {
               </div>
 
               {/* 전자결재 드롭다운 */}
-              <div className={styles.dropdownContainer}>
+              <div className={styles.dropdownContainer} data-dropdown="approval">
                 <button
                   className={`${styles.menuLink} ${styles.menuLinkInactive} ${styles.dropdownButton}`}
                   onClick={() => {
@@ -241,7 +272,7 @@ export default function Navigation() {
               </div>
 
               {/* 협업관리 드롭다운 - 모든 사용자 표시 */}
-              <div className={styles.dropdownContainer}>
+              <div className={styles.dropdownContainer} data-dropdown="cooperation">
                 <button
                   className={`${styles.menuLink} ${styles.menuLinkInactive} ${styles.dropdownButton}`}
                   onClick={() => {
@@ -391,7 +422,7 @@ export default function Navigation() {
           </Link>
           {/* 모바일에서도 드롭다운 메뉴 - 모든 부서 표시 */}
           {
-            <div className="border-b border-gray-200 dark:border-gray-700">
+            <div className="border-b border-gray-200 dark:border-gray-700" data-dropdown="customer">
               <button
                 className="flex items-center justify-between w-full px-3 py-2 text-base font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:border-l-4 hover:border-gray-300 dark:hover:border-gray-600 hover:text-gray-900 dark:hover:text-gray-100 transition-all duration-200 border-l-4 border-transparent bg-none border-none cursor-pointer"
                 onClick={() => {
@@ -444,7 +475,7 @@ export default function Navigation() {
           </Link>
           
           {/* 모바일 업무관리 드롭다운 */}
-          <div className={styles.mobileDropdownContainer}>
+          <div className={styles.mobileDropdownContainer} data-dropdown="work">
             <button
               className={styles.mobileDropdownButton}
               onClick={() => {
@@ -480,7 +511,7 @@ export default function Navigation() {
           </div>
 
           {/* 모바일 전자결재 드롭다운 */}
-          <div className={styles.mobileDropdownContainer}>
+          <div className={styles.mobileDropdownContainer} data-dropdown="approval">
             <button
               className={styles.mobileDropdownButton}
               onClick={() => {
@@ -515,7 +546,7 @@ export default function Navigation() {
           </div>
 
           {/* 모바일 협업관리 드롭다운 */}
-          <div className={styles.mobileDropdownContainer}>
+          <div className={styles.mobileDropdownContainer} data-dropdown="cooperation">
             <button
               className={styles.mobileDropdownButton}
               onClick={() => {

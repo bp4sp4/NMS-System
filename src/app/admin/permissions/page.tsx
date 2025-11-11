@@ -9,6 +9,7 @@ import { supabase } from "@/lib/supabase";
 import { ThemeWrapper } from "@/components/ThemeWrapper";
 import { User } from "@/types/user";
 import { PermissionType } from "@/lib/permission";
+import { getTeamLeader } from "@/constants/teamAffiliations";
 import styles from "./page.module.css";
 
 interface UserPermission {
@@ -56,6 +57,7 @@ export default function AdminPermissionsPage() {
     description: "",
     parent_team_id: "",
   });
+  const [accessibleUsersMap, setAccessibleUsersMap] = useState<Record<string, string[]>>({});
   
   // 새 권한 추가 폼 데이터
   const [newPermission, setNewPermission] = useState({
@@ -156,23 +158,51 @@ export default function AdminPermissionsPage() {
     }
   }, [user, loadData]);
 
-  // 권한 업데이트
-  const updatePermission = async (userId: string, permissionType: PermissionType, teamId?: string) => {
-    try {
-      // user_permissions 테이블에 권한 정보 저장/업데이트
-      const permissionData = {
-        user_id: userId,
-        permission_type: permissionType,
-        team_id: teamId || null,
-        updated_at: new Date().toISOString(),
-      };
+  useEffect(() => {
+    const map: Record<string, string[]> = {};
+    userPermissions.forEach(permission => {
+      map[permission.user_id] = permission.accessible_user_ids || [];
+    });
+    setAccessibleUsersMap(map);
+  }, [userPermissions]);
 
-      // 기존 권한이 있는지 확인
+  // 권한 업데이트
+  const updatePermission = async (
+    userId: string,
+    options: {
+      permission_type?: PermissionType;
+      team_id?: string | null;
+      accessible_user_ids?: string[];
+    } = {},
+    silent: boolean = false
+  ) => {
+    try {
+      const now = new Date().toISOString();
+
+      // user_permissions 테이블에 권한 정보 저장/업데이트
       const { data: existingPermission } = await supabase
         .from("user_permissions")
-        .select("id")
+        .select("*")
         .eq("user_id", userId)
         .single();
+
+      const permissionData = {
+        user_id: userId,
+        permission_type:
+          options.permission_type ??
+          existingPermission?.permission_type ??
+          ("employee" as PermissionType),
+        team_id:
+          options.team_id !== undefined
+            ? options.team_id
+            : existingPermission?.team_id ?? null,
+        accessible_user_ids:
+          options.accessible_user_ids !== undefined
+            ? options.accessible_user_ids
+            : existingPermission?.accessible_user_ids ?? [],
+        accessible_team_ids: existingPermission?.accessible_team_ids ?? [],
+        updated_at: now,
+      };
 
       let error;
       if (existingPermission) {
@@ -188,7 +218,7 @@ export default function AdminPermissionsPage() {
           .from("user_permissions")
           .insert({
             ...permissionData,
-            created_at: new Date().toISOString(),
+            created_at: now,
           });
         error = insertError;
       }
@@ -201,13 +231,13 @@ export default function AdminPermissionsPage() {
 
       // users 테이블도 함께 업데이트 (기존 호환성 유지)
       const updates: any = {
-        updated_at: new Date().toISOString(),
+        updated_at: now,
       };
 
-      if (permissionType === "master_admin") {
+      if (permissionData.permission_type === "master_admin") {
         updates.is_super_admin = true;
         updates.is_admin = false;
-      } else if (permissionType === "branch_manager") {
+      } else if (permissionData.permission_type === "branch_manager") {
         updates.is_super_admin = false;
         updates.is_admin = true;
       } else {
@@ -216,11 +246,8 @@ export default function AdminPermissionsPage() {
       }
 
       // 팀 정보 업데이트 (권한 타입에 관계없이)
-      if (teamId) {
-        updates.team = teamId;
-      } else if (permissionType === 'freelancer') {
-        // 프리랜서의 경우 기존 팀 정보 유지 (빈 문자열로 설정하지 않음)
-        // updates.team = ''; // 주석 처리 - 프리랜서도 팀 정보 유지
+      if (permissionData.team_id) {
+        updates.team = permissionData.team_id;
       }
 
       await supabase
@@ -229,22 +256,28 @@ export default function AdminPermissionsPage() {
         .eq("id", userId);
 
       // 팀이 변경된 경우 고객 데이터의 팀 정보도 업데이트
-      if (teamId) {
+      if (permissionData.team_id) {
         const userInfo = getUserInfo(userId);
         if (userInfo?.name) {
           await supabase
             .from("customers")
-            .update({ team: teamId })
+            .update({ team: permissionData.team_id })
             .eq("manager", userInfo.name);
         }
       }
 
-      alert("권한이 성공적으로 업데이트되었습니다.");
-      setEditingPermission(null);
+      if (!silent && options.permission_type !== undefined) {
+        alert("권한이 성공적으로 업데이트되었습니다.");
+      }
+      if (!silent) {
+        setEditingPermission(null);
+      }
       loadData();
     } catch (error) {
       logger.error("권한 업데이트 오류:", error);
-      alert("권한 업데이트 중 오류가 발생했습니다.");
+      if (!silent) {
+        alert("권한 업데이트 중 오류가 발생했습니다.");
+      }
     }
   };
 
@@ -295,9 +328,91 @@ export default function AdminPermissionsPage() {
     return users.find(u => u.id === userId);
   };
 
+  const getLeaderInfo = (userId: string) => {
+    const leaderPermission = userPermissions.find(
+      permission =>
+        (permission.permission_type === "branch_manager" || permission.permission_type === "team_leader") &&
+        (permission.accessible_user_ids || []).includes(userId)
+    );
+    if (!leaderPermission) {
+      return null;
+    }
+    return getUserInfo(leaderPermission.user_id) || null;
+  };
+
   // 팀 정보 가져오기
   const getTeamInfo = (teamName: string) => {
     return teams.find(t => t.name === teamName);
+  };
+
+  const getSubordinateOptions = (leaderPermission: UserPermission) => {
+    const leaderInfo = getUserInfo(leaderPermission.user_id);
+    return users.filter((u) => {
+      if (u.id === leaderPermission.user_id) return false;
+      if (!leaderInfo) return false;
+      if (leaderPermission.permission_type === "master_admin") {
+        return true;
+      }
+      if (leaderPermission.permission_type === "branch_manager") {
+        return leaderInfo.branch ? u.branch === leaderInfo.branch || !u.branch : true;
+      }
+      return u.branch === leaderInfo.branch;
+    });
+  };
+
+  const handleAccessibleUserToggle = async (
+    leaderId: string,
+    memberId: string,
+    checked: boolean
+  ) => {
+    const current = new Set(accessibleUsersMap[leaderId] || []);
+    if (checked) {
+      current.add(memberId);
+    } else {
+      current.delete(memberId);
+    }
+    const next = Array.from(current);
+    setAccessibleUsersMap((prev) => ({
+      ...prev,
+      [leaderId]: next,
+    }));
+    await updatePermission(leaderId, { accessible_user_ids: next }, true);
+  };
+
+  const handleBulkAccessibleToggle = async (
+    leaderId: string,
+    memberIds: string[],
+    checked: boolean
+  ) => {
+    const current = new Set(accessibleUsersMap[leaderId] || []);
+    memberIds.forEach(id => {
+      if (checked) {
+        current.add(id);
+      } else {
+        current.delete(id);
+      }
+    });
+    const next = Array.from(current);
+    setAccessibleUsersMap((prev) => ({
+      ...prev,
+      [leaderId]: next,
+    }));
+    await updatePermission(leaderId, { accessible_user_ids: next }, true);
+  };
+
+  const handleNewPermissionAccessibleToggle = (memberId: string, checked: boolean) => {
+    setNewPermission(prev => {
+      const current = new Set(prev.accessible_user_ids || []);
+      if (checked) {
+        current.add(memberId);
+      } else {
+        current.delete(memberId);
+      }
+      return {
+        ...prev,
+        accessible_user_ids: Array.from(current),
+      };
+    });
   };
 
   // 지점 이름 가져오기
@@ -597,7 +712,7 @@ export default function AdminPermissionsPage() {
                       사용자
                     </th>
                     <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">
-                      지점/팀
+                      소속 팀장
                     </th>
                     <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">
                       권한 타입
@@ -613,8 +728,10 @@ export default function AdminPermissionsPage() {
                 <tbody className="bg-white divide-y divide-gray-200">
                   {filteredUserPermissions.map((permission) => {
                     const userInfo = getUserInfo(permission.user_id);
-                    const teamInfo = getTeamInfo(permission.team_id || "");
+                    const leaderInfo = getLeaderInfo(permission.user_id);
                     const permissionInfo = permissionTypes.find(p => p.value === permission.permission_type);
+                    const subordinateOptions = getSubordinateOptions(permission);
+                    const selectedSubordinates = accessibleUsersMap[permission.user_id] || [];
 
                     return (
                       <tr key={permission.id}>
@@ -639,13 +756,13 @@ export default function AdminPermissionsPage() {
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="text-sm text-gray-900">
-                            {userInfo?.branch || "미지정"}
+                            {leaderInfo?.name || "미지정"}
                           </div>
                           <div className="text-sm text-gray-500">
-                            {permission.team_id || userInfo?.team || "미지정"}
+                            {leaderInfo?.email || "-"}
                           </div>
                         </td>
-                        <td className={`px-6 py-4 ${editingPermission === permission.user_id ? 'w-80' : 'whitespace-nowrap'}`}>
+                        <td className={`px-6 py-4 ${editingPermission === permission.user_id ? 'w-96' : 'whitespace-nowrap'}`}>
                           {editingPermission === permission.user_id ? (
                             <div className="space-y-3">
                               <div>
@@ -654,7 +771,7 @@ export default function AdminPermissionsPage() {
                                   value={permission.permission_type}
                                   onChange={(e) => {
                                     const newType = e.target.value as PermissionType;
-                                    updatePermission(permission.user_id, newType, permission.team_id || undefined);
+                                    updatePermission(permission.user_id, { permission_type: newType });
                                   }}
                                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
                                 >
@@ -665,23 +782,90 @@ export default function AdminPermissionsPage() {
                                   ))}
                                 </select>
                               </div>
-                              {(permission.permission_type === 'team_leader' || permission.permission_type === 'sub_team_leader' || permission.permission_type === 'employee') && (
-                                <div>
-                                  <label className="block text-sm font-medium text-gray-700 mb-1">팀 선택</label>
-                                  <select
-                                    value={permission.team_id || ''}
-                                    onChange={(e) => {
-                                      updatePermission(permission.user_id, permission.permission_type, e.target.value || undefined);
-                                    }}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
-                                  >
-                                    <option value="">팀을 선택하세요</option>
-                                    {teams.map(team => (
-                                      <option key={team.id} value={team.name}>
-                                        {team.name}
-                                      </option>
-                                    ))}
-                                  </select>
+                              {(permission.permission_type === 'master_admin' ||
+                                permission.permission_type === 'branch_manager' ||
+                                permission.permission_type === 'team_leader' ||
+                                permission.permission_type === 'sub_team_leader') && (
+                                <div className="flex flex-col gap-3">
+                                  <div className="flex items-center justify-between">
+                                    <label className="block text-sm font-medium text-gray-700">
+                                      담당 사원 선택
+                                    </label>
+                                    <div className="flex items-center gap-2">
+                                      <button
+                                        type="button"
+                                        className="inline-flex items-center gap-1 rounded-md border border-gray-200 px-2.5 py-1 text-xs font-medium text-gray-600 hover:bg-gray-50"
+                                        onClick={() => handleBulkAccessibleToggle(permission.user_id, subordinateOptions.map(member => member.id), true)}
+                                      >
+                                        <span>전체 선택</span>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className="inline-flex items-center gap-1 rounded-md border border-gray-200 px-2.5 py-1 text-xs font-medium text-gray-600 hover:bg-gray-50"
+                                        onClick={() => handleBulkAccessibleToggle(permission.user_id, subordinateOptions.map(member => member.id), false)}
+                                      >
+                                        <span>전체 해제</span>
+                                      </button>
+                                    </div>
+                                  </div>
+                                  <div className="max-h-52 overflow-hidden rounded-xl border border-gray-200 shadow-inner">
+                                    <div className="flex border-b border-gray-200 bg-gray-50 text-xs font-semibold text-gray-500">
+                                      <div className="w-14 px-3 py-2">선택</div>
+                                      <div className="flex-1 px-3 py-2">담당자</div>
+                                      <div className="w-28 px-3 py-2">소속 팀장</div>
+                                      <div className="w-28 px-3 py-2">소속 지점</div>
+                                    </div>
+                                    <div className="max-h-44 overflow-y-auto divide-y divide-gray-100">
+                                      {subordinateOptions.map(member => {
+                                        const checked = selectedSubordinates.includes(member.id);
+                                        const leaderName = getTeamLeader(member.name);
+                                        const userBranch = member.branch || "-";
+                                        return (
+                                          <label
+                                            key={member.id}
+                                            className="flex items-center text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                                          >
+                                            <div className="w-14 px-3 py-2">
+                                              <input
+                                                type="checkbox"
+                                                className="rounded text-blue-600 focus:ring-blue-500"
+                                                checked={checked}
+                                                onChange={(e) =>
+                                                  handleAccessibleUserToggle(
+                                                    permission.user_id,
+                                                    member.id,
+                                                    e.target.checked
+                                                  )
+                                                }
+                                              />
+                                            </div>
+                                            <div className="flex-1 px-3 py-2">
+                                              <div className="font-medium text-gray-900">{member.name}</div>
+                                              {!!member.team && (
+                                                <div className="text-xs text-gray-400">
+                                                  팀: {member.team}
+                                                </div>
+                                              )}
+                                            </div>
+                                            <div className="w-28 px-3 py-2 text-sm text-gray-600">
+                                              {leaderName || "-"}
+                                            </div>
+                                            <div className="w-28 px-3 py-2 text-sm text-gray-600">
+                                              {userBranch || "-"}
+                                            </div>
+                                          </label>
+                                        );
+                                      })}
+                                      {subordinateOptions.length === 0 && (
+                                        <div className="px-3 py-4 text-center text-sm text-gray-400">
+                                          할당할 사용자가 없습니다.
+                                        </div>
+                                      )}
+                                    </div>
+                                  </div>
+                                  <p className="text-xs text-gray-500">
+                                    체크한 담당자의 고객 데이터가 이 사용자에게 노출됩니다.
+                                  </p>
                                 </div>
                               )}
                             </div>
@@ -710,7 +894,22 @@ export default function AdminPermissionsPage() {
                               />
                             </div>
                           ) : (
-                            permissionInfo?.description || ""
+                            <>
+                              <div>{permissionInfo?.description || ""}</div>
+                              {(permission.permission_type === 'branch_manager' ||
+                                permission.permission_type === 'team_leader' ||
+                                permission.permission_type === 'sub_team_leader') && (
+                                <div className="mt-1 text-xs text-gray-500">
+                                  담당 사원:{" "}
+                                  {selectedSubordinates.length
+                                    ? selectedSubordinates
+                                        .map(id => getUserInfo(id)?.name)
+                                        .filter(Boolean)
+                                        .join(", ")
+                                    : "미지정"}
+                                </div>
+                              )}
+                            </>
                           )}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
@@ -877,7 +1076,7 @@ export default function AdminPermissionsPage() {
                     </label>
                     <select
                       value={newPermission.user_id}
-                      onChange={(e) => setNewPermission(prev => ({ ...prev, user_id: e.target.value }))}
+                      onChange={(e) => setNewPermission(prev => ({ ...prev, user_id: e.target.value, accessible_user_ids: [] }))}
                       className="w-full border border-gray-300 rounded-lg px-3 py-2"
                     >
                       <option value="">사용자를 선택하세요</option>
@@ -897,7 +1096,8 @@ export default function AdminPermissionsPage() {
                       value={newPermission.permission_type}
                       onChange={(e) => setNewPermission(prev => ({ 
                         ...prev, 
-                        permission_type: e.target.value as PermissionType 
+                        permission_type: e.target.value as PermissionType,
+                        accessible_user_ids: [],
                       }))}
                       className="w-full border border-gray-300 rounded-lg px-3 py-2"
                     >
@@ -930,6 +1130,49 @@ export default function AdminPermissionsPage() {
                       </select>
                     </div>
                   )}
+
+                  {(newPermission.permission_type === "branch_manager" ||
+                    newPermission.permission_type === "team_leader" ||
+                    newPermission.permission_type === "sub_team_leader") && (
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        담당 사원 선택
+                      </label>
+                      <div className="max-h-44 overflow-y-auto border border-gray-200 rounded-lg divide-y">
+                        {users
+                          .filter(user => user.id !== newPermission.user_id)
+                          .map(member => {
+                            const checked = newPermission.accessible_user_ids.includes(member.id);
+                            return (
+                              <label
+                                key={member.id}
+                                className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"
+                              >
+                                <input
+                                  type="checkbox"
+                                  className="rounded text-blue-600 focus:ring-blue-500"
+                                  checked={checked}
+                                  onChange={(e) =>
+                                    handleNewPermissionAccessibleToggle(member.id, e.target.checked)
+                                  }
+                                />
+                                <span>
+                                  {member.name}
+                                  <span className="text-xs text-gray-400 ml-1">
+                                    {member.team || member.branch || ""}
+                                  </span>
+                                </span>
+                              </label>
+                            );
+                          })}
+                        {users.filter(user => user.id !== newPermission.user_id).length === 0 && (
+                          <div className="px-3 py-2 text-sm text-gray-400">
+                            할당할 사용자가 없습니다.
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex justify-end space-x-3 mt-6">
@@ -942,11 +1185,11 @@ export default function AdminPermissionsPage() {
                   <button
                     onClick={async () => {
                       if (newPermission.user_id) {
-                        await updatePermission(
-                          newPermission.user_id, 
-                          newPermission.permission_type,
-                          newPermission.team_id || undefined
-                        );
+                        await updatePermission(newPermission.user_id, {
+                          permission_type: newPermission.permission_type,
+                          team_id: newPermission.team_id ? newPermission.team_id : null,
+                          accessible_user_ids: newPermission.accessible_user_ids,
+                        });
                         setShowAddModal(false);
                         setNewPermission({
                           user_id: "",

@@ -32,79 +32,10 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  // 어드민 권한 체크
-  useEffect(() => {
-    logger.log("Admin Layout - isLoading:", isLoading);
-    logger.log("Admin Layout - User:", user);
-    logger.log("Admin Layout - user?.is_super_admin:", user?.is_super_admin);
-    logger.log("Admin Layout - user?.is_admin:", user?.is_admin);
-    logger.log("Admin Layout - user?.email:", user?.email);
-
-    if (isLoading) {
-      logger.log("Admin Layout - 로딩 중...");
-      return;
-    }
-
-    if (!user) {
-      logger.log("Admin Layout - 사용자 없음, 리다이렉트");
-      router.push("/");
-      return;
-    }
-
-    // 어드민 권한 확인 (일반 관리자 또는 슈퍼 관리자)
-    const isAdmin = user.is_admin === true;
-    const isSuperAdmin = user.is_super_admin === true;
-    const hasAdminAccess = isAdmin || isSuperAdmin;
-
-    logger.log("Admin Layout - isAdmin:", isAdmin);
-    logger.log("Admin Layout - isSuperAdmin:", isSuperAdmin);
-    logger.log("Admin Layout - hasAdminAccess:", hasAdminAccess);
-
-    if (!hasAdminAccess) {
-      logger.log("Admin Layout - 어드민 권한 없음, 리다이렉트");
-      router.push("/");
-    } else {
-      logger.log("Admin Layout - 어드민 권한 확인됨");
-    }
-  }, [user, isLoading, router]);
-
-  if (isLoading) {
-    logger.log("Admin Layout - 로딩 중...");
-    return (
-      <div className="min-h-screen bg-white flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-          <p className="mt-4 text-gray-600">로딩 중...</p>
-        </div>
-      </div>
-    );
-  }
-
-  // 사용자 정보가 로드된 후 권한 확인
+  // 사용자 정보가 로드된 후 권한 확인 (hooks 이전에 계산)
   const isSuperAdmin = user?.is_super_admin === true;
   const isAdmin = user?.is_admin === true;
   const hasAdminAccess = isAdmin || isSuperAdmin;
-
-  logger.log("Admin Layout - 최종 권한 체크:", { user: !!user, isAdmin, isSuperAdmin, hasAdminAccess });
-
-  if (!user || !hasAdminAccess) {
-    logger.log("Admin Layout - 권한 없음 화면 표시");
-    return (
-      <div className="min-h-screen bg-white flex items-center justify-center">
-        <div className="text-center">
-          <div className="text-red-500 text-6xl mb-4">🚫</div>
-          <h1 className="text-2xl font-bold text-gray-900 mb-2">
-            접근 권한이 없습니다
-          </h1>
-          <p className="text-gray-600">
-            관리자만 접근할 수 있는 페이지입니다.
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  logger.log("Admin Layout - 어드민 페이지 렌더링 시작");
 
   type MenuItem = {
     name: string;
@@ -114,6 +45,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
     icon: LucideIcon;
   };
 
+  // useMemo는 early return 이전에 호출되어야 함
   const menuSections = useMemo<
     Array<{ title: string; items: MenuItem[] }>
   >(
@@ -218,6 +150,70 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
     ],
     []
   );
+
+  // 어드민 권한 체크
+  useEffect(() => {
+    logger.log("Admin Layout - isLoading:", isLoading);
+    logger.log("Admin Layout - User:", user);
+    logger.log("Admin Layout - user?.is_super_admin:", user?.is_super_admin);
+    logger.log("Admin Layout - user?.is_admin:", user?.is_admin);
+    logger.log("Admin Layout - user?.email:", user?.email);
+
+    if (isLoading) {
+      logger.log("Admin Layout - 로딩 중...");
+      return;
+    }
+
+    if (!user) {
+      logger.log("Admin Layout - 사용자 없음, 리다이렉트");
+      router.push("/");
+      return;
+    }
+
+    logger.log("Admin Layout - isAdmin:", isAdmin);
+    logger.log("Admin Layout - isSuperAdmin:", isSuperAdmin);
+    logger.log("Admin Layout - hasAdminAccess:", hasAdminAccess);
+
+    if (!hasAdminAccess) {
+      logger.log("Admin Layout - 어드민 권한 없음, 리다이렉트");
+      router.push("/");
+    } else {
+      logger.log("Admin Layout - 어드민 권한 확인됨");
+    }
+  }, [user, isLoading, router, isAdmin, isSuperAdmin, hasAdminAccess]);
+
+  if (isLoading) {
+    logger.log("Admin Layout - 로딩 중...");
+    return (
+      <div className="min-h-screen bg-white flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+          <p className="mt-4 text-gray-600">로딩 중...</p>
+        </div>
+      </div>
+    );
+  }
+
+  logger.log("Admin Layout - 최종 권한 체크:", { user: !!user, isAdmin, isSuperAdmin, hasAdminAccess });
+
+  if (!user || !hasAdminAccess) {
+    logger.log("Admin Layout - 권한 없음 화면 표시");
+    return (
+      <div className="min-h-screen bg-white flex items-center justify-center">
+        <div className="text-center">
+          <div className="text-red-500 text-6xl mb-4">🚫</div>
+          <h1 className="text-2xl font-bold text-gray-900 mb-2">
+            접근 권한이 없습니다
+          </h1>
+          <p className="text-gray-600">
+            관리자만 접근할 수 있는 페이지입니다.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  logger.log("Admin Layout - 어드민 페이지 렌더링 시작");
 
   return (
     <div className="min-h-screen bg-gray-50">

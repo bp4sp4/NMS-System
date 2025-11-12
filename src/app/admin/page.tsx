@@ -43,8 +43,13 @@ export default function AdminDashboard() {
   
 
   useEffect(() => {
-    if (user && user.is_admin) {
+    if (!user) {
+      return;
+    }
+    if (user.is_admin || user.is_super_admin) {
       fetchDashboardStats();
+    } else {
+      setIsLoading(false);
     }
   }, [user]);
 

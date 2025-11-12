@@ -3,9 +3,24 @@
 import { useAuth } from "@/components/AuthContext";
 import { logger } from "@/lib/logger";
 import { useRouter, usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Header from "@/components/Navigation";
+import {
+  LayoutDashboard,
+  Users,
+  ShieldCheck,
+  BadgePercent,
+  GraduationCap,
+  Target,
+  FileStack,
+  Megaphone,
+  FileEdit,
+  Activity,
+  NotebookPen,
+  ClipboardList,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 
 interface AdminLayoutProps {
   children: React.ReactNode;
@@ -91,76 +106,118 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
 
   logger.log("Admin Layout - 어드민 페이지 렌더링 시작");
 
-  const menuItems = [
-    {
-      name: "대시보드",
-      href: "/admin",
+  type MenuItem = {
+    name: string;
+    href: string;
+    description?: string;
+    adminOnly?: boolean;
+    icon: LucideIcon;
+  };
 
-      description: "전체 현황 요약",
-      adminOnly: false,
-    },
-    {
-      name: "전체 고객 관리",
-      href: "/admin/customers",
-
-      description: "모든 지점 고객 조회",
-      adminOnly: false,
-    },
-    {
-      name: "전체 회원 관리",
-      href: "/admin/users",
-      description: "사용자 계정 관리",
-      adminOnly: true, // 슈퍼 어드민만
-    },
-    {
-      name: "권한 관리",
-      href: "/admin/permissions",
-      description: "사용자별 데이터 접근 권한 관리",
-      adminOnly: true, // 슈퍼 어드민만
-    },
-    {
-      name: "수당 관리",
-      href: "/admin/commissions",
-      description: "수당 관리",
-      adminOnly: false, // 일반 관리자도 접근 가능
-    },
-    {
-      name: "실무교육 관리",
-      href: "/admin/practical-education",
-      description: "출석 현황 및 참가자 관리",
-      adminOnly: false, // 일반 관리자도 접근 가능
-    },
-    {
-      name: "KPI 목표 관리",
-      href: "/admin/kpi",
-      description: "매출 목표 및 KPI 설정",
-      adminOnly: false, // 일반 관리자도 접근 가능
-    },
-    {
-      name: "템플릿 관리",
-      href: "/admin/templates",
-      description: "계약서 템플릿 관리",
-      adminOnly: false, // 일반 관리자도 접근 가능
-    },
-    {
-      name: "팝업 관리",
-      href: "/admin/popups",
-      description: "홈페이지 팝업 관리",
-      adminOnly: false, // 일반 관리자도 접근 가능
-    },
-    {
-      name: "양식 빌더",
-      href: "/admin/form-builder",
-      description: "전자결재 양식 생성/편집",
-      adminOnly: true, // 관리자 전용
-    },
-    {
-      name: "활동 로그",
-      href: "/admin/activity-logs",
-      description: "고객 데이터 변경 이력 조회",
-      adminOnly: false, // 일반 관리자도 접근 가능
-    },
-  ];
+  const menuSections = useMemo<
+    Array<{ title: string; items: MenuItem[] }>
+  >(
+    () => [
+      {
+        title: "요약",
+        items: [
+          {
+            name: "대시보드",
+            href: "/admin",
+            description: "전체 현황 요약",
+            adminOnly: false,
+            icon: LayoutDashboard,
+          },
+        ],
+      },
+      {
+        title: "고객 · 매출",
+        items: [
+          {
+            name: "전체 고객 관리",
+            href: "/admin/customers",
+            description: "모든 지점 고객 조회",
+            adminOnly: false,
+            icon: NotebookPen,
+          },
+          {
+            name: "수당 관리",
+            href: "/admin/commissions",
+            description: "수당 및 실적 정리",
+            adminOnly: false,
+            icon: BadgePercent,
+          },
+          {
+            name: "실무교육 관리",
+            href: "/admin/practical-education",
+            description: "출석 현황 및 참가자 관리",
+            adminOnly: false,
+            icon: GraduationCap,
+          },
+          {
+            name: "KPI 목표 관리",
+            href: "/admin/kpi",
+            description: "매출 목표 및 KPI 설정",
+            adminOnly: false,
+            icon: Target,
+          },
+        ],
+      },
+      {
+        title: "리소스",
+        items: [
+          {
+            name: "템플릿 관리",
+            href: "/admin/templates",
+            description: "계약서 템플릿 관리",
+            adminOnly: false,
+            icon: FileStack,
+          },
+          {
+            name: "팝업 관리",
+            href: "/admin/popups",
+            description: "홈페이지 팝업 운영",
+            adminOnly: false,
+            icon: Megaphone,
+          },
+          {
+            name: "양식 빌더",
+            href: "/admin/form-builder",
+            description: "전자결재 양식 생성 · 편집",
+            adminOnly: true,
+            icon: FileEdit,
+          },
+        ],
+      },
+      {
+        title: "시스템",
+        items: [
+          {
+            name: "전체 회원 관리",
+            href: "/admin/users",
+            description: "사용자 계정 관리",
+            adminOnly: true,
+            icon: Users,
+          },
+          {
+            name: "권한 관리",
+            href: "/admin/permissions",
+            description: "데이터 접근 권한 설정",
+            adminOnly: true,
+            icon: ShieldCheck,
+          },
+          {
+            name: "활동 로그",
+            href: "/admin/activity-logs",
+            description: "고객 데이터 변경 이력",
+            adminOnly: false,
+            icon: Activity,
+          },
+        ],
+      },
+    ],
+    []
+  );
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -171,52 +228,68 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
         <div
           className={`${
             sidebarOpen ? "translate-x-0" : "-translate-x-full"
-          } fixed inset-y-0 left-0 z-50 w-64 bg-white shadow-lg transform transition-transform duration-300 ease-in-out lg:translate-x-0 lg:static lg:inset-0`}
+          } fixed inset-y-0 left-0 z-50 w-72 bg-white/95 backdrop-blur transform transition-transform duration-300 ease-in-out border-r border-gray-200 lg:translate-x-0 lg:static lg:inset-0`}
         >
-          <div className="flex items-center justify-between h-16 px-6 border-b border-gray-200">
-            <h2 className="text-lg font-semibold text-gray-900">관리자 패널</h2>
-            <button
-              onClick={() => setSidebarOpen(false)}
-              className="lg:hidden p-2 rounded-md text-gray-400 hover:text-gray-600 hover:bg-gray-100"
-            >
-              <svg
-                className="h-6 w-6"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M6 18L18 6M6 6l12 12"
-                />
-              </svg>
-            </button>
-          </div>
+     
 
-          <nav className="mt-6 px-3">
-            <ul className="space-y-2">
-              {menuItems.map((item) => (
-                <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    className={`flex items-center px-4 py-3 text-sm font-medium rounded-lg transition-colors ${
-                      pathname === item.href
-                        ? "bg-blue-100 text-blue-700"
-                        : "text-gray-700 hover:bg-gray-100"
-                    }`}
-                  >
-                    <div>
-                      <div className="font-medium">{item.name}</div>
-                      <div className="text-xs text-gray-500">
-                        {item.description}
-                      </div>
+          <nav className="mt-6 px-4">
+            <div className="space-y-6">
+              {menuSections
+                .map((section) => {
+                  const visibleItems = section.items.filter(
+                    (item) => !item.adminOnly || isSuperAdmin
+                  );
+                  if (visibleItems.length === 0) {
+                    return null;
+                  }
+
+                  return (
+                    <div key={section.title} className="space-y-2">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 px-2">
+                        {section.title}
+                      </p>
+                      <ul className="space-y-1.5">
+                        {visibleItems.map((item) => {
+                          const isActive =
+                            pathname === item.href ||
+                            pathname.startsWith(`${item.href}/`);
+                          const ItemIcon = item.icon;
+
+                          return (
+                            <li key={item.href}>
+                              <Link
+                                href={item.href}
+                                className={`flex items-center gap-3 px-3 py-2 rounded-lg transition-colors text-sm ${
+                                  isActive
+                                    ? "bg-blue-50 text-blue-700 shadow-sm"
+                                    : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
+                                }`}
+                              >
+                                <ItemIcon
+                                  className={`h-4 w-4 ${
+                                    isActive ? "text-blue-600" : "text-gray-400"
+                                  }`}
+                                />
+                                <div className="flex flex-col">
+                                  <span className="font-medium leading-5">
+                                    {item.name}
+                                  </span>
+                                  {item.description && (
+                                    <span className="text-[11px] text-gray-400 leading-4">
+                                      {item.description}
+                                    </span>
+                                  )}
+                                </div>
+                              </Link>
+                            </li>
+                          );
+                        })}
+                      </ul>
                     </div>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+                  );
+                })
+                .filter(Boolean)}
+            </div>
           </nav>
         </div>
 

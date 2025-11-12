@@ -1068,11 +1068,11 @@ const ExcelTable: React.FC<ExcelTableProps> = ({ rows, setRows, user, onDeleteRo
                     key={col.key}
                     className={`p-0 ${
                       isActiveCell
-                        ? 'bg-blue-100 dark:bg-blue-800' 
+                        ? 'bg-blue-300 dark:bg-blue-700/70' 
                         : isMultiSelected
-                        ? 'bg-blue-50 dark:bg-blue-900/20'
+                        ? 'bg-blue-200 dark:bg-blue-800/40'
                         : isInRange 
-                        ? 'bg-blue-100 dark:bg-blue-900/10' 
+                        ? 'bg-blue-200 dark:bg-blue-900/30' 
                         : 'bg-transparent'
                     }`}
                     style={{ 
@@ -1083,24 +1083,24 @@ const ExcelTable: React.FC<ExcelTableProps> = ({ rows, setRows, user, onDeleteRo
                       borderLeftWidth: '1px',
                       borderRightWidth: '1px',
                       ...(isActiveCell ? {
-                        // 활성 셀 (선택/편집 중): 상하좌우 모두 정확히 동일한 파란색 (엑셀처럼 흰색 배경, 진한 테두리)
-                        borderTopColor: '#93c5fd',
-                        borderBottomColor: '#93c5fd',
-                        borderLeftColor: '#93c5fd',
-                        borderRightColor: '#93c5fd',
+                        // 활성 셀 (선택/편집 중): 상하좌우 모두 동일한 진한 파란색 테두리
+                        borderTopColor: '#2563eb',
+                        borderBottomColor: '#2563eb',
+                        borderLeftColor: '#2563eb',
+                        borderRightColor: '#2563eb',
                         zIndex: 1,
                       } : isMultiSelected ? {
-                        // 비연속 개별 선택된 셀: 연한 파란색 테두리 (엑셀처럼 연한 배경)
-                        borderTopColor: '#bfdbfe',
-                        borderBottomColor: '#bfdbfe',
-                        borderLeftColor: '#bfdbfe',
-                        borderRightColor: '#bfdbfe',
+                        // 비연속 개별 선택된 셀: 중간 톤의 파란색 테두리
+                        borderTopColor: '#60a5fa',
+                        borderBottomColor: '#60a5fa',
+                        borderLeftColor: '#60a5fa',
+                        borderRightColor: '#60a5fa',
                       } : isInRange ? {
-                        // 연속 범위 내부 셀: 범위 경계는 진한 파란색, 내부는 연한 파란색
-                        borderTopColor: isRangeTop ? '#93c5fd' : '#bfdbfe',
-                        borderBottomColor: isRangeBottom ? '#93c5fd' : '#bfdbfe',
-                        borderLeftColor: isRangeLeft ? '#93c5fd' : '#bfdbfe',
-                        borderRightColor: isRangeRight ? '#93c5fd' : '#bfdbfe',
+                        // 연속 범위 내부 셀: 경계는 진한 파란색, 내부는 중간 톤
+                        borderTopColor: isRangeTop ? '#3b82f6' : '#93c5fd',
+                        borderBottomColor: isRangeBottom ? '#3b82f6' : '#93c5fd',
+                        borderLeftColor: isRangeLeft ? '#3b82f6' : '#93c5fd',
+                        borderRightColor: isRangeRight ? '#3b82f6' : '#93c5fd',
                       } : {
                         // 선택 범위가 아닌 셀: 파란색 절대 사용 안 함, 회색만
                         borderTopColor: '#d1d5db',
@@ -1120,22 +1120,26 @@ const ExcelTable: React.FC<ExcelTableProps> = ({ rows, setRows, user, onDeleteRo
                       ref={isEditing ? inputRef : null}
                       type="text"
                       placeholder={
-                        col.key === 'courseType' ? '학점은행제' :
-                        col.key === 'course' ? '사회복지사2급' :
-                        col.key === 'institution' ? '서사평' :
-                        col.key === 'classStartDate' ? '2025-01-01' :
-                        col.key === 'studentId' ? '학생ID 입력' :
-                        col.key === 'customerName' ? '고객명 입력' :
-                        col.key === 'contact' ? '010-1234-5678' :
-                        col.key === 'education' ? '고등학교 졸업' :
-                        col.key === 'region' ? '서울' :
-                        col.key === 'subRegion' ? '강남구' :
-                        col.key === 'practiceScheduledDate' ? '25년도 1학기 03월' :
-                        col.key === 'paymentDate' ? '2025-01-01' :
-                        col.key === 'paymentAmount' ? '금액 입력' :
-                        col.key === 'subjectCount' ? '0' :
-                        col.key === 'notes' ? '특이사항 입력' :
-                        ''
+                        isActiveCell
+                          ? (
+                            col.key === 'courseType' ? '학점은행제' :
+                            col.key === 'course' ? '사회복지사2급' :
+                            col.key === 'institution' ? '서사평' :
+                            col.key === 'classStartDate' ? '2025-01-01' :
+                            col.key === 'studentId' ? '학생ID 입력' :
+                            col.key === 'customerName' ? '고객명 입력' :
+                            col.key === 'contact' ? '010-1234-5678' :
+                            col.key === 'education' ? '고등학교 졸업' :
+                            col.key === 'region' ? '서울' :
+                            col.key === 'subRegion' ? '강남구' :
+                            col.key === 'practiceScheduledDate' ? '25년도 1학기 03월' :
+                            col.key === 'paymentDate' ? '2025-01-01' :
+                            col.key === 'paymentAmount' ? '금액 입력' :
+                            col.key === 'subjectCount' ? '0' :
+                            col.key === 'notes' ? '특이사항 입력' :
+                            ''
+                          )
+                          : ''
                       }
                       style={{
                         scrollMargin: 0,

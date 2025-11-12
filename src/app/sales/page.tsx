@@ -239,10 +239,20 @@ export default function CRMPage() {
   const [userPermission, setUserPermission] = useState<string | null>(null);
   const [accessibleManagerNames, setAccessibleManagerNames] = useState<string[]>([]);
 
+  const allowBranchHeadData = useMemo(() => {
+    if (!user) return false;
+    if (user.name === BRANCH_HEAD_NAME) return true;
+    if (userPermission === "master_admin") return true;
+    if (userPermission === "branch_manager" && user.branch === SPECIAL_MASTER_BRANCH) return true;
+    return false;
+  }, [user, userPermission]);
+
   const accessibleManagerData = useMemo(() => {
     if (!user) return [] as CRMData[];
 
-    const baseData = allCrmData;
+    const baseData = allowBranchHeadData
+      ? allCrmData
+      : allCrmData.filter(item => item.manager !== BRANCH_HEAD_NAME);
     const assignedSet =
       accessibleManagerNames.length > 0 ? new Set(accessibleManagerNames) : null;
 
@@ -292,7 +302,7 @@ export default function CRMPage() {
     }
 
     return baseData.filter(item => item.manager === user.name);
-  }, [allCrmData, user, userPermission, accessibleManagerNames]);
+  }, [allCrmData, user, userPermission, accessibleManagerNames, allowBranchHeadData]);
 
   const managerDropdownOptions = useMemo(() => {
     const managers = new Set<string>();
@@ -343,101 +353,106 @@ export default function CRMPage() {
   const [isMonthDropdownOpen, setIsMonthDropdownOpen] = useState(false);
   const [isManagerDropdownOpen, setIsManagerDropdownOpen] = useState(false);
 
-  // 전역 스크롤 위치 저장 (모든 드롭다운이 공유)
-  const globalScrollPositionRef = useRef<number>(0);
+// 전역 스크롤 위치 저장 (모든 드롭다운이 공유)
+const globalScrollPositionRef = useRef<number>(0);
   
-  // 열려있는 드롭다운 개수 추적
-  const openDropdownsRef = useRef<number>(0);
+// 열려있는 드롭다운 개수 추적
+const openDropdownsRef = useRef<number>(0);
+
+const persistScrollPosition = useCallback((value: number) => {
+  if (value <= 0) return;
+  globalScrollPositionRef.current = value;
+  try {
+    localStorage.setItem('scrollPosition', value.toString());
+  } catch {
+    // 로컬 스토리지 불가 시 무시
+  }
+}, []);
   
-  // 스크롤 위치 지속 추적 (매 프레임마다)
-  useEffect(() => {
-    const handleScroll = () => {
-      const scroll = window.scrollY || window.pageYOffset || document.documentElement.scrollTop;
-      if (scroll > 0) {
-        globalScrollPositionRef.current = scroll;
-        localStorage.setItem('scrollPosition', scroll.toString());
-      }
-    };
-    
-    // 스크롤 이벤트 리스너
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    
-    // requestAnimationFrame으로 지속적으로 추적 (더 확실하게)
-    let rafId: number;
-    const trackScroll = () => {
-      const scroll = window.scrollY || window.pageYOffset || document.documentElement.scrollTop;
-      if (scroll > 0) {
-        globalScrollPositionRef.current = scroll;
-        localStorage.setItem('scrollPosition', scroll.toString());
-      }
-      rafId = requestAnimationFrame(trackScroll);
-    };
-    rafId = requestAnimationFrame(trackScroll);
-    
-    return () => {
-      window.removeEventListener('scroll', handleScroll);
+// 스크롤 위치 추적 (쓰로틀)
+useEffect(() => {
+  let rafId: number | null = null;
+
+  const captureScroll = () => {
+    const scroll = window.scrollY || window.pageYOffset || document.documentElement.scrollTop;
+    if (scroll > 0) {
+      persistScrollPosition(scroll);
+    }
+  };
+
+  const handleScroll = () => {
+    if (rafId !== null) return;
+    rafId = requestAnimationFrame(() => {
+      captureScroll();
+      rafId = null;
+    });
+  };
+
+  window.addEventListener('scroll', handleScroll, { passive: true });
+
+  return () => {
+    if (rafId !== null) {
       cancelAnimationFrame(rafId);
-    };
-  }, []);
+    }
+    window.removeEventListener('scroll', handleScroll);
+  };
+}, [persistScrollPosition]);
   
-  // 전역 마우스 다운/마우스 오버 리스너 - 드롭다운 관련 요소 접근 시 스크롤 위치 저장
-  useEffect(() => {
-    const saveScrollPosition = () => {
-      const scroll = window.scrollY || window.pageYOffset || document.documentElement.scrollTop;
-      if (scroll > 0) {
-        globalScrollPositionRef.current = scroll;
-        localStorage.setItem('scrollPosition', scroll.toString());
-        return scroll;
-      } else {
-        // 스크롤이 0이어도 localStorage에서 이전 값 확인
-        const saved = localStorage.getItem('scrollPosition');
-        if (saved) {
-          const savedNum = parseInt(saved, 10);
-          if (savedNum > 0) {
-            globalScrollPositionRef.current = savedNum;
-            return savedNum;
-          }
-        }
+// 드롭다운 상호작용 시 스크롤 위치 저장
+useEffect(() => {
+  const captureCurrentScroll = () => {
+    const scroll = window.scrollY || window.pageYOffset || document.documentElement.scrollTop;
+    if (scroll > 0) {
+      persistScrollPosition(scroll);
+      return scroll;
+    }
+
+    const saved = localStorage.getItem('scrollPosition');
+    if (saved) {
+      const savedNum = parseInt(saved, 10);
+      if (!Number.isNaN(savedNum) && savedNum > 0) {
+        globalScrollPositionRef.current = savedNum;
+        return savedNum;
       }
-      return 0;
-    };
-    
-    const handleGlobalMouseDown = (e: MouseEvent) => {
-      const target = e.target as HTMLElement;
-      
-      // 드롭다운 관련 요소인지 확인
-      const isDropdownElement = target.closest('.relative') || 
-                                 target.closest('[role="button"]') ||
-                                 target.closest('.cursor-pointer');
-      
-      if (isDropdownElement) {
-        saveScrollPosition();
-      }
-    };
-    
-    const handleGlobalMouseOver = (e: MouseEvent) => {
-      const target = e.target as HTMLElement;
-      
-      // 드롭다운 관련 요소인지 확인
-      const isDropdownElement = target.closest('.relative') || 
-                                 target.closest('[role="button"]') ||
-                                 target.closest('.cursor-pointer');
-      
-      if (isDropdownElement) {
-        // 마우스가 드롭다운 위에 올라가면 스크롤 위치 저장
-        saveScrollPosition();
-      }
-    };
-    
-    // capture phase에서 리스너 등록 (가장 먼저 실행)
-    document.addEventListener('mousedown', handleGlobalMouseDown, { capture: true });
-    document.addEventListener('mouseover', handleGlobalMouseOver, { capture: true });
-    
-    return () => {
-      document.removeEventListener('mousedown', handleGlobalMouseDown, { capture: true });
-      document.removeEventListener('mouseover', handleGlobalMouseOver, { capture: true });
-    };
-  }, []);
+    }
+    return 0;
+  };
+
+  const handlePointerDown = (event: PointerEvent) => {
+    const target = event.target as HTMLElement | null;
+    if (!target) return;
+
+    const isDropdownElement =
+      target.closest('.relative') ||
+      target.closest('[role="button"]') ||
+      target.closest('.cursor-pointer');
+
+    if (isDropdownElement) {
+      captureCurrentScroll();
+    }
+  };
+
+  const handleFocusIn = (event: FocusEvent) => {
+    const target = event.target as HTMLElement | null;
+    if (!target) return;
+
+    if (
+      target.closest('.relative') ||
+      target.closest('[role="button"]') ||
+      target.closest('.cursor-pointer')
+    ) {
+      captureCurrentScroll();
+    }
+  };
+
+  window.addEventListener('pointerdown', handlePointerDown, true);
+  window.addEventListener('focusin', handleFocusIn, true);
+
+  return () => {
+    window.removeEventListener('pointerdown', handlePointerDown, true);
+    window.removeEventListener('focusin', handleFocusIn, true);
+  };
+}, [persistScrollPosition]);
 
   // 드롭다운 토글 함수들 - 하나가 열릴 때 다른 것들 닫기
   const toggleYearDropdown = () => {
@@ -1709,10 +1724,16 @@ export default function CRMPage() {
 
       // 권한에 따라 기본 표시 데이터 결정
       let defaultData = convertedData;
+      let effectivePermission: string | null = null;
       if (user) {
         // master_admin과 유현모는 전체 데이터 표시
         if (user.is_super_admin || user.name === "유현모") {
           defaultData = convertedData;
+          effectivePermission = "master_admin";
+          const allManagers = convertedData
+            .map(item => item.manager)
+            .filter((manager): manager is string => Boolean(manager));
+          setAccessibleManagerNames(Array.from(new Set(allManagers)));
         } else {
           // 권한 확인을 위해 user_permissions 테이블에서 직접 확인
           try {
@@ -1723,7 +1744,7 @@ export default function CRMPage() {
               .single();
             
             const permission = resolvePermission(permissionData?.permission_type, user);
-            setUserPermission(permission);
+            effectivePermission = permission;
 
             const assignedUserIds = permissionData?.accessible_user_ids || [];
             let assignedManagerNames: string[] = [];
@@ -1739,6 +1760,17 @@ export default function CRMPage() {
             }
             if (user.name) {
               assignedManagerNames.push(user.name);
+            }
+
+            const shouldFilterBranchHeadData =
+              user.name !== BRANCH_HEAD_NAME &&
+              permission !== "master_admin" &&
+              !(permission === "branch_manager" && user.branch === SPECIAL_MASTER_BRANCH);
+
+            if (shouldFilterBranchHeadData) {
+              assignedManagerNames = assignedManagerNames.filter(
+                managerName => managerName !== BRANCH_HEAD_NAME
+              );
             }
 
             if (permission === "master_admin") {
@@ -1795,13 +1827,29 @@ export default function CRMPage() {
           } catch (error) {
             // 권한 확인 실패 시 기본적으로 자신의 매출만 표시
             defaultData = convertedData.filter(item => item.manager === user.name);
+            effectivePermission = null;
+            setAccessibleManagerNames(user.name ? [user.name] : []);
           }
         }
       }
-      
-      setCrmData(defaultData);
 
-      logger.log(`데이터 로드 완료: 전체 ${convertedData.length}건 / 기본표시 ${defaultData.length}건`);
+      if (effectivePermission !== null) {
+        setUserPermission(effectivePermission);
+      } else if (!user?.is_super_admin && user?.name !== "유현모") {
+        setUserPermission(null);
+      }
+      
+      const filteredDefaultData =
+        user &&
+        user.name !== BRANCH_HEAD_NAME &&
+        effectivePermission !== "master_admin" &&
+        !(effectivePermission === "branch_manager" && user.branch === SPECIAL_MASTER_BRANCH)
+          ? defaultData.filter(item => item.manager !== BRANCH_HEAD_NAME)
+          : defaultData;
+
+      setCrmData(filteredDefaultData);
+
+      logger.log(`데이터 로드 완료: 전체 ${convertedData.length}건 / 기본표시 ${filteredDefaultData.length}건`);
     } catch (error) {
       logger.error("CRM 데이터 가져오기 오류:", error);
     }
@@ -2683,13 +2731,13 @@ export default function CRMPage() {
             <div className="flex justify-between items-center mb-6">
               <h2 className="text-2xl font-bold text-gray-900 dark:text-white">매출관리</h2>
               <button
-                            onClick={() => {
+                onClick={() => {
                   setIsRegisterModalOpen(true);
                 }}
                 className="!bg-blue-600 dark:!bg-blue-700 text-white px-6 py-2 rounded-lg hover:!bg-blue-700 dark:hover:!bg-blue-800 transition-all font-semibold shadow-sm"
               >
                 등록하기
-                </button>
+              </button>
         </div>
 
             {/* 첫 번째 줄: 검색(왼쪽) + 액션 버튼들(오른쪽) */}
@@ -3790,4 +3838,6 @@ export default function CRMPage() {
     </ThemeWrapper>
   );
 }
+
+
 

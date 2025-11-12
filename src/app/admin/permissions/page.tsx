@@ -3,7 +3,7 @@
 import { useAuth } from "@/components/AuthContext";
 import { logger } from "@/lib/logger";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import Header from "@/components/Navigation";
 import { supabase } from "@/lib/supabase";
 import { ThemeWrapper } from "@/components/ThemeWrapper";
@@ -166,6 +166,28 @@ export default function AdminPermissionsPage() {
     setAccessibleUsersMap(map);
   }, [userPermissions]);
 
+  const permissionTypeLookup = useMemo<Record<string, PermissionType>>(() => {
+    const map: Record<string, PermissionType> = {};
+    userPermissions.forEach(permission => {
+      map[permission.user_id] = permission.permission_type;
+    });
+    users.forEach(userItem => {
+      if (map[userItem.id]) {
+        return;
+      }
+      if (userItem.is_super_admin) {
+        map[userItem.id] = "master_admin";
+      } else if (userItem.is_admin) {
+        map[userItem.id] = "branch_manager";
+      } else if (userItem.team && userItem.team.trim() !== "") {
+        map[userItem.id] = "team_leader";
+      } else {
+        map[userItem.id] = "employee";
+      }
+    });
+    return map;
+  }, [userPermissions, users]);
+
   // 권한 업데이트
   const updatePermission = async (
     userId: string,
@@ -174,8 +196,12 @@ export default function AdminPermissionsPage() {
       team_id?: string | null;
       accessible_user_ids?: string[];
     } = {},
-    silent: boolean = false
+    meta: {
+      silent?: boolean;
+      skipReload?: boolean;
+    } = {}
   ) => {
+    const { silent = false, skipReload = false } = meta;
     try {
       const now = new Date().toISOString();
 
@@ -272,7 +298,9 @@ export default function AdminPermissionsPage() {
       if (!silent) {
         setEditingPermission(null);
       }
-      loadData();
+      if (!skipReload) {
+        loadData();
+      }
     } catch (error) {
       logger.error("권한 업데이트 오류:", error);
       if (!silent) {
@@ -345,20 +373,51 @@ export default function AdminPermissionsPage() {
     return teams.find(t => t.name === teamName);
   };
 
-  const getSubordinateOptions = (leaderPermission: UserPermission) => {
-    const leaderInfo = getUserInfo(leaderPermission.user_id);
-    return users.filter((u) => {
-      if (u.id === leaderPermission.user_id) return false;
-      if (!leaderInfo) return false;
-      if (leaderPermission.permission_type === "master_admin") {
+  const getSubordinateOptions = useCallback((leaderPermission: UserPermission) => {
+    const leaderInfo = users.find(u => u.id === leaderPermission.user_id);
+    if (!leaderInfo) {
+      return [];
+    }
+    const selectedIds = new Set(accessibleUsersMap[leaderPermission.user_id] || []);
+    return users.filter(candidate => {
+      if (candidate.id === leaderPermission.user_id) {
+        return false;
+      }
+
+      if (selectedIds.has(candidate.id)) {
         return true;
       }
-      if (leaderPermission.permission_type === "branch_manager") {
-        return leaderInfo.branch ? u.branch === leaderInfo.branch || !u.branch : true;
+
+      const targetPermission = permissionTypeLookup[candidate.id] ?? "employee";
+
+      switch (leaderPermission.permission_type) {
+        case "master_admin":
+          return true;
+        case "branch_manager": {
+          if (!leaderInfo.branch || leaderInfo.branch.trim() === "") {
+            return true;
+          }
+          return (
+            candidate.branch === leaderInfo.branch ||
+            !candidate.branch ||
+            targetPermission === "freelancer"
+          );
+        }
+        case "team_leader":
+        case "sub_team_leader": {
+          if (!leaderInfo.branch || leaderInfo.branch.trim() === "") {
+            return true;
+          }
+          return (
+            candidate.branch === leaderInfo.branch ||
+            targetPermission === "freelancer"
+          );
+        }
+        default:
+          return false;
       }
-      return u.branch === leaderInfo.branch;
     });
-  };
+  }, [users, accessibleUsersMap, permissionTypeLookup]);
 
   const handleAccessibleUserToggle = async (
     leaderId: string,
@@ -376,7 +435,7 @@ export default function AdminPermissionsPage() {
       ...prev,
       [leaderId]: next,
     }));
-    await updatePermission(leaderId, { accessible_user_ids: next }, true);
+    await updatePermission(leaderId, { accessible_user_ids: next }, { silent: true, skipReload: true });
   };
 
   const handleBulkAccessibleToggle = async (
@@ -397,7 +456,7 @@ export default function AdminPermissionsPage() {
       ...prev,
       [leaderId]: next,
     }));
-    await updatePermission(leaderId, { accessible_user_ids: next }, true);
+    await updatePermission(leaderId, { accessible_user_ids: next }, { silent: true, skipReload: true });
   };
 
   const handleNewPermissionAccessibleToggle = (memberId: string, checked: boolean) => {
@@ -538,6 +597,25 @@ export default function AdminPermissionsPage() {
   const getTeamDisplayName = (team: Team) => {
     return team.name; // 독립된 팀이므로 들여쓰기 없이 팀명만 표시
   };
+
+  const editingPermissionRecord = editingPermission
+    ? userPermissions.find(permission => permission.user_id === editingPermission)
+    : null;
+  const editingUserInfo = editingPermissionRecord
+    ? getUserInfo(editingPermissionRecord.user_id)
+    : null;
+  const editingLeaderInfo = editingPermissionRecord
+    ? getLeaderInfo(editingPermissionRecord.user_id)
+    : null;
+  const editingSubordinateOptions = editingPermissionRecord
+    ? getSubordinateOptions(editingPermissionRecord)
+    : [];
+  const editingSelectedSubordinates = editingPermissionRecord
+    ? accessibleUsersMap[editingPermissionRecord.user_id] || []
+    : [];
+  const editingPermissionInfo = editingPermissionRecord
+    ? permissionTypes.find(type => type.value === editingPermissionRecord.permission_type)
+    : undefined;
 
   if (isLoading || loading) {
     return (
@@ -712,16 +790,16 @@ export default function AdminPermissionsPage() {
                       사용자
                     </th>
                     <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">
-                      소속 팀장
+                      액션
                     </th>
                     <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">
                       권한 타입
                     </th>
                     <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">
-                      설명
+                      소속 팀장
                     </th>
                     <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">
-                      액션
+                      설명
                     </th>
                   </tr>
                 </thead>
@@ -734,7 +812,10 @@ export default function AdminPermissionsPage() {
                     const selectedSubordinates = accessibleUsersMap[permission.user_id] || [];
 
                     return (
-                      <tr key={permission.id}>
+                      <tr
+                        key={permission.id}
+                        className={editingPermission === permission.user_id ? "bg-blue-50/40" : undefined}
+                      >
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="flex items-center">
                             <div className="flex-shrink-0 h-12 w-12">
@@ -754,177 +835,21 @@ export default function AdminPermissionsPage() {
                             </div>
                           </div>
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <div className="text-sm text-gray-900">
-                            {leaderInfo?.name || "미지정"}
-                          </div>
-                          <div className="text-sm text-gray-500">
-                            {leaderInfo?.email || "-"}
-                          </div>
-                        </td>
-                        <td className={`px-6 py-4 ${editingPermission === permission.user_id ? 'w-96' : 'whitespace-nowrap'}`}>
-                          {editingPermission === permission.user_id ? (
-                            <div className="space-y-3">
-                              <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">권한 타입</label>
-                                <select
-                                  value={permission.permission_type}
-                                  onChange={(e) => {
-                                    const newType = e.target.value as PermissionType;
-                                    updatePermission(permission.user_id, { permission_type: newType });
-                                  }}
-                                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
-                                >
-                                  {permissionTypes.map(type => (
-                                    <option key={type.value} value={type.value}>
-                                      {type.label}
-                                    </option>
-                                  ))}
-                                </select>
-                              </div>
-                              {(permission.permission_type === 'master_admin' ||
-                                permission.permission_type === 'branch_manager' ||
-                                permission.permission_type === 'team_leader' ||
-                                permission.permission_type === 'sub_team_leader') && (
-                                <div className="flex flex-col gap-3">
-                                  <div className="flex items-center justify-between">
-                                    <label className="block text-sm font-medium text-gray-700">
-                                      담당 사원 선택
-                                    </label>
-                                    <div className="flex items-center gap-2">
-                                      <button
-                                        type="button"
-                                        className="inline-flex items-center gap-1 rounded-md border border-gray-200 px-2.5 py-1 text-xs font-medium text-gray-600 hover:bg-gray-50"
-                                        onClick={() => handleBulkAccessibleToggle(permission.user_id, subordinateOptions.map(member => member.id), true)}
-                                      >
-                                        <span>전체 선택</span>
-                                      </button>
-                                      <button
-                                        type="button"
-                                        className="inline-flex items-center gap-1 rounded-md border border-gray-200 px-2.5 py-1 text-xs font-medium text-gray-600 hover:bg-gray-50"
-                                        onClick={() => handleBulkAccessibleToggle(permission.user_id, subordinateOptions.map(member => member.id), false)}
-                                      >
-                                        <span>전체 해제</span>
-                                      </button>
-                                    </div>
-                                  </div>
-                                  <div className="max-h-52 overflow-hidden rounded-xl border border-gray-200 shadow-inner">
-                                    <div className="flex border-b border-gray-200 bg-gray-50 text-xs font-semibold text-gray-500">
-                                      <div className="w-14 px-3 py-2">선택</div>
-                                      <div className="flex-1 px-3 py-2">담당자</div>
-                                      <div className="w-28 px-3 py-2">소속 팀장</div>
-                                      <div className="w-28 px-3 py-2">소속 지점</div>
-                                    </div>
-                                    <div className="max-h-44 overflow-y-auto divide-y divide-gray-100">
-                                      {subordinateOptions.map(member => {
-                                        const checked = selectedSubordinates.includes(member.id);
-                                        const leaderName = getTeamLeader(member.name);
-                                        const userBranch = member.branch || "-";
-                                        return (
-                                          <label
-                                            key={member.id}
-                                            className="flex items-center text-sm text-gray-700 hover:bg-gray-50 transition-colors"
-                                          >
-                                            <div className="w-14 px-3 py-2">
-                                              <input
-                                                type="checkbox"
-                                                className="rounded text-blue-600 focus:ring-blue-500"
-                                                checked={checked}
-                                                onChange={(e) =>
-                                                  handleAccessibleUserToggle(
-                                                    permission.user_id,
-                                                    member.id,
-                                                    e.target.checked
-                                                  )
-                                                }
-                                              />
-                                            </div>
-                                            <div className="flex-1 px-3 py-2">
-                                              <div className="font-medium text-gray-900">{member.name}</div>
-                                              {!!member.team && (
-                                                <div className="text-xs text-gray-400">
-                                                  팀: {member.team}
-                                                </div>
-                                              )}
-                                            </div>
-                                            <div className="w-28 px-3 py-2 text-sm text-gray-600">
-                                              {leaderName || "-"}
-                                            </div>
-                                            <div className="w-28 px-3 py-2 text-sm text-gray-600">
-                                              {userBranch || "-"}
-                                            </div>
-                                          </label>
-                                        );
-                                      })}
-                                      {subordinateOptions.length === 0 && (
-                                        <div className="px-3 py-4 text-center text-sm text-gray-400">
-                                          할당할 사용자가 없습니다.
-                                        </div>
-                                      )}
-                                    </div>
-                                  </div>
-                                  <p className="text-xs text-gray-500">
-                                    체크한 담당자의 고객 데이터가 이 사용자에게 노출됩니다.
-                                  </p>
-                                </div>
-                              )}
-                            </div>
-                          ) : (
-                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                              permission.permission_type === 'master_admin' ? 'bg-purple-100 text-purple-800' :
-                              permission.permission_type === 'branch_manager' ? 'bg-blue-100 text-blue-800' :
-                              permission.permission_type === 'team_leader' ? 'bg-green-100 text-green-800' :
-                              permission.permission_type === 'sub_team_leader' ? 'bg-orange-100 text-orange-800' :
-                              permission.permission_type === 'employee' ? 'bg-gray-100 text-gray-800' :
-                              'bg-yellow-100 text-yellow-800'
-                            }`}>
-                              {permissionInfo?.label || permission.permission_type}
-                            </span>
-                          )}
-                        </td>
-                        <td className={`px-6 py-4 text-sm text-gray-500 ${editingPermission === permission.user_id ? 'w-96' : 'whitespace-nowrap'}`}>
-                          {editingPermission === permission.user_id ? (
-                            <div>
-                              <label className="block text-sm font-medium text-gray-700 mb-1">설명</label>
-                              <textarea
-                                value={permissionInfo?.description || ""}
-                                readOnly
-                                className="w-full px-3 py-2 border border-gray-200 rounded-lg bg-gray-50 text-sm resize-none"
-                                rows={3}
-                              />
-                            </div>
-                          ) : (
-                            <>
-                              <div>{permissionInfo?.description || ""}</div>
-                              {(permission.permission_type === 'branch_manager' ||
-                                permission.permission_type === 'team_leader' ||
-                                permission.permission_type === 'sub_team_leader') && (
-                                <div className="mt-1 text-xs text-gray-500">
-                                  담당 사원:{" "}
-                                  {selectedSubordinates.length
-                                    ? selectedSubordinates
-                                        .map(id => getUserInfo(id)?.name)
-                                        .filter(Boolean)
-                                        .join(", ")
-                                    : "미지정"}
-                                </div>
-                              )}
-                            </>
-                          )}
-                        </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                           <div className="flex space-x-2">
                             <button
-                              onClick={() => setEditingPermission(
-                                editingPermission === permission.user_id ? null : permission.user_id
-                              )}
+                              onClick={() =>
+                                setEditingPermission(
+                                  editingPermission === permission.user_id ? null : permission.user_id
+                                )
+                              }
                               className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                                editingPermission === permission.user_id 
-                                  ? 'bg-gray-200 text-gray-700 hover:bg-gray-300' 
-                                  : 'bg-blue-500 text-white hover:bg-blue-600'
+                                editingPermission === permission.user_id
+                                  ? "bg-gray-200 text-gray-700 hover:bg-gray-300"
+                                  : "bg-blue-500 text-white hover:bg-blue-600"
                               }`}
                             >
-                              {editingPermission === permission.user_id ? "취소" : "편집"}
+                              {editingPermission === permission.user_id ? "닫기" : "편집"}
                             </button>
                             <button
                               onClick={() => deletePermission(permission.user_id)}
@@ -933,6 +858,49 @@ export default function AdminPermissionsPage() {
                               삭제
                             </button>
                           </div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <span
+                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                              permission.permission_type === 'master_admin'
+                                ? 'bg-purple-100 text-purple-800'
+                                : permission.permission_type === 'branch_manager'
+                                ? 'bg-blue-100 text-blue-800'
+                                : permission.permission_type === 'team_leader'
+                                ? 'bg-green-100 text-green-800'
+                                : permission.permission_type === 'sub_team_leader'
+                                ? 'bg-orange-100 text-orange-800'
+                                : permission.permission_type === 'employee'
+                                ? 'bg-gray-100 text-gray-800'
+                                : 'bg-yellow-100 text-yellow-800'
+                            }`}
+                          >
+                            {permissionInfo?.label || permission.permission_type}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-sm text-gray-900">
+                            {leaderInfo?.name || "미지정"}
+                          </div>
+                          <div className="text-sm text-gray-500">
+                            {leaderInfo?.email || "-"}
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                          <div>{permissionInfo?.description || ""}</div>
+                          {(permission.permission_type === 'branch_manager' ||
+                            permission.permission_type === 'team_leader' ||
+                            permission.permission_type === 'sub_team_leader') && (
+                            <div className="mt-1 text-xs text-gray-500">
+                              담당 사원:{" "}
+                              {selectedSubordinates.length
+                                ? selectedSubordinates
+                                    .map(id => getUserInfo(id)?.name)
+                                    .filter(Boolean)
+                                    .join(", ")
+                                : "미지정"}
+                            </div>
+                          )}
                         </td>
                       </tr>
                     );
@@ -949,6 +917,196 @@ export default function AdminPermissionsPage() {
               </table>
             </div>
           </div>
+
+        {editingPermissionRecord && (
+          <div className="fixed inset-0 z-40 flex">
+            <div
+              className="flex-1 bg-black/40"
+              onClick={() => setEditingPermission(null)}
+            ></div>
+            <div className="relative w-full max-w-2xl h-full bg-white shadow-2xl flex flex-col">
+              <div className="px-6 py-5 border-b border-gray-200 flex items-start justify-between">
+                <div>
+                  <div className="text-sm font-medium text-gray-500 uppercase tracking-wide">
+                    권한 설정
+                  </div>
+                  <div className="mt-2">
+                    <h2 className="text-xl font-semibold text-gray-900">
+                      {editingUserInfo?.name || "알 수 없음"}
+                    </h2>
+                    <p className="text-sm text-gray-500">
+                      {editingUserInfo?.email || "-"}
+                    </p>
+                    {editingLeaderInfo && (
+                      <p className="mt-1 text-xs text-gray-400">
+                        소속 팀장: {editingLeaderInfo.name}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <button
+                  onClick={() => setEditingPermission(null)}
+                  className="text-gray-400 hover:text-gray-600 transition-colors"
+                  aria-label="권한 설정 창 닫기"
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={1.5}
+                    className="w-6 h-6"
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto px-6 py-6 space-y-8">
+                <section>
+                  <h3 className="text-sm font-semibold text-gray-800 mb-2">권한 타입</h3>
+                  <p className="text-sm text-gray-500 mb-3">
+                    권한 변경 시 즉시 적용되며, 필요 시 담당자 권한을 다시 확인해주세요.
+                  </p>
+                  <select
+                    value={editingPermissionRecord.permission_type}
+                    onChange={(e) => {
+                      const newType = e.target.value as PermissionType;
+                      updatePermission(
+                        editingPermissionRecord.user_id,
+                        { permission_type: newType },
+                        { silent: true }
+                      );
+                    }}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
+                  >
+                    {permissionTypes.map((type) => (
+                      <option key={type.value} value={type.value}>
+                        {type.label}
+                      </option>
+                    ))}
+                  </select>
+                  {editingPermissionInfo?.description && (
+                    <div className="mt-3 rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-600">
+                      {editingPermissionInfo.description}
+                    </div>
+                  )}
+                </section>
+
+                {(editingPermissionRecord.permission_type === "master_admin" ||
+                  editingPermissionRecord.permission_type === "branch_manager" ||
+                  editingPermissionRecord.permission_type === "team_leader" ||
+                  editingPermissionRecord.permission_type === "sub_team_leader") && (
+                  <section>
+                    <div className="flex items-start justify-between gap-4 mb-3">
+                      <div>
+                        <h3 className="text-sm font-semibold text-gray-800">담당 사원 선택</h3>
+                        <p className="text-sm text-gray-500 mt-1">
+                          선택된 사원의 고객/매출 데이터가 해당 사용자에게 노출됩니다.
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          className="inline-flex items-center gap-1 rounded-md border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-100 transition-colors"
+                          onClick={() =>
+                            handleBulkAccessibleToggle(
+                              editingPermissionRecord.user_id,
+                              editingSubordinateOptions.map((member) => member.id),
+                              true
+                            )
+                          }
+                        >
+                          전체 선택
+                        </button>
+                        <button
+                          type="button"
+                          className="inline-flex items-center gap-1 rounded-md border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-100 transition-colors"
+                          onClick={() =>
+                            handleBulkAccessibleToggle(
+                              editingPermissionRecord.user_id,
+                              editingSubordinateOptions.map((member) => member.id),
+                              false
+                            )
+                          }
+                        >
+                          전체 해제
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl border border-gray-200 shadow-inner overflow-hidden">
+                      <div className="flex bg-gray-50 text-xs font-semibold text-gray-500 border-b border-gray-200">
+                        <div className="w-16 px-3 py-2">선택</div>
+                        <div className="flex-1 px-3 py-2">담당자</div>
+                        <div className="w-32 px-3 py-2">소속 팀장</div>
+                      </div>
+                      <div className="max-h-64 overflow-y-auto divide-y divide-gray-100">
+                        {editingSubordinateOptions.map((member) => {
+                          const checked = editingSelectedSubordinates.includes(member.id);
+                          const leaderName = getTeamLeader(member.name);
+                          return (
+                            <label
+                              key={member.id}
+                              className="flex items-center text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                            >
+                              <div className="w-16 px-3 py-2">
+                                <input
+                                  type="checkbox"
+                                  className="rounded text-blue-600 focus:ring-blue-500"
+                                  checked={checked}
+                                  onChange={(e) =>
+                                    handleAccessibleUserToggle(
+                                      editingPermissionRecord.user_id,
+                                      member.id,
+                                      e.target.checked
+                                    )
+                                  }
+                                />
+                              </div>
+                              <div className="flex-1 px-3 py-2">
+                                <div className="font-medium text-gray-900">{member.name}</div>
+                                {!!member.team && (
+                                  <div className="text-xs text-gray-400">팀: {member.team}</div>
+                                )}
+                              </div>
+                              <div className="w-32 px-3 py-2 text-sm text-gray-600">
+                                {leaderName || "-"}
+                              </div>
+                            </label>
+                          );
+                        })}
+                        {editingSubordinateOptions.length === 0 && (
+                          <div className="px-3 py-6 text-center text-sm text-gray-400">
+                            할당 가능한 사용자가 없습니다.
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <p className="mt-3 text-xs text-gray-500">
+                      체크 변경 시 즉시 저장되며, 다른 사용자에게도 적용됩니다.
+                    </p>
+                  </section>
+                )}
+              </div>
+
+              <div className="px-6 py-4 border-t border-gray-200 bg-gray-50 flex items-center justify-between">
+                <div className="text-xs text-gray-500">
+                  변경 사항은 즉시 저장됩니다. 창을 닫아 작업을 마무리하세요.
+                </div>
+                <div className="flex items-center gap-3">
+                  <button
+                    onClick={() => setEditingPermission(null)}
+                    className="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 transition-colors"
+                  >
+                    완료
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
           {/* 팀 생성/수정 모달 */}
           {showTeamModal && (

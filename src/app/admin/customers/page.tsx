@@ -43,12 +43,9 @@ export default function SuperAdminCustomersPage() {
   const [filters, setFilters] = useState({
     year: "2025",
     month: "전체",
-    branch: "전체",
     team: "전체",
     manager: "전체",
-    courseType: "전체",
     institution: "전체",
-    customerType: "전체",
   });
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
   const [selectAll, setSelectAll] = useState(false);
@@ -259,7 +256,6 @@ export default function SuperAdminCustomersPage() {
   const [filterOptions, setFilterOptions] = useState({
     teams: [] as string[],
     managers: [] as string[],
-    courseTypes: [] as string[],
     institutions: [] as string[],
   });
 
@@ -322,9 +318,6 @@ export default function SuperAdminCustomersPage() {
       const managers = [
         ...new Set(mappedData.map((item) => item.manager).filter(Boolean)),
       ].sort();
-      const courseTypes = [
-        ...new Set(mappedData.map((item) => item.courseType).filter(Boolean)),
-      ].sort();
       const institutions = [
         ...new Set(mappedData.map((item) => item.institution).filter(Boolean)),
       ].sort();
@@ -332,7 +325,6 @@ export default function SuperAdminCustomersPage() {
       setFilterOptions({
         teams,
         managers,
-        courseTypes,
         institutions,
       });
     } catch (error) {
@@ -385,30 +377,20 @@ export default function SuperAdminCustomersPage() {
       matchesMonth = targetMonth ? itemMonth === targetMonth : true;
     }
 
-    const matchesBranch =
-      filters.branch === "전체" || item.branch === filters.branch;
     const matchesTeam = filters.team === "전체" || item.team === filters.team;
     const matchesManager =
       filters.manager === "전체" || item.manager === filters.manager;
-    const matchesCourseType =
-      filters.courseType === "전체" || item.courseType === filters.courseType;
     const matchesInstitution =
       filters.institution === "전체" ||
       item.institution === filters.institution;
-    const matchesCustomerType =
-      filters.customerType === "전체" ||
-      item.customerType === filters.customerType;
 
     return (
       matchesSearch &&
       matchesYear &&
       matchesMonth &&
-      matchesBranch &&
       matchesTeam &&
       matchesManager &&
-      matchesCourseType &&
-      matchesInstitution &&
-      matchesCustomerType
+      matchesInstitution
     );
   });
 
@@ -658,17 +640,6 @@ export default function SuperAdminCustomersPage() {
               </select>
               <select
                 className="bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
-                value={filters.branch}
-                onChange={(e) =>
-                  setFilters({ ...filters, branch: e.target.value })
-                }
-              >
-                <option value="전체">전체 지점</option>
-                <option value="AIO지점">AIO지점</option>
-                <option value="에듀바이저스">에듀바이저스</option>
-              </select>
-              <select
-                className="bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
                 value={filters.team}
                 onChange={(e) =>
                   setFilters({ ...filters, team: e.target.value })
@@ -697,20 +668,6 @@ export default function SuperAdminCustomersPage() {
               </select>
               <select
                 className="bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
-                value={filters.courseType}
-                onChange={(e) =>
-                  setFilters({ ...filters, courseType: e.target.value })
-                }
-              >
-                <option value="전체">전체 과정분류</option>
-                {filterOptions.courseTypes.map((courseType) => (
-                  <option key={courseType} value={courseType}>
-                    {courseType}
-                  </option>
-                ))}
-              </select>
-              <select
-                className="bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
                 value={filters.institution}
                 onChange={(e) =>
                   setFilters({ ...filters, institution: e.target.value })
@@ -723,17 +680,7 @@ export default function SuperAdminCustomersPage() {
                   </option>
                 ))}
               </select>
-              <select
-                className="bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
-                value={filters.customerType}
-                onChange={(e) =>
-                  setFilters({ ...filters, customerType: e.target.value })
-                }
-              >
-                <option value="전체">전체 분류</option>
-                <option value="가망고객">가망고객</option>
-              </select>
-              <div className="flex-1 min-w-64">
+              <div className="flex-1 min-w-60">
                 <input
                   type="text"
                   placeholder="고객명, 연락처, 기관, 담당자로 검색..."

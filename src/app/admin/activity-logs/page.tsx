@@ -9,7 +9,7 @@ import Pagination from "@/components/Pagination";
 
 interface ActivityLog {
   id: string;
-  customer_id: string;
+  customer_id: string | null;
   action: "CREATE" | "UPDATE" | "DELETE";
   actor_id: string;
   actor_name: string;
@@ -48,12 +48,16 @@ export default function ActivityLogsPage() {
       const response = await fetch('/api/customer-activity-logs?limit=1000');
       
       if (!response.ok) {
-        logger.error("활동 로그 조회 오류:", await response.json());
+        const errorData = await response.json().catch(() => ({}));
+        logger.error("활동 로그 조회 오류:", errorData);
+        setLogs([]);
         return;
       }
 
       const result = await response.json();
       let allLogs = result.logs || [];
+      
+      logger.log("활동 로그 조회 성공:", { count: allLogs.length });
 
       // 필터 적용 (클라이언트 측에서)
       if (filters.action !== "전체") {
@@ -86,13 +90,14 @@ export default function ActivityLogsPage() {
       setLogs(allLogs);
     } catch (error) {
       logger.error("활동 로그 조회 오류:", error);
+      setLogs([]);
     } finally {
       setIsLoadingLogs(false);
     }
   }, [filters]);
 
   useEffect(() => {
-    if (user && user.is_admin) {
+    if (user && (user.is_admin || user.is_super_admin)) {
       fetchLogs();
     }
   }, [user, fetchLogs]);

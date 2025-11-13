@@ -433,22 +433,49 @@ export default function CRMDBPage() {
       }
       
       // 권한에 따른 데이터 필터링
+      // 학생관리 페이지는 담당자(manager)가 본인인 데이터만 표시
       if (user.is_super_admin || user.name === "유현모") {
         // master_admin과 유현모는 전체 데이터 표시
         setCrmData(convertedData);
+        logger.log("관리자 권한 - 전체 데이터 표시");
       } else if (permission === 'branch_manager' && user.branch) {
-        // 본부장은 같은 지점(branch) 데이터만 표시
-        const branchData = convertedData.filter(item => item.branch === user.branch);
-        setCrmData(branchData);
-        logger.log("본부장 데이터 필터링:", {
+        // 본부장도 학생관리에서는 본인 담당 학생만 표시
+        const userName = user.name?.trim();
+        const myData = convertedData.filter(item => {
+          const itemManager = item.manager?.trim();
+          return itemManager === userName;
+        });
+        setCrmData(myData);
+        logger.log("본부장 학생관리 필터링:", {
+          userName: userName,
           userBranch: user.branch,
           totalData: convertedData.length,
-          filteredData: branchData.length
+          filteredData: myData.length
         });
       } else {
-        // 나머지는 본인 데이터만
-        const myData = convertedData.filter(item => item.manager === user.name);
+        // 일반 사용자: 담당자(manager)가 본인인 데이터만 표시
+        // 팀장이어도 본인이 담당자인 학생만 보이도록 함
+        const userName = user.name?.trim();
+        if (!userName) {
+          logger.error("사용자 이름이 없습니다.");
+          setCrmData([]);
+          return;
+        }
+        
+        const myData = convertedData.filter(item => {
+          const itemManager = item.manager?.trim();
+          const isMatch = itemManager === userName;
+          return isMatch;
+        });
+        
         setCrmData(myData);
+        logger.log("학생관리 필터링 결과:", {
+          userName: userName,
+          totalData: convertedData.length,
+          filteredData: myData.length,
+          allManagers: [...new Set(convertedData.map(item => item.manager?.trim()).filter(Boolean))],
+          myDataManagers: [...new Set(myData.map(item => item.manager?.trim()).filter(Boolean))]
+        });
       }
     } catch (error) {
       logger.error("CRM 데이터 가져오기 오류:", error);

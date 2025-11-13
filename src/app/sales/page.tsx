@@ -3570,14 +3570,70 @@ useEffect(() => {
                 </button>
                 <button
                   onClick={async () => {
-                    // 모든 행 저장
-                    const rowsToSave = registerRows.filter(row => 
-                      row.institution && row.institution.trim() !== "" && 
-                      row.customerName && row.customerName.trim() !== ""
-                    );
+                    // 모든 행 저장 - 필수 필드가 모두 채워진 행만 저장
+                    const rowsToSave = registerRows.filter(row => {
+                      // 필수 필드 체크 (특이사항은 제외)
+                      const hasCourseType = row.courseType && row.courseType.trim() !== "";
+                      const hasCourse = row.course && row.course.trim() !== "";
+                      const hasInstitution = row.institution && row.institution.trim() !== "";
+                      const hasClassStartDate = row.classStartDate && row.classStartDate.trim() !== "";
+                      const hasStudentId = row.studentId && row.studentId.trim() !== "";
+                      const hasCustomerName = row.customerName && row.customerName.trim() !== "";
+                      const hasContact = row.contact && row.contact.trim() !== "";
+                      const hasEducation = row.education && row.education.trim() !== "";
+                      const hasRegion = row.region && row.region.trim() !== "";
+                      const hasSubRegion = row.subRegion && row.subRegion.trim() !== "";
+                      const hasPracticeScheduledDate = row.practiceScheduledDate && row.practiceScheduledDate.trim() !== "";
+                      const hasPaymentDate = row.paymentDate && row.paymentDate.trim() !== "";
+                      const hasPaymentAmount = row.paymentAmount && row.paymentAmount > 0;
+                      const totalSubjects = ((row.subjectTheoryCount || 0) + (row.subjectFaceToFaceCount || 0) + (row.subjectPracticeCount || 0));
+                      const hasSubjectCount = totalSubjects > 0;
+                      
+                      return hasCourseType && hasCourse && hasInstitution && hasClassStartDate && hasStudentId && 
+                             hasCustomerName && hasContact && hasEducation && hasRegion && hasSubRegion && 
+                             hasPracticeScheduledDate && hasPaymentDate && hasPaymentAmount && hasSubjectCount;
+                    });
                     
                     if (rowsToSave.length === 0) {
-                      alert("저장할 데이터가 없습니다.");
+                      alert("저장할 데이터가 없습니다. 모든 필수 필드를 입력해주세요.\n(과정분류, 세부과정, 기관명, 개강반, 학생ID, 고객명, 연락처, 최종학력, 지역, 세부지역, 실습예정일, 결제일자, 결제금액, 과목수)");
+                      return;
+                    }
+                    
+                    // 필수 필드가 비어있는 행이 있는지 확인 (특이사항은 제외)
+                    const incompleteRows: number[] = [];
+                    registerRows.forEach((row, index) => {
+                      const hasCourseType = row.courseType && row.courseType.trim() !== "";
+                      const hasCourse = row.course && row.course.trim() !== "";
+                      const hasInstitution = row.institution && row.institution.trim() !== "";
+                      const hasClassStartDate = row.classStartDate && row.classStartDate.trim() !== "";
+                      const hasStudentId = row.studentId && row.studentId.trim() !== "";
+                      const hasCustomerName = row.customerName && row.customerName.trim() !== "";
+                      const hasContact = row.contact && row.contact.trim() !== "";
+                      const hasEducation = row.education && row.education.trim() !== "";
+                      const hasRegion = row.region && row.region.trim() !== "";
+                      const hasSubRegion = row.subRegion && row.subRegion.trim() !== "";
+                      const hasPracticeScheduledDate = row.practiceScheduledDate && row.practiceScheduledDate.trim() !== "";
+                      const hasPaymentDate = row.paymentDate && row.paymentDate.trim() !== "";
+                      const hasPaymentAmount = row.paymentAmount && row.paymentAmount > 0;
+                      const totalSubjects = ((row.subjectTheoryCount || 0) + (row.subjectFaceToFaceCount || 0) + (row.subjectPracticeCount || 0));
+                      const hasSubjectCount = totalSubjects > 0;
+                      
+                      const isComplete = hasCourseType && hasCourse && hasInstitution && hasClassStartDate && hasStudentId && 
+                                        hasCustomerName && hasContact && hasEducation && hasRegion && hasSubRegion && 
+                                        hasPracticeScheduledDate && hasPaymentDate && hasPaymentAmount && hasSubjectCount;
+                      
+                      // 하나라도 입력되어 있지만 완전하지 않은 행 체크 (특이사항은 제외)
+                      const hasAnyData = hasCourseType || hasCourse || hasInstitution || hasClassStartDate || hasStudentId || 
+                                        hasCustomerName || hasContact || hasEducation || hasRegion || hasSubRegion || 
+                                        hasPracticeScheduledDate || hasPaymentDate || hasPaymentAmount || hasSubjectCount;
+                      
+                      if (hasAnyData && !isComplete) {
+                        incompleteRows.push(index + 1);
+                      }
+                    });
+                    
+                    if (incompleteRows.length > 0) {
+                      alert(`다음 행에 필수 필드가 비어있습니다:\n${incompleteRows.join(', ')}번째 행\n\n모든 필수 필드를 입력해주세요.\n(과정분류, 세부과정, 기관명, 개강반, 학생ID, 고객명, 연락처, 최종학력, 지역, 세부지역, 실습예정일, 결제일자, 결제금액, 과목수)`);
                       return;
                     }
                     
@@ -3708,12 +3764,31 @@ useEffect(() => {
                         notes: row.notes?.trim() || null,
                       }));
 
-                      const { error } = await supabase.from("customers").insert(insertData).select("*");
+                      const { data: insertedData, error } = await supabase.from("customers").insert(insertData).select("*");
 
                       if (error) {
                         logger.error("등록 오류:", error);
                         alert(`등록 중 오류가 발생했습니다: ${error.message}`);
                         return;
+                      }
+
+                      // 활동 로그 기록
+                      if (insertedData && insertedData.length > 0 && user) {
+                        for (const customer of insertedData) {
+                          try {
+                            await logCustomerCreate(
+                              customer.id,
+                              customer,
+                              user.id,
+                              user.name,
+                              user.branch || undefined,
+                              user.team || undefined
+                            );
+                          } catch (logError) {
+                            logger.error("활동 로그 기록 오류:", logError);
+                            // 로그 기록 실패해도 등록은 성공으로 처리
+                          }
+                        }
                       }
 
                       alert(`${rowsToSave.length}개의 고객이 성공적으로 등록되었습니다.`);

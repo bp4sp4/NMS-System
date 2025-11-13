@@ -114,7 +114,9 @@ interface CRMData {
   refund_status?: string;
   // 수정요청 상태
   modification_request?: string;
-  // 기타사항/특이사항
+  // 특이사항 (셀렉트박스)
+  specialNote?: string;
+  // 기재사항 (기존 특이사항)
   notes?: string;
 }
 
@@ -165,6 +167,7 @@ export default function CRMPage() {
       subjectTheoryCount: 0,
       subjectFaceToFaceCount: 0,
       subjectPracticeCount: 0,
+      specialNote: "-",
       notes: "",
     }));
   });
@@ -191,6 +194,7 @@ export default function CRMPage() {
         subjectTheoryCount: 0,
         subjectFaceToFaceCount: 0,
         subjectPracticeCount: 0,
+        specialNote: "-",
         notes: "",
       })));
     }
@@ -1715,7 +1719,9 @@ useEffect(() => {
           refund_status: item.refund_status || "none",
           // 수정요청 상태
           modification_request: item.modification_request || "none",
-          // 기타사항/특이사항
+          // 특이사항 (셀렉트박스)
+          specialNote: item.special_note || "-",
+          // 기재사항 (기존 특이사항)
           notes: item.notes || "",
         })) || [];
 
@@ -3081,17 +3087,16 @@ useEffect(() => {
                     <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       특이사항
                     </th>
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                      기재사항
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-200">
                   {displayData.map((item, index) => (
                     <tr
                       key={item.id}
-                      onClick={() => {
-                        setSelectedNotesItem(item);
-                        setIsNotesModalOpen(true);
-                      }}
-                      className={`transition-colors cursor-pointer ${
+                      className={`transition-colors ${
                         item.refund_status === "completed"
                           ? "bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/30"
                           : item.modification_request === "requested"
@@ -3141,8 +3146,8 @@ useEffect(() => {
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
                         {item.studentId 
-                          ? (item.studentId.length > 20 
-                              ? `${item.studentId.substring(0, 20)}...` 
+                          ? (item.studentId.length > 15 
+                              ? `${item.studentId.substring(0, 15)}...` 
                               : item.studentId)
                           : "-"}
                       </td>
@@ -3194,6 +3199,15 @@ useEffect(() => {
                         </td>
                       )}
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
+                        {item.specialNote || "-"}
+                      </td>
+                      <td 
+                        className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors"
+                        onClick={() => {
+                          setSelectedNotesItem(item);
+                          setIsNotesModalOpen(true);
+                        }}
+                      >
                         {item.notes ? "📝" : "➕"}
                       </td>
                     </tr>
@@ -3226,13 +3240,13 @@ useEffect(() => {
         user={user!}
       />
 
-      {/* 특이사항 모달 */}
+      {/* 기재사항 모달 */}
       {isNotesModalOpen && selectedNotesItem && (
         <div className="fixed inset-0 bg-[#00000070] bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-2xl p-6 w-full max-w-2xl mx-4">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-bold text-gray-900">
-                특이사항 / 기타사항
+                기재사항
               </h3>
               <button
                 onClick={() => {
@@ -3268,22 +3282,22 @@ useEffect(() => {
               </div>
             </div>
 
-            <div className="mb-6">
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                특이사항 / 기타사항
-              </label>
-              <textarea
-                value={selectedNotesItem.notes || ""}
-                onChange={(e) => {
-                  setSelectedNotesItem({
-                    ...selectedNotesItem,
-                    notes: e.target.value
-                  });
-                }}
-                className="w-full h-32 p-3 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
-                placeholder="특이사항이나 기타사항을 입력하세요..."
-              />
-            </div>
+              <div className="mb-6">
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  기재사항
+                </label>
+                <textarea
+                  value={selectedNotesItem.notes || ""}
+                  onChange={(e) => {
+                    setSelectedNotesItem({
+                      ...selectedNotesItem,
+                      notes: e.target.value
+                    });
+                  }}
+                  className="w-full h-32 p-3 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
+                  placeholder="기재사항을 입력하세요..."
+                />
+              </div>
 
             <div className="flex justify-end space-x-3">
               <button
@@ -3303,20 +3317,20 @@ useEffect(() => {
                       .update({ notes: selectedNotesItem.notes })
                       .eq("id", selectedNotesItem.id);
 
-                    if (error) {
-                      logger.error("특이사항 업데이트 오류:", error);
-                      alert("특이사항 저장 중 오류가 발생했습니다.");
-                      return;
-                    }
+                      if (error) {
+                        logger.error("기재사항 업데이트 오류:", error);
+                        alert("기재사항 저장 중 오류가 발생했습니다.");
+                        return;
+                      }
 
-                    alert("특이사항이 성공적으로 저장되었습니다.");
-                    setIsNotesModalOpen(false);
-                    setSelectedNotesItem(null);
-                    fetchCRMData();
-                  } catch (error) {
-                    logger.error("특이사항 저장 오류:", error);
-                    alert("특이사항 저장 중 오류가 발생했습니다.");
-                  }
+                      alert("기재사항이 성공적으로 저장되었습니다.");
+                      setIsNotesModalOpen(false);
+                      setSelectedNotesItem(null);
+                      fetchCRMData();
+                    } catch (error) {
+                      logger.error("기재사항 저장 오류:", error);
+                      alert("기재사항 저장 중 오류가 발생했습니다.");
+                    }
                 }}
                 className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
               >
@@ -3352,19 +3366,19 @@ useEffect(() => {
           }}
         >
           <div
-            className="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-[95%] max-w-[1800px] max-h-[70vh] flex flex-col"
+            className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-[95%] max-w-[1800px] max-h-[85vh] flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex justify-between items-center p-4 border-b border-gray-200 dark:border-gray-700 h-[70vh]">
-              <div>
-                <h3 className="text-xl font-bold text-gray-900 dark:text-white">매출 수정</h3>
-                <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                  <strong>자동완성:</strong> 과정분류, 세부과정, 기관명, 최종학력, 지역, 세부지역 입력 시 자동완성 목록 표시 (예: &quot;서울&quot; 입력 → &quot;서울&quot; 선택)
+            <div className="flex justify-between items-start p-6 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 flex-shrink-0">
+              <div className="flex-1">
+                <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">매출 수정</h3>
+                <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
+                  <strong className="text-gray-900 dark:text-gray-100">자동완성:</strong> 과정분류, 세부과정, 기관명, 최종학력, 지역, 세부지역 입력 시 자동완성 목록 표시 (예: &quot;서울&quot; 입력 → &quot;서울&quot; 선택)
                   <br />
-                  <strong>단축키:</strong> Delete/Backspace로 셀 삭제 | 행 번호 클릭 후 Delete로 행 삭제 | Ctrl+C/V로 복사/붙여넣기 | 드래그로 범위 복사
+                  <strong className="text-gray-900 dark:text-gray-100">단축키:</strong> Delete/Backspace로 셀 삭제 | 행 번호 클릭 후 Delete로 행 삭제 | Ctrl+C/V로 복사/붙여넣기 | 드래그로 범위 복사
                 </p>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 ml-6">
                 <button
                   onClick={async () => {
                     if (!editRow || !editingItemId) return;
@@ -3490,7 +3504,7 @@ useEffect(() => {
                     }
                   }}
                   disabled={isSubmitting}
-                  className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="px-6 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed font-medium shadow-sm hover:shadow-md"
                 >
                   {isSubmitting ? "저장 중..." : "저장"}
                 </button>
@@ -3500,13 +3514,13 @@ useEffect(() => {
                     setEditRow(null);
                     setEditingItemId(null);
                   }}
-                  className="px-4 py-2 bg-gray-300 dark:bg-gray-600 text-gray-700 dark:text-gray-200 rounded-lg hover:bg-gray-400 dark:hover:bg-gray-500 transition-colors"
+                  className="px-6 py-2.5 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors font-medium shadow-sm hover:shadow-md"
                 >
                   취소
                 </button>
               </div>
             </div>
-            <div className="flex-1 overflow-auto p-4">
+            <div className="flex-1 overflow-auto p-6" style={{ minHeight: 0 }}>
               <ExcelTable
                 rows={[editRow]}
                 setRows={(newRows) => {
@@ -3556,6 +3570,7 @@ useEffect(() => {
                       subjectTheoryCount: 0,
                       subjectFaceToFaceCount: 0,
                       subjectPracticeCount: 0,
+                      specialNote: "-",
                       notes: "",
                     };
                     const newRows = [...registerRows, newRow];
@@ -3765,6 +3780,7 @@ useEffect(() => {
                         subject_face_to_face_count: row.subjectFaceToFaceCount || 0,
                         subject_practice_count: row.subjectPracticeCount || 0,
                         inflow_path: "기타",
+                        special_note: row.specialNote || "-",
                         notes: row.notes?.trim() || null,
                       }));
 
@@ -3815,6 +3831,7 @@ useEffect(() => {
                             subjectTheoryCount: 0,
                             subjectFaceToFaceCount: 0,
                             subjectPracticeCount: 0,
+                            specialNote: "-",
                             notes: "",
                           };
                         }
@@ -3861,6 +3878,7 @@ useEffect(() => {
                         subjectTheoryCount: 0,
                         subjectFaceToFaceCount: 0,
                         subjectPracticeCount: 0,
+                        specialNote: "-",
                         notes: "",
                       })));
                     }
@@ -3904,6 +3922,7 @@ useEffect(() => {
                       subjectTheoryCount: 0,
                       subjectFaceToFaceCount: 0,
                       subjectPracticeCount: 0,
+                      specialNote: "-",
                       notes: "",
                     });
                   }

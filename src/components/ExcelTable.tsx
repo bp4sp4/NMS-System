@@ -141,6 +141,9 @@ const ExcelTable: React.FC<ExcelTableProps> = ({ rows, setRows, user, onDeleteRo
     '제주시', '서귀포시'
   ];
 
+  // 특이사항 옵션 목록
+  const specialNoteOptions = ['-', '단체건', '누락', '국가유공자', '인수인계'];
+
   // 컬럼 정의
   const columns = [
     { key: 'courseType', label: '과정분류', type: 'text', width: 120 },
@@ -157,7 +160,8 @@ const ExcelTable: React.FC<ExcelTableProps> = ({ rows, setRows, user, onDeleteRo
     { key: 'paymentDate', label: '결제일자', type: 'text', width: 130 },
     { key: 'paymentAmount', label: '결제금액', type: 'number', width: 120 },
     { key: 'subjectCount', label: '과목수', type: 'number', width: 80 },
-    { key: 'notes', label: '특이사항', type: 'text', width: 150 },
+    { key: 'specialNote', label: '특이사항', type: 'select', width: 120 },
+    { key: 'notes', label: '기재사항', type: 'text', width: 150 },
   ];
 
   // 셀 값 가져오기
@@ -167,6 +171,9 @@ const ExcelTable: React.FC<ExcelTableProps> = ({ rows, setRows, user, onDeleteRo
     }
     if (colKey === 'paymentAmount') {
       return row.paymentAmount ? String(row.paymentAmount) : '';
+    }
+    if (colKey === 'specialNote') {
+      return (row.specialNote as string) || '-';
     }
     return (row[colKey] as string) || '';
   };
@@ -232,6 +239,9 @@ const ExcelTable: React.FC<ExcelTableProps> = ({ rows, setRows, user, onDeleteRo
     } else if (colKey === 'paymentDate' || colKey === 'classStartDate') {
       // 날짜 포맷팅 (20nn-nn-nn)
       row[colKey] = formatDate(value);
+    } else if (colKey === 'specialNote') {
+      // 특이사항은 셀렉트박스 값 그대로 저장
+      (row as any)[colKey] = value || '-';
     } else {
       (row as any)[colKey] = value;
     }
@@ -370,18 +380,23 @@ const ExcelTable: React.FC<ExcelTableProps> = ({ rows, setRows, user, onDeleteRo
     
     // 드래그 시작 위치 저장 (columns 배열 기준 인덱스)
     setDragStartPos({ row: rowIndex, col: colIndex });
-    setIsSelecting(true);
-    // 단순 클릭인지 드래그인지 아직 모르므로 범위 선택은 하지 않음
+    // setIsSelecting은 실제로 마우스가 움직일 때만 true로 설정 (handleMouseMove에서)
+    // 클릭만 했을 때는 편집 모드로 진입하도록 함
   };
 
   const handleMouseMove = (rowIndex: number, colIndex: number) => {
     // colIndex는 columns 배열의 인덱스이므로, showCheckboxes가 있어도 columns 배열 기준으로 사용
-    if (!isSelecting || !dragStartPos || colIndex >= columns.length || columns[colIndex].key === 'save') return;
+    if (!dragStartPos || colIndex >= columns.length || columns[colIndex].key === 'save') return;
     
     // 실제로 드래그가 발생했을 때만 범위 선택 활성화
     const hasDragged = dragStartPos.row !== rowIndex || dragStartPos.col !== colIndex;
     
     if (hasDragged) {
+      // 실제 드래그가 발생했으므로 isSelecting 활성화
+      if (!isSelecting) {
+        setIsSelecting(true);
+      }
+      
       // 실제 드래그가 발생했으므로 범위 선택 (정확히 드래그한 시작과 끝 위치만)
       // 여러 열과 여러 행 모두 선택 가능하도록 수정
       const startRow = Math.min(dragStartPos.row, rowIndex);
@@ -1111,14 +1126,49 @@ const ExcelTable: React.FC<ExcelTableProps> = ({ rows, setRows, user, onDeleteRo
                       borderStyle: 'solid',
                     }}
                     onClick={(e) => handleCellClick(rowIndex, colIndex, e)}
-                    onDoubleClick={() => startEditing(rowIndex, colIndex)}
                     onMouseDown={(e) => handleMouseDown(rowIndex, colIndex, e)}
                     onMouseMove={() => handleMouseMove(rowIndex, colIndex)}
                     onMouseUp={handleMouseUp}
                   >
-                    <input
-                      ref={isEditing ? inputRef : null}
-                      type="text"
+                    {col.key === 'specialNote' ? (
+                      <select
+                        ref={isEditing ? selectRef : null}
+                        value={isEditing ? (editValue || '-') : (cellValue || '-')}
+                        onChange={(e) => {
+                          const value = e.target.value;
+                          setEditValue(value);
+                          setCellValue(rowIndex, col.key, value);
+                          setEditingCell(null);
+                        }}
+                        onFocus={() => {
+                          if (!isEditing || (editingCell?.row === rowIndex && editingCell?.col === colIndex)) {
+                            setSelectedCell({ row: rowIndex, col: colIndex });
+                            const cellValue = getCellValue(row, col.key);
+                            setEditValue(cellValue);
+                            setEditingCell({ row: rowIndex, col: colIndex });
+                          }
+                        }}
+                        onBlur={() => {
+                          if (isEditing && editingCell) {
+                            const currentValue = editValue || '-';
+                            setCellValue(editingCell.row, col.key, currentValue);
+                            setEditValue(currentValue);
+                            setEditingCell(null);
+                          }
+                        }}
+                        className="w-full h-full px-2 py-2 border-0 outline-none bg-transparent text-gray-900 dark:text-gray-300 text-sm focus:bg-transparent dark:focus:bg-transparent focus:ring-0 focus:outline-none"
+                        style={{ cursor: 'pointer' }}
+                      >
+                        {specialNoteOptions.map((option) => (
+                          <option key={option} value={option}>
+                            {option}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        ref={isEditing ? inputRef : null}
+                        type="text"
                       placeholder={
                         isActiveCell
                           ? (
@@ -1136,7 +1186,7 @@ const ExcelTable: React.FC<ExcelTableProps> = ({ rows, setRows, user, onDeleteRo
                             col.key === 'paymentDate' ? '2025-01-01' :
                             col.key === 'paymentAmount' ? '금액 입력' :
                             col.key === 'subjectCount' ? '0' :
-                            col.key === 'notes' ? '특이사항 입력' :
+                            col.key === 'notes' ? '기재사항 입력' :
                             ''
                           )
                           : ''
@@ -1682,6 +1732,7 @@ const ExcelTable: React.FC<ExcelTableProps> = ({ rows, setRows, user, onDeleteRo
                       }}
                       className="w-full h-full px-2 py-2 border-0 outline-none bg-transparent text-gray-900 dark:text-gray-300 text-sm focus:bg-transparent dark:focus:bg-transparent focus:ring-0 focus:outline-none placeholder:text-gray-300 dark:placeholder:text-gray-400"
                     />
+                    )}
                     {/* 자동완성 드롭다운 */}
                     {autocompleteVisible && autocompleteVisible.row === rowIndex && autocompleteVisible.col === colIndex && autocompleteOptions.length > 0 && (
                       <div

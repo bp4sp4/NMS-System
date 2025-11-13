@@ -87,7 +87,9 @@ interface CRMDBData {
   inflowPath: string;
   // 환불 상태
   refund_status?: string;
-  // 기타사항/특이사항
+  // 특이사항 (셀렉트박스)
+  specialNote?: string;
+  // 기재사항 (기존 특이사항)
   notes?: string;
 }
 
@@ -134,6 +136,7 @@ export default function CRMDBPage() {
       subjectTheoryCount: 0,
       subjectFaceToFaceCount: 0,
       subjectPracticeCount: 0,
+      specialNote: "-",
       notes: "",
     }));
   });
@@ -405,7 +408,9 @@ export default function CRMDBPage() {
           inflowPath: item.inflow_path || "기타",
           // 환불 상태
           refund_status: item.refund_status || "none",
-          // 기타사항/특이사항
+          // 특이사항 (셀렉트박스)
+          specialNote: item.special_note || "-",
+          // 기재사항 (기존 특이사항)
           notes: item.notes || "",
         })) || [];
 
@@ -2002,17 +2007,16 @@ export default function CRMDBPage() {
                     <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
                       특이사항
                     </th>
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                      기재사항
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-200">
                   {displayData.map((item, index) => (
                     <tr
                       key={item.id}
-                      onClick={() => {
-                        setSelectedNotesItem(item);
-                        setIsNotesModalOpen(true);
-                      }}
-                      className={`transition-colors cursor-pointer ${
+                      className={`transition-colors ${
                         item.refund_status === "completed"
                           ? "bg-red-50 dark:bg-red-900/20 hover:bg-red-100 dark:hover:bg-red-900/30"
                           : "hover:bg-gray-50 dark:hover:bg-gray-800"
@@ -2064,8 +2068,8 @@ export default function CRMDBPage() {
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 text-center">
                         {item.studentId 
-                          ? (item.studentId.length > 20 
-                              ? `${item.studentId.substring(0, 20)}...` 
+                          ? (item.studentId.length > 15 
+                              ? `${item.studentId.substring(0, 15)}...` 
                               : item.studentId)
                           : "-"}
                       </td>
@@ -2107,6 +2111,15 @@ export default function CRMDBPage() {
                         })()}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 text-center">
+                        {item.specialNote || "-"}
+                      </td>
+                      <td 
+                        className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 text-center cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors"
+                        onClick={() => {
+                          setSelectedNotesItem(item);
+                          setIsNotesModalOpen(true);
+                        }}
+                      >
                         {item.notes ? "📝" : "➕"}
                       </td>
                     </tr>
@@ -2135,13 +2148,13 @@ export default function CRMDBPage() {
           user={user!}
         />
 
-        {/* 특이사항 모달 */}
+        {/* 기재사항 모달 */}
         {isNotesModalOpen && selectedNotesItem && (
           <div className="fixed inset-0 bg-[#00000070] bg-opacity-50 flex items-center justify-center z-50">
             <div className="bg-white rounded-2xl p-6 w-full max-w-2xl mx-4">
               <div className="flex justify-between items-center mb-4">
                 <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100">
-                  특이사항 / 기타사항
+                  기재사항
                 </h3>
                 <button
                   onClick={() => {
@@ -2179,7 +2192,7 @@ export default function CRMDBPage() {
 
               <div className="mb-6">
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  특이사항 / 기타사항
+                  기재사항
                 </label>
                 <textarea
                   value={selectedNotesItem.notes || ""}
@@ -2190,7 +2203,7 @@ export default function CRMDBPage() {
                     });
                   }}
                   className="w-full h-32 p-3 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
-                  placeholder="특이사항이나 기타사항을 입력하세요..."
+                  placeholder="기재사항을 입력하세요..."
                 />
               </div>
 
@@ -2213,18 +2226,18 @@ export default function CRMDBPage() {
                         .eq("id", selectedNotesItem.id);
 
                       if (error) {
-                        logger.error("특이사항 업데이트 오류:", error);
-                        alert("특이사항 저장 중 오류가 발생했습니다.");
+                        logger.error("기재사항 업데이트 오류:", error);
+                        alert("기재사항 저장 중 오류가 발생했습니다.");
                         return;
                       }
 
-                      alert("특이사항이 성공적으로 저장되었습니다.");
+                      alert("기재사항이 성공적으로 저장되었습니다.");
                       setIsNotesModalOpen(false);
                       setSelectedNotesItem(null);
                       fetchCRMData();
                     } catch (error) {
-                      logger.error("특이사항 저장 오류:", error);
-                      alert("특이사항 저장 중 오류가 발생했습니다.");
+                      logger.error("기재사항 저장 오류:", error);
+                      alert("기재사항 저장 중 오류가 발생했습니다.");
                     }
                   }}
                   className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
@@ -2271,6 +2284,7 @@ export default function CRMDBPage() {
                         subjectTheoryCount: 0,
                         subjectFaceToFaceCount: 0,
                         subjectPracticeCount: 0,
+                        specialNote: "-",
                         notes: "",
                       };
                       const newRows = [...registerRows, newRow];
@@ -2481,15 +2495,35 @@ export default function CRMDBPage() {
                           subject_face_to_face_count: row.subjectFaceToFaceCount || 0,
                           subject_practice_count: row.subjectPracticeCount || 0,
                           inflow_path: "기타",
+                          special_note: row.specialNote || "-",
                           notes: row.notes?.trim() || null,
                         }));
 
-                        const { error } = await supabase.from("customers").insert(insertData).select("*");
+                        const { data: insertedData, error } = await supabase.from("customers").insert(insertData).select("*");
 
                         if (error) {
                           logger.error("등록 오류:", error);
                           alert(`등록 중 오류가 발생했습니다: ${error.message}`);
                           return;
+                        }
+
+                        // 활동 로그 기록
+                        if (insertedData && insertedData.length > 0 && user) {
+                          for (const customer of insertedData) {
+                            try {
+                              await logCustomerCreate(
+                                customer.id,
+                                customer,
+                                user.id,
+                                user.name,
+                                user.branch || undefined,
+                                user.team || undefined
+                              );
+                            } catch (logError) {
+                              logger.error("활동 로그 기록 오류:", logError);
+                              // 로그 기록 실패해도 등록은 성공으로 처리
+                            }
+                          }
                         }
 
                         alert(`${rowsToSave.length}개의 학생이 성공적으로 등록되었습니다.`);
@@ -2513,6 +2547,7 @@ export default function CRMDBPage() {
                               subjectTheoryCount: 0,
                               subjectFaceToFaceCount: 0,
                               subjectPracticeCount: 0,
+                              specialNote: "-",
                               notes: "",
                             };
                           }
@@ -2560,6 +2595,7 @@ export default function CRMDBPage() {
                           subjectTheoryCount: 0,
                           subjectFaceToFaceCount: 0,
                           subjectPracticeCount: 0,
+                          specialNote: "-",
                           notes: "",
                         })));
                       }
@@ -2603,6 +2639,7 @@ export default function CRMDBPage() {
                         subjectTheoryCount: 0,
                         subjectFaceToFaceCount: 0,
                         subjectPracticeCount: 0,
+                        specialNote: "-",
                         notes: "",
                       });
                     }

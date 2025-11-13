@@ -3140,7 +3140,11 @@ useEffect(() => {
                         {item.classStartDate || "-"}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
-                        {item.studentId || "-"}
+                        {item.studentId 
+                          ? (item.studentId.length > 20 
+                              ? `${item.studentId.substring(0, 20)}...` 
+                              : item.studentId)
+                          : "-"}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
                         <div>

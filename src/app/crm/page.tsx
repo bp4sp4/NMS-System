@@ -1785,6 +1785,29 @@ export default function CRMDBPage() {
     );
   }
 
+  // 관리자만 접근 가능
+  if (!user.is_admin && !user.is_super_admin) {
+    return (
+      <div className="min-h-screen bg-white dark:bg-gray-900 flex items-center justify-center">
+        <div className="text-center">
+          <div className="mb-4">
+            <svg className="w-24 h-24 mx-auto text-yellow-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+          </div>
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">점검 중입니다</h2>
+          <p className="text-gray-600 dark:text-gray-400 text-lg mb-6">현재 관리자만 접근 가능합니다.</p>
+          <button
+            onClick={() => router.push("/")}
+            className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-semibold shadow-sm"
+          >
+            홈으로 가기
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <ThemeWrapper>
       <div className="min-h-screen bg-white dark:bg-gray-900">
@@ -1798,11 +1821,11 @@ export default function CRMDBPage() {
               <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">학생 관리</h2>
               <button
                 onClick={() => {
-                  setIsRegisterModalOpen(true);
+                  setIsBulkUploadOpen(true);
                 }}
                 className="!bg-blue-600 dark:!bg-blue-700 text-white px-6 py-2 rounded-lg hover:!bg-blue-700 dark:hover:!bg-blue-800 transition-all font-semibold shadow-sm"
               >
-                학생등록
+                일괄등록
               </button>
             </div>
 
@@ -2356,12 +2379,14 @@ export default function CRMDBPage() {
                         
                         const isComplete = hasCourseType && hasCourse && hasInstitution && hasClassStartDate && hasStudentId && 
                                           hasCustomerName && hasContact && hasEducation && hasRegion && hasSubRegion && 
-                                          hasPracticeScheduledDate && hasPaymentDate && hasPaymentAmount && hasSubjectCount;
+                                          hasPaymentDate && hasPaymentAmount && hasSubjectCount;
+                                          // 실습예정일은 필수 필드에서 제외
                         
                         // 하나라도 입력되어 있지만 완전하지 않은 행 체크 (특이사항은 제외)
                         const hasAnyData = hasCourseType || hasCourse || hasInstitution || hasClassStartDate || hasStudentId || 
                                           hasCustomerName || hasContact || hasEducation || hasRegion || hasSubRegion || 
-                                          hasPracticeScheduledDate || hasPaymentDate || hasPaymentAmount || hasSubjectCount;
+                                          hasPaymentDate || hasPaymentAmount || hasSubjectCount;
+                                          // 실습예정일은 필수 필드에서 제외
                         
                         if (hasAnyData && !isComplete) {
                           const missingFields: string[] = [];
@@ -2375,7 +2400,7 @@ export default function CRMDBPage() {
                           if (!hasEducation) missingFields.push("최종학력");
                           if (!hasRegion) missingFields.push("지역");
                           if (!hasSubRegion) missingFields.push("세부지역");
-                          if (!hasPracticeScheduledDate) missingFields.push("실습예정일");
+                          // 실습예정일은 필수 필드에서 제외
                           if (!hasPaymentDate) missingFields.push("결제일자");
                           if (!hasPaymentAmount) missingFields.push("결제금액");
                           if (!hasSubjectCount) missingFields.push("과목수");
@@ -2414,11 +2439,12 @@ export default function CRMDBPage() {
                         
                         return hasCourseType && hasCourse && hasInstitution && hasClassStartDate && hasStudentId && 
                                hasCustomerName && hasContact && hasEducation && hasRegion && hasSubRegion && 
-                               hasPracticeScheduledDate && hasPaymentDate && hasPaymentAmount && hasSubjectCount;
+                               hasPaymentDate && hasPaymentAmount && hasSubjectCount;
+                               // 실습예정일은 필수 필드에서 제외
                       });
                       
                       if (rowsToSave.length === 0) {
-                        alert("저장할 데이터가 없습니다. 모든 필수 필드를 입력해주세요.\n(과정분류, 세부과정, 기관명, 개강반, 학생ID, 고객명, 연락처, 최종학력, 지역, 세부지역, 실습예정일, 결제일자, 결제금액, 과목수)");
+                        alert("저장할 데이터가 없습니다. 모든 필수 필드를 입력해주세요.\n(과정분류, 세부과정, 기관명, 개강반, 학생ID, 고객명, 연락처, 최종학력, 지역, 세부지역, 결제일자, 결제금액, 과목수)");
                         return;
                       }
                       

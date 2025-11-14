@@ -67,8 +67,13 @@ const ExcelTable: React.FC<ExcelTableProps> = ({ rows, setRows, user, onDeleteRo
     '보육교사2급',
     '평생교육사2급',
     '한국어교원2급',
-    '아동학',
-    '아동가족'
+    '아동학사',
+    '아동가족',
+    '경영학사',
+    '사회복지학사',
+    '미용학',
+    '청지사',
+    '장애보육'
   ];
 
   // 최종학력 목록
@@ -77,9 +82,7 @@ const ExcelTable: React.FC<ExcelTableProps> = ({ rows, setRows, user, onDeleteRo
     '2년제 졸업',
     '3년제 졸업',
     '4년제 졸업',
-    '2년제 중퇴',
-    '3년제 중퇴',
-    '4년제 중퇴'
+    '중퇴자'
   ];
 
   // 지역 목록

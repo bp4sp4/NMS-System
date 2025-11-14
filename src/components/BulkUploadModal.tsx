@@ -10,6 +10,7 @@ import {
   calculateCommission,
   getAllInstitutions,
 } from "@/lib/commission";
+import { logCustomerCreate } from "@/lib/customerActivityLog";
 import styles from "./BulkUploadModal.module.css";
 
 interface BulkUploadData {
@@ -24,11 +25,15 @@ interface BulkUploadData {
   education: string;
   region: string;
   subRegion: string;
+  practiceScheduledDate: string; // 실습예정일
   paymentDate: string;
-  paymentAmount: string;
-  subjectCount: number; // 과목수 (sales 페이지와 동일)
+  paymentAmount: number;
+  subjectTheoryCount: number;
+  subjectFaceToFaceCount: number;
+  subjectPracticeCount: number;
   inflowPath: string; // 유입경로 추가
-  notes: string; // 기타사항/특이사항 추가
+  specialNote: string; // 특이사항 (셀렉트박스)
+  notes: string; // 기재사항
 }
 
 interface ValidationError {
@@ -57,30 +62,21 @@ const VALID_OPTIONS = {
     "보육교사2급",
     "평생교육사2급",
     "한국어교원2급",
-    "경찰공무원",
-    "소방설비기사",
-    "전기기사",
-    "컴퓨터공학과",
-    "정보통신공학과",
-    "미용사자격증",
-    "피부관리사",
-    "네일아티스트",
-    "메이크업아티스트",
+    "아동학사",
+    "아동가족",
+    "경영학사",
+    "사회복지학사",
+    "미용학",
+    "청지사",
+    "장애보육",
   ],
   institution: [] as string[], // 동적으로 로드됨
   education: [
     "고등학교 졸업",
-    "고등학교 중퇴",
-    "대학교 졸업",
-    "대학교 중퇴",
-    "대학원 졸업",
-    "대학원 중퇴",
     "2년제 졸업",
-    "2년제 중퇴",
     "3년제 졸업",
-    "3년제 중퇴",
     "4년제 졸업",
-    "4년제 중퇴",
+    "중퇴자",
   ],
   region: [
     "서울",
@@ -513,6 +509,7 @@ export default function BulkUploadModal({
         if (values.every((v) => !v.trim())) continue;
 
         // CRM에서는 계약고객만 등록
+        const subjectCount = parseInt(values[12]) || 0;
         data.push({
           customerType: "계약고객",
           institution: values[0] || "서사평",
@@ -525,11 +522,15 @@ export default function BulkUploadModal({
           education: values[7] || "고등학교 졸업",
           region: values[8] || "서울",
           subRegion: values[9] || "도봉구",
-          paymentDate: values[10] || "",
-          paymentAmount: values[11] || "",
-          subjectCount: parseInt(values[12]) || 0,
+          practiceScheduledDate: values[10] || "", // 실습예정일
+          paymentDate: values[11] || "",
+          paymentAmount: parseInt(values[12]?.replace(/,/g, "")) || 0,
+          subjectTheoryCount: subjectCount,
+          subjectFaceToFaceCount: 0,
+          subjectPracticeCount: 0,
           inflowPath: "기타",
-          notes: values[13] || "", // 기타사항/특이사항 추가
+          specialNote: values[13] || "-", // 특이사항
+          notes: values[14] || "", // 기재사항
         });
       } catch (error) {
         logger.warn(`행 ${i + 1} 파싱 오류:`, error);
@@ -637,13 +638,13 @@ export default function BulkUploadModal({
       }
 
       // 수당 계산 검증 추가
-      const paymentAmount = parseInt(row.paymentAmount.replace(/,/g, "")) || 0;
-      const totalSubjects = Math.min(row.subjectCount || 0, 8);
+      const rowPaymentAmount = typeof row.paymentAmount === 'number' ? row.paymentAmount : parseInt(String(row.paymentAmount).replace(/,/g, "")) || 0;
+      const totalSubjects = Math.min((row.subjectTheoryCount || 0) + (row.subjectFaceToFaceCount || 0) + (row.subjectPracticeCount || 0), 8);
 
       // 데이터베이스에서 기관별 금액 규칙 검증
       const validation = await validatePaymentAmount(
         row.institution,
-        paymentAmount,
+        rowPaymentAmount,
         totalSubjects
       );
 
@@ -655,10 +656,10 @@ export default function BulkUploadModal({
         });
       }
 
-      if (paymentAmount > 0 && totalSubjects > 0) {
+      if (rowPaymentAmount > 0 && totalSubjects > 0) {
         const commissionResult = await calculateCommission(
           row.institution,
-          paymentAmount,
+          rowPaymentAmount,
           totalSubjects
         );
 
@@ -677,7 +678,7 @@ export default function BulkUploadModal({
               `${row.institution} 기관의 수수료 계산 규칙을 찾을 수 없습니다`,
           });
         }
-      } else if (paymentAmount <= 0) {
+      } else if (rowPaymentAmount <= 0) {
         errors.push({
           row: rowNum,
           field: "결제금액",
@@ -688,6 +689,15 @@ export default function BulkUploadModal({
           row: rowNum,
           field: "과목수",
           message: "과목수를 확인해주세요 (1개 이상이어야 합니다)",
+        });
+      }
+
+      // 과목수 검증 (8개 초과 불가)
+      if (totalSubjects > 8) {
+        errors.push({
+          row: rowNum,
+          field: "과목수",
+          message: `과목수는 8개를 초과할 수 없습니다. (현재: ${totalSubjects}개)`,
         });
       }
 
@@ -707,7 +717,7 @@ export default function BulkUploadModal({
         });
       }
 
-      if (!row.paymentAmount || parseInt(row.paymentAmount) <= 0) {
+      if (!rowPaymentAmount || rowPaymentAmount <= 0) {
         errors.push({
           row: rowNum,
           field: "결제금액",
@@ -900,13 +910,12 @@ export default function BulkUploadModal({
           currentItem: data.customerName,
         });
         try {
-          const paymentAmount =
-            parseInt(data.paymentAmount.replace(/,/g, "")) || 0;
+          const paymentAmount = typeof data.paymentAmount === 'number' ? data.paymentAmount : parseInt(String(data.paymentAmount).replace(/,/g, "")) || 0;
 
           // 수당 계산 (sales 페이지와 동일한 로직)
           let commission = 0;
           let commissionError: string | null = null;
-          const totalSubjects = Math.min(data.subjectCount || 0, 8);
+          const totalSubjects = Math.min((data.subjectTheoryCount || 0) + (data.subjectFaceToFaceCount || 0) + (data.subjectPracticeCount || 0), 8);
 
           // 데이터베이스에서 기관별 금액 규칙 검증
           const validation = await validatePaymentAmount(
@@ -940,9 +949,9 @@ export default function BulkUploadModal({
                 `${data.institution} 기관의 수수료 계산 규칙을 찾을 수 없습니다.`;
             }
           } else if (paymentAmount <= 0) {
-            commissionError = `결제금액을 확인해주세요: ${data.paymentAmount}원`;
+            commissionError = `결제금액을 확인해주세요: ${paymentAmount}원`;
           } else if (totalSubjects <= 0) {
-            commissionError = `과목수를 확인해주세요: ${data.subjectCount}개`;
+            commissionError = `과목수를 확인해주세요: ${totalSubjects}개`;
           }
 
           // 수당 계산 실패 시 등록 차단
@@ -952,7 +961,7 @@ export default function BulkUploadModal({
             continue;
           }
 
-          const { error } = await supabase.from("customers").insert({
+          const { data: insertedData, error } = await supabase.from("customers").insert({
             branch: user.branch || "",
             team: user.team || "",
             manager: user.name,
@@ -965,24 +974,42 @@ export default function BulkUploadModal({
             education: data.education?.trim() || "미지정",
             region: data.region?.trim() || "미지정",
             sub_region: data.subRegion?.trim() || null,
+            practice_scheduled_date: data.practiceScheduledDate?.trim() || null,
             status: "등록완료",
             payment_date: data.paymentDate || null,
             class_start_date: data.classStartDate || null,
             payment_amount: paymentAmount,
             commission: commission,
-            subject_theory_count: totalSubjects,
-            subject_face_to_face_count: 0,
-            subject_practice_count: 0,
+            subject_theory_count: data.subjectTheoryCount || 0,
+            subject_face_to_face_count: data.subjectFaceToFaceCount || 0,
+            subject_practice_count: data.subjectPracticeCount || 0,
             inflow_path: data.inflowPath?.trim() || "기타",
             student_id: data.studentId?.trim() || null,
+            special_note: data.specialNote || "-",
             notes: data.notes?.trim() || null,
-          });
+          }).select("*");
 
           if (error) {
             failedCount++;
             errors.push(`${data.customerName}: ${error.message}`);
           } else {
             successCount++;
+            // 활동 로그 기록
+            if (insertedData && insertedData.length > 0 && user) {
+              try {
+                await logCustomerCreate(
+                  insertedData[0].id,
+                  insertedData[0],
+                  user.id,
+                  user.name,
+                  user.branch || undefined,
+                  user.team || undefined
+                );
+              } catch (logError) {
+                logger.error("활동 로그 기록 오류:", logError);
+                // 로그 기록 실패해도 등록은 성공으로 처리
+              }
+            }
           }
         } catch {
           failedCount++;
@@ -1044,10 +1071,12 @@ export default function BulkUploadModal({
       "최종학력",
       "지역",
       "세부지역",
+      "실습예정일",
       "결제일자",
       "결제금액",
       "과목수",
-      "기타사항",
+      "특이사항",
+      "기재사항",
     ];
 
     // 샘플 데이터 1 (서사평)
@@ -1062,9 +1091,11 @@ export default function BulkUploadModal({
       "고등학교 졸업",
       "서울",
       "강남구",
+      "25년도 1학기 03월",
       "2025-01-15",
       "150000",
       "2",
+      "-",
       "특별 할인 적용",
     ];
 
@@ -1080,9 +1111,11 @@ export default function BulkUploadModal({
       "고등학교 졸업",
       "부산",
       "해운대구",
+      "",
       "2025-01-20",
       "210000",
       "1",
+      "-",
       "",
     ];
 
@@ -1095,12 +1128,14 @@ export default function BulkUploadModal({
       "student003",
       "이지은",
       "010-5555-7777",
-      "대학교 졸업",
+      "2년제 졸업",
       "경기",
       "수원시",
+      "25년도 2학기 06월",
       "2025-01-25",
       "300000",
       "2",
+      "단체건",
       "재수강생",
     ];
 
@@ -1254,10 +1289,13 @@ export default function BulkUploadModal({
                       뉴엠소방, 뉴엠전기, 드림원격, 라인원격, 올티칭, 해밀 등
                     </li>
                     <li>
-                      <strong>최종학력:</strong> 고등학교 졸업, 고등학교 중퇴,
-                      대학교 졸업, 대학교 중퇴, 대학원 졸업, 대학원 중퇴, 2년제
-                      졸업, 2년제 중퇴, 3년제 졸업, 3년제 중퇴, 4년제 졸업,
-                      4년제 중퇴
+                      <strong>최종학력:</strong> 고등학교 졸업, 2년제 졸업, 3년제 졸업, 4년제 졸업, 중퇴자
+                    </li>
+                    <li>
+                      <strong>실습예정일:</strong> 선택사항, 형식: 25년도 1학기 03월 (예: 25년도 1학기 03월)
+                    </li>
+                    <li>
+                      <strong>특이사항:</strong> 선택사항, 옵션: -, 단체건, 누락, 국가유공자, 인수인계
                     </li>
                     <li>
                       <strong>지역:</strong> 서울, 부산, 대구, 인천, 광주, 대전,
@@ -1351,7 +1389,7 @@ export default function BulkUploadModal({
                         <td>
                           {row.paymentAmount ? (
                             <span className={styles.paymentInfo}>
-                              {parseInt(row.paymentAmount).toLocaleString()}원
+                              {(typeof row.paymentAmount === 'number' ? row.paymentAmount : parseInt(String(row.paymentAmount).replace(/,/g, "")) || 0).toLocaleString()}원
                             </span>
                           ) : (
                             "-"
@@ -1359,7 +1397,7 @@ export default function BulkUploadModal({
                         </td>
                         <td>
                           <span className={styles.subjectCount}>
-                            {row.subjectCount || 0}개
+                            {((row.subjectTheoryCount || 0) + (row.subjectFaceToFaceCount || 0) + (row.subjectPracticeCount || 0))}개
                           </span>
                         </td>
                         <td>

@@ -10,6 +10,39 @@ const nextConfig: NextConfig = {
   },
   poweredByHeader: false,
   compress: true,
+  webpack: (config, { isServer }) => {
+    const webpack = require('webpack');
+    
+    // 서버 사이드에서만 react-pdf와 pdfjs-dist 제외
+    if (isServer) {
+      config.externals = config.externals || [];
+      config.externals.push({
+        'react-pdf': 'commonjs react-pdf',
+        'pdfjs-dist': 'commonjs pdfjs-dist',
+      });
+    }
+    
+    // 클라이언트와 서버 모두에서 react-pdf와 pdfjs-dist를 IgnorePlugin으로 제외
+    // (public 폴더의 파일을 직접 사용하므로 webpack이 처리하지 않음)
+    config.plugins = config.plugins || [];
+    config.plugins.push(
+      new webpack.IgnorePlugin({
+        resourceRegExp: /^react-pdf$/,
+      }),
+      new webpack.IgnorePlugin({
+        resourceRegExp: /^pdfjs-dist$/,
+      })
+    );
+    
+    // fallback 설정
+    config.resolve.fallback = {
+      ...config.resolve.fallback,
+      canvas: false,
+      fs: false,
+    };
+    
+    return config;
+  },
 };
 
 export default nextConfig;

@@ -125,7 +125,7 @@ export default function AdminKPIPage() {
         .eq("year", year)
         .eq("period", "second_half");
 
-      let finalData: KPIData[] = [];
+      const finalData: KPIData[] = [];
       
       // 지점명 목록 (제외할 지점들)
       const branchNames = ["AIO지점", "위드업지점", "에듀바이저스", "경영지원본부", "브랜드마케팅본부"];
@@ -395,8 +395,8 @@ export default function AdminKPIPage() {
         );
         
         // 실제 매출 데이터 기준으로 담당자별 데이터 생성
-        let finalData: KPIData[] = [];
-        let managerItems: KPIData[] = [];
+        const finalData: KPIData[] = [];
+        const managerItems: KPIData[] = [];
         
         // 실제 매출 데이터에 있는 담당자별 데이터 추가/업데이트
         if (actualSales && actualSales.periodBranchSales) {

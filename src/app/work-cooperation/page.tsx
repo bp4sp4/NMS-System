@@ -3,7 +3,8 @@
 import { useAuth } from "@/components/AuthContext";
 import { logger } from "@/lib/logger";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useEffect, useState, useRef, useLayoutEffect } from "react";
 import Header from "@/components/Navigation";
 import {
   getWorkCooperationRequests,
@@ -37,6 +38,100 @@ import {
 import styles from "./page.module.css";
 import { ThemeWrapper } from "@/components/ThemeWrapper";
 
+// 서비스 카탈로그 데이터 (컴포넌트 외부로 이동하여 Hooks 순서 문제 해결)
+const mainSections = [
+  {
+    id: "section1",
+    title: "신입 영업사원이<br/>많이 찾아요",
+    services: [
+      {
+        id: "design-business-card",
+        title: "명함 디자인",
+        description: "영업용 명함 디자인 작업 요청",
+        category: "design",
+      },
+      {
+        id: "design-landing-page",
+        title: "랜딩페이지 제작",
+        description: "랜딩페이지 디자인 및 제작 작업 요청",
+        category: "design",
+      },
+      {
+        id: "design-logo",
+        title: "로고 디자인",
+        description: "브랜드 로고, 아이콘 디자인 작업 요청",
+        category: "design",
+      },
+      {
+        id: "design-brand-logo",
+        title: "브랜드 로고",
+        description: "브랜드 아이덴티티를 위한 로고 디자인 요청",
+        category: "design",
+      },
+    ],
+  },
+  {
+    id: "section2",
+    title: "경력 영업사원이<br/>많이 찾아요",
+    services: [
+      {
+        id: "design-online-card",
+        title: "온라인 명함 제작",
+        description: "디지털 명함 제작 및 온라인 명함 디자인 요청",
+        category: "design",
+      },
+      {
+        id: "design-logo-variation",
+        title: "로고 변형 디자인",
+        description: "로고의 다양한 변형 및 응용 디자인 요청",
+        category: "design",
+      },
+      {
+        id: "design-card-set",
+        title: "명함 세트 디자인",
+        description: "팀 단위 명함 세트 디자인 작업 요청",
+        category: "design",
+      },
+      {
+        id: "design-logo-card",
+        title: "로고+명함 패키지",
+        description: "로고와 명함을 함께 디자인하는 패키지 요청",
+        category: "design",
+      },
+    ],
+  },
+  {
+    id: "section3",
+    title: "관리자가<br/>많이 찾아요",
+    services: [
+      {
+        id: "design-corporate-logo",
+        title: "법인 로고 디자인",
+        description: "법인 브랜드 로고 디자인 작업 요청",
+        category: "design",
+      },
+      {
+        id: "design-executive-card",
+        title: "임원 명함 디자인",
+        description: "임원진용 프리미엄 명함 디자인 요청",
+        category: "design",
+      },
+      {
+        id: "design-logo-guideline",
+        title: "로고 가이드라인",
+        description: "로고 사용 가이드라인 및 매뉴얼 제작 요청",
+        category: "design",
+      },
+      {
+        id: "design-card-template",
+        title: "명함 템플릿 제작",
+        description: "표준 명함 템플릿 제작 및 관리 요청",
+        category: "design",
+      },
+    ],
+  },
+];
+
 export default function WorkCooperationPage() {
   const { user, isLoading } = useAuth();
   const router = useRouter();
@@ -52,6 +147,7 @@ export default function WorkCooperationPage() {
   const [showEditModal, setShowEditModal] = useState(false);
   const [selectedRequest, setSelectedRequest] =
     useState<WorkCooperationRequest | null>(null);
+  // 필터 상태 - 초기값: "all" (전체)
   const [filter, setFilter] = useState<"all" | "sent" | "received">("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [searchTerm, setSearchTerm] = useState("");
@@ -87,6 +183,146 @@ export default function WorkCooperationPage() {
   const [showBranchDropdown, setShowBranchDropdown] = useState(false);
   const [branchSearch, setBranchSearch] = useState("");
   const [selectedBranch, setSelectedBranch] = useState<string | null>(null);
+
+  // 서비스 카탈로그 상태
+  const [selectedMainSection, setSelectedMainSection] = useState<string>("section1");
+  
+  // 메인 탭 상태 (요청 관리 / 서비스 카탈로그) - 초기값: "requests" (요청 관리)
+  const [activeMainTab, setActiveMainTab] = useState<"requests" | "catalog">("requests");
+  
+  // 탭 슬라이더 위치를 위한 ref
+  const mainTabsRef = useRef<HTMLDivElement>(null);
+  const tabButtonRefs = useRef<{ [key: string]: HTMLButtonElement | null }>({});
+  
+  // 필터 탭 슬라이더 위치를 위한 ref
+  const filterTabsRef = useRef<HTMLDivElement>(null);
+  const filterTabButtonRefs = useRef<{ [key: string]: HTMLButtonElement | null }>({});
+  
+  // 메인 탭 슬라이더 위치 업데이트 함수
+  const updateMainSliderPosition = () => {
+    if (mainTabsRef.current && tabButtonRefs.current[activeMainTab]) {
+      const activeButton = tabButtonRefs.current[activeMainTab];
+      const tabsContainer = mainTabsRef.current;
+      
+      if (activeButton && tabsContainer) {
+        const containerRect = tabsContainer.getBoundingClientRect();
+        const buttonRect = activeButton.getBoundingClientRect();
+        
+        if (buttonRect.width > 0) {
+          const translateX = buttonRect.left - containerRect.left - 4; // padding 0.25rem (4px) 고려
+          
+          tabsContainer.style.setProperty("--slider-transform", `${translateX}px`);
+          tabsContainer.style.setProperty("--slider-width", `${buttonRect.width}px`);
+          return true;
+        }
+      }
+    }
+    return false;
+  };
+
+  // 메인 탭 변경 시 슬라이더 위치 업데이트 (useLayoutEffect로 초기 렌더링 시 즉시 실행)
+  useLayoutEffect(() => {
+    updateMainSliderPosition();
+  }, [activeMainTab]);
+
+  // 메인 탭 슬라이더 위치 업데이트 (추가 안전장치)
+  useEffect(() => {
+    const updateSliderPosition = () => {
+      updateMainSliderPosition();
+    };
+    
+    // DOM이 완전히 렌더링된 후 위치 업데이트 (여러 번 시도)
+    const timeoutId1 = setTimeout(updateSliderPosition, 0);
+    const timeoutId2 = setTimeout(updateSliderPosition, 50);
+    const timeoutId3 = setTimeout(updateSliderPosition, 100);
+    const timeoutId4 = setTimeout(updateSliderPosition, 200);
+    
+    // 페이지 로드 후에도 한 번 더 업데이트
+    if (document.readyState === 'complete') {
+      updateSliderPosition();
+    } else {
+      window.addEventListener('load', updateSliderPosition);
+    }
+    
+    // 리사이즈 시 위치 업데이트
+    window.addEventListener("resize", updateSliderPosition);
+    
+    return () => {
+      clearTimeout(timeoutId1);
+      clearTimeout(timeoutId2);
+      clearTimeout(timeoutId3);
+      clearTimeout(timeoutId4);
+      window.removeEventListener("resize", updateSliderPosition);
+      window.removeEventListener('load', updateSliderPosition);
+    };
+  }, [activeMainTab]);
+  
+  // 필터 탭 슬라이더 위치 업데이트 함수
+  const updateFilterSliderPosition = () => {
+    if (filterTabsRef.current && filterTabButtonRefs.current[filter]) {
+      const activeButton = filterTabButtonRefs.current[filter];
+      const tabsContainer = filterTabsRef.current;
+      
+      if (activeButton && tabsContainer) {
+        const containerRect = tabsContainer.getBoundingClientRect();
+        const buttonRect = activeButton.getBoundingClientRect();
+        
+        if (buttonRect.width > 0) {
+          const translateX = buttonRect.left - containerRect.left;
+          
+          tabsContainer.style.setProperty("--filter-slider-transform", `${translateX}px`);
+          tabsContainer.style.setProperty("--filter-slider-width", `${buttonRect.width}px`);
+          return true;
+        }
+      }
+    }
+    return false;
+  };
+
+  // 필터 탭 변경 시 슬라이더 위치 업데이트 (useLayoutEffect로 초기 렌더링 시 즉시 실행)
+  useLayoutEffect(() => {
+    // 요청 관리 탭이 활성화되어 있을 때만 필터 탭 슬라이더 위치 업데이트
+    if (activeMainTab === "requests") {
+      updateFilterSliderPosition();
+    }
+  }, [filter, activeMainTab]);
+
+  // 필터 탭 슬라이더 위치 업데이트 (추가 안전장치)
+  useEffect(() => {
+    // 요청 관리 탭이 활성화되어 있을 때만 필터 탭 슬라이더 위치 업데이트
+    if (activeMainTab !== "requests") {
+      return;
+    }
+    
+    const updatePosition = () => {
+      updateFilterSliderPosition();
+    };
+    
+    // DOM이 완전히 렌더링된 후 위치 업데이트 (여러 번 시도)
+    const timeoutId1 = setTimeout(updatePosition, 0);
+    const timeoutId2 = setTimeout(updatePosition, 50);
+    const timeoutId3 = setTimeout(updatePosition, 100);
+    const timeoutId4 = setTimeout(updatePosition, 200);
+    
+    // 페이지 로드 후에도 한 번 더 업데이트
+    if (document.readyState === 'complete') {
+      updatePosition();
+    } else {
+      window.addEventListener('load', updatePosition);
+    }
+    
+    // 리사이즈 시 위치 업데이트
+    window.addEventListener("resize", updatePosition);
+    
+    return () => {
+      clearTimeout(timeoutId1);
+      clearTimeout(timeoutId2);
+      clearTimeout(timeoutId3);
+      clearTimeout(timeoutId4);
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener('load', updatePosition);
+    };
+  }, [filter, activeMainTab]);
 
   // 응답 상태
   const [responseData, setResponseData] = useState({
@@ -313,6 +549,7 @@ export default function WorkCooperationPage() {
       setNewRequest({...newRequest, recipient_id: ''});
     }
   }, [selectedBranch]);
+
 
   const loadData = async () => {
     if (!user) return;
@@ -679,284 +916,425 @@ export default function WorkCooperationPage() {
     return null;
   }
 
+
+
   return (
     <ThemeWrapper>
       <div className={styles.container}>
         <Header />
 
         <div className={styles.contentWrapper}>
-        {/* 헤더 */}
-        <div className={styles.header}>
-          <div className={styles.headerTop}>
-            <div className={styles.titleSection}>
-              <h1 className={styles.title}>업무협조요청</h1>
-              <p className={styles.subtitle}>팀 간 협업을 위한 업무 요청을 관리하세요</p>
-            </div>
+        {/* 메인 탭과 새 요청 작성 버튼 */}
+        <div className={styles.headerTop}>
+          {/* 메인 탭 (요청 관리 / 서비스 카탈로그) */}
+          <div ref={mainTabsRef} className={styles.mainTabs}>
             <button
-              onClick={() => setShowCreateModal(true)}
-              className={styles.createButton}
+              ref={(el) => {
+                tabButtonRefs.current["requests"] = el;
+              }}
+              onClick={() => setActiveMainTab("requests")}
+              className={`${styles.mainTabButton} ${
+                activeMainTab === "requests" ? styles.mainTabButtonActive : ""
+              }`}
             >
-              <Plus size={18} />
-              새 요청 작성
+              요청 관리
+            </button>
+            <button
+              ref={(el) => {
+                tabButtonRefs.current["catalog"] = el;
+              }}
+              onClick={() => setActiveMainTab("catalog")}
+              className={`${styles.mainTabButton} ${
+                activeMainTab === "catalog" ? styles.mainTabButtonActive : ""
+              }`}
+            >
+              서비스 카탈로그
             </button>
           </div>
+          
+          <button
+            onClick={() => setShowCreateModal(true)}
+            className={styles.createButton}
+          >
+            <Plus size={18} />
+            새 요청 작성
+          </button>
         </div>
 
-
-        {/* 필터 및 검색 */}
-        <div className={styles.filterSection}>
-          <div className={styles.filterRow}>
-            <div className={styles.filterTabs}>
-              <button
-                onClick={() => setFilter("all")}
-                className={`${styles.filterTab} ${
-                  filter === "all" ? styles.filterTabActive : ""
-                }`}
-              >
-                전체
-              </button>
-              <button
-                onClick={() => setFilter("sent")}
-                className={`${styles.filterTab} ${
-                  filter === "sent" ? styles.filterTabActive : ""
-                }`}
-              >
-                보낸 요청
-              </button>
-              <button
-                onClick={() => setFilter("received")}
-                className={`${styles.filterTab} ${
-                  filter === "received" ? styles.filterTabActive : ""
-                }`}
-              >
-                받은 요청
-              </button>
-            </div>
-
-            <div className={styles.filterSelects}>
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className={styles.filterSelect}
-              >
-                <option value="all">모든 상태</option>
-                <option value="pending">대기중</option>
-                <option value="approved">진행중</option>
-                <option value="rejected">거절됨</option>
-                <option value="on_hold">보류</option>
-                <option value="completed">완료됨</option>
-                <option value="extended">연장</option>
-              </select>
-
-            </div>
-
-            <div className={styles.searchWrapper}>
-              <Search className={styles.searchIcon} size={16} />
-              <input
-                type="text"
-                placeholder="요청 제목으로 검색..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className={styles.searchInput}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* 요청 목록 */}
-        <div className={styles.requestsCard}>
-          {loading ? (
-            <div className={styles.loadingContainer}>
-              <div className={styles.spinner}></div>
-              <p className={styles.loadingText}>로딩 중...</p>
-            </div>
-          ) : filteredRequests.length === 0 ? (
-            <div className={styles.emptyState}>
-              <div className={styles.emptyIcons}>
-                <div className={styles.emptyIconWrapper}>
-                  <FileText className={styles.emptyIcon} size={32} />
+        {/* 요청 관리 탭 컨텐츠 */}
+        {activeMainTab === "requests" && (
+          <>
+            {/* 필터 및 검색 */}
+            <div className={styles.filterSection}>
+              <div className={styles.filterRow}>
+                <div ref={filterTabsRef} className={styles.filterTabs}>
+                  <button
+                    ref={(el) => {
+                      filterTabButtonRefs.current["all"] = el;
+                    }}
+                    onClick={() => setFilter("all")}
+                    className={`${styles.filterTab} ${
+                      filter === "all" ? styles.filterTabActive : ""
+                    }`}
+                  >
+                    전체
+                  </button>
+                  <button
+                    ref={(el) => {
+                      filterTabButtonRefs.current["sent"] = el;
+                    }}
+                    onClick={() => setFilter("sent")}
+                    className={`${styles.filterTab} ${
+                      filter === "sent" ? styles.filterTabActive : ""
+                    }`}
+                  >
+                    보낸 요청
+                  </button>
+                  <button
+                    ref={(el) => {
+                      filterTabButtonRefs.current["received"] = el;
+                    }}
+                    onClick={() => setFilter("received")}
+                    className={`${styles.filterTab} ${
+                      filter === "received" ? styles.filterTabActive : ""
+                    }`}
+                  >
+                    받은 요청
+                  </button>
                 </div>
-                <div className={styles.emptyIconWrapper}>
-                  <Clock className={styles.emptyIcon} size={32} />
-                </div>
-                <div className={styles.emptyIconWrapper}>
-                  <User className={styles.emptyIcon} size={32} />
+
+                <div className={styles.searchWrapper}>
+                  <Search className={styles.searchIcon} size={20} />
+                  <input
+                    type="text"
+                    placeholder="무엇이든 찾아보세요"
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className={styles.searchInput}
+                  />
                 </div>
               </div>
-              <h3 className={styles.emptyTitle}>아직 요청이 없습니다</h3>
-              <p className={styles.emptyDescription}>
-                {filter === "sent"
-                  ? "새 요청 작성 버튼을 클릭하여 첫 번째 업무협조요청을 생성하세요"
-                  : filter === "received"
-                  ? "받은 요청이 없습니다."
-                  : "새 요청 작성 버튼을 클릭하여 첫 번째 업무협조요청을 생성하세요"}
-              </p>
-              <button
-                onClick={() => setShowCreateModal(true)}
-                className={styles.emptyActionButton}
-              >
-                <Plus size={16} />
-                시작하기
-              </button>
             </div>
-          ) : (
-            <div className={styles.requestsList}>
-              {currentRequests.map((request) => (
-                <div 
-                  key={request.id} 
-                  className={styles.requestItem}
-                  onClick={() => handleViewDetail(request)}
-                  style={{ cursor: 'pointer' }}
-                >
-                  <div className={styles.requestHeader}>
-                    <div className={styles.requestMain}>
-                      <div className={styles.requestTitleRow}>
-                        <div className={styles.requestTitleSection}>
-                          <h3 className={styles.requestTitle}>{request.title}</h3>
+
+            {/* 요청 목록 */}
+            <div className={styles.requestsCard}>
+              {loading ? (
+                <div className={styles.loadingContainer}>
+                  <div className={styles.spinner}></div>
+                  <p className={styles.loadingText}>로딩 중...</p>
+                </div>
+              ) : filteredRequests.length === 0 ? (
+                <div className={styles.emptyState}>
+                  <div className={styles.emptyIcons}>
+                    <div className={styles.emptyIconWrapper}>
+                      <FileText className={styles.emptyIcon} size={32} />
+                    </div>
+                    <div className={styles.emptyIconWrapper}>
+                      <Clock className={styles.emptyIcon} size={32} />
+                    </div>
+                    <div className={styles.emptyIconWrapper}>
+                      <User className={styles.emptyIcon} size={32} />
+                    </div>
+                  </div>
+                  <h3 className={styles.emptyTitle}>아직 요청이 없습니다</h3>
+                  <p className={styles.emptyDescription}>
+                    {filter === "sent"
+                      ? "새 요청 작성 버튼을 클릭하여 첫 번째 업무협조요청을 생성하세요"
+                      : filter === "received"
+                      ? "받은 요청이 없습니다."
+                      : "새 요청 작성 버튼을 클릭하여 첫 번째 업무협조요청을 생성하세요"}
+                  </p>
+                  <button
+                    onClick={() => setShowCreateModal(true)}
+                    className={styles.emptyActionButton}
+                  >
+                    <Plus size={16} />
+                    시작하기
+                  </button>
+                </div>
+              ) : (
+                <div className={styles.requestsList}>
+                  {currentRequests.map((request) => (
+                    <div 
+                      key={request.id} 
+                      className={styles.requestListItem}
+                      onClick={() => handleViewDetail(request)}
+                    >
+                      <div className={styles.listItemContent}>
+                        <div className={styles.listItemLeft}>
+                          <h3 className={styles.listItemTitle}>{request.title}</h3>
+                          <div className={styles.listItemMeta}>
+                            <span className={styles.listItemMetaItem}>
+                              <User size={14} />
+                              {request.requester_id === user.id
+                                ? request.recipient_name
+                                : request.requester_name}
+                            </span>
+                            <span className={styles.listItemMetaItem}>
+                              <Calendar size={14} />
+                              {request.deadline
+                                ? new Date(request.deadline).toLocaleDateString("ko-KR").replace(/\./g, '-').replace(/-$/, '')
+                                : request.deadline_end
+                                ? new Date(request.deadline_end).toLocaleDateString("ko-KR").replace(/\./g, '-').replace(/-$/, '')
+                                : "미설정"}
+                            </span>
+                          </div>
                         </div>
-                        <div className={styles.requestTagsSection}>
+                        <div className={styles.listItemRight}>
                           {getStatusBadge(request.status)}
                         </div>
                       </div>
-                      
-                      <div className={styles.requestMeta}>
-                        <div className={styles.metaItem}>
-                          <User size={16} />담당자 :
-                          <span>
-                            {request.requester_id === user.id
-                              ? request.recipient_name
-                              : request.requester_name}
-                          </span>
-                        </div>
-                        <div className={styles.metaItem}>
-                          <Calendar size={16} /> 마감일 :
-                          <span>
-                            {request.deadline
-                              ? new Date(request.deadline).toLocaleDateString("ko-KR").replace(/\./g, ' -').replace(/-$/, '')
-                              : request.deadline_end
-                              ? new Date(request.deadline_end).toLocaleDateString("ko-KR").replace(/\./g, '-').replace(/-$/, '')
-                              : "미설정"}
-                            {(() => {
-                              const deadlineEnd = request.deadline || request.deadline_end;
-                              if (!deadlineEnd) return null;
-                              
-                              const deadline = new Date(deadlineEnd);
-                              const now = new Date();
-                              const diffTime = deadline.getTime() - now.getTime();
-                              const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-                              
-                              if (diffDays < 0) {
-                                return <span className={styles.deadlineText}> (마감됨)</span>;
-                              } else if (diffDays === 0) {
-                                return <span className={styles.deadlineText}> (D-0)</span>;
-                              } else {
-                                return <span className={styles.deadlineText}> (D-{diffDays})</span>;
-                              }
-                            })()}
-                          </span>
-                        </div>
-                      </div>
                     </div>
-
-                  </div>
+                  ))}
                 </div>
-              ))}
+              )}
             </div>
-          )}
-        </div>
 
-        {/* 페이지네이션 */}
-        {filteredRequests.length > 0 && totalPages > 1 && (
-          <div className={styles.pagination}>
-            <div className={styles.paginationContainer}>
-              <button
-                onClick={() => handlePageChange(currentPage - 1)}
-                disabled={currentPage === 1}
-                className={styles.navButton}
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 24 24"
-                  className="line-icon"
-                >
-                  <path
-                    d="M14.3 17.4c-.2 0-.5-.1-.6-.3l-4.5-4.5c-.4-.4-.4-.9 0-1.3l4.5-4.5c.4-.4.9-.4 1.3 0s.4.9 0 1.3L11 12l3.9 3.9c.4.4.4.9 0 1.3-.2.1-.4.2-.6.2z"
-                    fill="#a8b2bc"
-                  ></path>
-                </svg>
-              </button>
+            {/* 페이지네이션 */}
+            {filteredRequests.length > 0 && totalPages > 1 && (
+              <div className={styles.pagination}>
+                <div className={styles.paginationContainer}>
+                  <button
+                    onClick={() => handlePageChange(currentPage - 1)}
+                    disabled={currentPage === 1}
+                    className={styles.navButton}
+                  >
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 24 24"
+                      className="line-icon"
+                    >
+                      <path
+                        d="M14.3 17.4c-.2 0-.5-.1-.6-.3l-4.5-4.5c-.4-.4-.4-.9 0-1.3l4.5-4.5c.4-.4.9-.4 1.3 0s.4.9 0 1.3L11 12l3.9 3.9c.4.4.4.9 0 1.3-.2.1-.4.2-.6.2z"
+                        fill="#a8b2bc"
+                      ></path>
+                    </svg>
+                  </button>
 
-              {/* 페이지 번호 (현재 페이지 기준 10개씩) */}
-              {(() => {
-                const startPage = Math.floor((currentPage - 1) / 10) * 10 + 1;
-                const endPage = Math.min(startPage + 9, totalPages);
+                  {/* 페이지 번호 (현재 페이지 기준 10개씩) */}
+                  {(() => {
+                    const startPage = Math.floor((currentPage - 1) / 10) * 10 + 1;
+                    const endPage = Math.min(startPage + 9, totalPages);
+
+                    return (
+                      <>
+                        {startPage > 1 && (
+                          <>
+                            <button
+                              onClick={() => handlePageChange(1)}
+                              className={`${styles.pageButton} ${styles.pageButtonInactive}`}
+                            >
+                              1
+                            </button>
+                            <span className={styles.ellipsis}>...</span>
+                          </>
+                        )}
+                        {Array.from(
+                          { length: endPage - startPage + 1 },
+                          (_, i) => startPage + i
+                        ).map((page) => (
+                          <button
+                            key={page}
+                            onClick={() => handlePageChange(page)}
+                            className={`${styles.pageButton} ${
+                              currentPage === page
+                                ? styles.pageButtonActive
+                                : styles.pageButtonInactive
+                            }`}
+                          >
+                            {page}
+                          </button>
+                        ))}
+                        {endPage < totalPages && (
+                          <>
+                            <span className={styles.ellipsis}>...</span>
+                            <button
+                              onClick={() => handlePageChange(totalPages)}
+                              className={`${styles.pageButton} ${styles.pageButtonInactive}`}
+                            >
+                              {totalPages}
+                            </button>
+                          </>
+                        )}
+                      </>
+                    );
+                  })()}
+
+                  <button
+                    onClick={() => handlePageChange(currentPage + 1)}
+                    disabled={currentPage === totalPages}
+                    className={styles.navButton}
+                  >
+                    <span
+                      className="icon p-icon"
+                      aria-hidden="false"
+                      role="presentation"
+                      style={{ height: "24px", width: "24px", minWidth: "24px" }}
+                    >
+                      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path
+                          d="m9.733 17.342c-.23 0-.46-.088-.636-.264-.352-.352-.352-.922 0-1.273l3.896-3.896-3.867-3.867c-.352-.351-.352-.921 0-1.272.352-.352.921-.352 1.272 0l4.504 4.503c.169.168.264.397.264.636s-.096.468-.264.636l-4.534 4.533c-.176.176-.406.264-.636.264z"
+                          fill="#b0b8c1"
+                        ></path>
+                      </svg>
+                    </span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+
+        {/* 서비스 카탈로그 탭 컨텐츠 */}
+        {activeMainTab === "catalog" && (
+          <div className={styles.servicesSection}>
+            <div className={styles.servicesContainer}>
+              {mainSections.map((section) => {
+                // 각 섹션마다 서비스 4개만 가져오기
+                const displayServices = section.services.slice(0, 4);
+
+                // 섹션별 배경색 설정
+                const getSectionBgColor = (sectionId: string) => {
+                  if (sectionId === "section1") {
+                    return { backgroundColor: "rgba(135, 206, 250, 0.3)" }; // skyblue 형광펜 느낌
+                  } else if (sectionId === "section2") {
+                    return { backgroundColor: "rgba(255, 182, 193, 0.3)" }; // 분홍색 형광펜 느낌
+                  } else if (sectionId === "section3") {
+                    return { backgroundColor: "rgba(255, 255, 0, 0.3)" }; // 노란색 형광펜 느낌
+                  }
+                  return {};
+                };
+
+                // 제목에서 특정 텍스트만 배경색 적용
+                const renderTitleWithHighlight = (title: string, sectionId: string) => {
+                  const parts = title.split('<br/>');
+                  const bgColor = getSectionBgColor(sectionId);
+                  
+                  if (sectionId === "section1") {
+                    // "신입 영업사원"만 배경색
+                    return parts.map((part, index) => {
+                      if (part.includes("신입 영업사원")) {
+                        const beforeText = part.substring(0, part.indexOf("신입 영업사원"));
+                        const highlightText = "신입 영업사원";
+                        const afterText = part.substring(part.indexOf("신입 영업사원") + highlightText.length);
+                        return (
+                          <span key={index}>
+                            {beforeText}
+                            <span style={bgColor}>{highlightText}</span>
+                            {afterText}
+                            {index < parts.length - 1 && <br />}
+                          </span>
+                        );
+                      }
+                      return (
+                        <span key={index}>
+                          {part}
+                          {index < parts.length - 1 && <br />}
+                        </span>
+                      );
+                    });
+                  } else if (sectionId === "section2") {
+                    // "경력 영업사원"만 배경색
+                    return parts.map((part, index) => {
+                      if (part.includes("경력 영업사원")) {
+                        const beforeText = part.substring(0, part.indexOf("경력 영업사원"));
+                        const highlightText = "경력 영업사원";
+                        const afterText = part.substring(part.indexOf("경력 영업사원") + highlightText.length);
+                        return (
+                          <span key={index}>
+                            {beforeText}
+                            <span style={bgColor}>{highlightText}</span>
+                            {afterText}
+                            {index < parts.length - 1 && <br />}
+                          </span>
+                        );
+                      }
+                      return (
+                        <span key={index}>
+                          {part}
+                          {index < parts.length - 1 && <br />}
+                        </span>
+                      );
+                    });
+                  } else if (sectionId === "section3") {
+                    // "관리자"만 배경색
+                    return parts.map((part, index) => {
+                      if (part.includes("관리자")) {
+                        const beforeText = part.substring(0, part.indexOf("관리자"));
+                        const highlightText = "관리자";
+                        const afterText = part.substring(part.indexOf("관리자") + highlightText.length);
+                        return (
+                          <span key={index}>
+                            {beforeText}
+                            <span style={bgColor}>{highlightText}</span>
+                            {afterText}
+                            {index < parts.length - 1 && <br />}
+                          </span>
+                        );
+                      }
+                      return (
+                        <span key={index}>
+                          {part}
+                          {index < parts.length - 1 && <br />}
+                        </span>
+                      );
+                    });
+                  }
+                  
+                  // 기본 렌더링
+                  return parts.map((part, index, array) => (
+                    <span key={index}>
+                      {part}
+                      {index < array.length - 1 && <br />}
+                    </span>
+                  ));
+                };
 
                 return (
-                  <>
-                    {startPage > 1 && (
-                      <>
-                        <button
-                          onClick={() => handlePageChange(1)}
-                          className={`${styles.pageButton} ${styles.pageButtonInactive}`}
-                        >
-                          1
-                        </button>
-                        <span className={styles.ellipsis}>...</span>
-                      </>
-                    )}
-                    {Array.from(
-                      { length: endPage - startPage + 1 },
-                      (_, i) => startPage + i
-                    ).map((page) => (
-                      <button
-                        key={page}
-                        onClick={() => handlePageChange(page)}
-                        className={`${styles.pageButton} ${
-                          currentPage === page
-                            ? styles.pageButtonActive
-                            : styles.pageButtonInactive
+                  <div key={section.id} className={styles.sectionRow}>
+                    {/* 왼쪽: 섹션 제목 */}
+                    <div className={styles.sectionLeft}>
+                      <h2 
+                        className={`${styles.sectionTitle} ${
+                          selectedMainSection === section.id ? styles.sectionTitleActive : ""
                         }`}
+                        onClick={() => setSelectedMainSection(section.id)}
                       >
-                        {page}
-                      </button>
-                    ))}
-                    {endPage < totalPages && (
-                      <>
-                        <span className={styles.ellipsis}>...</span>
-                        <button
-                          onClick={() => handlePageChange(totalPages)}
-                          className={`${styles.pageButton} ${styles.pageButtonInactive}`}
-                        >
-                          {totalPages}
-                        </button>
-                      </>
-                    )}
-                  </>
-                );
-              })()}
+                        {renderTitleWithHighlight(section.title, section.id)}
+                      </h2>
+                    </div>
 
-              <button
-                onClick={() => handlePageChange(currentPage + 1)}
-                disabled={currentPage === totalPages}
-                className={styles.navButton}
-              >
-                <span
-                  className="icon p-icon"
-                  aria-hidden="false"
-                  role="presentation"
-                  style={{ height: "24px", width: "24px", minWidth: "24px" }}
-                >
-                  <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                    <path
-                      d="m9.733 17.342c-.23 0-.46-.088-.636-.264-.352-.352-.352-.922 0-1.273l3.896-3.896-3.867-3.867c-.352-.351-.352-.921 0-1.272.352-.352.921-.352 1.272 0l4.504 4.503c.169.168.264.397.264.636s-.096.468-.264.636l-4.534 4.533c-.176.176-.406.264-.636.264z"
-                      fill="#b0b8c1"
-                    ></path>
-                  </svg>
-                </span>
-              </button>
+                    {/* 오른쪽: 서비스 4개만 표시 */}
+                    <ul className={styles.servicesRight}>
+                      {displayServices.map((service) => (
+                        <li key={service.id} className={styles.serviceListItem}>
+                          <Link
+                            href={`/work-cooperation/${service.id}`}
+                            className={styles.serviceCard}
+                          >
+                            <div className={styles.serviceImageWrapper}>
+                              <img 
+                                src={service.id === "design-landing-page" ? "/images/landingsample.png" : "/images/edu.png"}
+                                alt={service.title}
+                                className={styles.serviceImage}
+                              />
+                            </div>
+                            <div className={styles.serviceTextContent}>
+                              <h3 className={styles.serviceTitle}>{service.title}</h3>
+                              <p className={styles.serviceDescription}>{service.description}</p>
+                            </div>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}
+
+       
       </div>
 
       {/* 새 요청 생성 모달 */}
@@ -1570,6 +1948,7 @@ export default function WorkCooperationPage() {
           </div>
         </div>
       )}
+
       </div>
     </ThemeWrapper>
   );

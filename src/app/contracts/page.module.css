@@ -74,6 +74,7 @@
   margin-bottom: 2rem;
   display: flex;
   justify-content: flex-end;
+  gap: 0.75rem;
 }
 
 .createBtn {
@@ -92,6 +93,25 @@
 
 .createBtn:hover {
   background: #2563eb;
+  transform: translateY(-1px);
+}
+
+.uploadBtn {
+  background: #10b981;
+  color: white;
+  border: none;
+  border-radius: 0.5rem;
+  padding: 0.75rem 1rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.uploadBtn:hover {
+  background: #059669;
   transform: translateY(-1px);
 }
 

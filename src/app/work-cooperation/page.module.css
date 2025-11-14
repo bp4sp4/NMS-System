@@ -20,9 +20,10 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 0.5rem;
+    margin-bottom: 2rem;
     flex-wrap: wrap;
     gap: 1rem;
+    max-width: 1200px;
 }
 
 .titleSection {
@@ -68,129 +69,136 @@
 
 /* 필터 섹션 */
 .filterSection {
-    background-color: white;
-    border-radius: 16px;
-    padding: 1.5rem;
-    margin-bottom: 1.5rem;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    background-color: transparent;
+    padding: 0;
+    margin-bottom: 2rem;
 }
 
 .filterRow {
     display: flex;
-    gap: 1rem;
+    gap: 2rem;
     flex-wrap: wrap;
     align-items: center;
+    max-width: 1200px;
 }
 
 .filterTabs {
     display: flex;
-    gap: 0.5rem;
-    padding: 0.25rem;
-    background-color: #f2f4f6;
-    border-radius: 10px;
+    gap: 0;
+    padding: 0;
+    background-color: transparent;
+    border-bottom: 1px solid #e5e7eb;
+    position: relative;
+    --filter-slider-transform: 0px;
+    --filter-slider-width: 0px;
+}
+
+.filterTabs::before {
+    content: '';
+    position: absolute;
+    bottom: -1px;
+    left: 0;
+    width: var(--filter-slider-width, 0px);
+    height: 2px;
+    background: #191f28;
+    transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1),
+                width 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    transform: translateX(var(--filter-slider-transform, 0px));
+    z-index: 1;
+    pointer-events: none;
+    will-change: transform, width;
 }
 
 .filterTab {
-    padding: 0.5rem 1rem;
+    padding: 0.75rem 1.25rem;
     font-size: 0.9375rem;
-    font-weight: 600;
+    font-weight: 500;
     color: #6b7684;
     background: transparent;
     border: none;
-    border-radius: 8px;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
     cursor: pointer;
-    transition: all 0.2s;
+    transition: color 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    position: relative;
+    z-index: 0;
+    white-space: nowrap;
+    min-width: fit-content;
+    margin-bottom: -1px;
 }
 
-.filterTab:hover {
+.filterTab:hover:not(.filterTabActive) {
     color: #191f28;
 }
 
 .filterTabActive {
-    background-color: white;
-    color: #3182f6;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-}
-
-.filterSelects {
-    display: flex;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-}
-
-.filterSelect {
-    padding: 0.5rem 1rem;
-    font-size: 0.9375rem;
     color: #191f28;
-    background-color: #f2f4f6;
-    border: none;
-    border-radius: 8px;
-    cursor: pointer;
-    transition: all 0.2s;
-    font-weight: 500;
-}
-
-.filterSelect:hover {
-    background-color: #e5e8eb;
-}
-
-.filterSelect:focus {
-    outline: none;
-    background-color: white;
-    box-shadow: 0 0 0 2px #3182f6;
+    background: transparent;
+    border-bottom: none;
+    font-weight: 600;
 }
 
 .searchWrapper {
     flex: 1;
-    min-width: 250px;
+    min-width: 300px;
+    max-width: 500px;
     position: relative;
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid #d1d5db;
+    padding-bottom: 0.75rem;
+    transition: border-color 0.2s;
+}
+
+.searchWrapper:focus-within {
+    border-bottom-color: #191f28;
 }
 
 .searchInput {
-    width: 100%;
-    padding: 0.75rem 1rem 0.75rem 2.5rem;
+    flex: 1;
+    padding: 0;
+    padding-left: 1.75rem;
     font-size: 0.9375rem;
     color: #191f28;
-    background-color: #f2f4f6;
+    background-color: transparent;
     border: none;
-    border-radius: 10px;
+    border-radius: 0;
     transition: all 0.2s;
 }
 
 .searchInput:focus {
     outline: none;
-    background-color: white;
-    box-shadow: 0 0 0 2px #3182f6;
 }
 
 .searchInput::placeholder {
-    color: #8b95a1;
+    color: #9ca3af;
+    font-weight: 400;
 }
 
 .searchIcon {
     position: absolute;
-    left: 0.75rem;
+    left: 0;
     top: 50%;
     transform: translateY(-50%);
-    color: #8b95a1;
+    color: #9ca3af;
+    pointer-events: none;
 }
 
 /* 요청 목록 */
 .requestsCard {
-    
-    border-radius: 16px;
-    
-    overflow: hidden;
+    max-width: 1200px;
+    margin-bottom: 3rem;
 }
 
 .emptyState {
-    padding: 6rem 2rem;
+    padding: 4rem 2rem;
     text-align: center;
-    background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
-    border-radius: 24px;
+    background: white;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
     margin: 2rem 0;
-    position: relative;
-    overflow: hidden;
+    max-width: 1200px;
 }
 
 .emptyIcon {
@@ -323,16 +331,7 @@
 .requestsList {
     display: flex;
     flex-direction: column;
-    gap: 1rem;
-}
-
-.requestItem {
-    padding: 3rem;
-    background: white;
-    border: 1px solid #e5e7eb;
-    border-radius: 12px;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-    transition: all 0.2s ease;
+    gap: 0.75rem;
 }
 
 
@@ -1199,3 +1198,601 @@
     background: #2563eb;
     border-color: #2563eb;
 }
+
+/* 메인 탭 */
+.mainTabs {
+    display: inline-flex;
+    gap: 0.25rem;
+    padding: 0.25rem;
+    background: #f2f4f6;
+    border-radius: 10px;
+    margin-bottom: 0;
+    max-width: 1200px;
+    position: relative;
+    --slider-transform: 0px;
+    --slider-width: 0px;
+}
+
+.mainTabs::before {
+    content: '';
+    position: absolute;
+    top: 0.25rem;
+    left: 0.25rem;
+    width: var(--slider-width, 0px);
+    height: calc(100% - 0.5rem);
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+    transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1),
+                width 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    transform: translateX(var(--slider-transform, 0px));
+    z-index: 0;
+    pointer-events: none;
+    will-change: transform, width;
+}
+
+.mainTabButton {
+    padding: 0.625rem 1.5rem;
+    font-size: 0.9375rem;
+    font-weight: 700;
+    color: #9ca3af;
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: color 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    position: relative;
+    z-index: 1;
+    white-space: nowrap;
+    min-width: fit-content;
+}
+
+.mainTabButton:hover:not(.mainTabButtonActive) {
+    color: #6b7684;
+}
+
+.mainTabButtonActive {
+    color: #191f28;
+    background: transparent;
+}
+
+.mainTabButtonActive:hover {
+    color: #191f28;
+}
+
+/* 서비스 카탈로그 섹션 */
+.servicesSection {
+    
+    margin-bottom: 3rem;
+}
+
+.servicesContainer {
+    display: flex;
+    flex-direction: column;
+    
+    gap: 5rem;
+    max-width: 1200px;
+}
+
+.sectionRow {
+    display: flex;
+    gap: 1.5rem;
+    align-items: flex-start;
+    margin-top: 3rem;
+}
+
+.sectionLeft {
+    width: 216px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+}
+
+.sectionTitle {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: #191f28;
+    margin: 0 0 0 0;
+    line-height: 1.36;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    white-space: pre-wrap;
+    width: 100%;
+}
+
+.sectionTitle:hover {
+    opacity: 0.8;
+}
+
+.sectionTitleActive {
+    color: #191f28;
+}
+
+.categoryList {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    margin-top: 0;
+}
+
+.categoryItem {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+}
+
+
+
+.servicesRight {
+    flex: 1;
+    display: flex;
+    justify-content: space-between;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    gap: 0;
+    flex-wrap: wrap;
+}
+
+
+
+.serviceListItem {
+    width: 214px;
+    flex-shrink: 0;
+    list-style: none;
+    margin-right: 1rem;
+    padding: 0;
+}
+
+.serviceListItem:last-child {
+    margin-right: 0;
+    
+}
+
+.serviceCard {
+   
+    border-radius: 8px;
+    padding: 0;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    flex-direction: column;
+    text-decoration: none;
+    color: inherit;
+    overflow: hidden;
+    width: 100%;
+    position: relative;
+}
+
+
+
+.serviceImageWrapper {
+    width: 100%;
+    height: 200px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    border-radius: 8px 8px 0 0;
+    background-color: #f5f5f5;
+}
+
+.serviceImage {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: center;
+    transition: transform 0.3s ease;
+}
+
+
+
+.serviceTextContent {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.5rem 0 0 0;
+}
+
+.serviceTitle {
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: #191f28;
+    margin: 0 0 0.25rem 0;
+    line-height: 1.5;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.serviceDescription {
+    font-size: 0.875rem;
+    color: #6b7684;
+    margin: 0;
+    line-height: 1.5;
+}
+
+/* 리스트 형식 스타일 */
+.requestListItem {
+    background: white;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    padding: 1.25rem 1.5rem;
+}
+
+.requestListItem:hover {
+    background: #f9fafb;
+    border-color: #d1d5db;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.listItemContent {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+}
+
+.listItemLeft {
+    flex: 1;
+    min-width: 0;
+}
+
+.listItemTitle {
+    font-size: 1rem;
+    font-weight: 600;
+    color: #191f28;
+    margin: 0 0 0.75rem 0;
+    line-height: 1.5;
+}
+
+.listItemMeta {
+    display: flex;
+    gap: 1.25rem;
+    flex-wrap: wrap;
+}
+
+.listItemMetaItem {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.875rem;
+    color: #6b7684;
+}
+
+.listItemMetaItem svg {
+    color: #9ca3af;
+    flex-shrink: 0;
+}
+
+.listItemRight {
+    flex-shrink: 0;
+}
+
+/* 서비스 상세 모달 */
+.serviceDetailModal {
+    background-color: white;
+    border-radius: 20px;
+    width: 90%;
+    max-width: 900px;
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: 0 32px 64px rgba(0, 0, 0, 0.2);
+    animation: slideUp 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    border: 1px solid rgba(59, 130, 246, 0.1);
+    position: relative;
+    padding: 2rem;
+}
+
+.serviceDetailContent {
+    display: grid;
+    grid-template-columns: 1fr 400px;
+    gap: 2rem;
+    align-items: start;
+}
+
+.serviceDetailLeft {
+    display: flex;
+    flex-direction: column;
+    
+    min-width: 0;
+}
+
+.imageAndCardRow {
+    display: flex;
+    gap: 2rem;
+    align-items: flex-start;
+    
+}
+
+.serviceDetailDescriptionSection {
+    font-size: 0.875rem;
+    color: #6b7684;
+    margin: 0;
+    line-height: 1.5;
+    margin-top: 0.8rem;
+    margin-bottom: 1rem;
+}
+
+.serviceDetailTitleSection {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.serviceDetailImageWrapper {
+    width: 700px;
+    flex-shrink: 0;
+    overflow: hidden;
+    border-radius: 12px;
+    background: transparent;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+}
+
+.serviceDetailImage {
+    width: 100%;
+    max-width: 700px;
+    height: auto;
+    object-fit: contain;
+    object-position: center;
+    display: block;
+}
+
+.serviceDetailTitle {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: #191f28;
+    margin: 0;
+}
+
+.serviceDetailDescription {
+    font-size: 1rem;
+    color: #6b7684;
+    margin: 0;
+    line-height: 1.6;
+}
+
+.serviceDetailInfo {
+    margin-top: 1rem;
+}
+
+.serviceDetailInfoTitle {
+    font-size: 1rem;
+    font-weight: 600;
+    color: #191f28;
+    margin: 0 0 1rem 0;
+}
+
+.serviceDetailList {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.serviceDetailList li {
+    padding: 0.5rem 0;
+    padding-left: 1.5rem;
+    position: relative;
+    font-size: 0.9375rem;
+    color: #4e5968;
+    line-height: 1.6;
+}
+
+.serviceDetailList li::before {
+    content: "•";
+    position: absolute;
+    left: 0;
+    color: #3182f6;
+    font-weight: bold;
+    font-size: 1.25rem;
+}
+
+.serviceDetailRight {
+    display: flex;
+    align-items: flex-start;
+    position: sticky;
+    top: 2rem;
+    height: fit-content;
+    flex-shrink: 0;
+}
+
+.serviceDetailCard {
+    background: white;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    padding: 0;
+    width: 350px;
+    overflow: hidden;
+}
+
+/* 서비스 안내 섹션 */
+.serviceInfoSection {
+    padding: 1.5rem;
+    border-bottom: 1px solid #f2f4f6;
+    text-align: center;
+}
+
+.serviceBadge {
+    display: inline-block;
+    padding: 0.375rem 0.75rem;
+    background: linear-gradient(135deg, #3182f6 0%, #1b64da 100%);
+    color: white;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    margin-bottom: 1rem;
+}
+
+.serviceInfoTitle {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: #191f28;
+    margin: 0 0 0.75rem 0;
+}
+
+.serviceInfoDescription {
+    font-size: 0.875rem;
+    color: #6b7684;
+    margin: 0;
+    line-height: 1.6;
+}
+
+/* 서비스 스펙 */
+.serviceSpecs {
+    padding: 1.5rem;
+    border-bottom: 1px solid #f2f4f6;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.specItem {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.specLabel {
+    font-size: 0.875rem;
+    color: #191f28;
+}
+
+.specValue {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #191f28;
+}
+
+.specCheck {
+    font-size: 1rem;
+    font-weight: 700;
+    color: #191f28;
+}
+
+/* 액션 버튼들 */
+.actionButtons {
+    padding: 1.5rem;
+}
+
+.purchaseButton {
+    width: 100%;
+    padding: 1rem 1.5rem;
+    font-size: 1rem;
+    font-weight: 600;
+    background-color: #3182f6;
+    color: white;
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    box-shadow: 0 2px 8px rgba(49, 130, 246, 0.25);
+}
+
+.purchaseButton:hover {
+    background-color: #1b64da;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(49, 130, 246, 0.35);
+}
+
+/* 카드 푸터 */
+.cardFooter {
+    padding: 1rem 1.5rem;
+    background-color: #f8f9fa;
+    border-top: 1px solid #f2f4f6;
+}
+
+.footerText {
+    font-size: 0.75rem;
+    color: #6b7684;
+    margin: 0.25rem 0;
+    line-height: 1.5;
+}
+
+.serviceDetailPage {
+    padding: 2rem 0;
+}
+
+/* 반응형 */
+@media (max-width: 1200px) {
+    .servicesList {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 1200px) {
+    .servicesRight {
+        flex-wrap: wrap;
+        gap: 1rem;
+    }
+    
+    .serviceListItem {
+        width: calc(25% - 0.75rem);
+        min-width: 200px;
+    }
+}
+
+@media (max-width: 768px) {
+    .sectionRow {
+        flex-direction: column;
+        gap: 2rem;
+    }
+    
+    .sectionLeft {
+        width: 100%;
+    }
+    
+    .servicesRight {
+        width: 100%;
+        flex-wrap: wrap;
+        justify-content: flex-start;
+        gap: 1rem;
+    }
+    
+    .serviceListItem {
+        width: calc(50% - 0.5rem);
+        min-width: 160px;
+    }
+    
+    .categoryLink {
+        margin-bottom: 1rem;
+    }
+}
+
+    .serviceDetailContent {
+        grid-template-columns: 1fr;
+        gap: 1.5rem;
+    }
+
+    .serviceDetailRight {
+        position: static;
+    }
+
+    .serviceDetailCard {
+        position: static;
+    }
+    
+    .serviceDetailImageWrapper {
+        max-width: 100%;
+    }
+
+    .requestListItem {
+        padding: 1rem;
+    }
+
+    .listItemContent {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.75rem;
+    }

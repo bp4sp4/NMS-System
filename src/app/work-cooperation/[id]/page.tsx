@@ -1,0 +1,668 @@
+"use client";
+
+import { useAuth } from "@/components/AuthContext";
+import { useRouter, useParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import Header from "@/components/Navigation";
+import { Plus, X } from "lucide-react";
+import { ThemeWrapper } from "@/components/ThemeWrapper";
+import { createWorkCooperationRequest } from "@/lib/workCooperation";
+import { logger } from "@/lib/logger";
+import { getUsers } from "@/lib/workCooperation";
+import styles from "../page.module.css";
+
+// 서비스 데이터 (메인 페이지와 동일)
+const services = [
+  // 신입 영업사원이 많이 찾아요
+  {
+    id: "design-logo",
+    title: "로고 디자인",
+    description: "브랜드 로고, 아이콘 디자인 작업 요청",
+    detailDescription: "로고 디자인 서비스는 브랜드의 아이덴티티를 효과적으로 전달할 수 있는 전문적인 로고와 아이콘을 디자인해드립니다. 브랜드의 핵심 가치를 시각적으로 표현하는 고품질의 로고를 제작합니다.",
+    whenNeeded: [
+      "새로운 브랜드 로고가 필요할 때",
+      "기존 로고 리뉴얼이 필요할 때",
+      "전문적인 로고 디자인이 필요한 경우",
+      "디자인 리소스가 부족한 경우",
+    ],
+  },
+  {
+    id: "design-business-card",
+    title: "명함 디자인",
+    description: "영업용 명함 디자인 작업 요청",
+    detailDescription: "명함 디자인 서비스는 영업 활동에 필요한 전문적인 명함을 디자인해드립니다. 브랜드 아이덴티티를 반영한 고품질의 명함으로 비즈니스 신뢰도를 높입니다.",
+    whenNeeded: [
+      "새로운 명함이 필요할 때",
+      "영업 활동을 위한 명함이 필요할 때",
+      "전문적인 명함 디자인이 필요한 경우",
+      "명함 디자인 리소스가 부족한 경우",
+    ],
+  },
+  {
+    id: "design-landing-page",
+    title: "랜딩페이지 제작",
+    description: "랜딩페이지 디자인 및 제작 작업 요청",
+    detailDescription: "랜딩페이지 제작 서비스는 효과적인 마케팅과 고객 유도를 위한 전문적인 랜딩페이지를 디자인하고 제작해드립니다. 사용자 경험을 고려한 반응형 디자인으로 전환율을 높이는 랜딩페이지를 제공합니다.",
+    whenNeeded: [
+      "신규 서비스나 제품을 홍보할 때",
+      "마케팅 캠페인을 위한 랜딩페이지가 필요할 때",
+      "온라인 고객 유도가 필요할 때",
+      "전문적인 랜딩페이지 제작이 필요한 경우",
+    ],
+  },
+  {
+    id: "design-logo-renewal",
+    title: "로고 리뉴얼",
+    description: "기존 로고 개선 및 리뉴얼 작업 요청",
+    detailDescription: "로고 리뉴얼 서비스는 기존 로고를 개선하고 현대적인 느낌으로 업데이트해드립니다. 브랜드의 변화와 성장을 반영한 새로운 로고를 제작합니다.",
+    whenNeeded: [
+      "기존 로고가 시대에 뒤처져 보일 때",
+      "브랜드 이미지 개선이 필요할 때",
+      "로고 현대화가 필요한 경우",
+      "전문적인 리뉴얼 작업이 필요한 경우",
+    ],
+  },
+  {
+    id: "design-card-renewal",
+    title: "명함 리뉴얼",
+    description: "기존 명함 개선 및 리뉴얼 작업 요청",
+    detailDescription: "명함 리뉴얼 서비스는 기존 명함 디자인을 개선하고 새로운 브랜드 아이덴티티를 반영한 명함으로 업데이트해드립니다.",
+    whenNeeded: [
+      "기존 명함 디자인이 구식일 때",
+      "새로운 브랜드 아이덴티티를 반영하고 싶을 때",
+      "명함 디자인 개선이 필요한 경우",
+      "전문적인 리뉴얼 작업이 필요한 경우",
+    ],
+  },
+  {
+    id: "design-brand-logo",
+    title: "브랜드 로고",
+    description: "브랜드 아이덴티티를 위한 로고 디자인 요청",
+    detailDescription: "브랜드 로고 서비스는 브랜드의 전체적인 아이덴티티를 구축하기 위한 핵심 로고를 디자인해드립니다. 브랜드의 가치와 비전을 시각적으로 표현합니다.",
+    whenNeeded: [
+      "브랜드 아이덴티티 구축이 필요할 때",
+      "통합된 브랜드 이미지가 필요할 때",
+      "전문적인 브랜드 로고가 필요한 경우",
+      "브랜딩 리소스가 부족한 경우",
+    ],
+  },
+  // 경력 영업사원이 많이 찾아요
+  {
+    id: "design-online-card",
+    title: "온라인 명함 제작",
+    description: "디지털 명함 제작 및 온라인 명함 디자인 요청",
+    detailDescription: "온라인 명함 제작 서비스는 디지털 환경에 최적화된 온라인 명함을 제작해드립니다. QR 코드, 링크 공유 등 디지털 기능을 활용한 현대적인 명함을 제공합니다.",
+    whenNeeded: [
+      "디지털 명함이 필요할 때",
+      "온라인에서 명함을 공유하고 싶을 때",
+      "QR 코드가 포함된 명함이 필요할 때",
+      "전문적인 온라인 명함 제작이 필요한 경우",
+    ],
+  },
+  {
+    id: "design-logo-variation",
+    title: "로고 변형 디자인",
+    description: "로고의 다양한 변형 및 응용 디자인 요청",
+    detailDescription: "로고 변형 디자인 서비스는 기본 로고를 다양한 상황과 매체에 맞게 변형하고 응용한 디자인을 제공합니다. 수평형, 수직형, 아이콘형 등 다양한 버전을 제작합니다.",
+    whenNeeded: [
+      "다양한 매체에 로고를 적용해야 할 때",
+      "로고의 다양한 변형이 필요할 때",
+      "특정 공간에 맞는 로고가 필요할 때",
+      "전문적인 로고 변형 디자인이 필요한 경우",
+    ],
+  },
+  {
+    id: "design-card-set",
+    title: "명함 세트 디자인",
+    description: "팀 단위 명함 세트 디자인 작업 요청",
+    detailDescription: "명함 세트 디자인 서비스는 팀이나 부서 전체를 위한 통일된 디자인의 명함 세트를 제작해드립니다. 일관된 브랜드 이미지를 유지하면서 개별 정보를 반영합니다.",
+    whenNeeded: [
+      "팀 전체의 명함이 필요할 때",
+      "부서 단위로 명함을 제작해야 할 때",
+      "통일된 디자인의 명함 세트가 필요할 때",
+      "전문적인 명함 세트 디자인이 필요한 경우",
+    ],
+  },
+  {
+    id: "design-logo-card",
+    title: "로고+명함 패키지",
+    description: "로고와 명함을 함께 디자인하는 패키지 요청",
+    detailDescription: "로고+명함 패키지 서비스는 브랜드 로고와 명함을 함께 디자인하여 일관된 브랜드 아이덴티티를 구축해드립니다. 통합된 디자인으로 브랜드 인지도를 높입니다.",
+    whenNeeded: [
+      "로고와 명함을 동시에 제작해야 할 때",
+      "일관된 브랜드 아이덴티티가 필요할 때",
+      "패키지 디자인이 필요한 경우",
+      "전문적인 통합 디자인이 필요한 경우",
+    ],
+  },
+  // 관리자가 많이 찾아요
+  {
+    id: "design-corporate-logo",
+    title: "법인 로고 디자인",
+    description: "법인 브랜드 로고 디자인 작업 요청",
+    detailDescription: "법인 로고 디자인 서비스는 법인의 공식 브랜드 로고를 전문적으로 디자인해드립니다. 법인의 신뢰성과 전문성을 시각적으로 표현하는 고품질의 로고를 제작합니다.",
+    whenNeeded: [
+      "법인 설립 시 공식 로고가 필요할 때",
+      "법인 브랜드 아이덴티티 구축이 필요할 때",
+      "전문적인 법인 로고가 필요한 경우",
+      "법인 브랜딩 리소스가 부족한 경우",
+    ],
+  },
+  {
+    id: "design-executive-card",
+    title: "임원 명함 디자인",
+    description: "임원진용 프리미엄 명함 디자인 요청",
+    detailDescription: "임원 명함 디자인 서비스는 임원진을 위한 프리미엄 명함을 디자인해드립니다. 고급스럽고 전문적인 디자인으로 임원진의 위상을 표현합니다.",
+    whenNeeded: [
+      "임원진용 명함이 필요할 때",
+      "프리미엄 명함 디자인이 필요할 때",
+      "고급스러운 명함이 필요한 경우",
+      "전문적인 임원 명함 디자인이 필요한 경우",
+    ],
+  },
+  {
+    id: "design-logo-guideline",
+    title: "로고 가이드라인",
+    description: "로고 사용 가이드라인 및 매뉴얼 제작 요청",
+    detailDescription: "로고 가이드라인 서비스는 로고의 올바른 사용 방법을 정의한 가이드라인과 매뉴얼을 제작해드립니다. 브랜드 일관성을 유지하기 위한 표준을 제공합니다.",
+    whenNeeded: [
+      "로고 사용 표준이 필요할 때",
+      "브랜드 일관성을 유지해야 할 때",
+      "로고 사용 매뉴얼이 필요할 때",
+      "전문적인 가이드라인 제작이 필요한 경우",
+    ],
+  },
+  {
+    id: "design-card-template",
+    title: "명함 템플릿 제작",
+    description: "표준 명함 템플릿 제작 및 관리 요청",
+    detailDescription: "명함 템플릿 제작 서비스는 회사 표준에 맞는 명함 템플릿을 제작해드립니다. 일관된 디자인으로 효율적인 명함 제작을 지원합니다.",
+    whenNeeded: [
+      "표준 명함 템플릿이 필요할 때",
+      "일관된 명함 디자인이 필요할 때",
+      "명함 제작 효율화가 필요할 때",
+      "전문적인 템플릿 제작이 필요한 경우",
+    ],
+  },
+];
+
+export default function ServiceDetailPage() {
+  const { user, isLoading } = useAuth();
+  const router = useRouter();
+  const params = useParams();
+  const serviceId = params?.id as string;
+
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [applicationForm, setApplicationForm] = useState({
+    name: "",
+    email: "",
+    phone: "",
+    department: "",
+    requestDetail: "",
+    deadline: "",
+  });
+  const [newRequest, setNewRequest] = useState({
+    title: "",
+    description: "",
+    deadline: "",
+    recipient_id: "",
+    department: "",
+  });
+  const [users, setUsers] = useState<
+    Array<{ id: string; name: string; email: string; branch: string; is_admin?: boolean; is_super_admin?: boolean }>
+  >([]);
+  const [creating, setCreating] = useState(false);
+  const [recipientSearch, setRecipientSearch] = useState('');
+  const [showRecipientDropdown, setShowRecipientDropdown] = useState(false);
+  const [filteredUsers, setFilteredUsers] = useState<
+    Array<{ id: string; name: string; email: string; branch: string; is_admin?: boolean; is_super_admin?: boolean }>
+  >([]);
+  const [branches, setBranches] = useState<string[]>([]);
+  const [filteredBranches, setFilteredBranches] = useState<string[]>([]);
+  const [showBranchDropdown, setShowBranchDropdown] = useState(false);
+  const [branchSearch, setBranchSearch] = useState("");
+  const [selectedBranch, setSelectedBranch] = useState<string | null>(null);
+
+  const selectedService = services.find((s) => s.id === serviceId);
+
+  useEffect(() => {
+    if (user) {
+      loadUsers();
+      // 사용자 정보로 양식 자동 채우기
+      setApplicationForm({
+        name: user.name || "",
+        email: user.email || "",
+        phone: user.emergency_contact || "",
+        department: user.branch || "",
+        requestDetail: "",
+        deadline: "",
+      });
+    }
+  }, [user]);
+
+  const loadUsers = async () => {
+    if (!user) return;
+    try {
+      const usersResult = await getUsers();
+      if (usersResult.success) {
+        setUsers(usersResult.data || []);
+        const uniqueBranches = Array.from(
+          new Set(usersResult.data?.map(user => user.branch).filter(Boolean))
+        ).filter(branch => branch !== '대표이사').sort();
+        setBranches(uniqueBranches);
+        setFilteredBranches(uniqueBranches);
+      }
+    } catch (error) {
+      logger.error("사용자 목록 로드 오류:", error);
+    }
+  };
+
+  useEffect(() => {
+    if (selectedBranch) {
+      let baseUsers = users.filter((candidate) => {
+        return candidate.id !== user?.id;
+      });
+      if (selectedBranch) {
+        baseUsers = baseUsers.filter(u => u.branch === selectedBranch);
+      }
+      if (recipientSearch.trim()) {
+        const filtered = baseUsers.filter(u => 
+          u.name.toLowerCase().includes(recipientSearch.toLowerCase()) ||
+          u.email.toLowerCase().includes(recipientSearch.toLowerCase())
+        );
+        setFilteredUsers(filtered);
+      } else {
+        setFilteredUsers(baseUsers);
+      }
+    } else {
+      setFilteredUsers(users.filter(u => u.id !== user?.id));
+    }
+  }, [recipientSearch, users, user, selectedBranch]);
+
+  const handleRecipientSelect = (selectedUser: { id: string; name: string; email: string }) => {
+    setNewRequest({...newRequest, recipient_id: selectedUser.id});
+    setRecipientSearch(selectedUser.name);
+    setShowRecipientDropdown(false);
+  };
+
+  const handleRecipientSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    setRecipientSearch(value);
+    setShowRecipientDropdown(true);
+    if (!value.trim()) {
+      setNewRequest({...newRequest, recipient_id: ''});
+    }
+  };
+
+  const handleCreateRequest = async () => {
+    if (
+      !user ||
+      !newRequest.title ||
+      !newRequest.description ||
+      !newRequest.recipient_id ||
+      !newRequest.deadline
+    ) {
+      alert("모든 필드를 입력해주세요.");
+      return;
+    }
+
+    try {
+      setCreating(true);
+      const result = await createWorkCooperationRequest({
+        requester_id: user.id,
+        recipient_id: newRequest.recipient_id!,
+        title: newRequest.title!,
+        description: newRequest.description!,
+        deadline: newRequest.deadline!,
+        status: "pending",
+        department: newRequest.department,
+      });
+
+      if (result.success) {
+        alert("업무협조요청이 생성되었습니다.");
+        router.push("/work-cooperation");
+      } else {
+        alert(result.error || "요청 생성 중 오류가 발생했습니다.");
+      }
+    } catch (error) {
+      logger.error("요청 생성 오류:", error);
+      alert("요청 생성 중 오류가 발생했습니다.");
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!isLoading && !user) {
+      router.push("/auth/login");
+    }
+  }, [user, isLoading, router]);
+
+  if (isLoading) {
+    return (
+      <div className={styles.container}>
+        <div className={styles.loadingContainer}>
+          <div className={styles.spinner}></div>
+          <p className={styles.loadingText}>로딩 중...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return null;
+  }
+
+  if (!selectedService) {
+    return (
+      <ThemeWrapper>
+        <div className={styles.container}>
+          <Header />
+          <div className={styles.contentWrapper}>
+            <div className={styles.emptyState}>
+              <h3 className={styles.emptyTitle}>서비스를 찾을 수 없습니다</h3>
+              <p className={styles.emptyDescription}>
+                요청하신 서비스가 존재하지 않습니다.
+              </p>
+              <button
+                onClick={() => router.push("/work-cooperation")}
+                className={styles.emptyActionButton}
+              >
+                서비스 카탈로그로 돌아가기
+              </button>
+            </div>
+          </div>
+        </div>
+      </ThemeWrapper>
+    );
+  }
+
+  const handleApply = () => {
+    setNewRequest({
+      title: `${selectedService.title} 요청`,
+      description: `${selectedService.description}\n\n상세 요청 사항을 입력해주세요.`,
+      deadline: "",
+      recipient_id: "",
+      department: "",
+    });
+    setShowCreateModal(true);
+  };
+
+  return (
+    <ThemeWrapper>
+      <div className={styles.container}>
+        <Header />
+
+        <div className={styles.contentWrapper}>
+          <div className={styles.serviceDetailPage}>
+            <div className={styles.serviceDetailContent}>
+              <div className={styles.serviceDetailLeft}>
+                <div className={styles.imageAndCardRow}>
+                  <div className={styles.serviceDetailImageWrapper}>
+                    <img
+                      src="/images/edu.png"
+                      alt={selectedService.title}
+                      className={styles.serviceDetailImage}
+                    />
+                  </div>
+                  
+                  <div className={styles.serviceDetailRight}>
+                    <div className={styles.serviceDetailCard}>
+                      {/* 서비스 안내 */}
+                      <div className={styles.serviceInfoSection}>
+                    
+                        <h3 className={styles.serviceInfoTitle}>
+                          {selectedService.title}
+                        </h3>
+                        <p className={styles.serviceInfoDescription}>
+                          영업단을 위한 무료 서비스입니다. 업무협조 요청을 통해 디자이너의 도움을 받으세요.
+                        </p>  
+                      </div>
+
+                      {/* 서비스 정보 */}
+                      <div className={styles.serviceSpecs}>
+                        <div className={styles.specItem}>
+                          <span className={styles.specLabel}>작업일</span>
+                          <span className={styles.specValue}>1일</span>
+                        </div>
+                        <div className={styles.specItem}>
+                          <span className={styles.specLabel}>수정 횟수</span>
+                          <span className={styles.specValue}>3회</span>
+                        </div>
+                        <div className={styles.specItem}>
+                          <span className={styles.specLabel}>시안개수</span>
+                          <span className={styles.specValue}>1개</span>
+                        </div>
+                        <div className={styles.specItem}>
+                          <span className={styles.specLabel}>보정작업</span>
+                          <span className={styles.specCheck}>✓</span>
+                        </div>
+                        <div className={styles.specItem}>
+                          <span className={styles.specLabel}>상업적 이용 가능</span>
+                          <span className={styles.specCheck}>✓</span>
+                        </div>
+                      </div>
+                      
+                      {/* 버튼 */}
+                      <div className={styles.actionButtons}>
+                        <button
+                          onClick={handleApply}
+                          className={styles.purchaseButton}
+                        >
+                          신청하기
+                        </button>
+                      </div>
+                 
+                    </div>
+                  </div>
+                  
+                </div>
+                <div className={styles.serviceDetailDescriptionSection}>
+                ※ 위사진은 작업 예시입니다.
+                </div>
+                <div className={styles.serviceDetailTitleSection}>                <h2 className={styles.serviceDetailTitle}>
+                  {selectedService.title}
+                </h2>
+                <p className={styles.serviceDetailDescription}>
+                  {selectedService.detailDescription}
+                </p>
+                <div className={styles.serviceDetailInfo}>
+                  <h3 className={styles.serviceDetailInfoTitle}>
+                    이 서비스는 언제 필요한가요?
+                  </h3>
+                  <ul className={styles.serviceDetailList}>
+                    {selectedService.whenNeeded.map((item, index) => (
+                      <li key={index}>{item}</li>
+                    ))}
+                  </ul>
+                  </div>
+
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* 새 요청 생성 모달 */}
+        {showCreateModal && (
+          <div className={styles.modalOverlay} onClick={() => setShowCreateModal(false)}>
+            <div className={styles.modalContent} onClick={(e) => e.stopPropagation()}>
+              <div className={styles.modalHeader}>
+                <div className={styles.modalTitleSection}>
+                  <h3 className={styles.modalTitle}>새 요청 작성</h3>
+                  <p className={styles.modalSubtitle}>업무협조가 필요한 내용을 작성해주세요</p>
+                </div>
+                <button 
+                  className={styles.modalCloseButton}
+                  onClick={() => setShowCreateModal(false)}
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              <div className={styles.modalForm}>
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>
+                    요청 제목 <span className={styles.required}>*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={newRequest.title || ""}
+                    onChange={(e) =>
+                      setNewRequest({ ...newRequest, title: e.target.value })
+                    }
+                    placeholder="예: 마케팅 자료 검토 요청"
+                    className={styles.formInput}
+                  />
+                </div>
+
+                <div className={styles.formRow}>
+                  <div className={styles.formGroup}>
+                    <label className={styles.formLabel}>
+                      요청 부서 <span className={styles.required}>*</span>
+                    </label>
+                    <div className={styles.recipientSearchContainer} data-dropdown>
+                      <input
+                        type="text"
+                        value={branchSearch}
+                        onChange={(e) => {
+                          setBranchSearch(e.target.value);
+                          setFilteredBranches(
+                            branches.filter((branch) =>
+                              branch.toLowerCase().includes(e.target.value.toLowerCase())
+                            )
+                          );
+                        }}
+                        onFocus={() => setShowBranchDropdown(true)}
+                        placeholder="부서 이름으로 검색..."
+                        className={styles.recipientSearchInput}
+                      />
+                      {showBranchDropdown && (
+                        <div className={styles.recipientDropdown}>
+                          {filteredBranches.length > 0 ? (
+                            filteredBranches.map((branch, index) => (
+                              <div
+                                key={index}
+                                className={styles.recipientOption}
+                                onMouseDown={(e) => {
+                                  e.preventDefault();
+                                  setSelectedBranch(branch);
+                                  setNewRequest({
+                                    ...newRequest,
+                                    department: branch,
+                                  });
+                                  setBranchSearch(branch);
+                                  setShowBranchDropdown(false);
+                                }}
+                              >
+                                <div className={styles.recipientName}>{branch}</div>
+                              </div>
+                            ))
+                          ) : (
+                            <div className={styles.noResults}>검색 결과가 없습니다</div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className={styles.formRow}>
+                  <div className={styles.formGroup}>
+                    <label className={styles.formLabel}>
+                      마감일 <span className={styles.required}>*</span>
+                    </label>
+                    <input
+                      type="date"
+                      value={newRequest.deadline || ""}
+                      onChange={(e) =>
+                        setNewRequest({
+                          ...newRequest,
+                          deadline: e.target.value,
+                        })
+                      }
+                      className={styles.formInput}
+                      min={new Date().toISOString().split('T')[0]}
+                    />
+                  </div>
+
+                  <div className={styles.formGroup}>
+                    <label className={styles.formLabel}>
+                      담당자 <span className={styles.required}>*</span>
+                    </label>
+                    <div className={styles.recipientSearchContainer} data-dropdown>
+                      <input
+                        type="text"
+                        value={recipientSearch}
+                        onChange={handleRecipientSearch}
+                        onFocus={() => setShowRecipientDropdown(true)}
+                        placeholder="담당자 이름, 이메일로 검색..."
+                        className={styles.recipientSearchInput}
+                      />
+                      {showRecipientDropdown && (
+                        <div className={styles.recipientDropdown}>
+                          {filteredUsers.length > 0 ? (
+                            filteredUsers.map((user) => (
+                              <div
+                                key={user.id}
+                                className={styles.recipientOption}
+                                onMouseDown={(e) => {
+                                  e.preventDefault();
+                                  handleRecipientSelect(user);
+                                }}
+                              >
+                                <div className={styles.recipientName}>{user.name}</div>
+                                <div className={styles.recipientInfo}>
+                                  {user.email}
+                                </div>
+                              </div>
+                            ))
+                          ) : (
+                            <div className={styles.noResults}>검색 결과가 없습니다</div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>상세 내용</label>
+                  <textarea
+                    value={newRequest.description || ""}
+                    onChange={(e) =>
+                      setNewRequest({
+                        ...newRequest,
+                        description: e.target.value,
+                      })
+                    }
+                    rows={3}
+                    className={styles.formTextarea}
+                    placeholder="요청 내용을 자세히 작성해주세요"
+                  />
+                </div>
+              </div>
+
+              <div className={styles.modalActions}>
+                <button
+                  onClick={() => setShowCreateModal(false)}
+                  className={styles.cancelButton}
+                >
+                  취소
+                </button>
+                <button
+                  onClick={handleCreateRequest}
+                  disabled={creating}
+                  className={styles.submitButton}
+                >
+                  {creating ? "작성 중..." : "요청 제출"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </ThemeWrapper>
+  );
+}
+

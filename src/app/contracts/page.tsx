@@ -1,12 +1,12 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/components/AuthContext";
 import { useRouter } from "next/navigation";
 import Header from "@/components/Navigation";
 import { logger } from "@/lib/logger";
 import { supabase } from "@/lib/supabase";
-import { FileText, Plus, Eye, Download, Trash2, Edit, ExternalLink } from "lucide-react";
+import { FileText, Plus, Eye, Download, Trash2, Edit, ExternalLink, Upload } from "lucide-react";
 import styles from "./page.module.css";
 import Pagination from "@/components/Pagination";
 import ComingSoon from "@/components/ComingSoon";
@@ -33,6 +33,7 @@ export default function ContractsPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const pageSize = 6;
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
 
   useEffect(() => {
@@ -242,6 +243,47 @@ export default function ContractsPage() {
             <Plus size={16} />
             새 계약서 생성
           </button>
+          <button
+            className={styles.uploadBtn}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <Upload size={16} />
+            파일 업로드
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".pdf,.docx,.doc"
+            style={{ display: "none" }}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) {
+                // 파일을 sessionStorage에 저장하고 문서 편집기로 이동
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                  const arrayBuffer = event.target?.result as ArrayBuffer;
+                  const base64 = btoa(
+                    new Uint8Array(arrayBuffer).reduce(
+                      (data, byte) => data + String.fromCharCode(byte),
+                      ""
+                    )
+                  );
+                  
+                  // 파일 정보를 sessionStorage에 저장
+                  sessionStorage.setItem("uploadedFile", JSON.stringify({
+                    name: file.name,
+                    type: file.type,
+                    size: file.size,
+                    data: base64,
+                  }));
+                  
+                  // 문서 편집기로 이동
+                  router.push("/contracts/document-editor");
+                };
+                reader.readAsArrayBuffer(file);
+              }
+            }}
+          />
         </div>
 
         {(!contracts || contracts.length === 0) ? (

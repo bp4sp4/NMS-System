@@ -187,7 +187,9 @@ export async function POST(request: NextRequest) {
     // template_name 또는 title 중 하나는 있어야 함
     const contractTitle = title || template_name;
     
-    if (!template_id || !contractTitle || !form_data || !rendered_content) {
+    // template_id는 파일 업로드 방식의 경우 없을 수 있으므로 optional로 처리
+    // 하지만 title과 rendered_content는 필수
+    if (!contractTitle || !rendered_content) {
       return NextResponse.json({ 
         error: '필수 필드가 누락되었습니다.',
         details: {
@@ -207,16 +209,20 @@ export async function POST(request: NextRequest) {
 
     // contracts 테이블에 맞는 필드만 사용
     const insertData: any = {
-      template_id,
       title: contractTitle,
       contract_number: contractNumber,
       contract_type: 'general', // 기본 계약서 타입
       amount: 0, // 기본 금액
-      form_data,
+      form_data: form_data || {},
       rendered_content,
       status: 'draft',
       applicant_id: user.id // 생성자 ID 추가 (created_by 대신 applicant_id 사용)
     };
+
+    // template_id가 있으면 추가 (파일 업로드 방식의 경우 null)
+    if (template_id && template_id !== "00000000-0000-0000-0000-000000000000") {
+      insertData.template_id = template_id;
+    }
 
     // 주민등록증 등본/초본 필드 추가
     if (body.resident_certificate_full) {

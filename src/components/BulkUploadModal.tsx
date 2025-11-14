@@ -1389,7 +1389,8 @@ export default function BulkUploadModal({
                       <th>금액</th>
                       <th>과목수</th>
                       <th>학생ID</th>
-                      <th>기타사항</th>
+                      <th>특이사항</th>
+                      <th>기재사항</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1433,6 +1434,11 @@ export default function BulkUploadModal({
                         <td className={hasFieldError("학생아이디") || hasFieldError("개강반") ? styles.errorCell : ""}>
                           <span className={styles.studentId}>
                             {row.studentId || "-"}
+                          </span>
+                        </td>
+                        <td>
+                          <span className={styles.notes}>
+                            {row.specialNote || "-"}
                           </span>
                         </td>
                         <td>

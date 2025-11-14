@@ -141,15 +141,6 @@ export default function WorkCooperationPage() {
 
   const [requests, setRequests] = useState<WorkCooperationRequest[]>([]);
   const [loading, setLoading] = useState(true);
-
-  // 어드민 권한 체크
-  useEffect(() => {
-    if (isLoading) return;
-    if (!user || (!user.is_admin && !user.is_super_admin)) {
-      router.push("/");
-      return;
-    }
-  }, [user, isLoading, router]);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showResponseModal, setShowResponseModal] = useState(false);
   const [showDetailModal, setShowDetailModal] = useState(false);
@@ -1197,6 +1188,28 @@ export default function WorkCooperationPage() {
         {/* 서비스 카탈로그 탭 컨텐츠 */}
         {activeMainTab === "catalog" && (
           <div className={styles.servicesSection}>
+            {/* 안내 메시지 */}
+            <div style={{
+              padding: "1rem 1.5rem",
+              marginBottom: "2rem",
+              backgroundColor: "#fff3cd",
+              border: "1px solid #ffc107",
+              borderRadius: "0.75rem",
+              display: "flex",
+              alignItems: "center",
+              gap: "0.75rem",
+              maxWidth: "1200px"
+            }}>
+              <AlertTriangle size={20} style={{ color: "#856404", flexShrink: 0 }} />
+              <p style={{
+                margin: 0,
+                color: "#856404",
+                fontSize: "0.9375rem",
+                lineHeight: "1.5"
+              }}>
+                현재 서비스 카탈로그의 신청 기능은 준비 중입니다. 서비스 신청이 필요하시면 <strong>"새 요청 작성"</strong> 버튼을 통해 직접 요청을 작성해주세요.
+              </p>
+            </div>
             <div className={styles.servicesContainer}>
               {mainSections.map((section) => {
                 // 각 섹션마다 서비스 4개만 가져오기

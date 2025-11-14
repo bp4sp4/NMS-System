@@ -2330,51 +2330,27 @@ export default function CRMDBPage() {
                   </button>
                   <button
                     onClick={async () => {
-                      // 모든 행 저장 - 필수 필드가 모두 채워진 행만 저장
-                      const rowsToSave = registerRows.filter(row => {
-                        // 필수 필드 체크 (특이사항은 제외)
-                        const hasCourseType = row.courseType && row.courseType.trim() !== "";
-                        const hasCourse = row.course && row.course.trim() !== "";
-                        const hasInstitution = row.institution && row.institution.trim() !== "";
-                        const hasClassStartDate = row.classStartDate && row.classStartDate.trim() !== "";
-                        const hasStudentId = row.studentId && row.studentId.trim() !== "";
-                        const hasCustomerName = row.customerName && row.customerName.trim() !== "";
-                        const hasContact = row.contact && row.contact.trim() !== "";
-                        const hasEducation = row.education && row.education.trim() !== "";
-                        const hasRegion = row.region && row.region.trim() !== "";
-                        const hasSubRegion = row.subRegion && row.subRegion.trim() !== "";
-                        const hasPracticeScheduledDate = row.practiceScheduledDate && row.practiceScheduledDate.trim() !== "";
-                        const hasPaymentDate = row.paymentDate && row.paymentDate.trim() !== "";
-                        const hasPaymentAmount = row.paymentAmount && row.paymentAmount > 0;
-                        const totalSubjects = ((row.subjectTheoryCount || 0) + (row.subjectFaceToFaceCount || 0) + (row.subjectPracticeCount || 0));
-                        const hasSubjectCount = totalSubjects > 0;
-                        
-                        return hasCourseType && hasCourse && hasInstitution && hasClassStartDate && hasStudentId && 
-                               hasCustomerName && hasContact && hasEducation && hasRegion && hasSubRegion && 
-                               hasPracticeScheduledDate && hasPaymentDate && hasPaymentAmount && hasSubjectCount;
-                      });
+                      // 빈 값 체크 헬퍼 함수
+                      const isEmpty = (value: any): boolean => {
+                        return value == null || String(value).trim() === "";
+                      };
                       
-                      if (rowsToSave.length === 0) {
-                        alert("저장할 데이터가 없습니다. 모든 필수 필드를 입력해주세요.\n(과정분류, 세부과정, 기관명, 개강반, 학생ID, 고객명, 연락처, 최종학력, 지역, 세부지역, 실습예정일, 결제일자, 결제금액, 과목수)");
-                        return;
-                      }
-                      
-                      // 필수 필드가 비어있는 행이 있는지 확인 (특이사항은 제외)
-                      const incompleteRows: number[] = [];
+                      // 필수 필드가 비어있는 행이 있는지 먼저 확인 (특이사항은 제외)
+                      const incompleteRows: Array<{ row: number; missingFields: string[] }> = [];
                       registerRows.forEach((row, index) => {
-                        const hasCourseType = row.courseType && row.courseType.trim() !== "";
-                        const hasCourse = row.course && row.course.trim() !== "";
-                        const hasInstitution = row.institution && row.institution.trim() !== "";
-                        const hasClassStartDate = row.classStartDate && row.classStartDate.trim() !== "";
-                        const hasStudentId = row.studentId && row.studentId.trim() !== "";
-                        const hasCustomerName = row.customerName && row.customerName.trim() !== "";
-                        const hasContact = row.contact && row.contact.trim() !== "";
-                        const hasEducation = row.education && row.education.trim() !== "";
-                        const hasRegion = row.region && row.region.trim() !== "";
-                        const hasSubRegion = row.subRegion && row.subRegion.trim() !== "";
-                        const hasPracticeScheduledDate = row.practiceScheduledDate && row.practiceScheduledDate.trim() !== "";
-                        const hasPaymentDate = row.paymentDate && row.paymentDate.trim() !== "";
-                        const hasPaymentAmount = row.paymentAmount && row.paymentAmount > 0;
+                        const hasCourseType = !isEmpty(row.courseType);
+                        const hasCourse = !isEmpty(row.course);
+                        const hasInstitution = !isEmpty(row.institution);
+                        const hasClassStartDate = !isEmpty(row.classStartDate);
+                        const hasStudentId = !isEmpty(row.studentId);
+                        const hasCustomerName = !isEmpty(row.customerName);
+                        const hasContact = !isEmpty(row.contact);
+                        const hasEducation = !isEmpty(row.education);
+                        const hasRegion = !isEmpty(row.region);
+                        const hasSubRegion = !isEmpty(row.subRegion);
+                        const hasPracticeScheduledDate = !isEmpty(row.practiceScheduledDate);
+                        const hasPaymentDate = !isEmpty(row.paymentDate);
+                        const hasPaymentAmount = row.paymentAmount != null && Number(row.paymentAmount) > 0;
                         const totalSubjects = ((row.subjectTheoryCount || 0) + (row.subjectFaceToFaceCount || 0) + (row.subjectPracticeCount || 0));
                         const hasSubjectCount = totalSubjects > 0;
                         
@@ -2388,12 +2364,61 @@ export default function CRMDBPage() {
                                           hasPracticeScheduledDate || hasPaymentDate || hasPaymentAmount || hasSubjectCount;
                         
                         if (hasAnyData && !isComplete) {
-                          incompleteRows.push(index + 1);
+                          const missingFields: string[] = [];
+                          if (!hasCourseType) missingFields.push("과정분류");
+                          if (!hasCourse) missingFields.push("세부과정");
+                          if (!hasInstitution) missingFields.push("기관명");
+                          if (!hasClassStartDate) missingFields.push("개강반");
+                          if (!hasStudentId) missingFields.push("학생ID");
+                          if (!hasCustomerName) missingFields.push("고객명");
+                          if (!hasContact) missingFields.push("연락처");
+                          if (!hasEducation) missingFields.push("최종학력");
+                          if (!hasRegion) missingFields.push("지역");
+                          if (!hasSubRegion) missingFields.push("세부지역");
+                          if (!hasPracticeScheduledDate) missingFields.push("실습예정일");
+                          if (!hasPaymentDate) missingFields.push("결제일자");
+                          if (!hasPaymentAmount) missingFields.push("결제금액");
+                          if (!hasSubjectCount) missingFields.push("과목수");
+                          
+                          incompleteRows.push({ row: index + 1, missingFields });
                         }
                       });
                       
+                      // 구체적인 누락 필드가 있으면 먼저 표시
                       if (incompleteRows.length > 0) {
-                        alert(`다음 행에 필수 필드가 비어있습니다:\n${incompleteRows.join(', ')}번째 행\n\n모든 필수 필드를 입력해주세요.\n(과정분류, 세부과정, 기관명, 개강반, 학생ID, 고객명, 연락처, 최종학력, 지역, 세부지역, 실습예정일, 결제일자, 결제금액, 과목수)`);
+                        const errorMessage = incompleteRows.map(item => 
+                          `${item.row}번째 행: ${item.missingFields.map(field => `${field}을(를) 입력해주세요`).join(", ")}`
+                        ).join("\n");
+                        alert(`다음 행에 필수 필드가 비어있습니다:\n\n${errorMessage}`);
+                        return;
+                      }
+                      
+                      // 모든 행 저장 - 필수 필드가 모두 채워진 행만 저장
+                      const rowsToSave = registerRows.filter(row => {
+                        // 필수 필드 체크 (특이사항은 제외)
+                        const hasCourseType = !isEmpty(row.courseType);
+                        const hasCourse = !isEmpty(row.course);
+                        const hasInstitution = !isEmpty(row.institution);
+                        const hasClassStartDate = !isEmpty(row.classStartDate);
+                        const hasStudentId = !isEmpty(row.studentId);
+                        const hasCustomerName = !isEmpty(row.customerName);
+                        const hasContact = !isEmpty(row.contact);
+                        const hasEducation = !isEmpty(row.education);
+                        const hasRegion = !isEmpty(row.region);
+                        const hasSubRegion = !isEmpty(row.subRegion);
+                        const hasPracticeScheduledDate = !isEmpty(row.practiceScheduledDate);
+                        const hasPaymentDate = !isEmpty(row.paymentDate);
+                        const hasPaymentAmount = row.paymentAmount != null && Number(row.paymentAmount) > 0;
+                        const totalSubjects = ((row.subjectTheoryCount || 0) + (row.subjectFaceToFaceCount || 0) + (row.subjectPracticeCount || 0));
+                        const hasSubjectCount = totalSubjects > 0;
+                        
+                        return hasCourseType && hasCourse && hasInstitution && hasClassStartDate && hasStudentId && 
+                               hasCustomerName && hasContact && hasEducation && hasRegion && hasSubRegion && 
+                               hasPracticeScheduledDate && hasPaymentDate && hasPaymentAmount && hasSubjectCount;
+                      });
+                      
+                      if (rowsToSave.length === 0) {
+                        alert("저장할 데이터가 없습니다. 모든 필수 필드를 입력해주세요.\n(과정분류, 세부과정, 기관명, 개강반, 학생ID, 고객명, 연락처, 최종학력, 지역, 세부지역, 실습예정일, 결제일자, 결제금액, 과목수)");
                         return;
                       }
                       

@@ -222,28 +222,32 @@ const ExcelTable: React.FC<ExcelTableProps> = ({ rows, setRows, user, onDeleteRo
     const updatedRows = [...rows];
     const row = { ...updatedRows[rowIndex] };
     
+    // 빈 값은 빈 문자열로 저장 (trim 처리)
+    const trimmedValue = value != null ? String(value).trim() : '';
+    
     if (colKey === 'subjectCount') {
-      const numValue = parseInt(value) || 0;
+      const numValue = parseInt(trimmedValue) || 0;
       row.subjectTheoryCount = numValue;
       row.subjectFaceToFaceCount = 0;
       row.subjectPracticeCount = 0;
     } else if (colKey === 'paymentAmount') {
-      const numValue = parseInt(value.replace(/[^0-9]/g, '')) || 0;
+      const numValue = parseInt(trimmedValue.replace(/[^0-9]/g, '')) || 0;
       row.paymentAmount = numValue;
     } else if (colKey === 'contact') {
-      // 연락처 포맷팅 (010-nnnn-nnnn)
-      row.contact = formatPhone(value);
+      // 연락처 포맷팅 (010-nnnn-nnnn) - 빈 값은 빈 문자열로 저장
+      row.contact = trimmedValue === '' ? '' : formatPhone(trimmedValue);
     } else if (colKey === 'practiceScheduledDate') {
       // 실습예정일 포맷팅 (00년도 0학기 00월)
-      row[colKey] = formatPracticeDate(value);
+      row[colKey] = formatPracticeDate(trimmedValue);
     } else if (colKey === 'paymentDate' || colKey === 'classStartDate') {
       // 날짜 포맷팅 (20nn-nn-nn)
-      row[colKey] = formatDate(value);
+      row[colKey] = formatDate(trimmedValue);
     } else if (colKey === 'specialNote') {
       // 특이사항은 셀렉트박스 값 그대로 저장
-      (row as any)[colKey] = value || '-';
+      (row as any)[colKey] = trimmedValue || '-';
     } else {
-      (row as any)[colKey] = value;
+      // 일반 필드는 빈 값도 빈 문자열로 저장
+      (row as any)[colKey] = trimmedValue;
     }
     
     updatedRows[rowIndex] = row;

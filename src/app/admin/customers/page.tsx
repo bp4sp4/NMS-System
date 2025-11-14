@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
 import { formatPhoneNumber } from "@/lib/utils";
+import { getTeamLeader } from "@/constants/teamAffiliations";
 import * as XLSX from "xlsx";
 import Pagination from "@/components/Pagination";
 
@@ -31,6 +32,8 @@ interface CustomerData {
   subjectFaceToFaceCount: number;
   subjectPracticeCount: number;
   inflowPath: string;
+  studentId: string;
+  classStartDate: string;
   // 환불 상태
   refund_status?: string;
   // 수정요청 상태
@@ -303,6 +306,8 @@ export default function SuperAdminCustomersPage() {
           subjectFaceToFaceCount: item.subject_face_to_face_count || 0,
           subjectPracticeCount: item.subject_practice_count || 0,
           inflowPath: item.inflow_path || "",
+          studentId: item.student_id || "",
+          classStartDate: item.class_start_date || "",
           // 환불 상태
           refund_status: item.refund_status || "none",
           // 수정요청 상태
@@ -452,63 +457,35 @@ export default function SuperAdminCustomersPage() {
   // 엑셀 다운로드
   const handleExcelDownload = () => {
     try {
-      const excelData = filteredCustomersData.map((item) => ({
-        지점: item.branch,
-        팀: item.team,
-        담당자: item.manager,
-        고객분류: item.customerType,
-        과정분류: item.courseType,
-        과정: item.course,
-        기관: item.institution,
-        고객명: item.customerName,
-        연락처: item.contact,
-        학력: item.education,
-        지역: item.region,
-        상태: item.status,
-        등록일: item.registrationDate,
-        결제일: item.paymentDate,
-        결제금액: item.paymentAmount,
-        수수료: item.commission,
-        과목분류:
-          item.courseType === "학점은행제"
-            ? `${
-                item.subjectTheoryCount > 0
-                  ? `이론:${item.subjectTheoryCount}`
-                  : ""
-              }${
-                item.subjectFaceToFaceCount > 0
-                  ? ` 대면:${item.subjectFaceToFaceCount}`
-                  : ""
-              }${
-                item.subjectPracticeCount > 0
-                  ? ` 실습:${item.subjectPracticeCount}`
-                  : ""
-              }`.trim()
-            : "-",
-        유입경로: item.inflowPath,
-      }));
+      const excelData = filteredCustomersData.map((item) => {
+        const totalSubjects = item.subjectTheoryCount + item.subjectFaceToFaceCount + item.subjectPracticeCount;
+        return {
+          소속팀장: getTeamLeader(item.manager),
+          등록기관: item.institution,
+          개강일: item.classStartDate || "",
+          고객명: item.customerName,
+          아이디: item.studentId || "",
+          연락처: item.contact,
+          결제금액: item.paymentAmount,
+          결제일: item.paymentDate || "",
+          과목수: totalSubjects > 0 ? totalSubjects : 0,
+          담당자: item.manager,
+        };
+      });
 
       const ws = XLSX.utils.json_to_sheet(excelData);
 
       const colWidths = [
-        { wch: 10 },
-        { wch: 8 },
-        { wch: 10 },
-        { wch: 10 },
-        { wch: 12 },
-        { wch: 15 },
-        { wch: 15 },
-        { wch: 10 },
-        { wch: 15 },
-        { wch: 12 },
-        { wch: 12 },
-        { wch: 10 },
-        { wch: 12 },
-        { wch: 12 },
-        { wch: 12 },
-        { wch: 10 },
-        { wch: 15 },
-        { wch: 10 },
+        { wch: 12 }, // 소속팀장
+        { wch: 15 }, // 등록기관
+        { wch: 12 }, // 개강일
+        { wch: 12 }, // 고객명
+        { wch: 20 }, // 아이디
+        { wch: 15 }, // 연락처
+        { wch: 12 }, // 결제금액
+        { wch: 12 }, // 결제일
+        { wch: 10 }, // 과목수
+        { wch: 12 }, // 담당자
       ];
       ws["!cols"] = colWidths;
 
@@ -570,7 +547,7 @@ export default function SuperAdminCustomersPage() {
           </div>
 
           {/* 통계 카드 */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
             <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
               <div className="text-2xl font-bold text-blue-600">
                 {totalCustomers}
@@ -578,28 +555,10 @@ export default function SuperAdminCustomersPage() {
               <div className="text-sm text-gray-600">전체 고객</div>
             </div>
             <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
-              <div className="text-2xl font-bold text-green-600">
-                {contractCustomers}
-              </div>
-              <div className="text-sm text-gray-600">계약고객</div>
-            </div>
-            <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
-              <div className="text-2xl font-bold text-orange-600">
-                {prospectCustomers}
-              </div>
-              <div className="text-sm text-gray-600">가망고객</div>
-            </div>
-            <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
               <div className="text-2xl font-bold text-blue-600">
                 {totalPaymentAmount.toLocaleString()}
               </div>
               <div className="text-sm text-gray-600">총 결제금액</div>
-            </div>
-            <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
-              <div className="text-2xl font-bold text-red-600">
-                {totalCommission.toLocaleString()}
-              </div>
-              <div className="text-sm text-gray-600">총 수수료</div>
             </div>
           </div>
 
@@ -837,25 +796,19 @@ export default function SuperAdminCustomersPage() {
                           />
                         </th>
                         <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                          지점/팀
+                          소속팀장
                         </th>
                         <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                          담당자
+                          등록기관
                         </th>
                         <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                          고객분류
-                        </th>
-                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                          과정분류
-                        </th>
-                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                          과정
-                        </th>
-                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                          기관
+                          개강일
                         </th>
                         <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                           고객명
+                        </th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          아이디
                         </th>
                         <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                           연락처
@@ -864,126 +817,106 @@ export default function SuperAdminCustomersPage() {
                           결제금액
                         </th>
                         <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                          등록일
+                          결제일
                         </th>
                         <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                          상태
+                          과목수
+                        </th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          담당자
                         </th>
                       </tr>
                     </thead>
                     <tbody className="bg-white divide-y divide-gray-200">
-                      {paginatedData.map((item) => (
-                        <tr
-                          key={item.id}
-                          className={`transition-colors ${
-                            item.refund_status === "completed"
-                              ? "bg-red-50 hover:bg-red-100"
-                              : item.modification_request === "requested"
-                              ? "bg-yellow-50 hover:bg-yellow-100"
-                              : "hover:bg-gray-50"
-                          }`}
-                        >
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            <input
-                              type="checkbox"
-                              checked={selectedItems.includes(item.id)}
-                              onChange={() => handleSelectItem(item.id)}
-                              className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                            />
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                            <div className="font-medium">{item.branch}</div>
-                            <div className="text-gray-500">{item.team}</div>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                            {highlightSearchTerm(item.manager, searchTerm)}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            <span
-                              className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
-                                item.customerType === "계약고객"
-                                  ? "bg-green-100 text-green-800"
-                                  : "bg-orange-100 text-orange-800"
-                              }`}
-                            >
-                              {item.customerType}
-                            </span>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                            {item.courseType}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                            {item.course}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                            <div
-                              className={`${
-                                item.refund_status === "completed"
-                                  ? "text-red-600 font-semibold"
-                                  : ""
-                              }`}
-                            >
+                      {paginatedData.map((item) => {
+                        const totalSubjects = item.subjectTheoryCount + item.subjectFaceToFaceCount + item.subjectPracticeCount;
+                        return (
+                          <tr
+                            key={item.id}
+                            className={`transition-colors ${
+                              item.refund_status === "completed"
+                                ? "bg-red-50 hover:bg-red-100"
+                                : item.modification_request === "requested"
+                                ? "bg-yellow-50 hover:bg-yellow-100"
+                                : "hover:bg-gray-50"
+                            }`}
+                          >
+                            <td className="px-6 py-4 whitespace-nowrap">
+                              <input
+                                type="checkbox"
+                                checked={selectedItems.includes(item.id)}
+                                onChange={() => handleSelectItem(item.id)}
+                                className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                              />
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                              {getTeamLeader(item.manager)}
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                              <div
+                                className={`${
+                                  item.refund_status === "completed"
+                                    ? "text-red-600 font-semibold"
+                                    : ""
+                                }`}
+                              >
+                                {highlightSearchTerm(
+                                  item.institution,
+                                  searchTerm
+                                )}
+                              </div>
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                              {item.classStartDate || "-"}
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                              <div
+                                className={`font-medium ${
+                                  item.refund_status === "completed"
+                                    ? "text-red-600"
+                                    : ""
+                                }`}
+                              >
+                                {highlightSearchTerm(
+                                  item.customerName,
+                                  searchTerm
+                                )}
+                              </div>
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                              {item.studentId 
+                                ? (item.studentId.length > 15 
+                                    ? `${item.studentId.substring(0, 15)}...` 
+                                    : item.studentId)
+                                : "-"}
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                               {highlightSearchTerm(
-                                item.institution,
+                                formatPhoneNumber(item.contact),
                                 searchTerm
                               )}
-                            </div>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                            <div
-                              className={`font-medium ${
-                                item.refund_status === "completed"
-                                  ? "text-red-600"
-                                  : ""
-                              }`}
-                            >
-                              {highlightSearchTerm(
-                                item.customerName,
-                                searchTerm
-                              )}
-                            </div>
-                            <div className="text-gray-500">
-                              {item.education}
-                            </div>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                            {highlightSearchTerm(
-                              formatPhoneNumber(item.contact),
-                              searchTerm
-                            )}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                            {item.paymentAmount > 0 ? (
-                              <div>
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                              {item.paymentAmount > 0 ? (
                                 <div className="font-medium">
                                   {item.paymentAmount.toLocaleString()}원
                                 </div>
-                                <div className="text-green-600 text-xs">
-                                  수수료: {item.commission.toLocaleString()}원
-                                </div>
-                              </div>
-                            ) : (
-                              <span className="text-gray-400">-</span>
-                            )}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                            {item.registrationDate}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            <span
-                              className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
-                                item.status === "등록완료"
-                                  ? "bg-blue-100 text-blue-800"
-                                  : item.status === "진행중"
-                                  ? "bg-yellow-100 text-yellow-800"
-                                  : "bg-gray-100 text-gray-800"
-                              }`}
-                            >
-                              {item.status}
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
+                              ) : (
+                                <span className="text-gray-400">-</span>
+                              )}
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                              {item.paymentDate || "-"}
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                              {totalSubjects > 0 ? totalSubjects : "-"}
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                              {highlightSearchTerm(item.manager, searchTerm)}
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>

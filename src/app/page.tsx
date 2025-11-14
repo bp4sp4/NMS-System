@@ -1813,12 +1813,18 @@ export default function HomePage() {
                         </div>
                       </>
                     ) : (
-                      // 실제 데이터 - 지점별 매출을 하반기 매출로 합쳐서 표시
+                      // 실제 데이터 - 전체 매출과 동일한 값 사용 (담당자별 매출 합계)
                       (() => {
-                        const branchData = kpiData.slice(1).filter((branch) => branch.type === "branch");
+                        // type === "total"인 항목 찾기 (담당자별 매출 합계가 이미 계산되어 있음)
+                        const totalData = kpiData.find((item) => item.type === "total");
+                        // 담당자별 목표 합계 계산 (하반기 목표)
+                        const branchData = kpiData.filter((branch) => branch.type === "branch");
                         const totalBranchTarget = branchData.reduce((sum, branch) => sum + branch.target_amount, 0);
-                        const totalBranchCurrent = branchData.reduce((sum, branch) => sum + branch.current_amount, 0);
-                      
+                        
+                        // 전체 매출과 동일한 값 사용
+                        const secondHalfSales = totalData?.current_amount || 0;
+                        // 하반기 목표는 담당자별 목표 합계 또는 전체 매출의 목표 사용
+                        const secondHalfTarget = totalBranchTarget > 0 ? totalBranchTarget : (totalData?.target_amount || 0);
                         
                         return (
                           <div className="p-4 border border-gray-200 dark:border-gray-600 rounded-xl">
@@ -1831,7 +1837,7 @@ export default function HomePage() {
                               <div className="flex justify-between text-sm">
                                 <span className="text-gray-600 dark:text-gray-300">매출 목표</span>
                                 <span className="font-semibold text-gray-900 dark:text-white">
-                                  {totalBranchTarget.toLocaleString("ko-KR")}
+                                  {secondHalfTarget.toLocaleString("ko-KR")}
                                   원
                                 </span>
                               </div>
@@ -1840,7 +1846,7 @@ export default function HomePage() {
                                   className="bg-green-500 h-2 rounded-full transition-all duration-300"
                                   style={{
                                     width: `${Math.min(
-                                      (totalBranchCurrent / totalBranchTarget) * 100,
+                                      (secondHalfSales / secondHalfTarget) * 100,
                                       100
                                     )}%`,
                                   }}
@@ -1848,12 +1854,12 @@ export default function HomePage() {
                               </div>
                               <div className="flex justify-between text-xs text-gray-500 dark:text-gray-400">
                                 <span>
-                                  {totalBranchCurrent.toLocaleString("ko-KR")}
+                                  {secondHalfSales.toLocaleString("ko-KR")}
                                   원
                                 </span>
                                 <span>
                                   {Math.min(
-                                    (totalBranchCurrent / totalBranchTarget) * 100,
+                                    (secondHalfSales / secondHalfTarget) * 100,
                                     100
                                   ).toFixed(0)}
                                   %

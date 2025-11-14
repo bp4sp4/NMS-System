@@ -12,6 +12,7 @@ interface DashboardStats {
   prospectCustomers: number;
   totalPaymentAmount: number;
   totalCommission: number;
+  secondHalfSales: number; // 하반기 매출 합계
   branches: {
     [key: string]: {
       customers: number;
@@ -36,6 +37,7 @@ export default function AdminDashboard() {
     prospectCustomers: 0,
     totalPaymentAmount: 0,
     totalCommission: 0,
+    secondHalfSales: 0,
     branches: {},
     monthlyStats: {},
   });
@@ -81,6 +83,50 @@ export default function AdminDashboard() {
         (sum, c) => sum + (c.commission || 0),
         0
       );
+
+      // 하반기 매출 계산 - KPI 페이지와 동일한 방식으로 담당자별 매출 합계 계산
+      const currentYear = new Date().getFullYear();
+      let secondHalfSales = 0;
+      
+      try {
+        // customers 테이블에서 하반기 매출 데이터 조회 (담당자별)
+        const { data: salesData, error: salesError } = await supabase
+          .from("customers")
+          .select("manager, payment_amount, created_at")
+          .eq("customer_type", "계약고객")
+          .not("payment_amount", "is", null);
+        
+        if (salesError) {
+          logger.error("매출 데이터 조회 오류:", salesError);
+        }
+        
+        if (!salesError && salesData) {
+          // 하반기(7-12월) 데이터 필터링
+          const secondHalfData = salesData.filter((item) => {
+            const createdDate = new Date(item.created_at);
+            const month = createdDate.getMonth() + 1; // 1-12월
+            return createdDate.getFullYear() === currentYear && month >= 7 && month <= 12;
+          });
+          
+          // 담당자별 매출 합계 계산 (KPI 페이지와 동일한 방식)
+          const managerSales: { [key: string]: number } = {};
+          secondHalfData.forEach((item) => {
+            const manager = item.manager || "미분류";
+            managerSales[manager] = (managerSales[manager] || 0) + (item.payment_amount || 0);
+          });
+          
+          // 전체 매출 = 담당자별 매출 합계
+          secondHalfSales = Object.values(managerSales).reduce(
+            (sum, amount) => sum + amount,
+            0
+          );
+          
+          logger.log(`하반기 매출 (담당자별 합계): ${secondHalfSales.toLocaleString()}원`);
+          logger.log(`담당자별 매출:`, managerSales);
+        }
+      } catch (error) {
+        logger.error("하반기 매출 계산 오류:", error);
+      }
 
       // 지점별 통계
       const branches: {
@@ -137,6 +183,7 @@ export default function AdminDashboard() {
         prospectCustomers,
         totalPaymentAmount,
         totalCommission,
+        secondHalfSales,
         branches,
         monthlyStats,
       });
@@ -188,6 +235,8 @@ export default function AdminDashboard() {
     );
   }
 
+  const currentYear = new Date().getFullYear();
+
   return (
     <div className="p-8">
       <div className="max-w-7xl mx-auto">
@@ -198,7 +247,7 @@ export default function AdminDashboard() {
           </h1>
         </div>
         {/* 주요 통계 카드 */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
           <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
             <div className="flex items-center">
               <div className="ml-4">
@@ -206,28 +255,6 @@ export default function AdminDashboard() {
                   {stats.totalCustomers}
                 </div>
                 <div className="text-sm text-gray-600">전체 고객</div>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
-            <div className="flex items-center">
-              <div className="ml-4">
-                <div className="text-2xl font-bold text-gray-900">
-                  {stats.contractCustomers}
-                </div>
-                <div className="text-sm text-gray-600">계약고객</div>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
-            <div className="flex items-center">
-              <div className="ml-4">
-                <div className="text-2xl font-bold text-gray-900">
-                  {stats.prospectCustomers}
-                </div>
-                <div className="text-sm text-gray-600">가망고객</div>
               </div>
             </div>
           </div>
@@ -247,9 +274,11 @@ export default function AdminDashboard() {
             <div className="flex items-center">
               <div className="ml-4">
                 <div className="text-2xl font-bold text-gray-900">
-                  {stats.totalCommission.toLocaleString()}
+                  {stats.secondHalfSales.toLocaleString()}원
                 </div>
-                <div className="text-sm text-gray-600">총 수수료</div>
+                <div className="text-sm text-gray-600">
+                  하반기 매출 ({currentYear}년 7-12월)
+                </div>
               </div>
             </div>
           </div>

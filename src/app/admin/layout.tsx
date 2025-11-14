@@ -246,9 +246,13 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
                       </p>
                       <ul className="space-y-1.5">
                         {visibleItems.map((item) => {
+                          // 대시보드는 정확히 "/admin"일 때만 활성 상태
+                          // 다른 항목들은 해당 경로로 시작할 때 활성 상태
                           const isActive =
-                            pathname === item.href ||
-                            pathname.startsWith(`${item.href}/`);
+                            item.href === "/admin"
+                              ? pathname === "/admin"
+                              : pathname === item.href ||
+                                pathname.startsWith(`${item.href}/`);
                           const ItemIcon = item.icon;
 
                           return (

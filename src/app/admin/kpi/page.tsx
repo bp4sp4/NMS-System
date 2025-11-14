@@ -53,6 +53,8 @@ export default function AdminKPIPage() {
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [secondHalfKpiData, setSecondHalfKpiData] = useState<KPIData[]>([]);
   const [isSecondHalfDataLoading, setIsSecondHalfDataLoading] = useState(true);
+  const [totalTargetInput, setTotalTargetInput] = useState<string>('');
+  const [managerTargetInput, setManagerTargetInput] = useState<string>('');
 
   // 달성률 계산 유틸리티 함수
   const calculateAchievementRate = (current: number, target: number): number => {
@@ -68,57 +70,10 @@ export default function AdminKPIPage() {
     return ACHIEVEMENT_COLORS.POOR;
   };
 
-  // 하반기 데이터만 가져오는 함수 (즉시 로드 버전)
+  // 하반기 데이터만 가져오는 함수 (즉시 로드 버전) - 사용하지 않음
   const fetchSecondHalfData = async () => {
-    try {
-      logger.log("하반기 데이터 로드 시작");
-      
-      // 하반기 매출 데이터 계산
-      const actualSales = await calculateActualSales(selectedYear, "second_half");
-
-      // CRM에서 실제 매출 데이터만 표시 (더미 데이터 제거)
-      let finalData: KPIData[] = [];
-      
-      if (actualSales && actualSales.periodBranchSales && Object.keys(actualSales.periodBranchSales).length > 0) {
-        // 실제 매출 데이터가 있는 지점들만 표시
-        const branchNames = Object.keys(actualSales.periodBranchSales);
-        
-        // 실제 지점별 매출 데이터로 하반기 데이터 생성
-        finalData = branchNames.map(branchName => ({
-          type: "branch",
-          name: branchName,
-          target_amount: branchName === "AIO지점" ? 500000000 : 
-                        branchName === "경영지원본부" ? 400000000 : 300000000, // 지점별 목표값
-          current_amount: actualSales.periodBranchSales[branchName] || 0,
-          year: selectedYear,
-          period: "second_half" as const,
-        }));
-        
-        // 전체 매출 데이터도 추가
-        finalData.unshift({
-          type: "total",
-          name: "전체 매출",
-          target_amount: 3000000000,
-          current_amount: actualSales.periodTotalSales,
-          year: selectedYear,
-          period: "second_half" as const,
-        });
-        
-        logger.log("실제 CRM 데이터로 하반기 데이터 생성:", finalData);
-      } else {
-        logger.log("하반기 매출 데이터가 없습니다.");
-        // 매출 데이터가 없으면 빈 배열로 설정
-        finalData = [];
-      }
-      
-      // 즉시 상태 업데이트
-      setSecondHalfKpiData(finalData);
-      logger.log("CRM 기반 하반기 데이터 업데이트 완료:", finalData);
-    } catch (error) {
-      logger.error("하반기 데이터 로드 오류:", error);
-      // 오류 발생 시에도 빈 배열로 설정하여 로딩 상태 해제
-      setSecondHalfKpiData([]);
-    }
+    // 이 함수는 더 이상 사용하지 않음
+    // fetchKPIData 함수가 상반기/하반기 모두 처리
   };
 
   // 하반기 데이터 즉시 로드 함수 (고정된 년도 사용)
@@ -127,10 +82,10 @@ export default function AdminKPIPage() {
       logger.log(`하반기 데이터 즉시 로드 시작: ${year}년`);
       setIsSecondHalfDataLoading(true);
       
-      // 직접 데이터베이스에서 하반기 매출 조회
+      // 직접 데이터베이스에서 하반기 매출 조회 (담당자별)
       const { data: salesData, error } = await supabase
         .from("customers")
-        .select("branch, payment_amount, created_at")
+        .select("manager, payment_amount, created_at")
         .eq("customer_type", "계약고객")
         .not("payment_amount", "is", null);
 
@@ -150,17 +105,17 @@ export default function AdminKPIPage() {
 
       logger.log(`${year}년 하반기 매출 데이터:`, secondHalfSales.length, "건");
 
-      // 지점별 매출 계산
-      const branchSales: { [key: string]: number } = {};
+      // 담당자별 매출 계산
+      const managerSales: { [key: string]: number } = {};
       secondHalfSales.forEach((item) => {
-        const branch = item.branch || "미분류";
-        branchSales[branch] = (branchSales[branch] || 0) + (item.payment_amount || 0);
+        const manager = item.manager || "미분류";
+        managerSales[manager] = (managerSales[manager] || 0) + (item.payment_amount || 0);
       });
 
       // 전체 매출 계산
       const totalSales = secondHalfSales.reduce((sum, item) => sum + (item.payment_amount || 0), 0);
 
-      logger.log(`${year}년 하반기 지점별 매출:`, branchSales);
+      logger.log(`${year}년 하반기 담당자별 매출:`, managerSales);
       logger.log(`${year}년 하반기 전체 매출:`, totalSales);
 
       // 데이터베이스에서 기존 KPI 목표 데이터 조회
@@ -172,44 +127,114 @@ export default function AdminKPIPage() {
 
       let finalData: KPIData[] = [];
       
+      // 지점명 목록 (제외할 지점들)
+      const branchNames = ["AIO지점", "위드업지점", "에듀바이저스", "경영지원본부", "브랜드마케팅본부"];
+      
       if (existingKpiData && existingKpiData.length > 0) {
-        // 기존 데이터가 있으면 그것을 사용하고 current_amount만 업데이트
-        finalData = existingKpiData.map(item => {
-          let currentAmount = item.current_amount || 0;
-          
-          if (item.type === "total") {
-            currentAmount = totalSales;
-          } else if (item.type === "branch") {
-            currentAmount = branchSales[item.name] || 0;
-          }
-          
-          return {
-            ...item,
-            current_amount: currentAmount,
-          };
-        });
-      } else {
-        // 기존 데이터가 없으면 기본값으로 생성 (하드코딩된 값 제거)
-        const filteredBranchNames = Object.keys(branchSales).filter(branchName => branchName !== "경영지원본부");
+        // 전체 매출 데이터 찾기
+        const totalData = existingKpiData.find(item => item.type === "total");
         
-        finalData = filteredBranchNames.map(branchName => ({
+        // 담당자별 데이터 필터링 (지점명 제외, 실제 매출 데이터에 있는 담당자만 포함)
+        const managerDataFromDB = existingKpiData.filter(item => 
+          item.type === "branch" && 
+          !branchNames.includes(item.name) &&
+          Object.keys(managerSales).includes(item.name)
+        );
+        
+        // 담당자별 데이터 수집
+        const managerItems: KPIData[] = [];
+        Object.keys(managerSales).forEach(managerName => {
+          // 데이터베이스에서 해당 담당자 데이터 찾기
+          const existingData = managerDataFromDB.find(item => item.name === managerName);
+          
+          if (existingData) {
+            // 기존 데이터가 있으면 목표 금액은 유지하고 매출만 업데이트
+            managerItems.push({
+              ...existingData,
+              current_amount: managerSales[managerName] || 0,
+            });
+          } else {
+            // 기존 데이터가 없으면 새로 생성
+            managerItems.push({
+              type: "branch",
+              name: managerName,
+              target_amount: 0,
+              current_amount: managerSales[managerName] || 0,
+              year: year,
+              period: "second_half" as const,
+            });
+          }
+        });
+        
+        // 담당자별 매출 합계 계산
+        const totalManagerSales = managerItems.reduce(
+          (sum, item) => sum + (item.current_amount || 0),
+          0
+        );
+        
+        // 담당자별 목표 합계 계산
+        const totalManagerTarget = managerItems.reduce(
+          (sum, item) => sum + (item.target_amount || 0),
+          0
+        );
+        
+        // 전체 매출 추가 (담당자별 매출 합계)
+        if (totalData) {
+          finalData.push({
+            ...totalData,
+            target_amount: totalManagerTarget, // 담당자별 목표 합계
+            current_amount: totalManagerSales, // 담당자별 매출 합계
+          });
+        } else {
+          finalData.push({
+            type: "total",
+            name: "전체 매출",
+            target_amount: totalManagerTarget, // 담당자별 목표 합계
+            current_amount: totalManagerSales, // 담당자별 매출 합계
+            year: year,
+            period: "second_half" as const,
+          });
+        }
+        
+        // 담당자별 데이터 추가
+        finalData.push(...managerItems);
+      } else {
+        // 기존 데이터가 없으면 담당자별 데이터 생성
+        const managerNames = Object.keys(managerSales);
+        
+        const managerItems: KPIData[] = managerNames.map(managerName => ({
           type: "branch",
-          name: branchName,
+          name: managerName,
           target_amount: 0, // 사용자가 설정할 수 있도록 0으로 초기화
-          current_amount: branchSales[branchName] || 0,
+          current_amount: managerSales[managerName] || 0,
           year: year,
           period: "second_half" as const,
         }));
         
-        // 전체 매출 데이터 추가
+        // 담당자별 매출 합계 계산
+        const totalManagerSales = managerItems.reduce(
+          (sum, item) => sum + (item.current_amount || 0),
+          0
+        );
+        
+        // 담당자별 목표 합계 계산
+        const totalManagerTarget = managerItems.reduce(
+          (sum, item) => sum + (item.target_amount || 0),
+          0
+        );
+        
+        // 전체 매출 데이터 추가 (담당자별 매출 합계)
         finalData.unshift({
           type: "total",
           name: "전체 매출",
-          target_amount: 0, // 사용자가 설정할 수 있도록 0으로 초기화
-          current_amount: totalSales,
+          target_amount: totalManagerTarget, // 담당자별 목표 합계
+          current_amount: totalManagerSales, // 담당자별 매출 합계
           year: year,
           period: "second_half" as const,
         });
+        
+        // 담당자별 데이터 추가
+        finalData.push(...managerItems);
       }
 
       // 즉시 상태 업데이트 (강제 리렌더링)
@@ -274,10 +299,10 @@ export default function AdminKPIPage() {
     try {
       logger.log(`매출 데이터 계산 시작: ${year}년 ${period === "first_half" ? "상반기" : "하반기"}`);
       
-      // 선택된 년도의 매출 데이터 조회
+      // 선택된 년도의 매출 데이터 조회 (담당자별)
       const { data: salesData, error } = await supabase
         .from("customers")
-        .select("branch, payment_amount, created_at")
+        .select("manager, payment_amount, created_at")
         .eq("customer_type", "계약고객")
         .not("payment_amount", "is", null);
 
@@ -304,19 +329,19 @@ export default function AdminKPIPage() {
         0
       );
 
-      // 상반기/하반기 지점별 매출 계산
-      const periodBranchSales: { [key: string]: number } = {};
+      // 상반기/하반기 담당자별 매출 계산
+      const periodManagerSales: { [key: string]: number } = {};
       periodSales.forEach((item) => {
-        const branch = item.branch || "미분류";
-        periodBranchSales[branch] =
-          (periodBranchSales[branch] || 0) + (item.payment_amount || 0);
+        const manager = item.manager || "미분류";
+        periodManagerSales[manager] =
+          (periodManagerSales[manager] || 0) + (item.payment_amount || 0);
       });
 
-      logger.log(`매출 계산 완료: 전체 ${periodTotalSales.toLocaleString()}원, 지점별:`, periodBranchSales);
+      logger.log(`매출 계산 완료: 전체 ${periodTotalSales.toLocaleString()}원, 담당자별:`, periodManagerSales);
 
       return {
         periodTotalSales,
-        periodBranchSales,
+        periodBranchSales: periodManagerSales, // 호환성을 위해 유지
       };
     } catch (error) {
       logger.error("매출 계산 오류:", error);
@@ -354,27 +379,91 @@ export default function AdminKPIPage() {
 
       if (data && data.length > 0) {
         logger.log("KPI 데이터 로드됨:", data);
-        // 실제 상반기/하반기 매출 데이터로 current_amount 업데이트 및 달성률 계산
-        const updatedData = data.map((item) => {
-          let currentAmount = item.current_amount || 0;
-          
-          if (actualSales) {
-            if (item.type === "total") {
-              currentAmount = actualSales.periodTotalSales;
-            } else if (item.type === "branch") {
-              currentAmount = actualSales.periodBranchSales[item.name] || 0;
+        
+        // 지점명 목록 (제외할 지점들)
+        const branchNames = ["AIO지점", "위드업지점", "에듀바이저스", "경영지원본부", "브랜드마케팅본부"];
+        
+        // 전체 매출 데이터 찾기
+        const totalData = data.find(item => item.type === "total");
+        
+        // 담당자별 데이터 필터링 (지점명 제외, 실제 매출 데이터에 있는 담당자만 포함)
+        const actualManagerNames = actualSales ? Object.keys(actualSales.periodBranchSales) : [];
+        const managerDataFromDB = data.filter(item => 
+          item.type === "branch" && 
+          !branchNames.includes(item.name) &&
+          actualManagerNames.includes(item.name)
+        );
+        
+        // 실제 매출 데이터 기준으로 담당자별 데이터 생성
+        let finalData: KPIData[] = [];
+        let managerItems: KPIData[] = [];
+        
+        // 실제 매출 데이터에 있는 담당자별 데이터 추가/업데이트
+        if (actualSales && actualSales.periodBranchSales) {
+          Object.keys(actualSales.periodBranchSales).forEach(managerName => {
+            // 데이터베이스에서 해당 담당자 데이터 찾기
+            const existingData = managerDataFromDB.find(item => item.name === managerName);
+            
+            if (existingData) {
+              // 기존 데이터가 있으면 목표 금액은 유지하고 매출만 업데이트
+              managerItems.push({
+                ...existingData,
+                current_amount: actualSales.periodBranchSales[managerName] || 0,
+              });
+            } else {
+              // 기존 데이터가 없으면 새로 생성
+              managerItems.push({
+                type: "branch",
+                name: managerName,
+                target_amount: 0,
+                yearly_target_amount: 0,
+                current_amount: actualSales.periodBranchSales[managerName] || 0,
+                yearly_current_amount: 0,
+                year: selectedYear,
+                period: selectedPeriod,
+              });
             }
-          }
-
-          return {
-            ...item,
-            current_amount: currentAmount,
-            // 달성률 계산
-            achievement_rate: calculateAchievementRate(currentAmount, item.target_amount)
-          };
-        });
-        logger.log("업데이트된 KPI 데이터:", updatedData);
-        setKpiData(updatedData);
+          });
+        }
+        
+        // 담당자별 매출 합계 계산
+        const totalManagerSales = managerItems.reduce(
+          (sum, item) => sum + (item.current_amount || 0),
+          0
+        );
+        
+        // 담당자별 목표 합계 계산
+        const totalManagerTarget = managerItems.reduce(
+          (sum, item) => sum + (item.target_amount || 0),
+          0
+        );
+        
+        // 전체 매출 추가 (데이터베이스에서 가져온 목표 값 사용, 매출만 담당자별 합계로 업데이트)
+        if (totalData) {
+          finalData.push({
+            ...totalData,
+            target_amount: totalData.target_amount || 0, // 데이터베이스에서 가져온 전체 매출 목표 사용
+            current_amount: totalManagerSales, // 담당자별 매출 합계로 업데이트
+          });
+        } else {
+          finalData.push({
+            type: "total",
+            name: "전체 매출",
+            target_amount: 0, // 기본값
+            yearly_target_amount: 0,
+            current_amount: totalManagerSales, // 담당자별 매출 합계
+            yearly_current_amount: 0,
+            year: selectedYear,
+            period: selectedPeriod,
+          });
+        }
+        
+        // 담당자별 데이터 추가
+        finalData.push(...managerItems);
+        
+        logger.log("업데이트된 KPI 데이터 (담당자별):", finalData);
+        logger.log("담당자별 매출 합계:", totalManagerSales);
+        setKpiData(finalData);
       } else {
         // 데이터가 없을 경우 기본 데이터 생성 후 데이터베이스에 저장
         const defaultData = await getDefaultKPIData(actualSales, selectedPeriod);
@@ -412,7 +501,7 @@ export default function AdminKPIPage() {
     }
   };
 
-  // 기본 KPI 데이터 생성
+  // 기본 KPI 데이터 생성 (담당자별)
   const getDefaultKPIData = async (
     actualSales: {
       periodTotalSales: number;
@@ -420,53 +509,57 @@ export default function AdminKPIPage() {
     } | null,
     period: "first_half" | "second_half"
   ): Promise<KPIData[]> => {
-    // 실제 상반기/하반기 매출이 없으면 0으로 설정
-    const periodTotalSales = actualSales?.periodTotalSales || 0;
-    const periodAioSales = actualSales?.periodBranchSales["AIO지점"] || 0;
-    const periodWidmeSales = (actualSales?.periodBranchSales["에듀바이저스"] || 0) + (actualSales?.periodBranchSales["위드업지점"] || 0);
+    // 담당자별 매출 데이터
+    const periodManagerSales = actualSales?.periodBranchSales || {};
+    const managerNames = Object.keys(periodManagerSales);
 
-    // 기본 목표 금액 (사용자가 설정할 수 있도록 0으로 초기화)
-    const periodTargetTotal = 0; // 사용자가 설정
-    const periodTargetAio = 0; // 사용자가 설정
-    const periodTargetWidme = 0; // 사용자가 설정
+    // 담당자별 항목 추가
+    const managerItems: KPIData[] = managerNames.map(managerName => ({
+      type: "branch",
+      name: managerName,
+      target_amount: 0, // 사용자가 설정
+      yearly_target_amount: 0, // 사용자가 설정
+      current_amount: periodManagerSales[managerName] || 0,
+      yearly_current_amount: 0,
+      year: selectedYear,
+      period: period,
+    }));
 
-    return [
+    // 담당자별 매출 합계 계산
+    const totalManagerSales = managerItems.reduce(
+      (sum, item) => sum + (item.current_amount || 0),
+      0
+    );
+    
+    // 담당자별 목표 합계 계산
+    const totalManagerTarget = managerItems.reduce(
+      (sum, item) => sum + (item.target_amount || 0),
+      0
+    );
+
+    // 전체 매출 항목 (담당자별 매출 합계)
+    const result: KPIData[] = [
       {
         type: "total",
         name: "전체 매출",
-        target_amount: periodTargetTotal,
-        yearly_target_amount: 6000000000, // 연간 목표
-        current_amount: periodTotalSales,
+        target_amount: totalManagerTarget, // 담당자별 목표 합계
+        yearly_target_amount: 0, // 사용자가 설정
+        current_amount: totalManagerSales, // 담당자별 매출 합계
         yearly_current_amount: 0, // 연간 매출은 별도 계산 필요
         year: selectedYear,
         period: period,
       },
-      {
-        type: "branch",
-        name: "AIO지점",
-        target_amount: periodTargetAio,
-        yearly_target_amount: 1000000000, // 연간 목표
-        current_amount: periodAioSales,
-        yearly_current_amount: 0, // 연간 매출은 별도 계산 필요
-        year: selectedYear,
-        period: period,
-      },
-      {
-        type: "branch",
-        name: "에듀바이저스",
-        target_amount: periodTargetWidme,
-        yearly_target_amount: 960000000, // 연간 목표
-        current_amount: periodWidmeSales,
-        yearly_current_amount: 0, // 연간 매출은 별도 계산 필요
-        year: selectedYear,
-        period: period,
-      },
+      ...managerItems, // 담당자별 항목 추가
     ];
+
+    return result;
   };
 
   // 메인 데이터 로드 (상반기/하반기 선택에 따라)
   useEffect(() => {
     if (user && user.is_super_admin) {
+      setTotalTargetInput(''); // 입력 필드 초기화
+      setManagerTargetInput(''); // 입력 필드 초기화
       fetchKPIData();
     }
   }, [user, selectedYear, selectedPeriod]);
@@ -524,22 +617,58 @@ export default function AdminKPIPage() {
     try {
       setSaving(true);
 
-      // 선택된 연도와 기간의 기존 데이터만 삭제
+      // 지점명 목록 (제외할 지점들)
+      const branchNames = ["AIO지점", "위드업지점", "에듀바이저스", "경영지원본부", "브랜드마케팅본부"];
+
+      // 담당자별 데이터만 필터링 (지점명 제외)
+      const managerData = kpiData.filter(item => 
+        item.type === "branch" && !branchNames.includes(item.name)
+      );
+      
+      // 담당자별 매출 합계 계산
+      const totalManagerSales = managerData.reduce(
+        (sum, item) => sum + (item.current_amount || 0),
+        0
+      );
+      
+      // 전체 매출 데이터 가져오기 (사용자가 수정한 값 사용)
+      const totalData = kpiData.find(item => item.type === "total");
+      const totalTargetAmount = totalData?.target_amount || 0;
+      const totalCurrentAmount = totalData?.current_amount || totalManagerSales;
+
+      // 선택된 연도와 기간의 기존 데이터만 삭제 (지점 데이터 포함)
       await supabase.from("kpi_targets").delete()
         .eq("year", selectedYear)
         .eq("period", selectedPeriod);
 
-      // 새 데이터 저장 (kpiData에 모든 데이터가 포함됨)
+      // 저장할 데이터 준비 (전체 매출 + 담당자별 데이터만)
+      const dataToSave: KPIData[] = [
+        {
+          type: "total",
+          name: "전체 매출",
+          target_amount: totalTargetAmount, // 사용자가 설정한 전체 매출 목표
+          current_amount: totalCurrentAmount, // 담당자별 매출 합계
+          year: selectedYear,
+          period: selectedPeriod,
+          yearly_target_amount: totalData?.yearly_target_amount || 0,
+          yearly_current_amount: totalData?.yearly_current_amount || 0,
+        },
+        ...managerData, // 담당자별 데이터만 저장
+      ];
+
+      logger.log("저장할 KPI 데이터:", dataToSave);
+
+      // 새 데이터 저장 (담당자별 데이터만)
       const { error } = await supabase.from("kpi_targets").insert(
-        kpiData.map((item) => ({
+        dataToSave.map((item) => ({
           type: item.type,
           name: item.name,
           target_amount: item.target_amount,
           current_amount: item.current_amount,
           year: selectedYear,
           period: selectedPeriod,
-          yearly_target_amount: item.yearly_target_amount,
-          yearly_current_amount: item.yearly_current_amount,
+          yearly_target_amount: item.yearly_target_amount || 0,
+          yearly_current_amount: item.yearly_current_amount || 0,
           updated_at: new Date().toISOString(),
         }))
       );
@@ -562,28 +691,109 @@ export default function AdminKPIPage() {
     }
   };
 
-  // 상반기/하반기 목표 금액 변경
-  const updateTargetAmount = (index: number, value: string) => {
+  // 전체 매출 목표 금액 변경
+  const updateTotalTargetAmount = (value: string) => {
     const amount = parseInt(value.replace(/[^0-9]/g, "")) || 0;
     setKpiData((prev) =>
-      prev.map((item, i) =>
-        i === index
+      prev.map((item) =>
+        item.type === "total"
           ? { ...item, target_amount: amount }
           : item
       )
     );
+    logger.log("전체 매출 목표 변경:", amount);
   };
-
-  // 지점별 매출 목표 금액 변경
-  const updateSecondHalfTargetAmount = (index: number, value: string) => {
+  
+  // 담당자별 매출 합계 목표 금액 변경
+  const updateManagerTotalTargetAmount = (value: string) => {
     const amount = parseInt(value.replace(/[^0-9]/g, "")) || 0;
     
-    // secondHalfKpiData에서 해당 지점 찾기
-    const branchData = secondHalfKpiData.filter(item => item.type === "branch");
-    const targetItem = branchData[index];
+    setKpiData((prev) => {
+      const managerData = prev.filter(item => item.type === "branch");
+      const totalCurrentTarget = managerData.reduce(
+        (sum, item) => sum + (item.target_amount || 0),
+        0
+      );
+      
+      // 기존 목표 합계가 0이면 모든 담당자에게 동일하게 분배
+      if (totalCurrentTarget === 0) {
+        const managerCount = managerData.length;
+        const perManagerTarget = managerCount > 0 ? Math.round(amount / managerCount) : 0;
+        
+        const updated = prev.map((item) => {
+          if (item.type === "branch") {
+            return {
+              ...item,
+              target_amount: perManagerTarget,
+            };
+          }
+          return item;
+        });
+        
+        // 담당자별 매출 합계 계산
+        const totalManagerSales = updated
+          .filter(i => i.type === "branch")
+          .reduce((sum, i) => sum + (i.current_amount || 0), 0);
+        
+        // 전체 매출의 current_amount만 업데이트
+        return updated.map((item) => {
+          if (item.type === "total") {
+            return {
+              ...item,
+              current_amount: totalManagerSales,
+              // target_amount는 유지 (사용자가 별도로 설정)
+            };
+          }
+          return item;
+        });
+      }
+      
+      // 기존 목표 합계와 새 목표 합계의 비율 계산
+      const ratio = amount / totalCurrentTarget;
+      
+      // 각 담당자 목표를 비율에 맞게 조정
+      const updated = prev.map((item) => {
+        if (item.type === "branch") {
+          const newTarget = Math.round((item.target_amount || 0) * ratio);
+          return {
+            ...item,
+            target_amount: newTarget,
+          };
+        }
+        return item;
+      });
+      
+      // 담당자별 매출 합계 계산
+      const totalManagerSales = updated
+        .filter(i => i.type === "branch")
+        .reduce((sum, i) => sum + (i.current_amount || 0), 0);
+      
+      // 전체 매출의 current_amount만 업데이트 (target_amount는 유지)
+      return updated.map((item) => {
+        if (item.type === "total") {
+          return {
+            ...item,
+            current_amount: totalManagerSales,
+            // target_amount는 유지 (사용자가 별도로 설정)
+          };
+        }
+        return item;
+      });
+    });
+    
+    logger.log("담당자별 매출 합계 목표 변경:", amount);
+  };
+
+  // 담당자별 매출 목표 금액 변경
+  const updateManagerTargetAmount = (index: number, value: string) => {
+    const amount = parseInt(value.replace(/[^0-9]/g, "")) || 0;
+    
+    // kpiData에서 담당자별 데이터 찾기
+    const managerData = kpiData.filter(item => item.type === "branch");
+    const targetItem = managerData[index];
     
     if (targetItem) {
-      // kpiData에서 해당 지점 찾아서 업데이트
+      // kpiData에서 해당 담당자 찾아서 업데이트
       setKpiData((prev) => {
         const updated = prev.map((item) => {
           if (item.type === "branch" && item.name === targetItem.name) {
@@ -592,7 +802,7 @@ export default function AdminKPIPage() {
           return item;
         });
         
-        // 만약 kpiData에 해당 지점이 없다면 추가
+        // 만약 kpiData에 해당 담당자가 없다면 추가
         const exists = prev.some(item => item.type === "branch" && item.name === targetItem.name);
         if (!exists) {
           updated.push({
@@ -603,14 +813,27 @@ export default function AdminKPIPage() {
           });
         }
         
-        return updated;
-      });
-      
-      // secondHalfKpiData도 업데이트
-      setSecondHalfKpiData((prev) => {
-        return prev.map((item) => {
-          if (item.type === "branch" && item.name === targetItem.name) {
-            return { ...item, target_amount: amount };
+        // 담당자별 목표 합계 계산
+        const managerItems = updated.filter(item => item.type === "branch");
+        const totalManagerTarget = managerItems.reduce(
+          (sum, item) => sum + (item.target_amount || 0),
+          0
+        );
+        
+        // 담당자별 매출 합계 계산
+        const totalManagerSales = managerItems.reduce(
+          (sum, item) => sum + (item.current_amount || 0),
+          0
+        );
+        
+        // 전체 매출 업데이트 (담당자별 합계로 자동 계산)
+        return updated.map((item) => {
+          if (item.type === "total") {
+            return {
+              ...item,
+              target_amount: totalManagerTarget, // 담당자별 목표 합계
+              current_amount: totalManagerSales, // 담당자별 매출 합계
+            };
           }
           return item;
         });
@@ -799,20 +1022,9 @@ export default function AdminKPIPage() {
                 <button
                   onClick={async () => {
                     setEditing(true);
+                    setTotalTargetInput(''); // 입력 필드 초기화
+                    setManagerTargetInput(''); // 입력 필드 초기화
                     await fetchKPIData(); // 편집 모드 진입 시 현재 데이터베이스 데이터 로드
-                    await loadSecondHalfDataImmediately(selectedYear); // 하반기 데이터 로드
-                    
-                    // 하반기 지점별 데이터를 kpiData에 병합
-                    const branchData = secondHalfKpiData.filter(item => item.type === "branch");
-                    setKpiData(prev => {
-                      // 기존 지점별 데이터 제거 후 새 데이터 추가
-                      const filtered = prev.filter(item => item.type !== "branch");
-                      return [...filtered, ...branchData.map(item => ({
-                        ...item,
-                        year: selectedYear,
-                        period: selectedPeriod,
-                      }))];
-                    });
                   }}
                   className="flex items-center space-x-3 px-6 py-3 bg-gradient-to-r from-blue-500 to-indigo-600 text-white rounded-xl hover:from-blue-600 hover:to-indigo-700 transition-all duration-200 shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 font-semibold"
                 >
@@ -824,6 +1036,8 @@ export default function AdminKPIPage() {
                   <button
                     onClick={() => {
                       setEditing(false);
+                      setTotalTargetInput(''); // 입력 필드 초기화
+                      setManagerTargetInput(''); // 입력 필드 초기화
                       fetchKPIData(); // 원래 데이터로 복원
                     }}
                     className="px-6 py-3 bg-slate-100 text-slate-700 rounded-xl hover:bg-slate-200 transition-all duration-200 font-semibold shadow-sm"
@@ -851,180 +1065,262 @@ export default function AdminKPIPage() {
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
           <div className="flex items-center space-x-3 mb-6">
             <DollarSign className="w-6 h-6 text-green-600" />
-            <h3 className="text-lg font-semibold text-gray-900">전체 매출</h3>
+            <div>
+              <h3 className="text-lg font-semibold text-gray-900">전체 매출</h3>
+              <p className="text-xs text-gray-500">
+                {selectedPeriod === "first_half" ? "상반기" : "하반기"} ({selectedYear}년)
+              </p>
+            </div>
           </div>
 
-          <div className="space-y-6">
-            {/* 상반기/하반기 목표 */}
-            <div className="p-4 bg-blue-50 rounded-xl">
-              <h4 className="text-sm font-semibold text-green-900 mb-3">
-                {selectedPeriod === "first_half" ? "상반기" : "하반기"} 목표 ({selectedYear}년)
-              </h4>
-              <div className="space-y-3">
-                <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">
-                    {selectedPeriod === "first_half" ? "상반기" : "하반기"} 목표 금액
-                  </label>
-                  {editing ? (
-                    <input
-                      type="text"
-                      value={formatAmount(kpiData[0]?.target_amount || 0)}
-                      onChange={(e) => updateTargetAmount(0, e.target.value)}
-                      className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                      placeholder="목표 금액을 입력하세요"
-                    />
-                  ) : (
-                    <div className="text-base font-semibold text-gray-900">
-                      {formatAmount(kpiData[0]?.target_amount || 0)}원
+          <div className="space-y-4">
+            {(() => {
+              // 전체 매출 데이터 찾기
+              const totalData = kpiData.find(item => item.type === "total");
+              const targetAmount = totalData?.target_amount || 0;
+              const currentAmount = totalData?.current_amount || 0;
+              const progress = getProgressPercentage(currentAmount, targetAmount);
+              
+              if (loading) {
+                return (
+                  <div className="text-center py-8 text-gray-500">
+                    데이터를 로드 중입니다...
+                  </div>
+                );
+              }
+              
+              return (
+                <>
+                  <div className="flex justify-between items-center mb-2">
+                    <div className="flex-1">
+                      {editing ? (
+                        <div className="space-y-2">
+                          <div>
+                            <label className="text-xs text-gray-600 mb-1 block">목표 금액</label>
+                            <input
+                              key={`total-target-input-${selectedYear}-${selectedPeriod}`}
+                              type="text"
+                              value={totalTargetInput}
+                              onChange={(e) => {
+                                const inputValue = e.target.value;
+                                // 콤마 제거 후 숫자만 추출
+                                const numericValue = inputValue.replace(/[^0-9]/g, '');
+                                
+                                // 입력 필드에 입력된 값 그대로 표시
+                                setTotalTargetInput(inputValue);
+                                
+                                // 숫자만 추출하여 상태 업데이트
+                                if (numericValue) {
+                                  updateTotalTargetAmount(numericValue);
+                                } else {
+                                  updateTotalTargetAmount('0');
+                                }
+                              }}
+                              onBlur={(e) => {
+                                // 포커스를 잃을 때 숫자만 남기고 포맷팅
+                                const numericValue = totalTargetInput.replace(/[^0-9]/g, '');
+                                if (numericValue) {
+                                  const num = parseInt(numericValue, 10);
+                                  if (!isNaN(num) && num > 0) {
+                                    const formatted = num.toLocaleString('ko-KR');
+                                    setTotalTargetInput(formatted);
+                                  } else {
+                                    setTotalTargetInput('');
+                                  }
+                                } else {
+                                  setTotalTargetInput('');
+                                }
+                              }}
+                              onFocus={(e) => {
+                                // 포커스를 받을 때 현재 값을 숫자만으로 표시 (편집하기 쉽게)
+                                if (targetAmount > 0) {
+                                  // 포맷팅 제거하여 숫자만 표시
+                                  setTotalTargetInput(String(targetAmount));
+                                } else {
+                                  setTotalTargetInput('');
+                                }
+                                // 입력 필드 전체 선택
+                                setTimeout(() => e.target.select(), 0);
+                              }}
+                              className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                              placeholder="목표 금액을 입력하세요"
+                            />
+                          </div>
+                          <div className="text-sm font-semibold text-green-600">
+                            누적: {formatAmount(currentAmount)}원
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="text-sm text-gray-600">
+                            목표: {formatAmount(targetAmount)}원
+                          </div>
+                          <div className="text-sm font-semibold text-green-600 mt-1">
+                            누적: {formatAmount(currentAmount)}원
+                          </div>
+                        </>
+                      )}
                     </div>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">
-                    누적 매출
-                  </label>
-                  <div className="text-base font-semibold">
-                    {formatAmount(kpiData[0]?.current_amount || 0)}원
+                    <div className="text-right ml-4">
+                      <div className="text-2xl font-bold text-gray-900">
+                        {progress.toFixed(0)}%
+                      </div>
+                    </div>
                   </div>
-                  <div className="text-xs text-gray-500 mt-1">
-                    {selectedYear}년{" "}
-                    {selectedPeriod === "first_half" 
-                      ? "1월~6월 누적" 
-                      : "7월~12월 누적"}
-                  </div>
-                </div>
-
-                <div>
-                  <div className="flex justify-between text-xs text-gray-600 mb-1">
-                    <span>진행률</span>
-                    <span className="font-semibold">
-                      {getProgressPercentage(
-                        kpiData[0]?.current_amount || 0,
-                        kpiData[0]?.target_amount || 0
-                      ).toFixed(0)}
-                      %
-                    </span>
-                  </div>
-                  <div className="w-full bg-gray-200 rounded-full h-2">
+                  <div className="w-full bg-gray-200 rounded-full h-4">
                     <div
-                      className="bg-green-500 h-2 rounded-full transition-all duration-300"
+                      className="bg-green-500 h-4 rounded-full transition-all duration-300"
                       style={{
-                        width: `${getProgressPercentage(
-                          kpiData[0]?.current_amount || 0,
-                          kpiData[0]?.target_amount || 0
-                        )}%`,
+                        width: `${progress}%`,
                       }}
                     ></div>
                   </div>
-                </div>
-              </div>
-            </div>
+                </>
+              );
+            })()}
           </div>
         </div>
 
-        {/* 지점별 매출 */}
+        {/* 담당자별 매출 합계 */}
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
           <div className="flex items-center space-x-3 mb-6">
             <TrendingUp className="w-6 h-6 text-purple-600" />
-            <h3 className="text-lg font-semibold text-gray-900">
-              지점별 매출 (하반기)
-            </h3>
+            <div>
+              <h3 className="text-lg font-semibold text-gray-900">
+                담당자별 매출 합계
+              </h3>
+              <p className="text-xs text-gray-500">
+                {selectedPeriod === "first_half" ? "상반기" : "하반기"} ({selectedYear}년)
+              </p>
+            </div>
           </div>
 
-          <div className="space-y-6">
+          <div className="space-y-4">
             {(() => {
-              const branchData = secondHalfKpiData.filter(item => item.type === "branch");
+              const managerData = kpiData.filter(item => item.type === "branch");
               
-              if (isSecondHalfDataLoading) {
+              // 담당자별 매출 합계 계산
+              const totalManagerSales = managerData.reduce(
+                (sum, item) => sum + (item.current_amount || 0),
+                0
+              );
+              
+              // 담당자별 목표 합계 계산
+              const totalManagerTarget = managerData.reduce(
+                (sum, item) => sum + (item.target_amount || 0),
+                0
+              );
+              
+              // 진행률 계산
+              const managerProgress = getProgressPercentage(totalManagerSales, totalManagerTarget);
+              
+              if (loading) {
                 return (
                   <div className="text-center py-8 text-gray-500">
-                    하반기 데이터를 로드 중입니다...
+                    {selectedPeriod === "first_half" ? "상반기" : "하반기"} 데이터를 로드 중입니다...
                   </div>
                 );
-              } else if (secondHalfKpiData.length === 0) {
+              } else if (kpiData.length === 0) {
                 return (
                   <div className="text-center py-8 text-gray-500">
-                    하반기 매출 데이터가 없습니다.
+                    {selectedPeriod === "first_half" ? "상반기" : "하반기"} 매출 데이터가 없습니다.
                   </div>
                 );
-              } else if (branchData.length === 0) {
+              } else if (managerData.length === 0) {
                 return (
                   <div className="text-center py-8 text-gray-500">
-                    하반기 매출 데이터가 없습니다.
+                    담당자별 매출 데이터가 없습니다.
                   </div>
                 );
               } else {
-                return branchData.map((item, index) => (
-              <div
-                key={index}
-                className="p-4 border border-gray-200 rounded-xl"
-              >
-                <div className="flex items-center justify-between mb-4">
-                  <h4 className="font-medium text-gray-900">{item.name}</h4>
-                  <span className="text-sm text-gray-500">
-                    {item.name === "AIO지점" ? "3팀" : "1팀"}
-                  </span>
-                </div>
-
-                <div className="space-y-3">
-                  {/* 상반기/하반기 목표 */}
-                  <div className="bg-green-50 p-3 rounded-lg">
-                    <div className="text-xs font-semibold text-green-900 mb-2">
-                      하반기 목표 ({selectedYear}년)
-                    </div>
-                    <div className="grid grid-cols-2 gap-3 mb-2">
-                      <div>
-                        <div className="text-xs text-gray-600">목표</div>
+                return (
+                  <>
+                    <div className="flex justify-between items-center mb-2">
+                      <div className="flex-1">
                         {editing ? (
-                          <input
-                            type="text"
-                            value={item.target_amount.toString()}
-                            onChange={(e) => updateSecondHalfTargetAmount(index, e.target.value)}
-                            className="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:ring-1 focus:ring-blue-500"
-                            placeholder="목표 금액을 입력하세요"
-                          />
-                        ) : (
-                          <div className="text-sm font-semibold">
-                            {formatAmount(item.target_amount)}원
+                          <div className="space-y-2">
+                            <div>
+                              <label className="text-xs text-gray-600 mb-1 block">목표 금액</label>
+                              <input
+                                key={`manager-total-target-input-${selectedYear}-${selectedPeriod}`}
+                                type="text"
+                                value={managerTargetInput}
+                                onChange={(e) => {
+                                  const inputValue = e.target.value;
+                                  // 콤마 제거 후 숫자만 추출
+                                  const numericValue = inputValue.replace(/[^0-9]/g, '');
+                                  
+                                  // 입력 필드에 입력된 값 그대로 표시 (포맷팅은 나중에)
+                                  setManagerTargetInput(inputValue);
+                                  
+                                  // 숫자만 추출하여 상태 업데이트
+                                  if (numericValue) {
+                                    updateManagerTotalTargetAmount(numericValue);
+                                  } else {
+                                    updateManagerTotalTargetAmount('0');
+                                  }
+                                }}
+                                onBlur={(e) => {
+                                  // 포커스를 잃을 때 숫자만 남기고 포맷팅
+                                  const numericValue = managerTargetInput.replace(/[^0-9]/g, '');
+                                  if (numericValue) {
+                                    const num = parseInt(numericValue, 10);
+                                    if (!isNaN(num) && num > 0) {
+                                      const formatted = num.toLocaleString('ko-KR');
+                                      setManagerTargetInput(formatted);
+                                    } else {
+                                      setManagerTargetInput('');
+                                    }
+                                  } else {
+                                    setManagerTargetInput('');
+                                  }
+                                }}
+                                onFocus={(e) => {
+                                  // 포커스를 받을 때 현재 값을 숫자만으로 표시 (편집하기 쉽게)
+                                  if (totalManagerTarget > 0) {
+                                    // 포맷팅 제거하여 숫자만 표시
+                                    setManagerTargetInput(String(totalManagerTarget));
+                                  } else {
+                                    setManagerTargetInput('');
+                                  }
+                                  // 입력 필드 전체 선택
+                                  setTimeout(() => e.target.select(), 0);
+                                }}
+                                className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                                placeholder="목표 금액을 입력하세요"
+                              />
+                            </div>
+                            <div className="text-sm font-semibold text-purple-600">
+                              누적: {formatAmount(totalManagerSales)}원
+                            </div>
                           </div>
+                        ) : (
+                          <>
+                            <div className="text-sm text-gray-600">
+                              목표: {formatAmount(totalManagerTarget)}원
+                            </div>
+                            <div className="text-sm font-semibold text-purple-600 mt-1">
+                              누적: {formatAmount(totalManagerSales)}원
+                            </div>
+                          </>
                         )}
                       </div>
-                      <div>
-                        <div className="text-xs text-gray-600">누적</div>
-                        <div className="text-sm font-semibold text-green-600">
-                          {formatAmount(item.current_amount)}원
-                        </div>
-                        <div className="text-xs text-gray-500 mt-1">
-                          {selectedYear}년{" "}
-                          {selectedPeriod === "first_half" 
-                            ? "1월~6월 누적" 
-                            : "7월~12월 누적"}
+                      <div className="text-right ml-4">
+                        <div className="text-2xl font-bold text-gray-900">
+                          {managerProgress.toFixed(0)}%
                         </div>
                       </div>
                     </div>
-                    <div className="w-full bg-gray-200 rounded-full h-1.5 mb-1">
+                    <div className="w-full bg-gray-200 rounded-full h-4">
                       <div
-                        className="bg-green-500 h-1.5 rounded-full transition-all duration-300"
+                        className="bg-purple-500 h-4 rounded-full transition-all duration-300"
                         style={{
-                          width: `${getProgressPercentage(
-                            item.current_amount,
-                            item.target_amount
-                          )}%`,
+                          width: `${managerProgress}%`,
                         }}
                       ></div>
                     </div>
-                    <div className="text-xs text-right text-gray-600">
-                      {getProgressPercentage(
-                        item.current_amount,
-                        item.target_amount
-                      ).toFixed(0)}
-                      %
-                    </div>
-                  </div>
-                </div>
-              </div>
-                ));
+                  </>
+                );
               }
             })()}
           </div>

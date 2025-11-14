@@ -146,7 +146,7 @@
 }
 
 .templateButton {
-    background: #10b981;
+    background: #3b82f6;
     color: white;
     border: none;
     padding: 10px 20px;
@@ -157,7 +157,7 @@
 }
 
 .templateButton:hover {
-    background: #059669;
+    background: #2563eb;
 }
 
 .templateButtons {
@@ -366,6 +366,21 @@
 
 .previewTable td {
     color: #111827;
+}
+
+.previewTable td.errorCell {
+    background-color: #ffebee !important;
+    color: #c62828 !important;
+    font-weight: bold !important;
+    border: 2px solid #ef5350 !important;
+    box-shadow: 0 0 0 2px #ef5350;
+}
+
+.previewTable td.rowNumber {
+    text-align: center;
+    font-weight: 600;
+    color: #6b7280;
+    background-color: #f9fafb;
 }
 
 .previewTable th:last-child,

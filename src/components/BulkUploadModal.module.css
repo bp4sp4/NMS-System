@@ -163,7 +163,33 @@
 .templateButtons {
     display: flex;
     gap: 12px;
-    margin-bottom: 16px;
+    margin-bottom: 12px;
+    align-items: center;
+}
+
+.templateButton:disabled,
+.disabledButton {
+    background: #e5e7eb !important;
+    color: #9ca3af !important;
+    cursor: not-allowed !important;
+    opacity: 0.6;
+}
+
+.templateButton:disabled:hover,
+.disabledButton:hover {
+    background: #e5e7eb !important;
+}
+
+.guideRequiredMessage {
+    color: #6b7280;
+    font-size: 13px;
+    font-weight: 400;
+    margin: 0;
+    padding: 8px 12px;
+    background: #f9fafb;
+    border-radius: 6px;
+    border: 1px solid #e5e7eb;
+    text-align: center;
 }
 
 .templateInfo {

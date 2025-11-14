@@ -427,6 +427,13 @@ export default function BulkUploadModal({
     errors: string[];
   }>({ success: 0, failed: 0, errors: [] });
   const [isDragOver, setIsDragOver] = useState(false);
+  const [guideDownloaded, setGuideDownloaded] = useState<boolean>(() => {
+    // 로컬 스토리지에서 가이드라인 다운로드 여부 확인
+    if (typeof window !== "undefined") {
+      return localStorage.getItem("bulkUploadGuideDownloaded") === "true";
+    }
+    return false;
+  });
   const [processingProgress, setProcessingProgress] = useState<{
     current: number;
     total: number;
@@ -1267,6 +1274,12 @@ export default function BulkUploadModal({
       link.click();
       document.body.removeChild(link);
       
+      // 가이드라인 다운로드 완료 플래그 설정
+      setGuideDownloaded(true);
+      if (typeof window !== "undefined") {
+        localStorage.setItem("bulkUploadGuideDownloaded", "true");
+      }
+      
       logger.log("가이드라인 다운로드 완료");
     } catch (error) {
       logger.error("가이드라인 다운로드 오류:", error);
@@ -1323,8 +1336,10 @@ export default function BulkUploadModal({
                 <p>고객 등록을 위한 CSV 템플릿을 다운로드하세요.</p>
                 <div className={styles.templateButtons}>
                   <button
-                    className={styles.templateButton}
+                    className={`${styles.templateButton} ${!guideDownloaded ? styles.disabledButton : ""}`}
                     onClick={() => downloadTemplate()}
+                    disabled={!guideDownloaded}
+                    title={!guideDownloaded ? "먼저 가이드라인을 다운로드해주세요" : ""}
                   >
                     CSV 템플릿 다운로드
                   </button>
@@ -1335,6 +1350,11 @@ export default function BulkUploadModal({
                     가이드라인
                   </button>
                 </div>
+                {!guideDownloaded && (
+                  <p className={styles.guideRequiredMessage}>
+                    💡 CSV 템플릿을 다운로드하려면 먼저 가이드라인을 다운로드해주세요.
+                  </p>
+                )}
           
 
               </div>

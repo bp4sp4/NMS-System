@@ -1654,36 +1654,35 @@ export default function RankingPage() {
                           >
                             {item.manager}
                           </motion.div>
-
-                          {/* 순위 변동 표시 - 이름 옆에 */}
-                          {rankChange && (
-                            <motion.div
-                              className={`${styles.rankChangeIndicator} ${
-                                styles.nameIndicator
-                              } ${
-                                rankChange === "up"
-                                  ? styles.rankUp
-                                  : rankChange === "down"
-                                  ? styles.rankDown
-                                  : rankChange === "new"
-                                  ? styles.rankNew
-                                  : ""
-                              }`}
-                              animate={{
-                                opacity: 1,
-                                scale: 1,
-                              }}
-                              transition={{ duration: 0.3 }}
-                            >
-                              {rankChange === "up" && "▲"}
-                              {rankChange === "down" && "▼"}
-                              {rankChange === "new" && "NEW"}
-                            </motion.div>
-                          )}
                         </div>
                         <div className={styles.userBranch}>
                           {item.team}
                         </div>
+                        {/* 순위 변동 표시 - 팀 다음에 */}
+                        {rankChange && (
+                          <motion.div
+                            className={`${styles.rankChangeIndicator} ${
+                              styles.nameIndicator
+                            } ${
+                              rankChange === "up"
+                                ? styles.rankUp
+                                : rankChange === "down"
+                                ? styles.rankDown
+                                : rankChange === "new"
+                                ? styles.rankNew
+                                : ""
+                            }`}
+                            animate={{
+                              opacity: 1,
+                              scale: 1,
+                            }}
+                            transition={{ duration: 0.3 }}
+                          >
+                            {rankChange === "up" && "▲"}
+                            {rankChange === "down" && "▼"}
+                            {rankChange === "new" && "NEW"}
+                          </motion.div>
+                        )}
                       </div>
                     </div>
 

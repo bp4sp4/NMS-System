@@ -141,6 +141,15 @@ export default function WorkCooperationPage() {
 
   const [requests, setRequests] = useState<WorkCooperationRequest[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // 어드민 권한 체크
+  useEffect(() => {
+    if (isLoading) return;
+    if (!user || (!user.is_admin && !user.is_super_admin)) {
+      router.push("/");
+      return;
+    }
+  }, [user, isLoading, router]);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showResponseModal, setShowResponseModal] = useState(false);
   const [showDetailModal, setShowDetailModal] = useState(false);

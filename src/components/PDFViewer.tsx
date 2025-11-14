@@ -151,7 +151,7 @@ export default function PDFViewer({ file, onLoadSuccess, numPages, zoom }: PDFVi
       console.log("PDF.js 준비 완료, PDF 로드 시작");
       
       // 이제 PDF 로드 시작
-      let currentFile = file;
+      const currentFile = file;
       setIsLoading(true);
       
       const loadPDF = async () => {

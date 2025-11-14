@@ -417,44 +417,13 @@ export default function CRMDBPage() {
       setAllCrmData(convertedData);
       
       // 권한 확인 후 데이터 필터링
-      let permission: string | null = null;
-      try {
-        const { data: permissionData, error: permissionError } = await supabase
-          .from("user_permissions")
-          .select("permission_type")
-          .eq("user_id", user.id)
-          .single();
-        
-        if (!permissionError && permissionData) {
-          permission = permissionData.permission_type;
-        }
-      } catch (error) {
-        logger.error("권한 조회 오류:", error);
-      }
-      
-      // 권한에 따른 데이터 필터링
-      // 학생관리 페이지는 담당자(manager)가 본인인 데이터만 표시
+      // 학생관리 페이지는 담당자(manager)가 본인인 데이터만 표시 (팀장 포함)
       if (user.is_super_admin || user.name === "유현모") {
         // master_admin과 유현모는 전체 데이터 표시
         setCrmData(convertedData);
         logger.log("관리자 권한 - 전체 데이터 표시");
-      } else if (permission === 'branch_manager' && user.branch) {
-        // 본부장도 학생관리에서는 본인 담당 학생만 표시
-        const userName = user.name?.trim();
-        const myData = convertedData.filter(item => {
-          const itemManager = item.manager?.trim();
-          return itemManager === userName;
-        });
-        setCrmData(myData);
-        logger.log("본부장 학생관리 필터링:", {
-          userName: userName,
-          userBranch: user.branch,
-          totalData: convertedData.length,
-          filteredData: myData.length
-        });
       } else {
-        // 일반 사용자: 담당자(manager)가 본인인 데이터만 표시
-        // 팀장이어도 본인이 담당자인 학생만 보이도록 함
+        // 모든 사용자(팀장 포함): 담당자(manager)가 본인인 데이터만 표시
         const userName = user.name?.trim();
         if (!userName) {
           logger.error("사용자 이름이 없습니다.");
@@ -1780,29 +1749,6 @@ export default function CRMDBPage() {
       <div className="min-h-screen bg-white flex items-center justify-center">
         <div className="text-center">
           <p className="text-gray-600">로그인이 필요합니다.</p>
-        </div>
-      </div>
-    );
-  }
-
-  // 관리자만 접근 가능
-  if (!user.is_admin && !user.is_super_admin) {
-    return (
-      <div className="min-h-screen bg-white dark:bg-gray-900 flex items-center justify-center">
-        <div className="text-center">
-          <div className="mb-4">
-            <svg className="w-24 h-24 mx-auto text-yellow-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-            </svg>
-          </div>
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">점검 중입니다</h2>
-          <p className="text-gray-600 dark:text-gray-400 text-lg mb-6">현재 관리자만 접근 가능합니다.</p>
-          <button
-            onClick={() => router.push("/")}
-            className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-semibold shadow-sm"
-          >
-            홈으로 가기
-          </button>
         </div>
       </div>
     );

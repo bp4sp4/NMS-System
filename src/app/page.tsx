@@ -182,6 +182,11 @@ export default function HomePage() {
         return;
       }
     }
+    // 원수사 지점 사용자는 로그인 시 바로 /sales로 리다이렉트
+    if (user && user.branch === "원수사") {
+      router.replace("/sales");
+      return;
+    }
   }, [user, isLoading, router]);
 
   useEffect(() => {
@@ -830,6 +835,19 @@ export default function HomePage() {
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
           <p className="text-gray-600 dark:text-gray-300">로그인 페이지로 이동 중...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // 원수사 지점 사용자는 메인 페이지를 보여주지 않고 바로 리다이렉트
+  if (user && user.branch === "원수사") {
+    // useEffect에서 리다이렉트 처리 중이므로 로딩 화면만 표시
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-gray-600 dark:text-gray-300">페이지 이동 중...</p>
         </div>
       </div>
     );

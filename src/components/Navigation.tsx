@@ -33,6 +33,9 @@ export default function Navigation() {
   // 모든 부서에서 고객관리 메뉴 표시
   const isBrandMarketing = user?.branch === "브랜드마케팅본부";
 
+  // 원수사 지점 여부 확인 (송예영 등)
+  const isWonsusaBranch = user?.branch === "원수사";
+
   useEffect(() => {
     setMounted(true);
     if (user) {
@@ -139,18 +142,8 @@ export default function Navigation() {
               </div>
             </Link>
             <div className="hidden md:flex ml-10 gap-1">
-              <Link
-                href="/"
-                className={`inline-flex items-center px-4 py-2 border-b-2 border-transparent text-sm font-medium text-decoration-none transition-all duration-200 ${
-                  pathname === "/" 
-                    ? "border-blue-500 text-gray-900 dark:text-gray-100" 
-                    : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md"
-                }`}
-              >
-                홈
-              </Link>
-              {/* 고객관리 드롭다운 - 모든 부서 표시 */}
-              {
+              {/* 원수사 지점 사용자는 CRM 메뉴만 표시 */}
+              {isWonsusaBranch ? (
                 <div className="relative" data-dropdown="customer">
                   <button
                     className="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-all duration-200 border-none bg-none cursor-pointer gap-1"
@@ -182,143 +175,193 @@ export default function Navigation() {
                       >
                         가망등록
                       </Link>
-                      <Link href="/attendance" className="block px-4 py-2 text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded transition-all duration-200 m-1">
-                        실무교육
-                      </Link>
                     </div>
                   )}
                 </div>
-              }
-              <Link
-                href="/ranking"
-                className={`inline-flex items-center px-4 py-2 border-b-2 border-transparent text-sm font-medium text-decoration-none transition-all duration-200 ${
-                  pathname === "/ranking" 
-                    ? "border-blue-500 text-gray-900 dark:text-gray-100" 
-                    : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md"
-                }`}
-              >
-                랭킹
-              </Link>
-              
-              {/* 업무관리 드롭다운 */}
-              <div className={styles.dropdownContainer} data-dropdown="work">
-                <button
-                  className={`${styles.menuLink} ${styles.menuLinkInactive} ${styles.dropdownButton}`}
-                  onClick={() => {
-                    setIsWorkDropdownOpen(!isWorkDropdownOpen);
-                    setIsCustomerDropdownOpen(false);
-                    setIsApprovalDropdownOpen(false);
-                    setIsCooperationDropdownOpen(false);
-                  }}
-                >
-                  업무관리
-                  <ChevronDown
-                    className={`${styles.dropdownIcon} ${
-                      isWorkDropdownOpen ? styles.dropdownIconRotated : ""
+              ) : (
+                <>
+                  <Link
+                    href="/"
+                    className={`inline-flex items-center px-4 py-2 border-b-2 border-transparent text-sm font-medium text-decoration-none transition-all duration-200 ${
+                      pathname === "/" 
+                        ? "border-blue-500 text-gray-900 dark:text-gray-100" 
+                        : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md"
                     }`}
-                  />
-                </button>
-                {isWorkDropdownOpen && (
-                  <div className={styles.dropdownMenu}>
-                    <Link href="/board" className={styles.dropdownItem}>
-                      게시판
-                    </Link>
-                    <Link href="/meeting-rooms" className={styles.dropdownItem}>
-                      회의실 예약
-                    </Link>
+                  >
+                    홈
+                  </Link>
+                  {/* 고객관리 드롭다운 - 모든 부서 표시 */}
+                  {
+                    <div className="relative" data-dropdown="customer">
+                      <button
+                        className="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-all duration-200 border-none bg-none cursor-pointer gap-1"
+                        onClick={() => {
+                          setIsCustomerDropdownOpen(!isCustomerDropdownOpen);
+                          setIsWorkDropdownOpen(false);
+                          setIsApprovalDropdownOpen(false);
+                          setIsCooperationDropdownOpen(false);
+                        }}
+                      >
+                        CRM
+                        <ChevronDown
+                          className={`w-4 h-4 transition-transform duration-200 ${
+                            isCustomerDropdownOpen ? "rotate-180" : ""
+                          }`}
+                        />
+                      </button>
+                      {isCustomerDropdownOpen && (
+                        <div className="absolute top-full left-0 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg min-w-32 z-50 mt-1">
+                          <Link href="/sales" className="block px-4 py-2 text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded transition-all duration-200 m-1">
+                            매출등록
+                          </Link>
+                          <Link href="/crm" className="block px-4 py-2 text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded transition-all duration-200 m-1">
+                            학생관리
+                          </Link>
+                          <Link
+                            href="/prospect-register"
+                            className="block px-4 py-2 text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded transition-all duration-200 m-1"
+                          >
+                            가망등록
+                          </Link>
+                          <Link href="/attendance" className="block px-4 py-2 text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded transition-all duration-200 m-1">
+                            실무교육
+                          </Link>
+                        </div>
+                      )}
+                    </div>
+                  }
+                  <Link
+                    href="/ranking"
+                    className={`inline-flex items-center px-4 py-2 border-b-2 border-transparent text-sm font-medium text-decoration-none transition-all duration-200 ${
+                      pathname === "/ranking" 
+                        ? "border-blue-500 text-gray-900 dark:text-gray-100" 
+                        : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md"
+                    }`}
+                  >
+                    랭킹
+                  </Link>
+                  
+                  {/* 업무관리 드롭다운 */}
+                  <div className={styles.dropdownContainer} data-dropdown="work">
+                    <button
+                      className={`${styles.menuLink} ${styles.menuLinkInactive} ${styles.dropdownButton}`}
+                      onClick={() => {
+                        setIsWorkDropdownOpen(!isWorkDropdownOpen);
+                        setIsCustomerDropdownOpen(false);
+                        setIsApprovalDropdownOpen(false);
+                        setIsCooperationDropdownOpen(false);
+                      }}
+                    >
+                      업무관리
+                      <ChevronDown
+                        className={`${styles.dropdownIcon} ${
+                          isWorkDropdownOpen ? styles.dropdownIconRotated : ""
+                        }`}
+                      />
+                    </button>
+                    {isWorkDropdownOpen && (
+                      <div className={styles.dropdownMenu}>
+                        <Link href="/board" className={styles.dropdownItem}>
+                          게시판
+                        </Link>
+                        <Link href="/meeting-rooms" className={styles.dropdownItem}>
+                          회의실 예약
+                        </Link>
           <Link href="/commission-guide" className={styles.dropdownItem}>
             수당 공지
           </Link>
           <Link href="/meeting-minutes" className={styles.dropdownItem}>
             회의록
           </Link>
-                  </div>
-                )}
-              </div>
-
-              {/* 전자결재 드롭다운 */}
-              <div className={styles.dropdownContainer} data-dropdown="approval">
-                <button
-                  className={`${styles.menuLink} ${styles.menuLinkInactive} ${styles.dropdownButton}`}
-                  onClick={() => {
-                    setIsApprovalDropdownOpen(!isApprovalDropdownOpen);
-                    setIsCustomerDropdownOpen(false);
-                    setIsWorkDropdownOpen(false);
-                    setIsCooperationDropdownOpen(false);
-                  }}
-                >
-                  전자결재
-                  <ChevronDown
-                    className={`${styles.dropdownIcon} ${
-                      isApprovalDropdownOpen ? styles.dropdownIconRotated : ""
-                    }`}
-                  />
-                </button>
-                {isApprovalDropdownOpen && (
-                  <div className={styles.dropdownMenu}>
-                    <Link href="/approval" className={styles.dropdownItem}>
-                      결재관리
-                    </Link>
-                    <Link href="/contracts" className={styles.dropdownItem}>
-                      전자계약
-                    </Link>
-                    {(isAdmin || isSuperAdmin) && (
-                      <Link href="/admin/form-builder" className={styles.dropdownItem}>
-                        양식 빌더
-                      </Link>
+                      </div>
                     )}
                   </div>
-                )}
-              </div>
 
-              {/* 협업관리 드롭다운 - 모든 사용자 표시 */}
-              <div className={styles.dropdownContainer} data-dropdown="cooperation">
-                <button
-                  className={`${styles.menuLink} ${styles.menuLinkInactive} ${styles.dropdownButton}`}
-                  onClick={() => {
-                    setIsCooperationDropdownOpen(!isCooperationDropdownOpen);
-                    setIsCustomerDropdownOpen(false);
-                    setIsWorkDropdownOpen(false);
-                    setIsApprovalDropdownOpen(false);
-                  }}
-                >
-                  협업관리
-                  <ChevronDown
-                    className={`${styles.dropdownIcon} ${
-                      isCooperationDropdownOpen ? styles.dropdownIconRotated : ""
-                    }`}
-                  />
-                </button>
-                {isCooperationDropdownOpen && (
-                  <div className={styles.dropdownMenu}>
-                    <Link href="/work-cooperation" className={styles.dropdownItem}>
-                      업무협조
-                    </Link>
-                    <Link href="/sales-consultations" className={styles.dropdownItem}>
-                      상담게시판
-                    </Link>
+                  {/* 전자결재 드롭다운 */}
+                  <div className={styles.dropdownContainer} data-dropdown="approval">
+                    <button
+                      className={`${styles.menuLink} ${styles.menuLinkInactive} ${styles.dropdownButton}`}
+                      onClick={() => {
+                        setIsApprovalDropdownOpen(!isApprovalDropdownOpen);
+                        setIsCustomerDropdownOpen(false);
+                        setIsWorkDropdownOpen(false);
+                        setIsCooperationDropdownOpen(false);
+                      }}
+                    >
+                      전자결재
+                      <ChevronDown
+                        className={`${styles.dropdownIcon} ${
+                          isApprovalDropdownOpen ? styles.dropdownIconRotated : ""
+                        }`}
+                      />
+                    </button>
+                    {isApprovalDropdownOpen && (
+                      <div className={styles.dropdownMenu}>
+                        <Link href="/approval" className={styles.dropdownItem}>
+                          결재관리
+                        </Link>
+                        <Link href="/contracts" className={styles.dropdownItem}>
+                          전자계약
+                        </Link>
+                        {(isAdmin || isSuperAdmin) && (
+                          <Link href="/admin/form-builder" className={styles.dropdownItem}>
+                            양식 빌더
+                          </Link>
+                        )}
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-              {isSuperAdmin ? (
-                <Link
-                  href="/admin"
-                  className={`${styles.menuLink} ${
-                    pathname.startsWith("/admin") ? styles.menuLinkActive : styles.menuLinkInactive
-                  }`}
-                >
-                  어드민
-                </Link>
-              ) : isAdmin ? (
-                <Link
-                  href="/admin"
-                  className={`${styles.menuLink} ${
-                    pathname.startsWith("/admin") ? styles.menuLinkActive : styles.menuLinkInactive
-                  }`}
-                >
-                  관리자
-                </Link>
-              ) : null}
+
+                  {/* 협업관리 드롭다운 - 모든 사용자 표시 */}
+                  <div className={styles.dropdownContainer} data-dropdown="cooperation">
+                    <button
+                      className={`${styles.menuLink} ${styles.menuLinkInactive} ${styles.dropdownButton}`}
+                      onClick={() => {
+                        setIsCooperationDropdownOpen(!isCooperationDropdownOpen);
+                        setIsCustomerDropdownOpen(false);
+                        setIsWorkDropdownOpen(false);
+                        setIsApprovalDropdownOpen(false);
+                      }}
+                    >
+                      협업관리
+                      <ChevronDown
+                        className={`${styles.dropdownIcon} ${
+                          isCooperationDropdownOpen ? styles.dropdownIconRotated : ""
+                        }`}
+                      />
+                    </button>
+                    {isCooperationDropdownOpen && (
+                      <div className={styles.dropdownMenu}>
+                        <Link href="/work-cooperation" className={styles.dropdownItem}>
+                          업무협조
+                        </Link>
+                        <Link href="/sales-consultations" className={styles.dropdownItem}>
+                          상담게시판
+                        </Link>
+                      </div>
+                    )}
+                  </div>
+                  {isSuperAdmin ? (
+                    <Link
+                      href="/admin"
+                      className={`${styles.menuLink} ${
+                        pathname.startsWith("/admin") ? styles.menuLinkActive : styles.menuLinkInactive
+                      }`}
+                    >
+                      어드민
+                    </Link>
+                  ) : isAdmin ? (
+                    <Link
+                      href="/admin"
+                      className={`${styles.menuLink} ${
+                        pathname.startsWith("/admin") ? styles.menuLinkActive : styles.menuLinkInactive
+                      }`}
+                    >
+                      관리자
+                    </Link>
+                  ) : null}
+                </>
+              )}
             </div>
           </div>
 
@@ -410,18 +453,8 @@ export default function Navigation() {
         } md:hidden bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700`}
       >
         <div className="pt-2 pb-3 flex flex-col gap-1">
-          <Link 
-            href="/" 
-            className={`block px-3 py-2 text-base font-medium text-decoration-none transition-all duration-200 ${
-              pathname === "/" 
-                ? "bg-blue-50 dark:bg-blue-900/20 border-l-4 border-blue-500 text-blue-700 dark:text-blue-300 font-semibold" 
-                : "text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:border-l-4 hover:border-gray-300 dark:hover:border-gray-600 hover:text-gray-900 dark:hover:text-gray-100"
-            }`}
-          >
-            홈
-          </Link>
-          {/* 모바일에서도 드롭다운 메뉴 - 모든 부서 표시 */}
-          {
+          {/* 원수사 지점 사용자는 CRM 메뉴만 표시 */}
+          {isWonsusaBranch ? (
             <div className="border-b border-gray-200 dark:border-gray-700" data-dropdown="customer">
               <button
                 className="flex items-center justify-between w-full px-3 py-2 text-base font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:border-l-4 hover:border-gray-300 dark:hover:border-gray-600 hover:text-gray-900 dark:hover:text-gray-100 transition-all duration-200 border-l-4 border-transparent bg-none border-none cursor-pointer"
@@ -451,140 +484,190 @@ export default function Navigation() {
                     href="/prospect-register"
                     className="block px-3 py-2 pl-8 text-sm font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-600 hover:border-l-4 hover:border-blue-500 hover:text-gray-900 dark:hover:text-gray-100 transition-all duration-200 border-l-4 border-transparent"
                   >
-                    가망고객
-                  </Link>
-                  <Link
-                    href="/attendance"
-                    className="block px-3 py-2 pl-8 text-sm font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-600 hover:border-l-4 hover:border-blue-500 hover:text-gray-900 dark:hover:text-gray-100 transition-all duration-200 border-l-4 border-transparent"
-                  >
-                    실무교육
+                    가망등록
                   </Link>
                 </div>
               )}
             </div>
-          }
-          <Link 
-            href="/ranking" 
-            className={`block px-3 py-2 text-base font-medium text-decoration-none transition-all duration-200 ${
-              pathname === "/ranking" 
-                ? "bg-blue-50 dark:bg-blue-900/20 border-l-4 border-blue-500 text-blue-700 dark:text-blue-300 font-semibold" 
-                : "text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:border-l-4 hover:border-gray-300 dark:hover:border-gray-600 hover:text-gray-900 dark:hover:text-gray-100"
-            }`}
-          >
-            랭킹
-          </Link>
-          
-          {/* 모바일 업무관리 드롭다운 */}
-          <div className={styles.mobileDropdownContainer} data-dropdown="work">
-            <button
-              className={styles.mobileDropdownButton}
-              onClick={() => {
-                setIsWorkDropdownOpen(!isWorkDropdownOpen);
-                setIsCustomerDropdownOpen(false);
-                setIsApprovalDropdownOpen(false);
-                setIsCooperationDropdownOpen(false);
-              }}
-            >
-              업무관리
-              <ChevronDown
-                className={`${styles.mobileDropdownIcon} ${
-                  isWorkDropdownOpen ? styles.dropdownIconRotated : ""
+          ) : (
+            <>
+              <Link 
+                href="/" 
+                className={`block px-3 py-2 text-base font-medium text-decoration-none transition-all duration-200 ${
+                  pathname === "/" 
+                    ? "bg-blue-50 dark:bg-blue-900/20 border-l-4 border-blue-500 text-blue-700 dark:text-blue-300 font-semibold" 
+                    : "text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:border-l-4 hover:border-gray-300 dark:hover:border-gray-600 hover:text-gray-900 dark:hover:text-gray-100"
                 }`}
-              />
-            </button>
-            {isWorkDropdownOpen && (
-              <div className={styles.mobileDropdownMenu}>
-                <Link href="/board" className={styles.mobileDropdownItem}>
-                  게시판
-                </Link>
-                <Link href="/meeting-rooms" className={styles.mobileDropdownItem}>
-                  회의실 예약
-                </Link>
+              >
+                홈
+              </Link>
+              {/* 모바일에서도 드롭다운 메뉴 - 모든 부서 표시 */}
+              {
+                <div className="border-b border-gray-200 dark:border-gray-700" data-dropdown="customer">
+                  <button
+                    className="flex items-center justify-between w-full px-3 py-2 text-base font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:border-l-4 hover:border-gray-300 dark:hover:border-gray-600 hover:text-gray-900 dark:hover:text-gray-100 transition-all duration-200 border-l-4 border-transparent bg-none border-none cursor-pointer"
+                    onClick={() => {
+                      setIsCustomerDropdownOpen(!isCustomerDropdownOpen);
+                      setIsWorkDropdownOpen(false);
+                      setIsApprovalDropdownOpen(false);
+                      setIsCooperationDropdownOpen(false);
+                    }}
+                  >
+                    CRM
+                    <ChevronDown
+                      className={`w-4 h-4 transition-transform duration-200 ${
+                        isCustomerDropdownOpen ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+                  {isCustomerDropdownOpen && (
+                    <div className="bg-gray-50 dark:bg-gray-700 border-t border-gray-200 dark:border-gray-600">
+                      <Link href="/sales" className="block px-3 py-2 pl-8 text-sm font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-600 hover:border-l-4 hover:border-blue-500 hover:text-gray-900 dark:hover:text-gray-100 transition-all duration-200 border-l-4 border-transparent">
+                        매출등록
+                      </Link>
+                      <Link href="/crm" className="block px-3 py-2 pl-8 text-sm font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-600 hover:border-l-4 hover:border-blue-500 hover:text-gray-900 dark:hover:text-gray-100 transition-all duration-200 border-l-4 border-transparent">
+                        학생관리
+                      </Link>
+                      <Link
+                        href="/prospect-register"
+                        className="block px-3 py-2 pl-8 text-sm font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-600 hover:border-l-4 hover:border-blue-500 hover:text-gray-900 dark:hover:text-gray-100 transition-all duration-200 border-l-4 border-transparent"
+                      >
+                        가망고객
+                      </Link>
+                      <Link
+                        href="/attendance"
+                        className="block px-3 py-2 pl-8 text-sm font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-600 hover:border-l-4 hover:border-blue-500 hover:text-gray-900 dark:hover:text-gray-100 transition-all duration-200 border-l-4 border-transparent"
+                      >
+                        실무교육
+                      </Link>
+                    </div>
+                  )}
+                </div>
+              }
+              <Link 
+                href="/ranking" 
+                className={`block px-3 py-2 text-base font-medium text-decoration-none transition-all duration-200 ${
+                  pathname === "/ranking" 
+                    ? "bg-blue-50 dark:bg-blue-900/20 border-l-4 border-blue-500 text-blue-700 dark:text-blue-300 font-semibold" 
+                    : "text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:border-l-4 hover:border-gray-300 dark:hover:border-gray-600 hover:text-gray-900 dark:hover:text-gray-100"
+                }`}
+              >
+                랭킹
+              </Link>
+              
+              {/* 모바일 업무관리 드롭다운 */}
+              <div className={styles.mobileDropdownContainer} data-dropdown="work">
+                <button
+                  className={styles.mobileDropdownButton}
+                  onClick={() => {
+                    setIsWorkDropdownOpen(!isWorkDropdownOpen);
+                    setIsCustomerDropdownOpen(false);
+                    setIsApprovalDropdownOpen(false);
+                    setIsCooperationDropdownOpen(false);
+                  }}
+                >
+                  업무관리
+                  <ChevronDown
+                    className={`${styles.mobileDropdownIcon} ${
+                      isWorkDropdownOpen ? styles.dropdownIconRotated : ""
+                    }`}
+                  />
+                </button>
+                {isWorkDropdownOpen && (
+                  <div className={styles.mobileDropdownMenu}>
+                    <Link href="/board" className={styles.mobileDropdownItem}>
+                      게시판
+                    </Link>
+                    <Link href="/meeting-rooms" className={styles.mobileDropdownItem}>
+                      회의실 예약
+                    </Link>
           <Link href="/commission-guide" className={styles.mobileDropdownItem}>
             수당 공지
           </Link>
           <Link href="/meeting-minutes" className={styles.mobileDropdownItem}>
             회의록
           </Link>
-              </div>
-            )}
-          </div>
-
-          {/* 모바일 전자결재 드롭다운 */}
-          <div className={styles.mobileDropdownContainer} data-dropdown="approval">
-            <button
-              className={styles.mobileDropdownButton}
-              onClick={() => {
-                setIsApprovalDropdownOpen(!isApprovalDropdownOpen);
-                setIsCustomerDropdownOpen(false);
-                setIsWorkDropdownOpen(false);
-                setIsCooperationDropdownOpen(false);
-              }}
-            >
-              전자결재
-              <ChevronDown
-                className={`${styles.mobileDropdownIcon} ${
-                  isApprovalDropdownOpen ? styles.dropdownIconRotated : ""
-                }`}
-              />
-            </button>
-            {isApprovalDropdownOpen && (
-              <div className={styles.mobileDropdownMenu}>
-                <Link href="/approval" className={styles.mobileDropdownItem}>
-                  결재관리
-                </Link>
-                <Link href="/contracts" className={styles.mobileDropdownItem}>
-                  전자계약
-                </Link>
-                {(isAdmin || isSuperAdmin) && (
-                  <Link href="/admin/form-builder" className={styles.mobileDropdownItem}>
-                    양식 빌더
-                  </Link>
+                  </div>
                 )}
               </div>
-            )}
-          </div>
 
-          {/* 모바일 협업관리 드롭다운 */}
-          <div className={styles.mobileDropdownContainer} data-dropdown="cooperation">
-            <button
-              className={styles.mobileDropdownButton}
-              onClick={() => {
-                setIsCooperationDropdownOpen(!isCooperationDropdownOpen);
-                setIsCustomerDropdownOpen(false);
-                setIsWorkDropdownOpen(false);
-                setIsApprovalDropdownOpen(false);
-              }}
-            >
-              협업관리
-              <ChevronDown
-                className={`${styles.mobileDropdownIcon} ${
-                  isCooperationDropdownOpen ? styles.dropdownIconRotated : ""
-                }`}
-              />
-            </button>
-            {isCooperationDropdownOpen && (
-              <div className={styles.mobileDropdownMenu}>
-                {!isFreelancer && (
-                  <Link href="/work-cooperation" className={styles.mobileDropdownItem}>
-                    업무협조요청
-                  </Link>
+              {/* 모바일 전자결재 드롭다운 */}
+              <div className={styles.mobileDropdownContainer} data-dropdown="approval">
+                <button
+                  className={styles.mobileDropdownButton}
+                  onClick={() => {
+                    setIsApprovalDropdownOpen(!isApprovalDropdownOpen);
+                    setIsCustomerDropdownOpen(false);
+                    setIsWorkDropdownOpen(false);
+                    setIsCooperationDropdownOpen(false);
+                  }}
+                >
+                  전자결재
+                  <ChevronDown
+                    className={`${styles.mobileDropdownIcon} ${
+                      isApprovalDropdownOpen ? styles.dropdownIconRotated : ""
+                    }`}
+                  />
+                </button>
+                {isApprovalDropdownOpen && (
+                  <div className={styles.mobileDropdownMenu}>
+                    <Link href="/approval" className={styles.mobileDropdownItem}>
+                      결재관리
+                    </Link>
+                    <Link href="/contracts" className={styles.mobileDropdownItem}>
+                      전자계약
+                    </Link>
+                    {(isAdmin || isSuperAdmin) && (
+                      <Link href="/admin/form-builder" className={styles.mobileDropdownItem}>
+                        양식 빌더
+                      </Link>
+                    )}
+                  </div>
                 )}
-                <Link href="/sales-consultations" className={styles.mobileDropdownItem}>
-                  상담게시판
-                </Link>
               </div>
-            )}
-          </div>
-          {isSuperAdmin ? (
-            <Link href="/admin" className={styles.mobileMenuItem}>
-              슈퍼 어드민
-            </Link>
-          ) : isAdmin ? (
-            <Link href="/admin" className={styles.mobileMenuItem}>
-              관리자
-            </Link>
-          ) : null}
+
+              {/* 모바일 협업관리 드롭다운 */}
+              <div className={styles.mobileDropdownContainer} data-dropdown="cooperation">
+                <button
+                  className={styles.mobileDropdownButton}
+                  onClick={() => {
+                    setIsCooperationDropdownOpen(!isCooperationDropdownOpen);
+                    setIsCustomerDropdownOpen(false);
+                    setIsWorkDropdownOpen(false);
+                    setIsApprovalDropdownOpen(false);
+                  }}
+                >
+                  협업관리
+                  <ChevronDown
+                    className={`${styles.mobileDropdownIcon} ${
+                      isCooperationDropdownOpen ? styles.dropdownIconRotated : ""
+                    }`}
+                  />
+                </button>
+                {isCooperationDropdownOpen && (
+                  <div className={styles.mobileDropdownMenu}>
+                    {!isFreelancer && (
+                      <Link href="/work-cooperation" className={styles.mobileDropdownItem}>
+                        업무협조요청
+                      </Link>
+                    )}
+                    <Link href="/sales-consultations" className={styles.mobileDropdownItem}>
+                      상담게시판
+                    </Link>
+                  </div>
+                )}
+              </div>
+              {isSuperAdmin ? (
+                <Link href="/admin" className={styles.mobileMenuItem}>
+                  슈퍼 어드민
+                </Link>
+              ) : isAdmin ? (
+                <Link href="/admin" className={styles.mobileMenuItem}>
+                  관리자
+                </Link>
+              ) : null}
+            </>
+          )}
         </div>
         <div className="pt-4 pb-3 border-t border-gray-200 dark:border-gray-700">
           {user ? (

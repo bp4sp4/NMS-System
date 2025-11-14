@@ -311,6 +311,7 @@ export default function CRMPage() {
   const managerDropdownOptions = useMemo(() => {
     const managers = new Set<string>();
 
+    // accessibleManagerData에서 실제 데이터가 있는 담당자 추가
     accessibleManagerData.forEach(item => {
       if (
         item.manager &&
@@ -320,6 +321,20 @@ export default function CRMPage() {
         managers.add(item.manager);
       }
     });
+
+    // 팀장/본부장의 경우 accessibleManagerNames에 있는 모든 담당자도 추가
+    // (데이터가 없어도 필터링을 위해 옵션에 포함)
+    if (
+      userPermission === "team_leader" ||
+      userPermission === "sub_team_leader" ||
+      userPermission === "branch_manager"
+    ) {
+      accessibleManagerNames.forEach(name => {
+        if (name && name.trim() !== "") {
+          managers.add(name);
+        }
+      });
+    }
 
     // 팀장/본부장은 본인 이름을 선택지에서 제외
     if (
@@ -346,7 +361,7 @@ export default function CRMPage() {
       .filter(manager => manager.trim() !== "")
       .sort((a, b) => a.localeCompare(b))
       .map(manager => ({ value: manager, label: manager }));
-  }, [accessibleManagerData, user?.name, userPermission]);
+  }, [accessibleManagerData, accessibleManagerNames, user?.name, userPermission]);
   
   // 페이지네이션 상태
   const [currentPage, setCurrentPage] = useState(1);
@@ -1211,18 +1226,14 @@ useEffect(() => {
           : user?.name
           ? new Set([user.name])
           : new Set<string>();
-      const activeManagerSet =
-        filters.managers.length > 0
-          ? new Set(
-              [
-                ...defaultManagerSet,
-                ...filters.managers.filter(manager => accessibleSet.has(manager)),
-              ]
-            )
-          : defaultManagerSet;
-
-      managerMatch =
-        accessibleSet.has(item.manager) && activeManagerSet.has(item.manager);
+      // 담당자 필터가 선택된 경우, 선택된 담당자만 표시
+      // 필터가 없는 경우, 접근 가능한 모든 담당자 표시
+      if (filters.managers.length > 0) {
+        const selectedManagers = filters.managers.filter(manager => accessibleSet.has(manager));
+        managerMatch = selectedManagers.length > 0 && selectedManagers.includes(item.manager);
+      } else {
+        managerMatch = accessibleSet.has(item.manager);
+      }
     }
 
     return searchMatch && yearMatch && monthMatch && managerMatch;
@@ -1827,6 +1838,17 @@ useEffect(() => {
                   : new Set([user.name]);
               const leaderData = convertedData.filter(item => accessibleSet.has(item.manager));
               defaultData = leaderData;
+              logger.log("팀장 매출관리 필터링 결과:", {
+                userName: user.name,
+                permission: permission,
+                assignedUserIds: assignedUserIds,
+                assignedManagerNames: assignedManagerNames,
+                accessibleSet: Array.from(accessibleSet),
+                totalData: convertedData.length,
+                filteredData: leaderData.length,
+                allManagers: [...new Set(convertedData.map(item => item.manager).filter(Boolean))],
+                filteredManagers: [...new Set(leaderData.map(item => item.manager).filter(Boolean))]
+              });
             } else {
               defaultData = convertedData.filter(item => item.manager === user.name);
             }
@@ -2730,29 +2752,6 @@ useEffect(() => {
       <div className="min-h-screen bg-white flex items-center justify-center">
         <div className="text-center">
           <p className="text-gray-600">로그인이 필요합니다.</p>
-        </div>
-      </div>
-    );
-  }
-
-  // 관리자만 접근 가능
-  if (!user.is_admin && !user.is_super_admin) {
-    return (
-      <div className="min-h-screen bg-white dark:bg-gray-900 flex items-center justify-center">
-        <div className="text-center">
-          <div className="mb-4">
-            <svg className="w-24 h-24 mx-auto text-yellow-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-            </svg>
-          </div>
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">점검 중입니다</h2>
-          <p className="text-gray-600 dark:text-gray-400 text-lg mb-6">현재 관리자만 접근 가능합니다.</p>
-          <button
-            onClick={() => router.push("/")}
-            className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-semibold shadow-sm"
-          >
-            홈으로 가기
-          </button>
         </div>
       </div>
     );

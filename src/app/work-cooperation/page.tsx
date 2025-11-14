@@ -1207,7 +1207,7 @@ export default function WorkCooperationPage() {
                 fontSize: "0.9375rem",
                 lineHeight: "1.5"
               }}>
-                현재 서비스 카탈로그의 신청 기능은 준비 중입니다. 서비스 신청이 필요하시면 <strong>"새 요청 작성"</strong> 버튼을 통해 직접 요청을 작성해주세요.
+                현재 서비스 카탈로그의 신청 기능은 준비 중입니다. 서비스 신청이 필요하시면 <strong>&quot;새 요청 작성&quot;</strong> 버튼을 통해 직접 요청을 작성해주세요.
               </p>
             </div>
             <div className={styles.servicesContainer}>

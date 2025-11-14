@@ -241,6 +241,17 @@ export default function ProfilePage() {
 
     if (!user) {
       router.push("/auth/login");
+      return;
+    }
+    // 원수사 지점 사용자는 프로필 접근 불가 - 매출등록 페이지로 리다이렉트
+    if (user.branch === "원수사") {
+      router.replace("/sales");
+      return;
+    }
+    // 한평생교육지점 사용자는 프로필 접근 불가 - 학생관리 페이지로 리다이렉트
+    if (user.branch === "한평생교육지점") {
+      router.replace("/crm");
+      return;
     }
   }, [user, isLoading, router]);
 
@@ -668,6 +679,30 @@ export default function ProfilePage() {
 
   if (!user) {
     return null;
+  }
+
+  // 원수사 지점 사용자는 프로필 접근 불가
+  if (user.branch === "원수사") {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-gray-600 dark:text-gray-300">페이지 이동 중...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // 한평생교육지점 사용자는 프로필 접근 불가
+  if (user.branch === "한평생교육지점") {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-gray-600 dark:text-gray-300">페이지 이동 중...</p>
+        </div>
+      </div>
+    );
   }
 
   return (

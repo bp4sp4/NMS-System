@@ -417,8 +417,11 @@ export default function CRMDBPage() {
       setAllCrmData(convertedData);
       
       // 권한 확인 후 데이터 필터링
-      // 학생관리 페이지는 담당자(manager)가 본인인 데이터만 표시 (팀장 포함)
-      if (user.is_super_admin || user.name === "유현모") {
+      // 한평생교육지점 사용자는 모든 학생 데이터 표시 (읽기 전용)
+      if (user.branch === "한평생교육지점") {
+        setCrmData(convertedData);
+        logger.log("한평생교육지점 권한 - 전체 데이터 표시 (읽기 전용)");
+      } else if (user.is_super_admin || user.name === "유현모") {
         // master_admin과 유현모는 전체 데이터 표시
         setCrmData(convertedData);
         logger.log("관리자 권한 - 전체 데이터 표시");
@@ -496,6 +499,11 @@ export default function CRMDBPage() {
   // 권한별 수정/삭제 가능 여부 체크 함수
   const canEditOrDelete = (item: CRMDBData) => {
     if (!user) return false;
+    
+    // 한평생교육지점 사용자는 읽기 전용 (수정/삭제 불가)
+    if (user.branch === "한평생교육지점") {
+      return false;
+    }
     
     // 마스터 어드민 - 모든 데이터 수정/삭제 가능 (과거 데이터 포함)
     if (userPermission === 'master_admin') {
@@ -1765,14 +1773,17 @@ export default function CRMDBPage() {
           <div className="mb-6">
             <div className="flex justify-between items-center mb-6">
               <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">학생 관리</h2>
-              <button
-                onClick={() => {
-                  setIsBulkUploadOpen(true);
-                }}
-                className="!bg-blue-600 dark:!bg-blue-700 text-white px-6 py-2 rounded-lg hover:!bg-blue-700 dark:hover:!bg-blue-800 transition-all font-semibold shadow-sm"
-              >
-                일괄등록
-              </button>
+              {/* 한평생교육지점 사용자는 일괄등록 버튼 숨김 */}
+              {user?.branch !== "한평생교육지점" && (
+                <button
+                  onClick={() => {
+                    setIsBulkUploadOpen(true);
+                  }}
+                  className="!bg-blue-600 dark:!bg-blue-700 text-white px-6 py-2 rounded-lg hover:!bg-blue-700 dark:hover:!bg-blue-800 transition-all font-semibold shadow-sm"
+                >
+                  일괄등록
+                </button>
+              )}
             </div>
 
             <div className="flex items-center mb-6">
@@ -2136,13 +2147,15 @@ export default function CRMDBPage() {
           </div>
         </div>
 
-        {/* 일괄 업로드 모달 */}
-        <BulkUploadModal
-          isOpen={isBulkUploadOpen}
-          onClose={() => setIsBulkUploadOpen(false)}
-          onSuccess={fetchCRMData}
-          user={user!}
-        />
+        {/* 일괄 업로드 모달 - 한평생교육지점 사용자는 숨김 */}
+        {user?.branch !== "한평생교육지점" && (
+          <BulkUploadModal
+            isOpen={isBulkUploadOpen}
+            onClose={() => setIsBulkUploadOpen(false)}
+            onSuccess={fetchCRMData}
+            user={user!}
+          />
+        )}
 
         {/* 기재사항 모달 */}
         {isNotesModalOpen && selectedNotesItem && (
@@ -2245,8 +2258,8 @@ export default function CRMDBPage() {
           </div>
         )}
 
-        {/* 등록 모달 - 엑셀 스타일 */}
-        {isRegisterModalOpen && (
+        {/* 등록 모달 - 엑셀 스타일 - 한평생교육지점 사용자는 숨김 */}
+        {isRegisterModalOpen && user?.branch !== "한평생교육지점" && (
           <div className="fixed inset-0 bg-[#00000070] bg-opacity-50 flex items-center justify-center z-50">
             <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-full overflow-hidden flex flex-col h-[65vh]">
               <div className="flex justify-between items-center p-4 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 flex-shrink-0">

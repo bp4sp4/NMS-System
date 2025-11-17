@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import Header from "@/components/Navigation";
 import BulkUploadModal from "@/components/BulkUploadModal";
+import IndividualRegisterForm from "@/components/IndividualRegisterForm";
 import { supabase } from "@/lib/supabase";
 import {
   getInstitutionAbbreviation,
@@ -109,6 +110,7 @@ export default function CRMDBPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [editingItem, setEditingItem] = useState<string | null>(null);
   const [isBulkUploadOpen, setIsBulkUploadOpen] = useState(false);
+  const [isIndividualRegisterOpen, setIsIndividualRegisterOpen] = useState(false);
   const [selectedNotesItem, setSelectedNotesItem] = useState<CRMDBData | null>(null);
   const [isNotesModalOpen, setIsNotesModalOpen] = useState(false);
   const [userPermission, setUserPermission] = useState<string | null>(null);
@@ -1782,17 +1784,27 @@ export default function CRMDBPage() {
           <div className="mb-6">
             <div className="flex justify-between items-center mb-6">
               <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">학생 관리</h2>
-              {/* 한평생교육지점 사용자는 일괄등록 버튼 숨김 */}
-              {user?.branch !== "한평생교육지점" && (
+              <div className="flex space-x-3">
                 <button
                   onClick={() => {
-                    setIsBulkUploadOpen(true);
+                    setIsIndividualRegisterOpen(true);
                   }}
                   className="!bg-blue-600 dark:!bg-blue-700 text-white px-6 py-2 rounded-lg hover:!bg-blue-700 dark:hover:!bg-blue-800 transition-all font-semibold shadow-sm"
                 >
-                  일괄등록
+                  개별등록
                 </button>
-              )}
+                {/* 한평생교육지점 사용자는 일괄등록 버튼 숨김 */}
+                {user?.branch !== "한평생교육지점" && (
+                  <button
+                    onClick={() => {
+                      setIsBulkUploadOpen(true);
+                    }}
+                    className="!bg-blue-600 dark:!bg-blue-700 text-white px-6 py-2 rounded-lg hover:!bg-blue-700 dark:hover:!bg-blue-800 transition-all font-semibold shadow-sm"
+                  >
+                    일괄등록
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="flex items-center mb-6">
@@ -2155,6 +2167,14 @@ export default function CRMDBPage() {
             />
           </div>
         </div>
+
+        {/* 개별등록 폼 */}
+        <IndividualRegisterForm
+          isOpen={isIndividualRegisterOpen}
+          onClose={() => setIsIndividualRegisterOpen(false)}
+          onSuccess={fetchCRMData}
+          user={user!}
+        />
 
         {/* 일괄 업로드 모달 - 한평생교육지점 사용자는 숨김 */}
         {user?.branch !== "한평생교육지점" && (

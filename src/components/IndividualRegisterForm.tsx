@@ -417,10 +417,16 @@ export default function IndividualRegisterForm({
             practiceDatePrevValueRef.current = formatted;
             setValue("practiceScheduledDate", formatted);
           } else if (month.length === 1) {
+            // 한 자리 월 입력 중 - 1만 입력하면 01월로 포맷팅하지 않고 대기
             const monthNum = parseInt(month);
             if (monthNum >= 1 && monthNum <= 9) {
-              const formattedMonth = month.padStart(2, "0");
-              const formatted = `${year}년도 ${semester}학기 ${formattedMonth}월`;
+              // 한 자리 입력은 포맷팅하지 않고 숫자만 유지 (10, 11, 12 입력을 위해)
+              const formatted = `${year}년도 ${semester}학기 ${month}`;
+              practiceDatePrevValueRef.current = formatted;
+              setValue("practiceScheduledDate", formatted);
+            } else if (monthNum === 0) {
+              // 0 입력 시 10, 11, 12를 위한 시작으로 간주
+              const formatted = `${year}년도 ${semester}학기 ${month}`;
               practiceDatePrevValueRef.current = formatted;
               setValue("practiceScheduledDate", formatted);
             } else {
@@ -510,15 +516,20 @@ export default function IndividualRegisterForm({
           practiceDatePrevValueRef.current = formatted;
           setValue("practiceScheduledDate", formatted);
         } else if (month.length === 1) {
-          // 한 자리 월 입력 중
+          // 한 자리 월 입력 중 - 1만 입력하면 01월로 포맷팅하지 않고 대기
           const monthNum = parseInt(month);
           if (monthNum >= 1 && monthNum <= 9) {
-            const formattedMonth = month.padStart(2, "0");
-            const formatted = `${year}년도 ${semester}학기 ${formattedMonth}월`;
+            // 한 자리 입력은 포맷팅하지 않고 숫자만 유지 (10, 11, 12 입력을 위해)
+            const formatted = `${year}년도 ${semester}학기 ${month}`;
+            practiceDatePrevValueRef.current = formatted;
+            setValue("practiceScheduledDate", formatted);
+          } else if (monthNum === 0) {
+            // 0 입력 시 10, 11, 12를 위한 시작으로 간주
+            const formatted = `${year}년도 ${semester}학기 ${month}`;
             practiceDatePrevValueRef.current = formatted;
             setValue("practiceScheduledDate", formatted);
           } else {
-            // 0이거나 잘못된 값이면 학기까지만
+            // 잘못된 값이면 학기까지만
             const formatted = `${year}년도 ${semester}학기`;
             practiceDatePrevValueRef.current = formatted;
             setValue("practiceScheduledDate", formatted);

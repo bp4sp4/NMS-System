@@ -1372,13 +1372,12 @@
 
 .serviceImageWrapper {
     width: 100%;
-    height: 200px;
     overflow: hidden;
     display: flex;
     align-items: center;
     justify-content: center;
     position: relative;
-    border-radius: 8px 8px 0 0;
+    border-radius: 8px;
     background-color: #f5f5f5;
 }
 
@@ -1395,7 +1394,7 @@
 .serviceTextContent {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
+    
     padding: 0.5rem 0 0 0;
 }
 
@@ -1768,7 +1767,6 @@
     .categoryLink {
         margin-bottom: 1rem;
     }
-}
 
     .serviceDetailContent {
         grid-template-columns: 1fr;
@@ -1796,3 +1794,339 @@
         align-items: flex-start;
         gap: 0.75rem;
     }
+}
+
+/* 랜딩페이지 전용 스타일 */
+.landingPagePreview {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+}
+
+.landingPageImageWrapper {
+    position: relative;
+    width: 100%;
+    max-width: 700px;
+    background: #f5f5f5;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+}
+
+.landingPageImage {
+    width: 100%;
+    height: auto;
+    display: block;
+    object-fit: cover;
+}
+
+.landingPageOverlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-start;
+    padding: 2rem;
+    pointer-events: none;
+}
+
+.landingPageBranding {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    align-items: flex-start;
+}
+
+.landingPageLogo {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #3182f6;
+    background: rgba(255, 255, 255, 0.95);
+    padding: 0.5rem 1rem;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.landingPageText {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    background: rgba(255, 255, 255, 0.95);
+    padding: 1.5rem;
+    border-radius: 12px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+    max-width: 400px;
+}
+
+.landingPageMainText {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #191f28;
+    line-height: 1.4;
+}
+
+.landingPageSubText {
+    font-size: 1rem;
+    color: #4e5968;
+    line-height: 1.6;
+}
+
+.landingPageTagline {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: #3182f6;
+    margin-top: 0.5rem;
+}
+
+.landingPageFooter {
+    margin-top: 1rem;
+    padding: 1rem 0;
+    font-size: 0.875rem;
+    color: #6b7684;
+    text-align: center;
+    border-top: 1px solid #e5e7eb;
+}
+
+/* 랜딩페이지일 때 serviceDetailContent 레이아웃 조정 */
+.serviceDetailContent:has(.landingPagePreview) {
+    grid-template-columns: 1fr 400px;
+    gap: 2rem;
+}
+
+/* 반응형 */
+@media (max-width: 1200px) {
+    .landingPageImageWrapper {
+        max-width: 100%;
+    }
+    
+    .landingPageText {
+        max-width: 100%;
+        padding: 1rem;
+    }
+    
+    .landingPageMainText {
+        font-size: 1.25rem;
+    }
+    
+    .landingPageSubText {
+        font-size: 0.9375rem;
+    }
+}
+
+@media (max-width: 768px) {
+    .serviceDetailContent:has(.landingPagePreview) {
+        grid-template-columns: 1fr;
+    }
+    
+    .landingPageOverlay {
+        padding: 1rem;
+    }
+    
+    .landingPageLogo {
+        font-size: 1.25rem;
+        padding: 0.375rem 0.75rem;
+    }
+    
+    .landingPageText {
+        padding: 1rem;
+        gap: 0.5rem;
+    }
+    
+    .landingPageMainText {
+        font-size: 1.125rem;
+    }
+    
+    .landingPageSubText {
+        font-size: 0.875rem;
+    }
+    
+    .landingPageTagline {
+        font-size: 0.875rem;
+    }
+}
+
+/* 랜딩페이지 액션 버튼 */
+.landingPageActions {
+    position: absolute;
+    bottom: 1.5rem;
+    right: 1.5rem;
+    display: flex;
+    gap: 0.75rem;
+    z-index: 10;
+}
+
+.viewPageButton,
+.openPageButton {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1.25rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    text-decoration: none;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.viewPageButton {
+    background: #3182f6;
+    color: white;
+    border: 2px solid #3182f6;
+}
+
+.viewPageButton:hover {
+    background: #1b64da;
+    color: white;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(49, 130, 246, 0.3);
+}
+
+.openPageButton {
+    background: #3182f6;
+    color: white;
+}
+
+.openPageButton:hover {
+    background: #1b64da;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(49, 130, 246, 0.3);
+}
+
+/* 랜딩페이지 모달 */
+.landingPageModalContent {
+    background-color: white;
+    border-radius: 20px;
+    width: 95%;
+    max-width: 1400px;
+    max-height: 90vh;
+    overflow: hidden;
+    box-shadow: 0 32px 64px rgba(0, 0, 0, 0.2);
+    animation: slideUp 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    border: 1px solid rgba(59, 130, 246, 0.1);
+    display: flex;
+    flex-direction: column;
+}
+
+.landingPageModalHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1.5rem;
+    border-bottom: 1px solid #f2f4f6;
+}
+
+/* 랜딩페이지 탭 */
+.landingPageTabs {
+    display: flex;
+    gap: 0.5rem;
+    padding: 0 1.5rem;
+    border-bottom: 1px solid #f2f4f6;
+    background: #f8f9fa;
+}
+
+.landingPageTab {
+    padding: 0.75rem 1.5rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #6b7684;
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    margin-bottom: -1px;
+}
+
+.landingPageTab:hover {
+    color: #3182f6;
+}
+
+.landingPageTabActive {
+    color: #3182f6;
+    border-bottom-color: #3182f6;
+    background: white;
+}
+
+.landingPageModalTitle {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: #191f28;
+    margin: 0;
+}
+
+.landingPageModalBody {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+}
+
+.landingPageIframe {
+    flex: 1;
+    width: 100%;
+    border: none;
+    min-height: 600px;
+}
+
+.landingPageModalFooter {
+    padding: 1rem 1.5rem;
+    border-top: 1px solid #f2f4f6;
+    display: flex;
+    justify-content: center;
+    background: #f8f9fa;
+}
+
+.openInNewTabLink {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.625rem 1.25rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #3182f6;
+    text-decoration: none;
+    border-radius: 8px;
+    transition: all 0.2s ease;
+    background: white;
+    border: 1px solid #3182f6;
+}
+
+.openInNewTabLink:hover {
+    background: #3182f6;
+    color: white;
+    transform: translateY(-1px);
+    box-shadow: 0 2px 8px rgba(49, 130, 246, 0.25);
+}
+
+/* 반응형 */
+@media (max-width: 768px) {
+    .landingPageActions {
+        bottom: 1rem;
+        right: 1rem;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+    
+    .viewPageButton,
+    .openPageButton {
+        padding: 0.625rem 1rem;
+        font-size: 0.8125rem;
+    }
+    
+    .landingPageModalContent {
+        width: 100%;
+        max-height: 100vh;
+        border-radius: 0;
+    }
+    
+    .landingPageIframe {
+        min-height: 400px;
+    }
+}

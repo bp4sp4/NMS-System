@@ -4,7 +4,7 @@ import { useAuth } from "@/components/AuthContext";
 import { useRouter, useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import Header from "@/components/Navigation";
-import { Plus, X } from "lucide-react";
+import { Plus, X, ExternalLink, Eye } from "lucide-react";
 import { ThemeWrapper } from "@/components/ThemeWrapper";
 import { createWorkCooperationRequest } from "@/lib/workCooperation";
 import { logger } from "@/lib/logger";
@@ -43,6 +43,10 @@ const services = [
     title: "랜딩페이지 제작",
     description: "랜딩페이지 디자인 및 제작 작업 요청",
     detailDescription: "랜딩페이지 제작 서비스는 효과적인 마케팅과 고객 유도를 위한 전문적인 랜딩페이지를 디자인하고 제작해드립니다. 사용자 경험을 고려한 반응형 디자인으로 전환율을 높이는 랜딩페이지를 제공합니다.",
+    landingPageUrls: [
+      "https://korhrd-landing.vercel.app/",
+      "https://landingkorhrd.vercel.app/"
+    ],
     whenNeeded: [
       "신규 서비스나 제품을 홍보할 때",
       "마케팅 캠페인을 위한 랜딩페이지가 필요할 때",
@@ -193,6 +197,8 @@ export default function ServiceDetailPage() {
   const serviceId = params?.id as string;
 
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showLandingPageModal, setShowLandingPageModal] = useState(false);
+  const [selectedLandingPageIndex, setSelectedLandingPageIndex] = useState(0);
   const [applicationForm, setApplicationForm] = useState({
     name: "",
     email: "",
@@ -397,87 +403,121 @@ export default function ServiceDetailPage() {
           <div className={styles.serviceDetailPage}>
             <div className={styles.serviceDetailContent}>
               <div className={styles.serviceDetailLeft}>
-                <div className={styles.imageAndCardRow}>
-                  <div className={styles.serviceDetailImageWrapper}>
-                    <img
-                      src="/images/edu.png"
-                      alt={selectedService.title}
-                      className={styles.serviceDetailImage}
-                    />
+                {serviceId === "design-landing-page" ? (
+                  <>
+                    {/* 랜딩페이지 전용 레이아웃 */}
+                    <div className={styles.landingPagePreview}>
+                      <div className={styles.landingPageImageWrapper}>
+                        <img
+                          src="/images/landingsample.png"
+                          alt={selectedService.title}
+                          className={styles.landingPageImage}
+                        />
+                        {/* 실제 페이지 보기 버튼 */}
+                        {selectedService.landingPageUrls && selectedService.landingPageUrls.length > 0 && (
+                          <div className={styles.landingPageActions}>
+                            <button
+                              className={styles.viewPageButton}
+                              onClick={() => {
+                                setSelectedLandingPageIndex(0);
+                                setShowLandingPageModal(true);
+                              }}
+                              title="실제 페이지 보기"
+                            >
+                              <Eye size={18} />
+                              실제 페이지 보기
+                            </button>
+                          </div>
+                        )}
+                      </div>
+         
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    {/* 명함 등 다른 서비스 레이아웃 */}
+                    <div className={styles.imageAndCardRow}>
+                      <div className={styles.serviceDetailImageWrapper}>
+                        <img
+                          src="/images/edu.png"
+                          alt={selectedService.title}
+                          className={styles.serviceDetailImage}
+                        />
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+              
+              {/* 오른쪽 서비스 정보 카드 - 모든 서비스에 공통 */}
+              <div className={styles.serviceDetailRight}>
+                <div className={styles.serviceDetailCard}>
+                  {/* 서비스 안내 */}
+                  <div className={styles.serviceInfoSection}>
+                    <h3 className={styles.serviceInfoTitle}>
+                      {selectedService.title}
+                    </h3>
+                    <p className={styles.serviceInfoDescription}>
+                      영업단을 위한 무료 서비스입니다. 업무협조 요청을 통해 디자이너의 도움을 받으세요.
+                    </p>  
                   </div>
-                  
-                  <div className={styles.serviceDetailRight}>
-                    <div className={styles.serviceDetailCard}>
-                      {/* 서비스 안내 */}
-                      <div className={styles.serviceInfoSection}>
-                    
-                        <h3 className={styles.serviceInfoTitle}>
-                          {selectedService.title}
-                        </h3>
-                        <p className={styles.serviceInfoDescription}>
-                          영업단을 위한 무료 서비스입니다. 업무협조 요청을 통해 디자이너의 도움을 받으세요.
-                        </p>  
-                      </div>
 
-                      {/* 서비스 정보 */}
-                      <div className={styles.serviceSpecs}>
-                        <div className={styles.specItem}>
-                          <span className={styles.specLabel}>작업일</span>
-                          <span className={styles.specValue}>1일</span>
-                        </div>
-                        <div className={styles.specItem}>
-                          <span className={styles.specLabel}>수정 횟수</span>
-                          <span className={styles.specValue}>3회</span>
-                        </div>
-                        <div className={styles.specItem}>
-                          <span className={styles.specLabel}>시안개수</span>
-                          <span className={styles.specValue}>1개</span>
-                        </div>
-                        <div className={styles.specItem}>
-                          <span className={styles.specLabel}>보정작업</span>
-                          <span className={styles.specCheck}>✓</span>
-                        </div>
-                        <div className={styles.specItem}>
-                          <span className={styles.specLabel}>상업적 이용 가능</span>
-                          <span className={styles.specCheck}>✓</span>
-                        </div>
-                      </div>
-                      
-                      {/* 버튼 */}
-                      <div className={styles.actionButtons}>
-                        <button
-                          onClick={handleApply}
-                          className={styles.purchaseButton}
-                        >
-                          신청하기
-                        </button>
-                      </div>
-                 
+                  {/* 서비스 정보 */}
+                  <div className={styles.serviceSpecs}>
+                    <div className={styles.specItem}>
+                      <span className={styles.specLabel}>작업일</span>
+                      <span className={styles.specValue}>1일</span>
+                    </div>
+                    <div className={styles.specItem}>
+                      <span className={styles.specLabel}>수정 횟수</span>
+                      <span className={styles.specValue}>3회</span>
+                    </div>
+                    <div className={styles.specItem}>
+                      <span className={styles.specLabel}>시안개수</span>
+                      <span className={styles.specValue}>1개</span>
+                    </div>
+                    <div className={styles.specItem}>
+                      <span className={styles.specLabel}>보정작업</span>
+                      <span className={styles.specCheck}>✓</span>
+                    </div>
+                    <div className={styles.specItem}>
+                      <span className={styles.specLabel}>상업적 이용 가능</span>
+                      <span className={styles.specCheck}>✓</span>
                     </div>
                   </div>
                   
-                </div>
-                <div className={styles.serviceDetailDescriptionSection}>
-                ※ 위사진은 작업 예시입니다.
-                </div>
-                <div className={styles.serviceDetailTitleSection}>                <h2 className={styles.serviceDetailTitle}>
-                  {selectedService.title}
-                </h2>
-                <p className={styles.serviceDetailDescription}>
-                  {selectedService.detailDescription}
-                </p>
-                <div className={styles.serviceDetailInfo}>
-                  <h3 className={styles.serviceDetailInfoTitle}>
-                    이 서비스는 언제 필요한가요?
-                  </h3>
-                  <ul className={styles.serviceDetailList}>
-                    {selectedService.whenNeeded.map((item, index) => (
-                      <li key={index}>{item}</li>
-                    ))}
-                  </ul>
+                  {/* 버튼 */}
+                  <div className={styles.actionButtons}>
+                    <button
+                      onClick={handleApply}
+                      className={styles.purchaseButton}
+                    >
+                      신청하기
+                    </button>
                   </div>
-
                 </div>
+              </div>
+            </div>
+            
+            <div className={styles.serviceDetailDescriptionSection}>
+              ※ 위사진은 작업 예시입니다.
+            </div>
+            <div className={styles.serviceDetailTitleSection}>
+              <h2 className={styles.serviceDetailTitle}>
+                {selectedService.title}
+              </h2>
+              <p className={styles.serviceDetailDescription}>
+                {selectedService.detailDescription}
+              </p>
+              <div className={styles.serviceDetailInfo}>
+                <h3 className={styles.serviceDetailInfoTitle}>
+                  이 서비스는 언제 필요한가요?
+                </h3>
+                <ul className={styles.serviceDetailList}>
+                  {selectedService.whenNeeded.map((item, index) => (
+                    <li key={index}>{item}</li>
+                  ))}
+                </ul>
               </div>
             </div>
           </div>
@@ -657,6 +697,59 @@ export default function ServiceDetailPage() {
                 >
                   {creating ? "작성 중..." : "요청 제출"}
                 </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 랜딩페이지 미리보기 모달 */}
+        {showLandingPageModal && selectedService?.landingPageUrls && selectedService.landingPageUrls.length > 0 && (
+          <div className={styles.modalOverlay} onClick={() => setShowLandingPageModal(false)}>
+            <div className={styles.landingPageModalContent} onClick={(e) => e.stopPropagation()}>
+              <div className={styles.landingPageModalHeader}>
+                <h3 className={styles.landingPageModalTitle}>실제 랜딩페이지 미리보기</h3>
+                <button
+                  className={styles.modalCloseButton}
+                  onClick={() => setShowLandingPageModal(false)}
+                >
+                  <X size={20} />
+                </button>
+              </div>
+              {/* 랜딩페이지 탭 */}
+              {selectedService.landingPageUrls.length > 1 && (
+                <div className={styles.landingPageTabs}>
+                  {selectedService.landingPageUrls.map((url, index) => (
+                    <button
+                      key={index}
+                      className={`${styles.landingPageTab} ${
+                        selectedLandingPageIndex === index ? styles.landingPageTabActive : ""
+                      }`}
+                      onClick={() => setSelectedLandingPageIndex(index)}
+                    >
+                      랜딩페이지 {index + 1}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className={styles.landingPageModalBody}>
+                <iframe
+                  key={selectedLandingPageIndex}
+                  src={selectedService.landingPageUrls[selectedLandingPageIndex]}
+                  className={styles.landingPageIframe}
+                  title="랜딩페이지 미리보기"
+                  allow="fullscreen"
+                />
+                <div className={styles.landingPageModalFooter}>
+                  <a
+                    href={selectedService.landingPageUrls[selectedLandingPageIndex]}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={styles.openInNewTabLink}
+                  >
+                    <ExternalLink size={16} />
+                    새 탭에서 열기
+                  </a>
+                </div>
               </div>
             </div>
           </div>

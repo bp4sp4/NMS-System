@@ -815,6 +815,7 @@ export default function CRMDBPage() {
       subjectFaceToFaceCount: item.subjectFaceToFaceCount,
       subjectPracticeCount: item.subjectPracticeCount,
       inflowPath: item.inflowPath,
+      specialNote: item.specialNote || "-",
       notes: item.notes || "",
     });
 

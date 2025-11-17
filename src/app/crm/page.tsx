@@ -162,6 +162,7 @@ export default function CRMDBPage() {
     subjectFaceToFaceCount: 0,
     subjectPracticeCount: 0,
     inflowPath: "기타",
+    specialNote: "-", // 특이사항
     notes: "", // 기타사항/특이사항
   });
 

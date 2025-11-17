@@ -314,8 +314,8 @@ export default function MaintenancePage() {
           <h3 className={styles.infoTitle}>점검 모드 동작 방식</h3>
           <ul className={styles.infoList}>
             <li>
-              점검 모드가 활성화된 페이지는 일반 사용자에게 "점검 중인
-              페이지입니다" 메시지가 표시됩니다.
+              점검 모드가 활성화된 페이지는 일반 사용자에게 &ldquo;점검 중인
+              페이지입니다&rdquo; 메시지가 표시됩니다.
             </li>
             <li>
               어드민은 점검 모드가 활성화된 페이지에도 접근할 수 있으며, 상단에

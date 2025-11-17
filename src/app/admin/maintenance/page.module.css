@@ -156,9 +156,9 @@
   gap: 0.5rem;
   padding: 0.5rem 1rem;
   border-radius: 6px;
-  border: 1px solid #d1d5db;
-  background: white;
-  color: #374151;
+  border: 1px solid #000000;
+  background: transparent;
+  color: #000000;
   font-size: 0.875rem;
   font-weight: 500;
   cursor: pointer;
@@ -166,30 +166,33 @@
 }
 
 .toggleButton:hover {
-  background: #f9fafb;
-  border-color: #9ca3af;
+  background: #000000;
+  color: #ffffff;
+  border-color: #000000;
 }
 
 .toggleButtonActive {
-  background: #fee2e2;
-  color: #991b1b;
-  border-color: #fca5a5;
+  background: transparent;
+  color: #000000;
+  border-color: #000000;
 }
 
 .toggleButtonActive:hover {
-  background: #fecaca;
-  border-color: #f87171;
+  background: #000000;
+  color: #ffffff;
+  border-color: #000000;
 }
 
 .toggleButtonInactive {
-  background: #d1fae5;
-  color: #065f46;
-  border-color: #6ee7b7;
+  background: transparent;
+  color: #000000;
+  border-color: #000000;
 }
 
 .toggleButtonInactive:hover {
-  background: #a7f3d0;
-  border-color: #34d399;
+  background: #000000;
+  color: #ffffff;
+  border-color: #000000;
 }
 
 .deleteButton {

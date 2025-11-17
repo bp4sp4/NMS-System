@@ -73,7 +73,9 @@ const ExcelTable: React.FC<ExcelTableProps> = ({ rows, setRows, user, onDeleteRo
     '사회복지학사',
     '미용학',
     '청지사',
-    '장애보육'
+    '장애보육',
+    '컴퓨터공학',
+    '전기공학'
   ];
 
   // 최종학력 목록

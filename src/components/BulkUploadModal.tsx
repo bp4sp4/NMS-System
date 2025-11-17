@@ -69,6 +69,8 @@ const VALID_OPTIONS = {
     "미용학",
     "청지사",
     "장애보육",
+    "컴퓨터공학",
+    "전기공학",
   ],
   institution: [
     "서사평",

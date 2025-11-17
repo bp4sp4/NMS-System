@@ -337,16 +337,10 @@ export default function CRMPage() {
           managers.add(name);
         }
       });
-    }
-
-    // 팀장/본부장은 본인 이름을 선택지에서 제외
-    if (
-      user?.name &&
-      (userPermission === "team_leader" ||
-        userPermission === "sub_team_leader" ||
-        userPermission === "branch_manager")
-    ) {
-      managers.delete(user.name);
+      // 팀장/본부장 자신의 이름도 필터 옵션에 포함 (자신이 등록한 매출을 볼 수 있도록)
+      if (user?.name && user.name.trim() !== "") {
+        managers.add(user.name);
+      }
     }
 
     // 직원이나 프리랜서는 자신의 데이터만 보기 때문에 본인만 유지
@@ -1162,21 +1156,30 @@ useEffect(() => {
           );
         }
         if (user.branch) {
-          return allCrmData.filter(item => item.branch === user.branch);
+          // 본부장의 경우 자신이 등록한 매출도 포함
+          const branchData = allCrmData.filter(item => item.branch === user.branch);
+          const personalData = allCrmData.filter(item => item.manager === user.name);
+          // 중복 제거를 위해 Set 사용
+          const combinedIds = new Set([...branchData.map(d => d.id), ...personalData.map(d => d.id)]);
+          return allCrmData.filter(item => combinedIds.has(item.id));
         }
         return allCrmData.filter(item => item.manager === user.name);
       } else if (userPermission === 'team_leader' && user.team) {
-        // Team Leader - 팀 내 데이터에서 필터링 (필터 사용 시에만)
-        return allCrmData.filter(item => 
+        // Team Leader - 팀 내 데이터 + 자신이 등록한 매출 포함
+        const teamData = allCrmData.filter(item => 
           item.team === user.team && item.branch === user.branch
         );
+        const personalData = allCrmData.filter(item => item.manager === user.name);
+        // 중복 제거를 위해 Set 사용
+        const combinedIds = new Set([...teamData.map(d => d.id), ...personalData.map(d => d.id)]);
+        return allCrmData.filter(item => combinedIds.has(item.id));
       } else {
         // Employee, Freelancer 또는 권한 로딩 중 - 자신의 매출에서 필터링
         return allCrmData.filter(item => item.manager === user.name);
       }
     }
     
-    // 필터가 없으면 기본 데이터 사용 (자신의 매출)
+    // 필터가 없으면 기본 데이터 사용 (자신의 매출만)
     return crmData;
   };
   
@@ -1231,12 +1234,13 @@ useEffect(() => {
           ? new Set([user.name])
           : new Set<string>();
       // 담당자 필터가 선택된 경우, 선택된 담당자만 표시
-      // 필터가 없는 경우, 접근 가능한 모든 담당자 표시
+      // 필터가 없는 경우, 자신의 매출만 표시
       if (filters.managers.length > 0) {
         const selectedManagers = filters.managers.filter(manager => accessibleSet.has(manager));
         managerMatch = selectedManagers.length > 0 && selectedManagers.includes(item.manager);
       } else {
-        managerMatch = accessibleSet.has(item.manager);
+        // 필터가 없으면 자신의 매출만 표시
+        managerMatch = item.manager === user?.name;
       }
     }
 
@@ -1817,41 +1821,21 @@ useEffect(() => {
               if (user.branch === SPECIAL_MASTER_BRANCH) {
                 defaultData = convertedData;
               } else {
-                const accessibleSet =
-                  assignedManagerNames.length > 0
-                    ? new Set(assignedManagerNames)
-                    : new Set([user.name]);
-
-                let branchData = convertedData.filter(item => accessibleSet.has(item.manager));
-                if (user.name !== BRANCH_HEAD_NAME && user.branch) {
-                  branchData = branchData.filter(item => item.branch === user.branch);
-                }
-                if (user.name === BRANCH_HEAD_NAME) {
-                  branchData = branchData.filter(
-                    item =>
-                      !EXCLUDED_INSTITUTIONS_FOR_BRANCH_HEAD.includes(item.institution) &&
-                      !EXCLUDED_MANAGERS_FOR_BRANCH_HEAD.includes(item.manager)
-                  );
-                }
-                defaultData = branchData;
+                // 기본적으로는 자신이 등록한 매출만 표시
+                defaultData = convertedData.filter(item => item.manager === user.name);
               }
             } else if (permission === 'team_leader' || permission === 'sub_team_leader') {
-              const accessibleSet =
-                assignedManagerNames.length > 0
-                  ? new Set(assignedManagerNames)
-                  : new Set([user.name]);
-              const leaderData = convertedData.filter(item => accessibleSet.has(item.manager));
-              defaultData = leaderData;
+              // 기본적으로는 자신이 등록한 매출만 표시
+              defaultData = convertedData.filter(item => item.manager === user.name);
               logger.log("팀장 매출관리 필터링 결과:", {
                 userName: user.name,
                 permission: permission,
                 assignedUserIds: assignedUserIds,
                 assignedManagerNames: assignedManagerNames,
-                accessibleSet: Array.from(accessibleSet),
                 totalData: convertedData.length,
-                filteredData: leaderData.length,
+                filteredData: defaultData.length,
                 allManagers: [...new Set(convertedData.map(item => item.manager).filter(Boolean))],
-                filteredManagers: [...new Set(leaderData.map(item => item.manager).filter(Boolean))]
+                filteredManagers: [...new Set(defaultData.map(item => item.manager).filter(Boolean))]
               });
             } else {
               defaultData = convertedData.filter(item => item.manager === user.name);

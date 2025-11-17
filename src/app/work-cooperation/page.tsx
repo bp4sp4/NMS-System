@@ -38,100 +38,12 @@ import {
 import styles from "./page.module.css";
 import { ThemeWrapper } from "@/components/ThemeWrapper";
 import { useMaintenanceCheck } from "@/utils/maintenanceCheck";
-
-// 서비스 카탈로그 데이터 (컴포넌트 외부로 이동하여 Hooks 순서 문제 해결)
-const mainSections = [
-  {
-    id: "section1",
-    title: "신입 영업사원이<br/>많이 찾아요",
-    services: [
-      {
-        id: "design-business-card",
-        title: "명함 디자인",
-        description: "영업용 명함 디자인 작업 요청",
-        category: "design",
-      },
-      {
-        id: "design-landing-page",
-        title: "랜딩페이지 제작",
-        description: "랜딩페이지 디자인 및 제작 작업 요청",
-        category: "design",
-      },
-      {
-        id: "design-logo",
-        title: "로고 디자인",
-        description: "브랜드 로고, 아이콘 디자인 작업 요청",
-        category: "design",
-      },
-      {
-        id: "design-brand-logo",
-        title: "브랜드 로고",
-        description: "브랜드 아이덴티티를 위한 로고 디자인 요청",
-        category: "design",
-      },
-    ],
-  },
-  {
-    id: "section2",
-    title: "경력 영업사원이<br/>많이 찾아요",
-    services: [
-      {
-        id: "design-online-card",
-        title: "온라인 명함 제작",
-        description: "디지털 명함 제작 및 온라인 명함 디자인 요청",
-        category: "design",
-      },
-      {
-        id: "design-logo-variation",
-        title: "로고 변형 디자인",
-        description: "로고의 다양한 변형 및 응용 디자인 요청",
-        category: "design",
-      },
-      {
-        id: "design-card-set",
-        title: "명함 세트 디자인",
-        description: "팀 단위 명함 세트 디자인 작업 요청",
-        category: "design",
-      },
-      {
-        id: "design-logo-card",
-        title: "로고+명함 패키지",
-        description: "로고와 명함을 함께 디자인하는 패키지 요청",
-        category: "design",
-      },
-    ],
-  },
-  {
-    id: "section3",
-    title: "관리자가<br/>많이 찾아요",
-    services: [
-      {
-        id: "design-corporate-logo",
-        title: "법인 로고 디자인",
-        description: "법인 브랜드 로고 디자인 작업 요청",
-        category: "design",
-      },
-      {
-        id: "design-executive-card",
-        title: "임원 명함 디자인",
-        description: "임원진용 프리미엄 명함 디자인 요청",
-        category: "design",
-      },
-      {
-        id: "design-logo-guideline",
-        title: "로고 가이드라인",
-        description: "로고 사용 가이드라인 및 매뉴얼 제작 요청",
-        category: "design",
-      },
-      {
-        id: "design-card-template",
-        title: "명함 템플릿 제작",
-        description: "표준 명함 템플릿 제작 및 관리 요청",
-        category: "design",
-      },
-    ],
-  },
-];
+import ServiceCatalog from "./ServiceCatalog";
+import {
+  practicalSections,
+  educationSections,
+  marketingSections,
+} from "./serviceData";
 
 export default function WorkCooperationPage() {
   const { user, isLoading } = useAuth();
@@ -189,8 +101,8 @@ export default function WorkCooperationPage() {
   // 서비스 카탈로그 상태
   const [selectedMainSection, setSelectedMainSection] = useState<string>("section1");
   
-  // 메인 탭 상태 (요청 관리 / 서비스 카탈로그) - 초기값: "requests" (요청 관리)
-  const [activeMainTab, setActiveMainTab] = useState<"requests" | "catalog">("requests");
+  // 메인 탭 상태 (요청 관리 / 실무지원 / 교육지원 / 마케팅지원) - 초기값: "requests" (요청 관리)
+  const [activeMainTab, setActiveMainTab] = useState<"requests" | "practical" | "education" | "marketing">("requests");
   
   // 탭 슬라이더 위치를 위한 ref
   const mainTabsRef = useRef<HTMLDivElement>(null);
@@ -929,7 +841,7 @@ export default function WorkCooperationPage() {
         <div className={styles.contentWrapper}>
         {/* 메인 탭과 새 요청 작성 버튼 */}
         <div className={styles.headerTop}>
-          {/* 메인 탭 (요청 관리 / 서비스 카탈로그) */}
+          {/* 메인 탭 (요청 관리 / 실무지원 / 교육지원 / 마케팅지원) */}
           <div ref={mainTabsRef} className={styles.mainTabs}>
             <button
               ref={(el) => {
@@ -944,14 +856,36 @@ export default function WorkCooperationPage() {
             </button>
             <button
               ref={(el) => {
-                tabButtonRefs.current["catalog"] = el;
+                tabButtonRefs.current["practical"] = el;
               }}
-              onClick={() => setActiveMainTab("catalog")}
+              onClick={() => setActiveMainTab("practical")}
               className={`${styles.mainTabButton} ${
-                activeMainTab === "catalog" ? styles.mainTabButtonActive : ""
+                activeMainTab === "practical" ? styles.mainTabButtonActive : ""
               }`}
             >
-              서비스 카탈로그
+              실무지원
+            </button>
+            <button
+              ref={(el) => {
+                tabButtonRefs.current["education"] = el;
+              }}
+              onClick={() => setActiveMainTab("education")}
+              className={`${styles.mainTabButton} ${
+                activeMainTab === "education" ? styles.mainTabButtonActive : ""
+              }`}
+            >
+              교육지원
+            </button>
+            <button
+              ref={(el) => {
+                tabButtonRefs.current["marketing"] = el;
+              }}
+              onClick={() => setActiveMainTab("marketing")}
+              className={`${styles.mainTabButton} ${
+                activeMainTab === "marketing" ? styles.mainTabButtonActive : ""
+              }`}
+            >
+              마케팅지원
             </button>
           </div>
           
@@ -1188,176 +1122,21 @@ export default function WorkCooperationPage() {
           </>
         )}
 
-        {/* 서비스 카탈로그 탭 컨텐츠 */}
-        {activeMainTab === "catalog" && (
-          <div className={styles.servicesSection}>
-            {/* 안내 메시지 */}
-            <div style={{
-              padding: "1rem 1.5rem",
-              marginBottom: "2rem",
-              backgroundColor: "#fff3cd",
-              border: "1px solid #ffc107",
-              borderRadius: "0.75rem",
-              display: "flex",
-              alignItems: "center",
-              gap: "0.75rem",
-              maxWidth: "1200px"
-            }}>
-              <AlertTriangle size={20} style={{ color: "#856404", flexShrink: 0 }} />
-              <p style={{
-                margin: 0,
-                color: "#856404",
-                fontSize: "0.9375rem",
-                lineHeight: "1.5"
-              }}>
-                현재 서비스 카탈로그의 신청 기능은 준비 중입니다. 서비스 신청이 필요하시면 <strong>&quot;새 요청 작성&quot;</strong> 버튼을 통해 직접 요청을 작성해주세요.
-              </p>
-            </div>
-            <div className={styles.servicesContainer}>
-              {mainSections.map((section) => {
-                // 각 섹션마다 서비스 4개만 가져오기
-                const displayServices = section.services.slice(0, 4);
-
-                // 섹션별 배경색 설정
-                const getSectionBgColor = (sectionId: string) => {
-                  if (sectionId === "section1") {
-                    return { backgroundColor: "rgba(135, 206, 250, 0.3)" }; // skyblue 형광펜 느낌
-                  } else if (sectionId === "section2") {
-                    return { backgroundColor: "rgba(255, 182, 193, 0.3)" }; // 분홍색 형광펜 느낌
-                  } else if (sectionId === "section3") {
-                    return { backgroundColor: "rgba(255, 255, 0, 0.3)" }; // 노란색 형광펜 느낌
-                  }
-                  return {};
-                };
-
-                // 제목에서 특정 텍스트만 배경색 적용
-                const renderTitleWithHighlight = (title: string, sectionId: string) => {
-                  const parts = title.split('<br/>');
-                  const bgColor = getSectionBgColor(sectionId);
-                  
-                  if (sectionId === "section1") {
-                    // "신입 영업사원"만 배경색
-                    return parts.map((part, index) => {
-                      if (part.includes("신입 영업사원")) {
-                        const beforeText = part.substring(0, part.indexOf("신입 영업사원"));
-                        const highlightText = "신입 영업사원";
-                        const afterText = part.substring(part.indexOf("신입 영업사원") + highlightText.length);
-                        return (
-                          <span key={index}>
-                            {beforeText}
-                            <span style={bgColor}>{highlightText}</span>
-                            {afterText}
-                            {index < parts.length - 1 && <br />}
-                          </span>
-                        );
-                      }
-                      return (
-                        <span key={index}>
-                          {part}
-                          {index < parts.length - 1 && <br />}
-                        </span>
-                      );
-                    });
-                  } else if (sectionId === "section2") {
-                    // "경력 영업사원"만 배경색
-                    return parts.map((part, index) => {
-                      if (part.includes("경력 영업사원")) {
-                        const beforeText = part.substring(0, part.indexOf("경력 영업사원"));
-                        const highlightText = "경력 영업사원";
-                        const afterText = part.substring(part.indexOf("경력 영업사원") + highlightText.length);
-                        return (
-                          <span key={index}>
-                            {beforeText}
-                            <span style={bgColor}>{highlightText}</span>
-                            {afterText}
-                            {index < parts.length - 1 && <br />}
-                          </span>
-                        );
-                      }
-                      return (
-                        <span key={index}>
-                          {part}
-                          {index < parts.length - 1 && <br />}
-                        </span>
-                      );
-                    });
-                  } else if (sectionId === "section3") {
-                    // "관리자"만 배경색
-                    return parts.map((part, index) => {
-                      if (part.includes("관리자")) {
-                        const beforeText = part.substring(0, part.indexOf("관리자"));
-                        const highlightText = "관리자";
-                        const afterText = part.substring(part.indexOf("관리자") + highlightText.length);
-                        return (
-                          <span key={index}>
-                            {beforeText}
-                            <span style={bgColor}>{highlightText}</span>
-                            {afterText}
-                            {index < parts.length - 1 && <br />}
-                          </span>
-                        );
-                      }
-                      return (
-                        <span key={index}>
-                          {part}
-                          {index < parts.length - 1 && <br />}
-                        </span>
-                      );
-                    });
-                  }
-                  
-                  // 기본 렌더링
-                  return parts.map((part, index, array) => (
-                    <span key={index}>
-                      {part}
-                      {index < array.length - 1 && <br />}
-                    </span>
-                  ));
-                };
-
-                return (
-                  <div key={section.id} className={styles.sectionRow}>
-                    {/* 왼쪽: 섹션 제목 */}
-                    <div className={styles.sectionLeft}>
-                      <h2 
-                        className={`${styles.sectionTitle} ${
-                          selectedMainSection === section.id ? styles.sectionTitleActive : ""
-                        }`}
-                        onClick={() => setSelectedMainSection(section.id)}
-                      >
-                        {renderTitleWithHighlight(section.title, section.id)}
-                      </h2>
-                    </div>
-
-                    {/* 오른쪽: 서비스 4개만 표시 */}
-                    <ul className={styles.servicesRight}>
-                      {displayServices.map((service) => (
-                        <li key={service.id} className={styles.serviceListItem}>
-                          <Link
-                            href={`/work-cooperation/${service.id}`}
-                            className={styles.serviceCard}
-                          >
-                            <div className={styles.serviceImageWrapper}>
-                              <img 
-                                src={service.id === "design-landing-page" ? "/images/landingsample.png" : "/images/edu.png"}
-                                alt={service.title}
-                                className={styles.serviceImage}
-                              />
-                            </div>
-                            <div className={styles.serviceTextContent}>
-                              <h3 className={styles.serviceTitle}>{service.title}</h3>
-                              <p className={styles.serviceDescription}>{service.description}</p>
-                            </div>
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+        {/* 실무지원 탭 컨텐츠 */}
+        {activeMainTab === "practical" && (
+          <ServiceCatalog sections={practicalSections} />
         )}
+
+        {/* 교육지원 탭 컨텐츠 */}
+        {activeMainTab === "education" && (
+          <ServiceCatalog sections={educationSections} />
+        )}
+
+        {/* 마케팅지원 탭 컨텐츠 */}
+        {activeMainTab === "marketing" && (
+          <ServiceCatalog sections={marketingSections} />
+        )}
+
 
        
       </div>

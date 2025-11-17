@@ -378,7 +378,7 @@ export default function Navigation() {
                     {isCooperationDropdownOpen && (
                       <div className={styles.dropdownMenu}>
                         <Link href="/work-cooperation" className={styles.dropdownItem}>
-                          업무협조
+                          영업지원
                         </Link>
                         <Link href="/sales-consultations" className={styles.dropdownItem}>
                           상담게시판
@@ -707,7 +707,7 @@ export default function Navigation() {
                   <div className={styles.mobileDropdownMenu}>
                     {!isFreelancer && (
                       <Link href="/work-cooperation" className={styles.mobileDropdownItem}>
-                        업무협조요청
+                        영업지원
                       </Link>
                     )}
                     <Link href="/sales-consultations" className={styles.mobileDropdownItem}>

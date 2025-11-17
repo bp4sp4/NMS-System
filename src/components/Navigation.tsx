@@ -282,12 +282,14 @@ export default function Navigation() {
                         <Link href="/meeting-rooms" className={styles.dropdownItem}>
                           회의실 예약
                         </Link>
-          <Link href="/commission-guide" className={styles.dropdownItem}>
-            수당 공지
-          </Link>
-          <Link href="/meeting-minutes" className={styles.dropdownItem}>
-            회의록
-          </Link>
+                        {(isAdmin || isSuperAdmin) && (
+                          <Link href="/commission-guide" className={styles.dropdownItem}>
+                            수당 공지
+                          </Link>
+                        )}
+                        <Link href="/meeting-minutes" className={styles.dropdownItem}>
+                          회의록
+                        </Link>
                       </div>
                     )}
                   </div>
@@ -608,12 +610,14 @@ export default function Navigation() {
                     <Link href="/meeting-rooms" className={styles.mobileDropdownItem}>
                       회의실 예약
                     </Link>
-          <Link href="/commission-guide" className={styles.mobileDropdownItem}>
-            수당 공지
-          </Link>
-          <Link href="/meeting-minutes" className={styles.mobileDropdownItem}>
-            회의록
-          </Link>
+                    {(isAdmin || isSuperAdmin) && (
+                      <Link href="/commission-guide" className={styles.mobileDropdownItem}>
+                        수당 공지
+                      </Link>
+                    )}
+                    <Link href="/meeting-minutes" className={styles.mobileDropdownItem}>
+                      회의록
+                    </Link>
                   </div>
                 )}
               </div>

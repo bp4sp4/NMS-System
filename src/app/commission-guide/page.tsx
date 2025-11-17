@@ -1,9 +1,11 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { getCommissionRules, getAllInstitutions } from "@/lib/commission";
 import { CommissionRule } from "@/lib/commission";
 import Header from "@/components/Navigation";
+import { useAuth } from "@/components/AuthContext";
 import styles from "./page.module.css";
 
 // 대면 기관 목록
@@ -18,6 +20,8 @@ interface InstitutionCommissionData {
 }
 
 export default function CommissionGuidePage() {
+  const { user, isLoading } = useAuth();
+  const router = useRouter();
   const [commissionData, setCommissionData] = useState<InstitutionCommissionData[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedInstitution, setSelectedInstitution] = useState<string>("전체");
@@ -26,9 +30,33 @@ export default function CommissionGuidePage() {
   const [activeTab, setActiveTab] = useState<'ranking' | 'guide'>('ranking');
   const [institutionTypeFilter, setInstitutionTypeFilter] = useState<"전체" | "대면" | "비대면">("전체");
 
+  // 어드민 권한 체크
   useEffect(() => {
-    loadCommissionData();
-  }, []);
+    if (isLoading) {
+      return;
+    }
+
+    if (!user) {
+      router.push("/auth/login");
+      return;
+    }
+
+    // 어드민 권한 확인
+    const isAdmin = user.is_admin === true;
+    const isSuperAdmin = user.is_super_admin === true;
+    const hasAdminAccess = isAdmin || isSuperAdmin;
+
+    if (!hasAdminAccess) {
+      router.push("/");
+      return;
+    }
+  }, [user, isLoading, router]);
+
+  useEffect(() => {
+    if (user && (user.is_admin || user.is_super_admin)) {
+      loadCommissionData();
+    }
+  }, [user]);
 
   const loadCommissionData = async () => {
     try {
@@ -175,7 +203,7 @@ export default function CommissionGuidePage() {
     return matchesInstitution && matchesSearch;
   });
 
-  if (loading) {
+  if (isLoading || loading) {
     return (
       <div className={styles.container}>
         <div className={styles.loadingContainer}>
@@ -184,6 +212,15 @@ export default function CommissionGuidePage() {
         </div>
       </div>
     );
+  }
+
+  // 어드민 권한 확인
+  const isAdmin = user?.is_admin === true;
+  const isSuperAdmin = user?.is_super_admin === true;
+  const hasAdminAccess = isAdmin || isSuperAdmin;
+
+  if (!user || !hasAdminAccess) {
+    return null;
   }
 
   return (

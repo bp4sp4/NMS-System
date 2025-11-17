@@ -5,6 +5,7 @@ import { logger } from "@/lib/logger";
 import { useAuth } from "@/components/AuthContext";
 import { useRouter, useSearchParams } from "next/navigation";
 import Header from "@/components/Navigation";
+import { useMaintenanceCheck } from "@/utils/maintenanceCheck";
 import ApprovalFormSelectModal from "@/components/ApprovalFormSelectModal";
 import Pagination from "@/components/Pagination";
 import ComingSoon from "@/components/ComingSoon";
@@ -32,6 +33,7 @@ import styles from "./page.module.css";
 function ApprovalPageContent() {
   const { user, isLoading, updateUser } = useAuth();
   const router = useRouter();
+  const { MaintenanceGuard } = useMaintenanceCheck();
   const searchParams = useSearchParams();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [documents, setDocuments] = useState<ApprovalDocument[]>([]);
@@ -441,6 +443,7 @@ function ApprovalPageContent() {
   }
 
   return (
+    <MaintenanceGuard>
     <div className={styles.container}>
       <Header />
 
@@ -719,6 +722,7 @@ function ApprovalPageContent() {
         userId={user?.id}
       />
     </div>
+    </MaintenanceGuard>
   );
 }
 

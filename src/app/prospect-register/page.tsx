@@ -9,6 +9,7 @@ import { supabase } from "@/lib/supabase";
 import { formatPhoneNumber, unformatPhoneNumber } from "@/lib/utils";
 import styles from "./page.module.css";
 import { ThemeWrapper } from "@/components/ThemeWrapper";
+import { useMaintenanceCheck } from "@/utils/maintenanceCheck";
 
 interface ProspectData {
   id: string;
@@ -26,6 +27,7 @@ interface ProspectData {
 export default function ProspectRegisterPage() {
   const { user, isLoading } = useAuth();
   const router = useRouter();
+  const { MaintenanceGuard } = useMaintenanceCheck();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [message, setMessage] = useState<{
     type: "success" | "error";
@@ -649,6 +651,7 @@ export default function ProspectRegisterPage() {
   }
 
   return (
+    <MaintenanceGuard>
     <ThemeWrapper>
       <div className="min-h-screen  dark:bg-gray-900">
         <Header />
@@ -1307,5 +1310,6 @@ export default function ProspectRegisterPage() {
       )}
       </div>
     </ThemeWrapper>
+    </MaintenanceGuard>
   );
 }

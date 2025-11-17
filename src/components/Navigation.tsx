@@ -39,17 +39,45 @@ export default function Navigation() {
   // 한평생교육지점 여부 확인
   const isHanpyeongsaengBranch = user?.branch === "한평생교육지점";
 
+  // 장은혜 본부장 계정 여부 확인 (어드민 메뉴 숨김)
+  const isJangEunhye = user?.name === "장은혜";
+
   useEffect(() => {
     setMounted(true);
     if (user) {
       // 관리자 권한 확인 (이메일 기반 또는 is_admin 컬럼 기반)
-      const checkAdminStatus = () => {
+      const checkAdminStatus = async () => {
+        // 장은혜 본부장은 어드민 메뉴 숨김
+        if (user?.name === "장은혜") {
+          setIsAdmin(false);
+          setIsSuperAdmin(false);
+          return;
+        }
+
         // is_admin 컬럼 확인
         const isAdminByFlag = user.is_admin === true;
         const isSuperAdminByFlag = user.is_super_admin === true;
 
-        setIsAdmin(isAdminByFlag);
-        setIsSuperAdmin(isSuperAdminByFlag);
+        // user_permissions 테이블에서도 확인
+        let hasAdminPermission = false;
+        try {
+          const { data: permissionData } = await supabase
+            .from("user_permissions")
+            .select("permission_type")
+            .eq("user_id", user.id)
+            .single();
+
+          if (permissionData) {
+            hasAdminPermission = 
+              permissionData.permission_type === "master_admin" ||
+              permissionData.permission_type === "branch_manager";
+          }
+        } catch (error) {
+          // user_permissions 테이블에 데이터가 없어도 기존 로직 사용
+        }
+
+        setIsAdmin(isAdminByFlag || hasAdminPermission);
+        setIsSuperAdmin(isSuperAdminByFlag || hasAdminPermission);
       };
 
       checkAdminStatus();
@@ -386,8 +414,8 @@ export default function Navigation() {
           <div className="flex items-center gap-4">
             {user ? (
               <div className="flex items-center gap-4">
-                {/* 다크모드 토글 - 관리자만 표시 */}
-                {isAdmin && <ThemeToggle />}
+                {/* 다크모드 토글 - 관리자만 표시 (장은혜 본부장 제외) */}
+                {isAdmin && user?.name !== "장은혜" && <ThemeToggle />}
                 <span className="text-sm font-medium text-gray-900 dark:text-gray-100 transition-colors duration-300">
                   {user.name || "사용자"} ({user.email})
                 </span>

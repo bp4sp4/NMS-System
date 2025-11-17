@@ -37,6 +37,7 @@ import {
 } from "lucide-react";
 import styles from "./page.module.css";
 import { ThemeWrapper } from "@/components/ThemeWrapper";
+import { useMaintenanceCheck } from "@/utils/maintenanceCheck";
 
 // 서비스 카탈로그 데이터 (컴포넌트 외부로 이동하여 Hooks 순서 문제 해결)
 const mainSections = [
@@ -135,6 +136,7 @@ const mainSections = [
 export default function WorkCooperationPage() {
   const { user, isLoading } = useAuth();
   const router = useRouter();
+  const { MaintenanceGuard } = useMaintenanceCheck();
   const MANAGEMENT_SUPPORT_BRANCH = "경영지원본부";
   const MANAGEMENT_SUPPORT_MANAGER_ID = "5cefa989-634d-4cc3-b61b-e5848baf25e8";
   const MANAGEMENT_SUPPORT_MANAGER_NAME = "유현모";
@@ -919,6 +921,7 @@ export default function WorkCooperationPage() {
 
 
   return (
+    <MaintenanceGuard>
     <ThemeWrapper>
       <div className={styles.container}>
         <Header />
@@ -1973,5 +1976,6 @@ export default function WorkCooperationPage() {
 
       </div>
     </ThemeWrapper>
+    </MaintenanceGuard>
   );
 }

@@ -497,6 +497,15 @@ export default function BulkUploadModal({
 
         // CRM에서는 계약고객만 등록
         const subjectCount = parseInt(values[13]) || 0;
+        const specialNote = values[14] || "-"; // 특이사항
+        const inputPaymentAmount = parseInt(values[12]?.replace(/,/g, "")) || 0;
+        
+        // 특이사항이 "단체건"이고 결제금액이 입력되지 않았으면 자동 계산 (1과목당 6만원)
+        let paymentAmount = inputPaymentAmount;
+        if (specialNote === "단체건" && inputPaymentAmount === 0 && subjectCount > 0) {
+          paymentAmount = subjectCount * 60000;
+        }
+        
         data.push({
           customerType: "계약고객",
           courseType: values[0] || "학점은행제",
@@ -511,12 +520,12 @@ export default function BulkUploadModal({
           subRegion: values[9] || "도봉구",
           practiceScheduledDate: values[10] || "", // 실습예정일
           paymentDate: values[11] || "",
-          paymentAmount: parseInt(values[12]?.replace(/,/g, "")) || 0,
+          paymentAmount: paymentAmount,
           subjectTheoryCount: subjectCount,
           subjectFaceToFaceCount: 0,
           subjectPracticeCount: 0,
           inflowPath: "기타",
-          specialNote: values[14] || "-", // 특이사항
+          specialNote: specialNote, // 특이사항
           notes: values[15] || "", // 기재사항
         });
       } catch (error) {
@@ -699,11 +708,29 @@ export default function BulkUploadModal({
       const rowPaymentAmount = typeof row.paymentAmount === 'number' ? row.paymentAmount : parseInt(String(row.paymentAmount).replace(/,/g, "")) || 0;
       const totalSubjects = Math.min((row.subjectTheoryCount || 0) + (row.subjectFaceToFaceCount || 0) + (row.subjectPracticeCount || 0), 8);
 
+      // 특이사항이 "단체건"인 경우 결제금액과 과목수 검증 (1과목당 6만원)
+      if (row.specialNote === "단체건" && rowPaymentAmount > 0 && totalSubjects > 0) {
+        const expectedPaymentAmount = totalSubjects * 60000;
+        if (rowPaymentAmount !== expectedPaymentAmount) {
+          errors.push({
+            row: rowNum,
+            field: "결제금액",
+            message: `단체건은 1과목당 6만원입니다. ${totalSubjects}과목이면 ${expectedPaymentAmount.toLocaleString()}원이어야 합니다. (현재: ${rowPaymentAmount.toLocaleString()}원)`,
+          });
+          errors.push({
+            row: rowNum,
+            field: "과목수",
+            message: `단체건은 1과목당 6만원입니다. 결제금액 ${rowPaymentAmount.toLocaleString()}원이면 ${Math.round(rowPaymentAmount / 60000)}과목이어야 합니다. (현재: ${totalSubjects}과목)`,
+          });
+        }
+      }
+
       // 데이터베이스에서 기관별 금액 규칙 검증
       const validation = await validatePaymentAmount(
         row.institution,
         rowPaymentAmount,
-        totalSubjects
+        totalSubjects,
+        row.specialNote
       );
 
       if (!validation.isValid) {
@@ -741,7 +768,8 @@ export default function BulkUploadModal({
         const commissionResult = await calculateCommission(
           row.institution,
           rowPaymentAmount,
-          totalSubjects
+          totalSubjects,
+          row.specialNote
         );
 
         if (
@@ -1007,7 +1035,8 @@ export default function BulkUploadModal({
           const validation = await validatePaymentAmount(
             data.institution,
             paymentAmount,
-            totalSubjects
+            totalSubjects,
+            data.specialNote
           );
 
           if (!validation.isValid) {
@@ -1020,7 +1049,8 @@ export default function BulkUploadModal({
             const commissionResult = await calculateCommission(
               data.institution,
               paymentAmount,
-              totalSubjects
+              totalSubjects,
+              data.specialNote
             );
 
             if (commissionResult.commission !== null && commissionResult.commission > 0) {

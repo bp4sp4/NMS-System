@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/components/AuthContext";
 import { useRouter } from "next/navigation";
 import Header from "@/components/Navigation";
+import { useMaintenanceCheck } from "@/utils/maintenanceCheck";
 import { logger } from "@/lib/logger";
 import { supabase } from "@/lib/supabase";
 import { FileText, Plus, Eye, Download, Trash2, Edit, ExternalLink, Upload } from "lucide-react";
@@ -26,6 +27,7 @@ interface Contract {
 export default function ContractsPage() {
   const { user, isLoading } = useAuth();
   const router = useRouter();
+  const { MaintenanceGuard } = useMaintenanceCheck();
 
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [loading, setLoading] = useState(false);
@@ -218,6 +220,7 @@ export default function ContractsPage() {
   }
 
   return (
+    <MaintenanceGuard>
     <div className={styles.container}>
       <Header />
       <div className={styles.content}>
@@ -388,5 +391,6 @@ export default function ContractsPage() {
         )}
       </div>
     </div>
+    </MaintenanceGuard>
   );
 }

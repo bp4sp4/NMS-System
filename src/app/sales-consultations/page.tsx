@@ -11,6 +11,7 @@ import { User } from "@/types/user";
 import Pagination from "@/components/Pagination";
 import styles from "./page.module.css";
 import { ThemeWrapper } from "@/components/ThemeWrapper";
+import { useMaintenanceCheck } from "@/utils/maintenanceCheck";
 
 interface Consultation {
   id: string;
@@ -76,6 +77,7 @@ interface Pagination {
 export default function SalesConsultationsPage() {
   const { user, isLoading } = useAuth();
   const router = useRouter();
+  const { MaintenanceGuard } = useMaintenanceCheck();
 
   const [consultations, setConsultations] = useState<Consultation[]>([]);
   const [loading, setLoading] = useState(false);
@@ -841,6 +843,7 @@ export default function SalesConsultationsPage() {
   }
 
   return (
+    <MaintenanceGuard>
     <ThemeWrapper>
       <div className={styles.container}>
         <Header />
@@ -1708,5 +1711,6 @@ export default function SalesConsultationsPage() {
       )}
       </div>
     </ThemeWrapper>
+    </MaintenanceGuard>
   );
 }

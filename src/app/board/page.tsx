@@ -14,10 +14,12 @@ import { supabase } from "@/lib/supabase";
 import Image from "next/image";
 import BoardDetailModal from "@/components/BoardDetailModal";
 import { ThemeWrapper } from "@/components/ThemeWrapper";
+import { useMaintenanceCheck } from "@/utils/maintenanceCheck";
 
 export default function BoardPage() {
   const { user, isLoading } = useAuth();
   const router = useRouter();
+  const { MaintenanceGuard } = useMaintenanceCheck();
   const [posts, setPosts] = useState<Post[]>([]);
   const [notices, setNotices] = useState<Post[]>([]);
   const [regularPosts, setRegularPosts] = useState<Post[]>([]);
@@ -204,9 +206,10 @@ export default function BoardPage() {
   }
 
   return (
-    <ThemeWrapper>
-      <div>
-        <Header />
+    <MaintenanceGuard>
+      <ThemeWrapper>
+        <div>
+          <Header />
 
         <div className={styles.container}>
         {/* 헤더 */}
@@ -562,6 +565,7 @@ export default function BoardPage() {
           postId={selectedPostId}
         />
       </div>
-    </ThemeWrapper>
+      </ThemeWrapper>
+    </MaintenanceGuard>
   );
 }

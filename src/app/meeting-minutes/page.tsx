@@ -6,6 +6,7 @@ import { logger } from "@/lib/logger";
 import { supabase } from "@/lib/supabase";
 import Header from "@/components/Navigation";
 import { ThemeWrapper } from "@/components/ThemeWrapper";
+import { useMaintenanceCheck } from "@/utils/maintenanceCheck";
 import { Plus, Eye, Download, Calendar, MapPin, Users, FileText } from "lucide-react";
 import { jsPDF } from "jspdf";
 import html2canvas from "html2canvas";
@@ -26,6 +27,7 @@ interface MeetingMinutes {
 
 export default function MeetingMinutesPage() {
   const { user, isLoading } = useAuth();
+  const { MaintenanceGuard } = useMaintenanceCheck();
   const [meetingMinutes, setMeetingMinutes] = useState<MeetingMinutes[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -318,5 +320,6 @@ export default function MeetingMinutesPage() {
         />
       </div>
     </ThemeWrapper>
+    </MaintenanceGuard>
   );
 }

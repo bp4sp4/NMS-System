@@ -24,6 +24,7 @@ import type { ApprovalDocument } from "@/types/approval";
 import type { WorkCooperationRequest } from "@/lib/workCooperation";
 import BoardDetailModal from "@/components/BoardDetailModal";
 import { ThemeWrapper } from "@/components/ThemeWrapper";
+import { useMaintenanceCheck } from "@/utils/maintenanceCheck";
 import {
   Mail,
   FileText,
@@ -59,6 +60,7 @@ interface Post {
 export default function HomePage() {
   const { user, isLoading } = useAuth();
   const router = useRouter();
+  const { MaintenanceGuard } = useMaintenanceCheck();
   const [currentTime, setCurrentTime] = useState(new Date());
   const [recentPosts, setRecentPosts] = useState<Post[]>([]);
   const [postsLoading, setPostsLoading] = useState(true);
@@ -170,6 +172,7 @@ export default function HomePage() {
 
     return `${year} - ${month} - ${day}`;
   };
+
 
   useEffect(() => {
     if (isLoading) {
@@ -934,9 +937,10 @@ export default function HomePage() {
   };
 
   return (
-    <ThemeWrapper>
-      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 transition-colors duration-300">
-        <Header />
+    <MaintenanceGuard>
+      <ThemeWrapper>
+        <div className="min-h-screen bg-gray-50 dark:bg-gray-900 transition-colors duration-300">
+          <Header />
 
         {/* 메시지 표시 */}
         {message && (
@@ -1955,6 +1959,7 @@ export default function HomePage() {
           postId={selectedPostId}
         />
       </div>
-    </ThemeWrapper>
+      </ThemeWrapper>
+    </MaintenanceGuard>
   );
 }

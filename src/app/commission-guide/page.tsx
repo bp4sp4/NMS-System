@@ -6,6 +6,7 @@ import { getCommissionRules, getAllInstitutions } from "@/lib/commission";
 import { CommissionRule } from "@/lib/commission";
 import Header from "@/components/Navigation";
 import { useAuth } from "@/components/AuthContext";
+import { useMaintenanceCheck } from "@/utils/maintenanceCheck";
 import styles from "./page.module.css";
 
 // 대면 기관 목록
@@ -22,6 +23,7 @@ interface InstitutionCommissionData {
 export default function CommissionGuidePage() {
   const { user, isLoading } = useAuth();
   const router = useRouter();
+  const { MaintenanceGuard } = useMaintenanceCheck();
   const [commissionData, setCommissionData] = useState<InstitutionCommissionData[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedInstitution, setSelectedInstitution] = useState<string>("전체");
@@ -224,6 +226,7 @@ export default function CommissionGuidePage() {
   }
 
   return (
+    <MaintenanceGuard>
     <div className={styles.container}>
       <Header />
 
@@ -422,5 +425,6 @@ export default function CommissionGuidePage() {
         </div>
       </div>
     </div>
+    </MaintenanceGuard>
   );
 }

@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import MeetingRoomBookingModal from "@/components/MeetingRoomBookingModal";
 import { ThemeWrapper } from "@/components/ThemeWrapper";
+import { useMaintenanceCheck } from "@/utils/maintenanceCheck";
 import { getDepartmentColor } from "@/lib/utils";
 import { cleanupExpiredReservations } from "@/lib/meetingRooms";
 
@@ -60,6 +61,7 @@ interface MeetingReservation {
 export default function MeetingRoomsPage() {
   const { user, isLoading } = useAuth();
   const router = useRouter();
+  const { MaintenanceGuard } = useMaintenanceCheck();
   const [meetingRooms, setMeetingRooms] = useState<MeetingRoom[]>([]);
   const [reservations, setReservations] = useState<MeetingReservation[]>([]);
   const [selectedDate, setSelectedDate] = useState(new Date());
@@ -324,9 +326,10 @@ export default function MeetingRoomsPage() {
   }
 
   return (
-    <ThemeWrapper>
-      <div className="min-h-screen bg-gray-50">
-        <Header />
+    <MaintenanceGuard>
+      <ThemeWrapper>
+        <div className="min-h-screen bg-gray-50">
+          <Header />
 
         <div className="flex h-screen">
           {/* 왼쪽 사이드바 - 필터 및 통계 */}
@@ -1244,6 +1247,7 @@ export default function MeetingRoomsPage() {
         
       )}
       </div>
-    </ThemeWrapper>
+      </ThemeWrapper>
+    </MaintenanceGuard>
   );
 }

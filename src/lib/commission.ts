@@ -173,12 +173,27 @@ export async function getAllowedPaymentAmounts(
 export async function validatePaymentAmount(
   institutionName: string,
   paymentAmount: number,
-  subjectCount: number
+  subjectCount: number,
+  specialNote?: string
 ): Promise<{
   isValid: boolean;
   message?: string;
   expectedSubjectCount?: number;
 }> {
+  // 특이사항이 "단체건"인 경우 1과목당 6만원으로 검증 통과
+  if (specialNote === "단체건" && paymentAmount > 0 && subjectCount > 0) {
+    const expectedPaymentAmount = subjectCount * 60000;
+    if (paymentAmount === expectedPaymentAmount) {
+      return { isValid: true };
+    } else {
+      return {
+        isValid: false,
+        message: `단체건은 1과목당 6만원입니다. ${subjectCount}과목이면 ${expectedPaymentAmount.toLocaleString()}원이어야 합니다. (현재: ${paymentAmount.toLocaleString()}원)`,
+        expectedSubjectCount: Math.round(paymentAmount / 60000),
+      };
+    }
+  }
+
   const institutionAmounts = await getInstitutionBaseAmounts();
   const baseAmounts = institutionAmounts[institutionName];
 
@@ -248,7 +263,8 @@ export async function validatePaymentAmount(
 export async function calculateCommission(
   institutionName: string,
   paymentAmount: number,
-  subjectCount: number
+  subjectCount: number,
+  specialNote?: string
 ): Promise<{
   commission: number | null;
   message?: string;
@@ -269,7 +285,8 @@ export async function calculateCommission(
   const validation = await validatePaymentAmount(
     institutionName,
     paymentAmount,
-    subjectCount
+    subjectCount,
+    specialNote
   );
   if (!validation.isValid) {
     return {

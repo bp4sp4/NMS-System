@@ -15,10 +15,12 @@ import {
   UserEducationSchedule,
 } from "@/lib/attendance";
 import { ThemeWrapper } from "@/components/ThemeWrapper";
+import { useMaintenanceCheck } from "@/utils/maintenanceCheck";
 
 export default function AttendancePage() {
   const { user, isLoading } = useAuth();
   const router = useRouter();
+  const { MaintenanceGuard } = useMaintenanceCheck();
   const [attendanceData, setAttendanceData] =
     useState<TodayAttendanceData | null>(null);
   const [schedule1, setSchedule1] = useState<UserEducationSchedule[]>([]);
@@ -600,6 +602,7 @@ export default function AttendancePage() {
   }
 
   return (
+    <MaintenanceGuard>
     <ThemeWrapper>
       <div className="min-h-screen bg-gray-50">
         <Header />
@@ -748,5 +751,6 @@ export default function AttendancePage() {
         </div>
       </div>
     </ThemeWrapper>
+    </MaintenanceGuard>
   );
 }

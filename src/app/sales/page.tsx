@@ -23,6 +23,7 @@ import Pagination from "@/components/Pagination";
 import * as XLSX from "xlsx";
 import { logCustomerCreate, logCustomerUpdate, logCustomerDelete } from "@/lib/customerActivityLog";
 import ExcelTable from "@/components/ExcelTable";
+import { useMaintenanceCheck } from "@/utils/maintenanceCheck";
 import styles from "./page.module.css";
 
 const teamLeaderMap: Record<string, string> = {
@@ -146,6 +147,7 @@ export default function CRMPage() {
   const [editRow, setEditRow] = useState<Partial<CRMData> | null>(null);
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const { MaintenanceGuard } = useMaintenanceCheck();
   const [registerRows, setRegisterRows] = useState<Array<Partial<CRMData>>>(() => {
     // 초기에 빈 행 10개 생성
     return Array(10).fill(null).map(() => ({
@@ -2191,7 +2193,8 @@ useEffect(() => {
         const commissionResult = await calculateCommission(
           formData.institution,
           paymentAmountNum,
-          totalSubjects
+          totalSubjects,
+          formData.specialNote
         );
 
         if (commissionResult.commission !== null) {
@@ -2239,6 +2242,7 @@ useEffect(() => {
   useEffect(() => {
     loadInstitutions();
   }, []);
+
 
   // 인증 상태 확인 및 리다이렉트
   useEffect(() => {
@@ -2758,9 +2762,10 @@ useEffect(() => {
   }
 
   return (
-    <ThemeWrapper>
-      <div className="min-h-screen bg-white dark:bg-gray-900">
-        <Header />
+    <MaintenanceGuard>
+      <ThemeWrapper>
+        <div className="min-h-screen bg-white dark:bg-gray-900">
+          <Header />
 
         <div className="w-full p-8">
           {/* 매출 등록 폼 제거됨 - 엑셀 스타일 편집으로 대체 */}
@@ -3473,7 +3478,8 @@ useEffect(() => {
                       const commissionResult = await calculateCommission(
                         editRow.institution || "",
                         paymentAmountNum,
-                        subjectCountForCommission
+                        subjectCountForCommission,
+                        editRow.specialNote
                       );
                       
                       const calculatedCommission = commissionResult.commission || 0;
@@ -3995,7 +4001,8 @@ useEffect(() => {
           </div>
         </div>
       )}
-    </ThemeWrapper>
+      </ThemeWrapper>
+    </MaintenanceGuard>
   );
 }
 

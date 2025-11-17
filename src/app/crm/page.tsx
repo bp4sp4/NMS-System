@@ -23,6 +23,7 @@ import Pagination from "@/components/Pagination";
 import * as XLSX from "xlsx";
 import ExcelTable from "@/components/ExcelTable";
 import { logCustomerCreate } from "@/lib/customerActivityLog";
+import { useMaintenanceCheck } from "@/utils/maintenanceCheck";
 import styles from "./page.module.css";
 
 const teamLeaderMap: Record<string, string> = {
@@ -96,6 +97,7 @@ interface CRMDBData {
 export default function CRMDBPage() {
   const { user, isLoading } = useAuth();
   const router = useRouter();
+  const { MaintenanceGuard } = useMaintenanceCheck();
   const [filters, setFilters] = useState({
     year: "", // 전체 연도
     month: "전체", // 전체 월
@@ -570,7 +572,8 @@ export default function CRMDBPage() {
       const validation = await validatePaymentAmount(
         formData.institution,
         paymentAmountNum,
-        totalSubjects
+        totalSubjects,
+        formData.specialNote
       );
 
       if (!validation.isValid) {
@@ -848,7 +851,8 @@ export default function CRMDBPage() {
         const commissionResult = await calculateCommission(
           formData.institution,
           paymentAmountNum,
-          totalSubjects
+          totalSubjects,
+          formData.specialNote
         );
 
         if (commissionResult.commission !== null) {
@@ -882,6 +886,7 @@ export default function CRMDBPage() {
       fetchCRMData();
     }
   }, [fetchCRMData]);
+
 
   // 기관 목록 로드
   useEffect(() => {
@@ -1763,9 +1768,10 @@ export default function CRMDBPage() {
   }
 
   return (
-    <ThemeWrapper>
-      <div className="min-h-screen bg-white dark:bg-gray-900">
-        <Header />
+    <MaintenanceGuard>
+      <ThemeWrapper>
+        <div className="min-h-screen bg-white dark:bg-gray-900">
+          <Header />
 
         <div className="w-full p-8">
           {/* 학생 등록 폼 제거됨 - 엑셀 스타일 편집으로 대체 */}
@@ -2688,6 +2694,7 @@ export default function CRMDBPage() {
           </div>
         )}
       </div>
-    </ThemeWrapper>
+      </ThemeWrapper>
+    </MaintenanceGuard>
   );
 }

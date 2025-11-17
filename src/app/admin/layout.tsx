@@ -19,6 +19,7 @@ import {
   Activity,
   NotebookPen,
   ClipboardList,
+  Settings,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -33,9 +34,11 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // 사용자 정보가 로드된 후 권한 확인 (hooks 이전에 계산)
-  const isSuperAdmin = user?.is_super_admin === true;
-  const isAdmin = user?.is_admin === true;
-  const hasAdminAccess = isAdmin || isSuperAdmin;
+  // 장은혜 본부장은 어드민 접근 불가
+  const isJangEunhye = user?.name === "장은혜";
+  const isSuperAdmin = user?.is_super_admin === true && !isJangEunhye;
+  const isAdmin = user?.is_admin === true && !isJangEunhye;
+  const hasAdminAccess = (isAdmin || isSuperAdmin) && !isJangEunhye;
 
   type MenuItem = {
     name: string;
@@ -137,6 +140,13 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
             description: "데이터 접근 권한 설정",
             adminOnly: true,
             icon: ShieldCheck,
+          },
+          {
+            name: "점검 모드 관리",
+            href: "/admin/maintenance",
+            description: "페이지 점검 모드 설정",
+            adminOnly: false,
+            icon: Settings,
           },
           {
             name: "활동 로그",

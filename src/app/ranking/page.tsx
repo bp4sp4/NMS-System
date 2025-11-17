@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabase";
 import { logger } from "@/lib/logger";
 import Header from "@/components/Navigation";
 import { motion, AnimatePresence } from "framer-motion";
+import { useMaintenanceCheck } from "@/utils/maintenanceCheck";
 import styles from "./page.module.css";
 
 interface RankingData {
@@ -40,6 +41,7 @@ interface FilterState {
 export default function RankingPage() {
   const { user, isLoading } = useAuth();
   const router = useRouter();
+  const { MaintenanceGuard } = useMaintenanceCheck();
   const [individualRankingData, setIndividualRankingData] = useState<
     RankingData[]
   >([]);
@@ -1438,6 +1440,7 @@ export default function RankingPage() {
   };
 
   return (
+    <MaintenanceGuard>
     <div className={styles.container}>
       <Header />
 
@@ -1943,5 +1946,6 @@ export default function RankingPage() {
         </AnimatePresence>
       </div>
     </div>
+    </MaintenanceGuard>
   );
 }

@@ -1944,12 +1944,10 @@ useEffect(() => {
       const paymentAmountNum =
         parseInt(formData.paymentAmount.replace(/,/g, "")) || 0;
 
-      const totalSubjects = Math.min(
-        formData.subjectTheoryCount +
-          formData.subjectFaceToFaceCount +
-          formData.subjectPracticeCount,
-        8
-      );
+      const actualTotalSubjects = formData.subjectTheoryCount +
+        formData.subjectFaceToFaceCount +
+        formData.subjectPracticeCount;
+      const totalSubjects = Math.min(actualTotalSubjects, 8);
 
       // 간단한 검증: 기관명과 과목수만 체크
       if (!formData.institution || formData.institution.trim() === "") {
@@ -1957,8 +1955,11 @@ useEffect(() => {
         return;
       }
 
-      if (totalSubjects > 8) {
-        alert("과목수는 8개를 초과할 수 없습니다.");
+      if (actualTotalSubjects > 8) {
+        const errorMessage = formData.specialNote === "단체건"
+          ? `단체건은 최대 8과목입니다. (현재: ${actualTotalSubjects}개)`
+          : `과목수는 8개를 초과할 수 없습니다. (현재: ${actualTotalSubjects}개)`;
+        alert(errorMessage);
         return;
       }
 
@@ -3434,7 +3435,10 @@ useEffect(() => {
                       
                       const totalSubjects = ((editRow.subjectTheoryCount || 0) + (editRow.subjectFaceToFaceCount || 0) + (editRow.subjectPracticeCount || 0));
                       if (totalSubjects > 8) {
-                        alert("과목수는 8개를 초과할 수 없습니다.");
+                        const errorMessage = editRow.specialNote === "단체건"
+                          ? `단체건은 최대 8과목입니다. (현재: ${totalSubjects}개)`
+                          : `과목수는 8개를 초과할 수 없습니다. (현재: ${totalSubjects}개)`;
+                        alert(errorMessage);
                         return;
                       }
                       
@@ -3819,7 +3823,10 @@ useEffect(() => {
                       // 과목수 검증
                       const totalSubjects = ((row.subjectTheoryCount || 0) + (row.subjectFaceToFaceCount || 0) + (row.subjectPracticeCount || 0));
                       if (totalSubjects > 8) {
-                        validationErrors.push(`${i + 1}번째 행: 과목수는 8개를 초과할 수 없습니다. (현재: ${totalSubjects}개)`);
+                        const errorMessage = row.specialNote === "단체건"
+                          ? `${i + 1}번째 행: 단체건은 최대 8과목입니다. (현재: ${totalSubjects}개)`
+                          : `${i + 1}번째 행: 과목수는 8개를 초과할 수 없습니다. (현재: ${totalSubjects}개)`;
+                        validationErrors.push(errorMessage);
                       }
                     }
                     

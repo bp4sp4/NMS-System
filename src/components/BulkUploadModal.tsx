@@ -706,7 +706,20 @@ export default function BulkUploadModal({
 
       // 수당 계산 검증 추가
       const rowPaymentAmount = typeof row.paymentAmount === 'number' ? row.paymentAmount : parseInt(String(row.paymentAmount).replace(/,/g, "")) || 0;
-      const totalSubjects = Math.min((row.subjectTheoryCount || 0) + (row.subjectFaceToFaceCount || 0) + (row.subjectPracticeCount || 0), 8);
+      const actualTotalSubjects = (row.subjectTheoryCount || 0) + (row.subjectFaceToFaceCount || 0) + (row.subjectPracticeCount || 0);
+      const totalSubjects = Math.min(actualTotalSubjects, 8);
+
+      // 과목수 검증 (8개 초과 불가) - "단체건"인 경우 특별한 메시지
+      if (actualTotalSubjects > 8) {
+        const errorMessage = row.specialNote === "단체건" 
+          ? `단체건은 최대 8과목입니다. (현재: ${actualTotalSubjects}개)`
+          : `과목수는 8개를 초과할 수 없습니다. (현재: ${actualTotalSubjects}개)`;
+        errors.push({
+          row: rowNum,
+          field: "과목수",
+          message: errorMessage,
+        });
+      }
 
       // 특이사항이 "단체건"인 경우 결제금액과 과목수 검증 (1과목당 6만원)
       if (row.specialNote === "단체건" && rowPaymentAmount > 0 && totalSubjects > 0) {
@@ -791,15 +804,6 @@ export default function BulkUploadModal({
           row: rowNum,
           field: "과목수",
           message: "과목수를 확인해주세요 (1개 이상이어야 합니다)",
-        });
-      }
-
-      // 과목수 검증 (8개 초과 불가)
-      if (totalSubjects > 8) {
-        errors.push({
-          row: rowNum,
-          field: "과목수",
-          message: `과목수는 8개를 초과할 수 없습니다. (현재: ${totalSubjects}개)`,
         });
       }
 

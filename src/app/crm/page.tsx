@@ -2507,7 +2507,10 @@ export default function CRMDBPage() {
                         // 과목수 검증
                         const totalSubjects = ((row.subjectTheoryCount || 0) + (row.subjectFaceToFaceCount || 0) + (row.subjectPracticeCount || 0));
                         if (totalSubjects > 8) {
-                          validationErrors.push(`${i + 1}번째 행: 과목수는 8개를 초과할 수 없습니다. (현재: ${totalSubjects}개)`);
+                          const errorMessage = row.specialNote === "단체건"
+                            ? `${i + 1}번째 행: 단체건은 최대 8과목입니다. (현재: ${totalSubjects}개)`
+                            : `${i + 1}번째 행: 과목수는 8개를 초과할 수 없습니다. (현재: ${totalSubjects}개)`;
+                          validationErrors.push(errorMessage);
                         }
                       }
                       

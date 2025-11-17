@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import Header from "@/components/Navigation";
 import BulkUploadModal from "@/components/BulkUploadModal";
+import IndividualRegisterForm from "@/components/IndividualRegisterForm";
 import { supabase } from "@/lib/supabase";
 import {
   getInstitutionAbbreviation,
@@ -134,6 +135,7 @@ export default function CRMPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [editingItem, setEditingItem] = useState<string | null>(null);
   const [isBulkUploadOpen, setIsBulkUploadOpen] = useState(false);
+  const [isIndividualRegisterOpen, setIsIndividualRegisterOpen] = useState(false);
   const [selectedNotesItem, setSelectedNotesItem] = useState<CRMData | null>(null);
   const [isNotesModalOpen, setIsNotesModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -2763,14 +2765,24 @@ useEffect(() => {
           <div className="mb-6">
             <div className="flex justify-between items-center mb-6">
               <h2 className="text-2xl font-bold text-gray-900 dark:text-white">매출관리</h2>
-              <button
-                onClick={() => {
-                  setIsBulkUploadOpen(true);
-                }}
-                className="!bg-blue-600 dark:!bg-blue-700 text-white px-6 py-2 rounded-lg hover:!bg-blue-700 dark:hover:!bg-blue-800 transition-all font-semibold shadow-sm"
-              >
-                일괄등록
-              </button>
+              <div className="flex space-x-3">
+                <button
+                  onClick={() => {
+                    setIsIndividualRegisterOpen(true);
+                  }}
+                  className="!bg-blue-600 dark:!bg-blue-700 text-white px-6 py-2 rounded-lg hover:!bg-blue-700 dark:hover:!bg-blue-800 transition-all font-semibold shadow-sm"
+                >
+                  개별등록
+                </button>
+                <button
+                  onClick={() => {
+                    setIsBulkUploadOpen(true);
+                  }}
+                  className="!bg-blue-600 dark:!bg-blue-700 text-white px-6 py-2 rounded-lg hover:!bg-blue-700 dark:hover:!bg-blue-800 transition-all font-semibold shadow-sm"
+                >
+                  일괄등록
+                </button>
+              </div>
         </div>
 
             {/* 첫 번째 줄: 검색(왼쪽) + 액션 버튼들(오른쪽) */}
@@ -3263,6 +3275,13 @@ useEffect(() => {
       <BulkUploadModal
         isOpen={isBulkUploadOpen}
         onClose={() => setIsBulkUploadOpen(false)}
+        onSuccess={fetchCRMData}
+        user={user!}
+      />
+      {/* 개별등록 폼 */}
+      <IndividualRegisterForm
+        isOpen={isIndividualRegisterOpen}
+        onClose={() => setIsIndividualRegisterOpen(false)}
         onSuccess={fetchCRMData}
         user={user!}
       />

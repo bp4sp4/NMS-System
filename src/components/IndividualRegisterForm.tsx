@@ -1,0 +1,1385 @@
+"use client";
+
+import React, { useState, useEffect, useRef, useCallback } from "react";
+import { useForm, Controller } from "react-hook-form";
+import { yupResolver } from "@hookform/resolvers/yup";
+import * as yup from "yup";
+import { logger } from "@/lib/logger";
+import { supabase } from "@/lib/supabase";
+import { formatPhoneNumber, unformatPhoneNumber } from "@/lib/utils";
+import {
+  getInstitutionBaseAmounts,
+  validatePaymentAmount,
+  calculateCommission,
+} from "@/lib/commission";
+import { logCustomerCreate } from "@/lib/customerActivityLog";
+import { X } from "lucide-react";
+
+interface IndividualRegisterFormProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSuccess: () => void;
+  user: {
+    id: string;
+    name: string;
+    branch?: string;
+    team?: string;
+  };
+}
+
+interface RegisterFormData {
+  courseType: string;
+  course: string;
+  institution: string;
+  classStartDate: string;
+  studentId: string;
+  customerName: string;
+  contact: string;
+  education: string;
+  region: string;
+  subRegion: string;
+  practiceScheduledDate: string | null;
+  paymentDate: string;
+  paymentAmount: string;
+  subjectCount: string;
+  specialNote: string;
+  notes: string | null;
+}
+
+// 자동완성 리스트
+const COURSE_TYPES = ["학점은행제"];
+const COURSES = [
+  "사회복지사2급",
+  "보육교사2급",
+  "평생교육사2급",
+  "한국어교원2급",
+  "아동학사",
+  "아동가족",
+  "경영학사",
+  "사회복지학사",
+  "미용학",
+  "청지사",
+  "장애보육",
+];
+const INSTITUTIONS = [
+  "서사평",
+  "서사평대면",
+  "올티칭",
+  "이젠에듀",
+  "이젠대면",
+  "올패스",
+  "라인원격",
+  "케이스터디",
+  "에이스",
+  "뉴엠경찰",
+  "뉴엠소방",
+  "뉴엠전기",
+  "뉴엠한국어",
+  "서사에",
+  "아이티뱅크",
+  "영산대",
+  "이젠문헌정보",
+];
+const EDUCATION_OPTIONS = [
+  "고등학교 졸업",
+  "2년제 졸업",
+  "3년제 졸업",
+  "4년제 졸업",
+  "중퇴자",
+];
+const REGIONS = [
+  "서울",
+  "부산",
+  "대구",
+  "인천",
+  "광주",
+  "대전",
+  "울산",
+  "세종",
+  "경기",
+  "강원",
+  "충북",
+  "충남",
+  "전북",
+  "전남",
+  "경북",
+  "경남",
+  "제주",
+];
+const SPECIAL_NOTES = ["-", "단체건", "누락", "국가유공자", "인수인계"];
+
+// Yup 스키마
+const schema = yup.object().shape({
+  courseType: yup.string().required("과정분류를 입력해주세요"),
+  course: yup.string().required("세부과정을 입력해주세요"),
+  institution: yup
+    .string()
+    .required("기관명을 입력해주세요")
+    .oneOf(INSTITUTIONS, "허용된 기관명이 아닙니다"),
+  classStartDate: yup
+    .string()
+    .required("개강반을 입력해주세요")
+    .matches(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD 형식으로 입력해주세요"),
+  studentId: yup.string().required("학생아이디를 입력해주세요"),
+  customerName: yup.string().required("고객명을 입력해주세요"),
+  contact: yup
+    .string()
+    .required("연락처를 입력해주세요")
+    .matches(/^010-\d{4}-\d{4}$/, "010-XXXX-XXXX 형식으로 입력해주세요"),
+  education: yup.string().required("최종학력을 입력해주세요"),
+  region: yup.string().required("지역을 입력해주세요"),
+  subRegion: yup.string().required("세부지역을 입력해주세요"),
+  practiceScheduledDate: yup
+    .string()
+    .nullable()
+    .transform((value) => (value === "" || !value ? null : value))
+    .test(
+      "practice-date-format",
+      "YY년도 N학기 MM월 형식으로 입력해주세요 (예: 25년도 1학기 03월, 월은 1-12월만 가능)",
+      (value) => {
+        if (!value || value === "") return true; // 빈 값은 허용
+        const match = value.match(/^(\d{2})년도\s([12])학기\s(\d{1,2})월$/);
+        if (!match) return false;
+        const month = parseInt(match[3]);
+        return month >= 1 && month <= 12; // 월은 1-12만 허용
+      }
+    ),
+  paymentDate: yup
+    .string()
+    .required("결제일자를 입력해주세요")
+    .matches(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD 형식으로 입력해주세요"),
+  paymentAmount: yup
+    .string()
+    .required("결제금액을 입력해주세요")
+    .test("is-number", "숫자만 입력 가능합니다", (value) => {
+      if (!value) return false;
+      const num = parseInt(value.replace(/,/g, ""));
+      return !isNaN(num) && num > 0;
+    }),
+  subjectCount: yup
+    .string()
+    .required("과목수를 입력해주세요")
+    .test("is-number", "1~8 사이의 숫자를 입력해주세요", (value) => {
+      if (!value) return false;
+      const num = parseInt(value);
+      return !isNaN(num) && num >= 1 && num <= 8;
+    }),
+  specialNote: yup.string().default("-"),
+  notes: yup.string().nullable().transform((value) => (value === "" ? null : value)),
+});
+
+export default function IndividualRegisterForm({
+  isOpen,
+  onClose,
+  onSuccess,
+  user,
+}: IndividualRegisterFormProps) {
+  const {
+    register,
+    handleSubmit,
+    control,
+    formState: { errors, isSubmitting },
+    reset,
+    watch,
+    setValue,
+    setError,
+    clearErrors,
+  } = useForm<RegisterFormData>({
+    resolver: yupResolver(schema) as any,
+    defaultValues: {
+      courseType: "",
+      course: "",
+      institution: "",
+      classStartDate: "",
+      studentId: "",
+      customerName: "",
+      contact: "",
+      education: "",
+      region: "",
+      subRegion: "",
+      practiceScheduledDate: "",
+      paymentDate: "",
+      paymentAmount: "",
+      subjectCount: "",
+      specialNote: "-",
+      notes: "",
+    },
+  });
+
+  const [institutionBaseMap, setInstitutionBaseMap] = useState<
+    Record<string, number[]>
+  >({});
+  const [autocompleteStates, setAutocompleteStates] = useState<
+    Record<string, { show: boolean; filtered: string[]; selectedIndex: number }>
+  >({});
+
+  const formRef = useRef<HTMLFormElement>(null);
+  const practiceDatePrevValueRef = useRef<string>("");
+
+  // 기관별 기본 금액 로드 (검증에 사용)
+  useEffect(() => {
+    const loadInstitutionBaseAmounts = async () => {
+      try {
+        const amounts = await getInstitutionBaseAmounts();
+        setInstitutionBaseMap(amounts);
+      } catch (error) {
+        logger.error("기관별 기본 금액 로드 오류:", error);
+      }
+    };
+    loadInstitutionBaseAmounts();
+  }, []);
+
+  // 폼 리셋
+  useEffect(() => {
+    if (!isOpen) {
+      reset();
+      setAutocompleteStates({});
+      practiceDatePrevValueRef.current = "";
+    }
+  }, [isOpen, reset]);
+
+  // 자동완성 필터링 함수
+  const getFilteredOptions = (
+    fieldName: string,
+    value: string,
+    options: string[]
+  ): string[] => {
+    if (!value) return options;
+    return options.filter((option) =>
+      option.toLowerCase().includes(value.toLowerCase())
+    );
+  };
+
+  // 자동완성 상태 관리
+  const handleAutocompleteChange = (
+    fieldName: string,
+    value: string,
+    options: string[]
+  ) => {
+    const filtered = getFilteredOptions(fieldName, value, options);
+    setAutocompleteStates((prev) => ({
+      ...prev,
+      [fieldName]: {
+        show: true,
+        filtered,
+        selectedIndex: -1,
+      },
+    }));
+  };
+
+  const handleAutocompleteSelect = (fieldName: string, value: string) => {
+    setValue(fieldName as keyof RegisterFormData, value);
+    setAutocompleteStates((prev) => ({
+      ...prev,
+      [fieldName]: { show: false, filtered: [], selectedIndex: -1 },
+    }));
+  };
+
+  const handleAutocompleteKeyDown = (
+    e: React.KeyboardEvent,
+    fieldName: string,
+    options: string[]
+  ) => {
+    const state = autocompleteStates[fieldName];
+    if (!state) return;
+
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setAutocompleteStates((prev) => ({
+        ...prev,
+        [fieldName]: {
+          ...state,
+          selectedIndex:
+            state.selectedIndex < state.filtered.length - 1
+              ? state.selectedIndex + 1
+              : 0,
+        },
+      }));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setAutocompleteStates((prev) => ({
+        ...prev,
+        [fieldName]: {
+          ...state,
+          selectedIndex:
+            state.selectedIndex > 0
+              ? state.selectedIndex - 1
+              : state.filtered.length - 1,
+        },
+      }));
+    } else if (e.key === "Enter" && state.selectedIndex >= 0) {
+      e.preventDefault();
+      handleAutocompleteSelect(
+        fieldName,
+        state.filtered[state.selectedIndex]
+      );
+    } else if (e.key === "Escape") {
+      setAutocompleteStates((prev) => ({
+        ...prev,
+        [fieldName]: { show: false, filtered: [], selectedIndex: -1 },
+      }));
+    }
+  };
+
+  // 연락처 자동 하이픈 처리
+  const handleContactChange = (value: string) => {
+    const formatted = formatPhoneNumber(value);
+    setValue("contact", formatted);
+  };
+
+  // 결제금액 쉼표 제거 및 검증
+  const handlePaymentAmountChange = (value: string) => {
+    const numbers = value.replace(/,/g, "");
+    if (numbers === "" || /^\d+$/.test(numbers)) {
+      setValue("paymentAmount", numbers);
+      clearErrors("paymentAmount");
+    }
+  };
+
+  // 실습예정일 자동 포맷팅
+  const handlePracticeDateChange = (value: string) => {
+    // 빈 값이면 지우기 허용
+    if (value === "" || value.trim() === "") {
+      practiceDatePrevValueRef.current = "";
+      setValue("practiceScheduledDate", "");
+      return;
+    }
+    
+    const prevValue = practiceDatePrevValueRef.current;
+    const prevHasMonth = prevValue.includes("월");
+    const prevHasSemester = prevValue.includes("학기");
+    const currentHasMonth = value.includes("월");
+    const currentHasSemester = value.includes("학기");
+    
+    // "월"이 삭제되었으면 월 부분(숫자 포함) 제거
+    if (prevHasMonth && !currentHasMonth) {
+      // 숫자만 추출하여 월 부분 제거
+      const numbers = value.replace(/\D/g, "");
+      if (numbers.length >= 3) {
+        const year = numbers.slice(0, 2);
+        const semester = numbers.slice(2, 3);
+        if (semester === "1" || semester === "2") {
+          const formatted = `${year}년도 ${semester}학기`;
+          practiceDatePrevValueRef.current = formatted;
+          setValue("practiceScheduledDate", formatted);
+          return;
+        }
+      }
+    }
+    
+    // "기"가 삭제되었으면 학기 부분(숫자 포함) 제거
+    if (prevHasSemester && !currentHasSemester) {
+      // 숫자만 추출하여 학기 부분 제거
+      const numbers = value.replace(/\D/g, "");
+      if (numbers.length >= 2) {
+        const year = numbers.slice(0, 2);
+        practiceDatePrevValueRef.current = year;
+        setValue("practiceScheduledDate", year);
+        return;
+      }
+    }
+    
+    // 기존 포맷된 값에서 숫자만 추출한 것과 비교하여 삭제 여부 판단
+    const prevNumbers = prevValue.replace(/\D/g, "");
+    const currentNumbers = value.replace(/\D/g, "");
+    
+    // 숫자가 줄어들면 삭제 중으로 판단
+    if (currentNumbers.length < prevNumbers.length) {
+      // 삭제 중일 때는 포맷팅을 다시 적용
+      if (currentNumbers.length === 0) {
+        practiceDatePrevValueRef.current = "";
+        setValue("practiceScheduledDate", "");
+        return;
+      } else if (currentNumbers.length <= 2) {
+        practiceDatePrevValueRef.current = currentNumbers;
+        setValue("practiceScheduledDate", currentNumbers);
+        return;
+      } else if (currentNumbers.length === 3) {
+        const year = currentNumbers.slice(0, 2);
+        const semester = currentNumbers.slice(2);
+        if (semester === "1" || semester === "2") {
+          const formatted = `${year}년도 ${semester}학기`;
+          practiceDatePrevValueRef.current = formatted;
+          setValue("practiceScheduledDate", formatted);
+        } else {
+          practiceDatePrevValueRef.current = currentNumbers;
+          setValue("practiceScheduledDate", currentNumbers);
+        }
+        return;
+      } else if (currentNumbers.length <= 5) {
+        const year = currentNumbers.slice(0, 2);
+        const semester = currentNumbers.slice(2, 3);
+        const month = currentNumbers.slice(3);
+        if (semester === "1" || semester === "2") {
+          if (month.length === 0) {
+            const formatted = `${year}년도 ${semester}학기`;
+            practiceDatePrevValueRef.current = formatted;
+            setValue("practiceScheduledDate", formatted);
+          } else if (month.length === 1) {
+            const monthNum = parseInt(month);
+            if (monthNum >= 1 && monthNum <= 9) {
+              const formattedMonth = month.padStart(2, "0");
+              const formatted = `${year}년도 ${semester}학기 ${formattedMonth}월`;
+              practiceDatePrevValueRef.current = formatted;
+              setValue("practiceScheduledDate", formatted);
+            } else {
+              const formatted = `${year}년도 ${semester}학기`;
+              practiceDatePrevValueRef.current = formatted;
+              setValue("practiceScheduledDate", formatted);
+            }
+          } else {
+            const monthNum = parseInt(month);
+            if (monthNum >= 1 && monthNum <= 12) {
+              const formattedMonth = month.padStart(2, "0");
+              const formatted = `${year}년도 ${semester}학기 ${formattedMonth}월`;
+              practiceDatePrevValueRef.current = formatted;
+              setValue("practiceScheduledDate", formatted);
+            } else {
+              // 12월 초과는 월 부분만 제거
+              const formatted = `${year}년도 ${semester}학기`;
+              practiceDatePrevValueRef.current = formatted;
+              setValue("practiceScheduledDate", formatted);
+            }
+          }
+        } else {
+          practiceDatePrevValueRef.current = currentNumbers;
+          setValue("practiceScheduledDate", currentNumbers);
+        }
+        return;
+      }
+    }
+    
+    // 숫자만 추출
+    const numbers = value.replace(/\D/g, "");
+    
+    // 5자리 초과는 무시하고 최대 5자리만 사용
+    if (numbers.length > 5) {
+      const year = numbers.slice(0, 2);
+      const semester = numbers.slice(2, 3);
+      const month = numbers.slice(3, 5);
+      if (semester === "1" || semester === "2") {
+        const monthNum = parseInt(month);
+        if (monthNum >= 1 && monthNum <= 12) {
+          const formattedMonth = month.padStart(2, "0");
+          const formatted = `${year}년도 ${semester}학기 ${formattedMonth}월`;
+          practiceDatePrevValueRef.current = formatted;
+          setValue("practiceScheduledDate", formatted);
+        } else {
+          // 이전 값 유지
+          return;
+        }
+      } else {
+        return;
+      }
+      return;
+    }
+    
+    if (numbers.length === 0) {
+      practiceDatePrevValueRef.current = "";
+      setValue("practiceScheduledDate", "");
+      return;
+    }
+    
+    if (numbers.length <= 2) {
+      // 연도만 입력 (YY)
+      practiceDatePrevValueRef.current = numbers;
+      setValue("practiceScheduledDate", numbers);
+    } else if (numbers.length === 3) {
+      // 연도 + 학기 (YY + N)
+      const year = numbers.slice(0, 2);
+      const semester = numbers.slice(2);
+      if (semester === "1" || semester === "2") {
+        const formatted = `${year}년도 ${semester}학기`;
+        practiceDatePrevValueRef.current = formatted;
+        setValue("practiceScheduledDate", formatted);
+      } else {
+        // 학기가 1,2가 아니면 연도만 유지
+        practiceDatePrevValueRef.current = year;
+        setValue("practiceScheduledDate", year);
+      }
+    } else if (numbers.length <= 5) {
+      // 연도 + 학기 + 월 (YY + N + MM)
+      const year = numbers.slice(0, 2);
+      const semester = numbers.slice(2, 3);
+      const month = numbers.slice(3);
+      
+      if (semester === "1" || semester === "2") {
+        if (month.length === 0) {
+          const formatted = `${year}년도 ${semester}학기`;
+          practiceDatePrevValueRef.current = formatted;
+          setValue("practiceScheduledDate", formatted);
+        } else if (month.length === 1) {
+          // 한 자리 월 입력 중
+          const monthNum = parseInt(month);
+          if (monthNum >= 1 && monthNum <= 9) {
+            const formattedMonth = month.padStart(2, "0");
+            const formatted = `${year}년도 ${semester}학기 ${formattedMonth}월`;
+            practiceDatePrevValueRef.current = formatted;
+            setValue("practiceScheduledDate", formatted);
+          } else {
+            // 0이거나 잘못된 값이면 학기까지만
+            const formatted = `${year}년도 ${semester}학기`;
+            practiceDatePrevValueRef.current = formatted;
+            setValue("practiceScheduledDate", formatted);
+          }
+        } else if (month.length === 2) {
+          // 두 자리 월
+          const monthNum = parseInt(month);
+          if (monthNum >= 1 && monthNum <= 12) {
+            const formattedMonth = month.padStart(2, "0");
+            const formatted = `${year}년도 ${semester}학기 ${formattedMonth}월`;
+            practiceDatePrevValueRef.current = formatted;
+            setValue("practiceScheduledDate", formatted);
+          } else {
+            // 12월 초과는 학기까지만
+            const formatted = `${year}년도 ${semester}학기`;
+            practiceDatePrevValueRef.current = formatted;
+            setValue("practiceScheduledDate", formatted);
+          }
+        }
+      } else {
+        // 학기가 1,2가 아니면 연도만 유지
+        practiceDatePrevValueRef.current = year;
+        setValue("practiceScheduledDate", year);
+      }
+    }
+  };
+
+  // 제출 처리
+  const onSubmit = async (data: RegisterFormData) => {
+    try {
+      // 결제금액과 과목수 검증
+      const paymentAmountNum = parseInt(data.paymentAmount.replace(/,/g, ""));
+      const subjectCountNum = parseInt(data.subjectCount);
+
+      // 특이사항이 "단체건"인 경우 별도 검증
+      if (data.specialNote === "단체건") {
+        const expectedAmount = subjectCountNum * 60000;
+        if (paymentAmountNum !== expectedAmount) {
+          setError("paymentAmount", {
+            type: "manual",
+            message: `단체건은 1과목당 6만원입니다. ${subjectCountNum}과목이면 ${expectedAmount.toLocaleString()}원이어야 합니다.`,
+          });
+          return;
+        }
+      } else {
+        // 일반 검증
+        const validation = await validatePaymentAmount(
+          data.institution,
+          paymentAmountNum,
+          subjectCountNum,
+          data.specialNote
+        );
+
+        if (!validation.isValid) {
+          setError("paymentAmount", {
+            type: "manual",
+            message: validation.message || "결제금액 검증 실패",
+          });
+          if (validation.expectedSubjectCount) {
+            setError("subjectCount", {
+              type: "manual",
+              message: `과목수는 ${validation.expectedSubjectCount}이어야 합니다.`,
+            });
+          }
+          return;
+        }
+      }
+
+      // 수수료 계산
+      const commissionResult = await calculateCommission(
+        data.institution,
+        paymentAmountNum,
+        subjectCountNum,
+        data.specialNote
+      );
+
+      // 데이터베이스에 저장 (일괄등록과 동일한 로직)
+      const { data: insertedData, error: insertError } = await supabase
+        .from("customers")
+        .insert({
+          branch: user.branch || "",
+          team: user.team || "",
+          manager: user.name,
+          customer_type: "계약고객",
+          course_type: data.courseType?.trim() || "학점은행제",
+          detail_course: data.course?.trim() || "미지정",
+          institution: data.institution?.trim() || "미지정",
+          customer_name: data.customerName?.trim() || "미지정",
+          contact: unformatPhoneNumber(data.contact) || "",
+          education: data.education?.trim() || "미지정",
+          region: data.region?.trim() || "미지정",
+          sub_region: data.subRegion?.trim() || null,
+          practice_scheduled_date: data.practiceScheduledDate?.trim() || null,
+          status: "등록완료",
+          payment_date: data.paymentDate || null,
+          class_start_date: data.classStartDate || null,
+          payment_amount: paymentAmountNum,
+          commission: commissionResult.commission || 0,
+          subject_theory_count: subjectCountNum,
+          subject_face_to_face_count: 0,
+          subject_practice_count: 0,
+          inflow_path: "기타",
+          student_id: data.studentId?.trim() || null,
+          special_note: data.specialNote || "-",
+          notes: data.notes?.trim() || null,
+        })
+        .select("*");
+
+      if (insertError) {
+        logger.error("데이터 저장 오류:", insertError);
+        alert(`등록 실패: ${insertError.message}`);
+        return;
+      }
+
+      // 활동 로그 기록 (일괄등록과 동일한 방식)
+      if (insertedData && insertedData.length > 0 && user) {
+        try {
+          await logCustomerCreate(
+            insertedData[0].id,
+            insertedData[0],
+            user.id,
+            user.name,
+            user.branch || undefined,
+            user.team || undefined
+          );
+        } catch (logError) {
+          logger.error("활동 로그 기록 오류:", logError);
+          // 로그 기록 실패해도 등록은 성공으로 처리
+        }
+      }
+
+      alert("등록이 완료되었습니다.");
+      reset();
+      onSuccess();
+      onClose();
+    } catch (error) {
+      logger.error("등록 오류:", error);
+      alert(
+        `등록 중 오류가 발생했습니다: ${
+          error instanceof Error ? error.message : "알 수 없는 오류"
+        }`
+      );
+    }
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <>
+      {/* 오버레이 */}
+      <div
+        className="fixed inset-0 bg-[#00000070] bg-opacity-50 z-40 transition-opacity"
+        onClick={onClose}
+      />
+      {/* 사이드 패널 */}
+      <div className="fixed right-0 top-0 h-full w-full max-w-xl bg-white dark:bg-gray-800 shadow-xl z-50 transform transition-transform overflow-y-auto">
+        <div className="p-6">
+          {/* 헤더 */}
+          <div className="flex justify-between items-center mb-6">
+            <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
+              개별등록
+            </h2>
+            <button
+              onClick={onClose}
+              className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
+            >
+              <X className="w-6 h-6 text-gray-600 dark:text-gray-300" />
+            </button>
+          </div>
+
+          {/* 폼 */}
+          <form ref={formRef} onSubmit={handleSubmit(onSubmit)}>
+            <div className="space-y-4">
+              {/* 과정분류 */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  과정분류 <span className="text-red-500">*</span>
+                </label>
+                <Controller
+                  name="courseType"
+                  control={control}
+                  render={({ field }) => (
+                    <div className="relative">
+                      <input
+                        {...field}
+                        type="text"
+                        style={{ backgroundColor: '#fafafa', color: '#000000' }}
+                        className={`w-full px-3 py-2 border rounded-lg placeholder:text-gray-400 ${
+                          errors.courseType
+                            ? "border-red-500"
+                            : "border-gray-300 dark:border-gray-600"
+                        }`}
+                        placeholder="학점은행제"
+                        onFocus={() => {
+                          handleAutocompleteChange("courseType", field.value || "", COURSE_TYPES);
+                        }}
+                        onChange={(e) => {
+                          field.onChange(e);
+                          handleAutocompleteChange(
+                            "courseType",
+                            e.target.value,
+                            COURSE_TYPES
+                          );
+                        }}
+                        onKeyDown={(e) =>
+                          handleAutocompleteKeyDown(
+                            e,
+                            "courseType",
+                            COURSE_TYPES
+                          )
+                        }
+                        onBlur={() => {
+                          setTimeout(() => {
+                            setAutocompleteStates((prev) => ({
+                              ...prev,
+                              courseType: { show: false, filtered: [], selectedIndex: -1 },
+                            }));
+                          }, 200);
+                        }}
+                      />
+                      {autocompleteStates.courseType?.show &&
+                        autocompleteStates.courseType.filtered.length > 0 && (
+                          <div className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg max-h-60 overflow-auto">
+                            {autocompleteStates.courseType.filtered.map(
+                              (option, idx) => (
+                                <div
+                                  key={idx}
+                                  className={`px-3 py-2 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-600 ${
+                                    idx ===
+                                    autocompleteStates.courseType.selectedIndex
+                                      ? "bg-gray-100 dark:bg-gray-600"
+                                      : ""
+                                  }`}
+                                  onClick={() =>
+                                    handleAutocompleteSelect("courseType", option)
+                                  }
+                                >
+                                  {option}
+                                </div>
+                              )
+                            )}
+                          </div>
+                        )}
+                    </div>
+                  )}
+                />
+                {errors.courseType && (
+                  <p className="mt-1 text-sm text-red-500">
+                    {errors.courseType.message}
+                  </p>
+                )}
+              </div>
+
+              {/* 세부과정 */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  세부과정 <span className="text-red-500">*</span>
+                </label>
+                <Controller
+                  name="course"
+                  control={control}
+                  render={({ field }) => (
+                    <div className="relative">
+                      <input
+                        {...field}
+                        type="text"
+                        value={field.value || ""}
+                        style={{ backgroundColor: '#fafafa', color: '#000000' }}
+                        className={`w-full px-3 py-2 border rounded-lg placeholder:text-gray-400 ${
+                          errors.course
+                            ? "border-red-500"
+                            : "border-gray-300 dark:border-gray-600"
+                        }`}
+                        placeholder="사회복지사2급"
+                        onFocus={() => {
+                          handleAutocompleteChange("course", field.value || "", COURSES);
+                        }}
+                        onChange={(e) => {
+                          field.onChange(e);
+                          handleAutocompleteChange("course", e.target.value, COURSES);
+                        }}
+                        onKeyDown={(e) =>
+                          handleAutocompleteKeyDown(e, "course", COURSES)
+                        }
+                        onBlur={() => {
+                          setTimeout(() => {
+                            setAutocompleteStates((prev) => ({
+                              ...prev,
+                              course: { show: false, filtered: [], selectedIndex: -1 },
+                            }));
+                          }, 200);
+                        }}
+                      />
+                      {autocompleteStates.course?.show &&
+                        autocompleteStates.course.filtered.length > 0 && (
+                          <div className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg max-h-60 overflow-auto">
+                            {autocompleteStates.course.filtered.map(
+                              (option, idx) => (
+                                <div
+                                  key={idx}
+                                  className={`px-3 py-2 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-600 ${
+                                    idx === autocompleteStates.course.selectedIndex
+                                      ? "bg-gray-100 dark:bg-gray-600"
+                                      : ""
+                                  }`}
+                                  onClick={() =>
+                                    handleAutocompleteSelect("course", option)
+                                  }
+                                >
+                                  {option}
+                                </div>
+                              )
+                            )}
+                          </div>
+                        )}
+                    </div>
+                  )}
+                />
+                {errors.course && (
+                  <p className="mt-1 text-sm text-red-500">
+                    {errors.course.message}
+                  </p>
+                )}
+              </div>
+
+              {/* 기관명 */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  기관명 <span className="text-red-500">*</span>
+                </label>
+                <Controller
+                  name="institution"
+                  control={control}
+                  render={({ field }) => (
+                    <div className="relative">
+                      <input
+                        {...field}
+                        type="text"
+                        value={field.value || ""}
+                        style={{ backgroundColor: '#fafafa', color: '#000000' }}
+                        className={`w-full px-3 py-2 border rounded-lg placeholder:text-gray-400 ${
+                          errors.institution
+                            ? "border-red-500"
+                            : "border-gray-300 dark:border-gray-600"
+                        }`}
+                        placeholder="서사평"
+                        onFocus={() => {
+                          handleAutocompleteChange("institution", field.value || "", INSTITUTIONS);
+                        }}
+                        onChange={(e) => {
+                          field.onChange(e);
+                          handleAutocompleteChange(
+                            "institution",
+                            e.target.value,
+                            INSTITUTIONS
+                          );
+                        }}
+                        onKeyDown={(e) =>
+                          handleAutocompleteKeyDown(e, "institution", INSTITUTIONS)
+                        }
+                        onBlur={() => {
+                          setTimeout(() => {
+                            setAutocompleteStates((prev) => ({
+                              ...prev,
+                              institution: { show: false, filtered: [], selectedIndex: -1 },
+                            }));
+                          }, 200);
+                        }}
+                      />
+                      {autocompleteStates.institution?.show &&
+                        autocompleteStates.institution.filtered.length > 0 && (
+                          <div className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg max-h-60 overflow-auto">
+                            {autocompleteStates.institution.filtered.map(
+                              (option, idx) => (
+                                <div
+                                  key={idx}
+                                  className={`px-3 py-2 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-600 ${
+                                    idx ===
+                                    autocompleteStates.institution.selectedIndex
+                                      ? "bg-gray-100 dark:bg-gray-600"
+                                      : ""
+                                  }`}
+                                  onClick={() =>
+                                    handleAutocompleteSelect("institution", option)
+                                  }
+                                >
+                                  {option}
+                                </div>
+                              )
+                            )}
+                          </div>
+                        )}
+                    </div>
+                  )}
+                />
+                {errors.institution && (
+                  <p className="mt-1 text-sm text-red-500">
+                    {errors.institution.message}
+                  </p>
+                )}
+              </div>
+
+              {/* 개강반 */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  개강반 <span className="text-red-500">*</span>
+                </label>
+                <input
+                  {...register("classStartDate")}
+                  type="date"
+                  style={{ backgroundColor: '#fafafa', color: '#000000' }}
+                  className={`w-full px-3 py-2 border rounded-lg placeholder:text-gray-400 ${
+                    errors.classStartDate
+                      ? "border-red-500"
+                      : "border-gray-300 dark:border-gray-600"
+                  }`}
+                />
+                {errors.classStartDate && (
+                  <p className="mt-1 text-sm text-red-500">
+                    {errors.classStartDate.message}
+                  </p>
+                )}
+              </div>
+
+              {/* 학생아이디 */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  학생아이디 <span className="text-red-500">*</span>
+                </label>
+                <input
+                  {...register("studentId")}
+                  type="text"
+                  style={{ backgroundColor: '#fafafa', color: '#000000' }}
+                  className={`w-full px-3 py-2 border rounded-lg placeholder:text-gray-400 ${
+                    errors.studentId
+                      ? "border-red-500"
+                      : "border-gray-300 dark:border-gray-600"
+                  }`}
+                />
+                {errors.studentId && (
+                  <p className="mt-1 text-sm text-red-500">
+                    {errors.studentId.message}
+                  </p>
+                )}
+              </div>
+
+              {/* 고객명과 연락처 */}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    고객명 <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    {...register("customerName")}
+                    type="text"
+                    style={{ backgroundColor: '#fafafa', color: '#000000' }}
+                    className={`w-full px-3 py-2 border rounded-lg placeholder:text-gray-400 ${
+                      errors.customerName
+                        ? "border-red-500"
+                        : "border-gray-300 dark:border-gray-600"
+                    }`}
+                  />
+                  {errors.customerName && (
+                    <p className="mt-1 text-sm text-red-500">
+                      {errors.customerName.message}
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    연락처 <span className="text-red-500">*</span>
+                  </label>
+                  <Controller
+                    name="contact"
+                    control={control}
+                    render={({ field }) => (
+                      <input
+                        {...field}
+                        type="text"
+                        value={field.value || ""}
+                        style={{ backgroundColor: '#fafafa', color: '#000000' }}
+                        className={`w-full px-3 py-2 border rounded-lg placeholder:text-gray-400 ${
+                          errors.contact
+                            ? "border-red-500"
+                            : "border-gray-300 dark:border-gray-600"
+                        }`}
+                        placeholder="010-1234-5678"
+                        onChange={(e) => handleContactChange(e.target.value)}
+                      />
+                    )}
+                  />
+                  {errors.contact && (
+                    <p className="mt-1 text-sm text-red-500">
+                      {errors.contact.message}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* 최종학력 */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  최종학력 <span className="text-red-500">*</span>
+                </label>
+                <Controller
+                  name="education"
+                  control={control}
+                  render={({ field }) => (
+                    <div className="relative">
+                      <input
+                        {...field}
+                        type="text"
+                        value={field.value || ""}
+                        style={{ backgroundColor: '#fafafa', color: '#000000' }}
+                        className={`w-full px-3 py-2 border rounded-lg placeholder:text-gray-400 ${
+                          errors.education
+                            ? "border-red-500"
+                            : "border-gray-300 dark:border-gray-600"
+                        }`}
+                        placeholder="고등학교 졸업"
+                        onFocus={() => {
+                          handleAutocompleteChange("education", field.value || "", EDUCATION_OPTIONS);
+                        }}
+                        onChange={(e) => {
+                          field.onChange(e);
+                          handleAutocompleteChange(
+                            "education",
+                            e.target.value,
+                            EDUCATION_OPTIONS
+                          );
+                        }}
+                        onKeyDown={(e) =>
+                          handleAutocompleteKeyDown(
+                            e,
+                            "education",
+                            EDUCATION_OPTIONS
+                          )
+                        }
+                        onBlur={() => {
+                          setTimeout(() => {
+                            setAutocompleteStates((prev) => ({
+                              ...prev,
+                              education: { show: false, filtered: [], selectedIndex: -1 },
+                            }));
+                          }, 200);
+                        }}
+                      />
+                      {autocompleteStates.education?.show &&
+                        autocompleteStates.education.filtered.length > 0 && (
+                          <div className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg max-h-60 overflow-auto">
+                            {autocompleteStates.education.filtered.map(
+                              (option, idx) => (
+                                <div
+                                  key={idx}
+                                  className={`px-3 py-2 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-600 ${
+                                    idx ===
+                                    autocompleteStates.education.selectedIndex
+                                      ? "bg-gray-100 dark:bg-gray-600"
+                                      : ""
+                                  }`}
+                                  onClick={() =>
+                                    handleAutocompleteSelect("education", option)
+                                  }
+                                >
+                                  {option}
+                                </div>
+                              )
+                            )}
+                          </div>
+                        )}
+                    </div>
+                  )}
+                />
+                {errors.education && (
+                  <p className="mt-1 text-sm text-red-500">
+                    {errors.education.message}
+                  </p>
+                )}
+              </div>
+
+              {/* 지역과 세부지역 */}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    지역 <span className="text-red-500">*</span>
+                  </label>
+                  <Controller
+                    name="region"
+                    control={control}
+                    render={({ field }) => (
+                      <div className="relative">
+                        <input
+                          {...field}
+                          type="text"
+                          value={field.value || ""}
+                          style={{ backgroundColor: '#fafafa', color: '#000000' }}
+                          className={`w-full px-3 py-2 border rounded-lg placeholder:text-gray-400 ${
+                            errors.region
+                              ? "border-red-500"
+                              : "border-gray-300 dark:border-gray-600"
+                          }`}
+                          placeholder="서울"
+                          onFocus={() => {
+                            handleAutocompleteChange("region", field.value || "", REGIONS);
+                          }}
+                          onChange={(e) => {
+                            field.onChange(e);
+                            handleAutocompleteChange("region", e.target.value, REGIONS);
+                          }}
+                          onKeyDown={(e) =>
+                            handleAutocompleteKeyDown(e, "region", REGIONS)
+                          }
+                          onBlur={() => {
+                            setTimeout(() => {
+                              setAutocompleteStates((prev) => ({
+                                ...prev,
+                                region: { show: false, filtered: [], selectedIndex: -1 },
+                              }));
+                            }, 200);
+                          }}
+                        />
+                        {autocompleteStates.region?.show &&
+                          autocompleteStates.region.filtered.length > 0 && (
+                            <div className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg max-h-60 overflow-auto">
+                              {autocompleteStates.region.filtered.map(
+                                (option, idx) => (
+                                  <div
+                                    key={idx}
+                                    className={`px-3 py-2 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-600 ${
+                                      idx === autocompleteStates.region.selectedIndex
+                                        ? "bg-gray-100 dark:bg-gray-600"
+                                        : ""
+                                    }`}
+                                    onClick={() =>
+                                      handleAutocompleteSelect("region", option)
+                                    }
+                                  >
+                                    {option}
+                                  </div>
+                                )
+                              )}
+                            </div>
+                          )}
+                      </div>
+                    )}
+                  />
+                  {errors.region && (
+                    <p className="mt-1 text-sm text-red-500">
+                      {errors.region.message}
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    세부지역 <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    {...register("subRegion")}
+                    type="text"
+                    style={{ backgroundColor: '#fafafa', color: '#000000' }}
+                    className={`w-full px-3 py-2 border rounded-lg placeholder:text-gray-400 ${
+                      errors.subRegion
+                        ? "border-red-500"
+                        : "border-gray-300 dark:border-gray-600"
+                    }`}
+                    placeholder="강남구"
+                  />
+                  {errors.subRegion && (
+                    <p className="mt-1 text-sm text-red-500">
+                      {errors.subRegion.message}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* 실습예정일 */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  실습예정일
+                </label>
+                <Controller
+                  name="practiceScheduledDate"
+                  control={control}
+                  render={({ field }) => (
+                    <input
+                      {...field}
+                      type="text"
+                      value={field.value || ""}
+                      style={{ backgroundColor: '#fafafa', color: '#000000' }}
+                      className={`w-full px-3 py-2 border rounded-lg placeholder:text-gray-400 ${
+                        errors.practiceScheduledDate
+                          ? "border-red-500"
+                          : "border-gray-300 dark:border-gray-600"
+                      }`}
+                      placeholder="YY년도 N학기 MM월 (예: 25년도 1학기 03월)"
+                      onChange={(e) => {
+                        handlePracticeDateChange(e.target.value);
+                      }}
+                    />
+                  )}
+                />
+                <p className="mt-1 text-xs text-gray-500">
+                  숫자만 입력하세요: YY(연도) + N(1 또는 2) + MM(월, 1-12만 가능) 예: 25103 → 25년도 1학기 03월
+                </p>
+                {errors.practiceScheduledDate && (
+                  <p className="mt-1 text-sm text-red-500">
+                    {errors.practiceScheduledDate.message}
+                  </p>
+                )}
+              </div>
+
+              {/* 결제일자 */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  결제일자 <span className="text-red-500">*</span>
+                </label>
+                <input
+                  {...register("paymentDate")}
+                  type="date"
+                  style={{ backgroundColor: '#fafafa', color: '#000000' }}
+                  className={`w-full px-3 py-2 border rounded-lg placeholder:text-gray-400 ${
+                    errors.paymentDate
+                      ? "border-red-500"
+                      : "border-gray-300 dark:border-gray-600"
+                  }`}
+                />
+                {errors.paymentDate && (
+                  <p className="mt-1 text-sm text-red-500">
+                    {errors.paymentDate.message}
+                  </p>
+                )}
+              </div>
+
+              {/* 결제금액과 과목수 */}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    결제금액 <span className="text-red-500">*</span>
+                  </label>
+                  <Controller
+                    name="paymentAmount"
+                    control={control}
+                    render={({ field }) => (
+                      <input
+                        {...field}
+                        type="text"
+                        value={field.value || ""}
+                        style={{ backgroundColor: '#fafafa', color: '#000000' }}
+                        className={`w-full px-3 py-2 border rounded-lg placeholder:text-gray-400 ${
+                          errors.paymentAmount
+                            ? "border-red-500"
+                            : "border-gray-300 dark:border-gray-600"
+                        }`}
+                        placeholder="210000"
+                        onChange={(e) => {
+                          handlePaymentAmountChange(e.target.value);
+                        }}
+                      />
+                    )}
+                  />
+                  {errors.paymentAmount && (
+                    <p className="mt-1 text-sm text-red-500">
+                      {errors.paymentAmount.message}
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    과목수 <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    {...register("subjectCount")}
+                    type="number"
+                    min="1"
+                    max="8"
+                    style={{ backgroundColor: '#fafafa', color: '#000000' }}
+                    className={`w-full px-3 py-2 border rounded-lg placeholder:text-gray-400 ${
+                      errors.subjectCount
+                        ? "border-red-500"
+                        : "border-gray-300 dark:border-gray-600"
+                    }`}
+                  />
+                  {errors.subjectCount && (
+                    <p className="mt-1 text-sm text-red-500">
+                      {errors.subjectCount.message}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* 특이사항 */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  특이사항
+                </label>
+                <Controller
+                  name="specialNote"
+                  control={control}
+                  render={({ field }) => (
+                    <select
+                      {...field}
+                      value={field.value || "-"}
+                      style={{ backgroundColor: '#fafafa', color: '#000000' }}
+                      className={`w-full px-3 py-2 border rounded-lg ${
+                        errors.specialNote
+                          ? "border-red-500"
+                          : "border-gray-300 dark:border-gray-600"
+                      }`}
+                    >
+                      <option value="-">-</option>
+                      <option value="단체건">단체건</option>
+                      <option value="누락">누락</option>
+                      <option value="국가유공자">국가유공자</option>
+                      <option value="인수인계">인수인계</option>
+                    </select>
+                  )}
+                />
+                <p className="mt-1 text-xs text-gray-500">
+                  단체건 선택 시 기관 상관없이 1과목당 6만원으로 계산됩니다.
+                </p>
+                {errors.specialNote && (
+                  <p className="mt-1 text-sm text-red-500">
+                    {errors.specialNote.message}
+                  </p>
+                )}
+              </div>
+
+              {/* 기재사항 */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  기재사항
+                </label>
+                <textarea
+                  {...register("notes")}
+                  rows={3}
+                  style={{ backgroundColor: '#fafafa', color: '#000000' }}
+                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg placeholder:text-gray-400"
+                />
+              </div>
+            </div>
+
+            {/* 버튼 */}
+            <div className="flex justify-end space-x-3 mt-6">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-6 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+              >
+                취소
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              >
+                {isSubmitting ? "등록 중..." : "등록"}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </>
+  );
+}
+

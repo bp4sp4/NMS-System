@@ -11,6 +11,7 @@
   "dependencies": {
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
+    "@hookform/resolvers": "^5.2.2",
     "@mui/icons-material": "^7.3.2",
     "@mui/material": "^7.3.2",
     "@mui/x-charts": "^8.11.3",
@@ -54,10 +55,12 @@
     "react-chartjs-2": "^5.3.0",
     "react-dom": "19.1.0",
     "react-form-builder2": "^0.20.3",
+    "react-hook-form": "^7.66.0",
     "react-pdf": "^10.2.0",
     "react-signature-canvas": "^1.1.0-alpha.2",
     "tui-color-picker": "^2.2.8",
-    "xlsx": "^0.18.5"
+    "xlsx": "^0.18.5",
+    "yup": "^1.7.1"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",

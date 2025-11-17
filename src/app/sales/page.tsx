@@ -221,6 +221,7 @@ export default function CRMPage() {
     subjectFaceToFaceCount: 0,
     subjectPracticeCount: 0,
     inflowPath: "기타",
+    specialNote: "-", // 특이사항
     notes: "", // 기타사항/특이사항
   });
 
@@ -970,6 +971,7 @@ useEffect(() => {
       subjectFaceToFaceCount: 0,
       subjectPracticeCount: 0,
       inflowPath: "기타",
+      specialNote: "-",
       notes: "",
     });
     setCalculatedCommission(null);
@@ -1920,6 +1922,7 @@ useEffect(() => {
         subjectFaceToFaceCount: 0,
         subjectPracticeCount: 0,
         inflowPath: "기타",
+        specialNote: "-",
         notes: "",
       });
 
@@ -2031,6 +2034,7 @@ useEffect(() => {
         subjectFaceToFaceCount: 0,
         subjectPracticeCount: 0,
         inflowPath: "기타",
+        specialNote: "-",
         notes: "",
       });
 
@@ -2160,6 +2164,7 @@ useEffect(() => {
       subjectTheoryCount: item.subjectTheoryCount || 0,
       subjectFaceToFaceCount: item.subjectFaceToFaceCount || 0,
       subjectPracticeCount: item.subjectPracticeCount || 0,
+      specialNote: item.specialNote || "-",
       notes: item.notes || "",
     };
 

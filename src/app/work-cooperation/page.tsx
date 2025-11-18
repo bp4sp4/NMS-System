@@ -1124,17 +1124,50 @@ export default function WorkCooperationPage() {
 
         {/* 실무지원 탭 컨텐츠 */}
         {activeMainTab === "practical" && (
-          <ServiceCatalog sections={practicalSections} />
+          <>
+            <div className={styles.developmentNotice}>
+              <AlertTriangle size={20} className={styles.noticeIcon} />
+              <div className={styles.noticeContent}>
+                <p className={styles.noticeTitle}>현재 개발 진행 중입니다</p>
+                <p className={styles.noticeMessage}>
+                  서비스 카탈로그는 준비 중입니다. 필요한 서비스는 <strong>요청 관리</strong>에서 요청해주세요.
+                </p>
+              </div>
+            </div>
+            <ServiceCatalog sections={practicalSections} />
+          </>
         )}
 
         {/* 교육지원 탭 컨텐츠 */}
         {activeMainTab === "education" && (
-          <ServiceCatalog sections={educationSections} />
+          <>
+            <div className={styles.developmentNotice}>
+              <AlertTriangle size={20} className={styles.noticeIcon} />
+              <div className={styles.noticeContent}>
+                <p className={styles.noticeTitle}>현재 개발 진행 중입니다</p>
+                <p className={styles.noticeMessage}>
+                  서비스 카탈로그는 준비 중입니다. 필요한 서비스는 <strong>요청 관리</strong>에서 요청해주세요.
+                </p>
+              </div>
+            </div>
+            <ServiceCatalog sections={educationSections} />
+          </>
         )}
 
         {/* 마케팅지원 탭 컨텐츠 */}
         {activeMainTab === "marketing" && (
-          <ServiceCatalog sections={marketingSections} />
+          <>
+            <div className={styles.developmentNotice}>
+              <AlertTriangle size={20} className={styles.noticeIcon} />
+              <div className={styles.noticeContent}>
+                <p className={styles.noticeTitle}>현재 개발 진행 중입니다</p>
+                <p className={styles.noticeMessage}>
+                  서비스 카탈로그는 준비 중입니다. 필요한 서비스는 <strong>요청 관리</strong>에서 요청해주세요.
+                </p>
+              </div>
+            </div>
+            <ServiceCatalog sections={marketingSections} />
+          </>
         )}
 
 

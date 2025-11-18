@@ -13,6 +13,7 @@ export interface ServiceSection {
     title: string;
     description: string;
     category: string;
+    duration?: string; // 소요시간
   }>;
 }
 
@@ -194,6 +195,12 @@ export default function ServiceCatalog({ sections }: ServiceCatalogProps) {
                           src={
                             service.id === "design-landing-page"
                               ? "/images/landingsample.png"
+                              : service.id === "design-pr-landing-page"
+                              ? "/images/pr_page.png"
+                              : service.id === "practical-seo-blog"
+                              ? "/images/naverblog.png"
+                              : service.id === "practical-recruitment-landing"
+                              ? "/images/recruit.png"
                               : "/images/edu.png"
                           }
                           alt={service.title}
@@ -201,9 +208,16 @@ export default function ServiceCatalog({ sections }: ServiceCatalogProps) {
                         />
                       </div>
                       <div className={styles.serviceTextContent}>
-                        <h3 className={styles.serviceTitle}>
-                          {service.title}
-                        </h3>
+                        <div className={styles.serviceTitleRow}>
+                          <h3 className={styles.serviceTitle}>
+                            {service.title}
+                          </h3>
+                          {service.duration && (
+                            <span className={styles.durationBadge}>
+                              {service.duration}
+                            </span>
+                          )}
+                        </div>
                         <p className={styles.serviceDescription}>
                           {service.description}
                         </p>

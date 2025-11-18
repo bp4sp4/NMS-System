@@ -5,6 +5,7 @@ export interface Service {
   title: string;
   description: string;
   category: string;
+  duration?: string; // 소요시간 (예: "2~3일 소요")
 }
 
 export interface ServiceSection {
@@ -24,12 +25,14 @@ export const mainSections: ServiceSection[] = [
         title: "명함 디자인",
         description: "영업용 명함 디자인 작업 요청",
         category: "design",
+        duration: "2~3일 소요",
       },
       {
         id: "design-landing-page",
         title: "랜딩페이지 제작",
         description: "랜딩페이지 디자인 및 제작 작업 요청",
         category: "design",
+        duration: "5~7일 소요",
       },
       {
         id: "design-logo",
@@ -114,6 +117,20 @@ export const practicalSections: ServiceSection[] = [
     title: "신입 에듀바이저가<br/>많이 찾아요",
     services: [
       {
+        id: "design-business-card",
+        title: "명함 디자인",
+        description: "영업용 명함 디자인 작업 요청",
+        category: "practical",
+        duration: "2~3일 소요",
+      },
+      {
+        id: "design-landing-page",
+        title: "랜딩페이지 제작",
+        description: "랜딩페이지 디자인 및 제작 작업 요청",
+        category: "practical",
+        duration: "5~7일 소요",
+      },
+      {
         id: "practical-document",
         title: "문서 작성 지원",
         description: "업무 문서 작성 및 정리 지원",
@@ -125,18 +142,6 @@ export const practicalSections: ServiceSection[] = [
         description: "업무 데이터 분석 및 정리 지원",
         category: "practical",
       },
-      {
-        id: "practical-report",
-        title: "보고서 작성",
-        description: "업무 보고서 작성 지원",
-        category: "practical",
-      },
-      {
-        id: "practical-process",
-        title: "업무 프로세스 개선",
-        description: "업무 프로세스 개선 및 최적화 지원",
-        category: "practical",
-      },
     ],
   },
   {
@@ -144,9 +149,16 @@ export const practicalSections: ServiceSection[] = [
     title: "경력 에듀바이저가<br/>많이 찾아요",
     services: [
       {
-        id: "practical-strategy",
-        title: "전략 수립 지원",
-        description: "업무 전략 수립 및 계획 지원",
+        id: "design-pr-landing-page",
+        title: "PR랜딩페이지 제작",
+        description: "PR랜딩페이지 디자인 및 제작 작업 요청",
+        category: "practical",
+        duration: "5~7일 소요",
+      },
+      {
+        id: "practical-certification-manager",
+        title: "민간자격증 관리자",
+        description: "민간자격증 관리 및 운영 지원",
         category: "practical",
       },
       {
@@ -174,16 +186,17 @@ export const practicalSections: ServiceSection[] = [
     title: "팀관리자가<br/>많이 찾아요",
     services: [
       {
-        id: "practical-management",
-        title: "팀 관리 지원",
-        description: "팀 운영 및 관리 시스템 구축 지원",
+        id: "practical-seo-blog",
+        title: "준최적화블로그 구매",
+        description: "검색 노출 향상을 위한 블로그 구매 및 관리 지원",
         category: "practical",
       },
       {
-        id: "practical-kpi",
-        title: "KPI 설정",
-        description: "팀 KPI 설정 및 관리 지원",
+        id: "practical-recruitment-landing",
+        title: "채용랜딩페이지",
+        description: "채용을 위한 랜딩페이지 제작 작업 요청",
         category: "practical",
+        duration: "1~2일 소요",
       },
       {
         id: "practical-evaluation",

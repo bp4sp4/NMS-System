@@ -55,6 +55,22 @@ const services = [
     ],
   },
   {
+    id: "design-pr-landing-page",
+    title: "PR랜딩페이지 제작",
+    description: "PR랜딩페이지 디자인 및 제작 작업 요청",
+    detailDescription: "PR랜딩페이지 제작 서비스는 효과적인 마케팅과 고객 유도를 위한 전문적인 PR랜딩페이지를 디자인하고 제작해드립니다. 사용자 경험을 고려한 반응형 디자인으로 전환율을 높이는 PR랜딩페이지를 제공합니다.",
+    landingPageUrls: [
+      "https://korhrd-landing.vercel.app/",
+      "https://landingkorhrd.vercel.app/"
+    ],
+    whenNeeded: [
+      "PR 캠페인을 위한 랜딩페이지가 필요할 때",
+      "홍보 및 마케팅을 위한 랜딩페이지가 필요할 때",
+      "온라인 고객 유도가 필요할 때",
+      "전문적인 PR랜딩페이지 제작이 필요한 경우",
+    ],
+  },
+  {
     id: "design-logo-renewal",
     title: "로고 리뉴얼",
     description: "기존 로고 개선 및 리뉴얼 작업 요청",
@@ -188,6 +204,32 @@ const services = [
       "전문적인 템플릿 제작이 필요한 경우",
     ],
   },
+  // 실무지원 서비스
+  {
+    id: "practical-seo-blog",
+    title: "준최적화블로그 구매",
+    description: "네이버 블로그 SEO 최적화 및 운영 지원 서비스. 검색 노출 향상을 위한 블로그 구매 및 관리 지원",
+    detailDescription: "준최적화블로그 구매 서비스는 네이버 블로그의 검색 노출을 향상시키기 위한 SEO 최적화된 블로그를 구매하고 운영할 수 있도록 지원해드립니다. 검색 엔진 최적화가 적용된 블로그로 더 많은 고객에게 도달할 수 있습니다.",
+    whenNeeded: [
+      "네이버 블로그 검색 노출을 높이고 싶을 때",
+      "SEO 최적화된 블로그가 필요할 때",
+      "온라인 마케팅 채널 확대가 필요할 때",
+      "블로그 운영 및 관리 지원이 필요한 경우",
+    ],
+  },
+  {
+    id: "practical-recruitment-landing",
+    title: "채용랜딩페이지",
+    description: "채용을 위한 랜딩페이지 제작 작업 요청",
+    detailDescription: "채용랜딩페이지 제작 서비스는 효과적인 인재 채용을 위한 전문적인 랜딩페이지를 디자인하고 제작해드립니다. 회사의 문화와 채용 정보를 효과적으로 전달하여 우수한 인재를 유치할 수 있는 랜딩페이지를 제공합니다.",
+    recruitmentImageUrl: "/images/강남지점 채용공고.png",
+    whenNeeded: [
+      "신규 인재 채용을 위한 랜딩페이지가 필요할 때",
+      "채용 공고를 효과적으로 홍보하고 싶을 때",
+      "회사 문화와 채용 정보를 한눈에 보여주고 싶을 때",
+      "전문적인 채용 랜딩페이지 제작이 필요한 경우",
+    ],
+  },
 ];
 
 export default function ServiceDetailPage() {
@@ -198,6 +240,7 @@ export default function ServiceDetailPage() {
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showLandingPageModal, setShowLandingPageModal] = useState(false);
+  const [showRecruitmentImageModal, setShowRecruitmentImageModal] = useState(false);
   const [selectedLandingPageIndex, setSelectedLandingPageIndex] = useState(0);
   const [applicationForm, setApplicationForm] = useState({
     name: "",
@@ -403,18 +446,37 @@ export default function ServiceDetailPage() {
           <div className={styles.serviceDetailPage}>
             <div className={styles.serviceDetailContent}>
               <div className={styles.serviceDetailLeft}>
-                {serviceId === "design-landing-page" ? (
+                {serviceId === "design-landing-page" || serviceId === "design-pr-landing-page" || serviceId === "practical-recruitment-landing" ? (
                   <>
                     {/* 랜딩페이지 전용 레이아웃 */}
                     <div className={styles.landingPagePreview}>
                       <div className={styles.landingPageImageWrapper}>
                         <img
-                          src="/images/landingsample.png"
+                          src={
+                            serviceId === "design-pr-landing-page"
+                              ? "/images/pr_page.png"
+                              : serviceId === "practical-recruitment-landing"
+                              ? "/images/recruit.png"
+                              : "/images/landingsample.png"
+                          }
                           alt={selectedService.title}
                           className={styles.landingPageImage}
                         />
                         {/* 실제 페이지 보기 버튼 */}
-                        {selectedService.landingPageUrls && selectedService.landingPageUrls.length > 0 && (
+                        {serviceId === "practical-recruitment-landing" && selectedService.recruitmentImageUrl ? (
+                          <div className={styles.landingPageActions}>
+                            <button
+                              className={styles.viewPageButton}
+                              onClick={() => {
+                                setShowRecruitmentImageModal(true);
+                              }}
+                              title="실제 페이지 보기"
+                            >
+                              <Eye size={18} />
+                              실제 페이지 보기
+                            </button>
+                          </div>
+                        ) : selectedService.landingPageUrls && selectedService.landingPageUrls.length > 0 ? (
                           <div className={styles.landingPageActions}>
                             <button
                               className={styles.viewPageButton}
@@ -428,7 +490,7 @@ export default function ServiceDetailPage() {
                               실제 페이지 보기
                             </button>
                           </div>
-                        )}
+                        ) : null}
                       </div>
          
                     </div>
@@ -439,7 +501,13 @@ export default function ServiceDetailPage() {
                     <div className={styles.imageAndCardRow}>
                       <div className={styles.serviceDetailImageWrapper}>
                         <img
-                          src="/images/edu.png"
+                          src={
+                            serviceId === "practical-seo-blog"
+                              ? "/images/naverblog.png"
+                              : serviceId === "practical-recruitment-landing"
+                              ? "/images/recruit.png"
+                              : "/images/edu.png"
+                          }
                           alt={selectedService.title}
                           className={styles.serviceDetailImage}
                         />
@@ -499,9 +567,11 @@ export default function ServiceDetailPage() {
               </div>
             </div>
             
-            <div className={styles.serviceDetailDescriptionSection}>
-              ※ 위사진은 작업 예시입니다.
-            </div>
+            {serviceId !== "practical-seo-blog" && serviceId !== "practical-recruitment-landing" && (
+              <div className={styles.serviceDetailDescriptionSection}>
+                ※ 위사진은 작업 예시입니다.
+              </div>
+            )}
             <div className={styles.serviceDetailTitleSection}>
               <h2 className={styles.serviceDetailTitle}>
                 {selectedService.title}
@@ -697,6 +767,30 @@ export default function ServiceDetailPage() {
                 >
                   {creating ? "작성 중..." : "요청 제출"}
                 </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 채용랜딩페이지 이미지 미리보기 모달 */}
+        {showRecruitmentImageModal && selectedService?.recruitmentImageUrl && (
+          <div className={styles.modalOverlay} onClick={() => setShowRecruitmentImageModal(false)}>
+            <div className={styles.recruitmentImageModalContent} onClick={(e) => e.stopPropagation()}>
+              <div className={styles.landingPageModalHeader}>
+                <h3 className={styles.landingPageModalTitle}>채용공고 전체 보기</h3>
+                <button
+                  className={styles.modalCloseButton}
+                  onClick={() => setShowRecruitmentImageModal(false)}
+                >
+                  <X size={20} />
+                </button>
+              </div>
+              <div className={styles.recruitmentImageModalBody}>
+                <img
+                  src={selectedService.recruitmentImageUrl}
+                  alt="채용공고 전체"
+                  className={styles.recruitmentImageFull}
+                />
               </div>
             </div>
           </div>

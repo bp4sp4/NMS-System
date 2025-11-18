@@ -470,10 +470,10 @@ export default function ServiceDetailPage() {
                               onClick={() => {
                                 setShowRecruitmentImageModal(true);
                               }}
-                              title="실제 페이지 보기"
+                              title="실제 이미지 보기"
                             >
                               <Eye size={18} />
-                              실제 페이지 보기
+                              실제 이미지 보기
                             </button>
                           </div>
                         ) : selectedService.landingPageUrls && selectedService.landingPageUrls.length > 0 ? (
@@ -567,12 +567,22 @@ export default function ServiceDetailPage() {
               </div>
             </div>
             
-            {serviceId !== "practical-seo-blog" && serviceId !== "practical-recruitment-landing" && (
+            {serviceId !== "practical-seo-blog" && 
+             serviceId !== "practical-recruitment-landing" && 
+             serviceId !== "design-landing-page" && 
+             serviceId !== "design-pr-landing-page" && (
               <div className={styles.serviceDetailDescriptionSection}>
                 ※ 위사진은 작업 예시입니다.
               </div>
             )}
-            <div className={styles.serviceDetailTitleSection}>
+            <div className={`${styles.serviceDetailTitleSection} ${
+              serviceId === "practical-seo-blog" || 
+              serviceId === "practical-recruitment-landing" ||
+              serviceId === "design-landing-page" ||
+              serviceId === "design-pr-landing-page"
+                ? styles.serviceDetailTitleSectionNoNotice
+                : ""
+            }`}>
               <h2 className={styles.serviceDetailTitle}>
                 {selectedService.title}
               </h2>

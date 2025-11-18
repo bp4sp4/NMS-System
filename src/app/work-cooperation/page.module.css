@@ -1613,6 +1613,10 @@
     gap: 0.5rem;
 }
 
+.serviceDetailTitleSectionNoNotice {
+    margin-top: 2rem;
+}
+
 .serviceDetailImageWrapper {
     width: 700px;
     flex-shrink: 0;

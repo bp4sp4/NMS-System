@@ -618,7 +618,7 @@ export default function IndividualRegisterForm({
           detail_course: data.course?.trim() || "미지정",
           institution: data.institution?.trim() || "미지정",
           customer_name: data.customerName?.trim() || "미지정",
-          contact: unformatPhoneNumber(data.contact) || "",
+          contact: data.contact || "",
           education: data.education?.trim() || "미지정",
           region: data.region?.trim() || "미지정",
           sub_region: data.subRegion?.trim() || null,

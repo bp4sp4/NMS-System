@@ -10,7 +10,7 @@ import IndividualRegisterForm from "@/components/IndividualRegisterForm";
 import { supabase } from "@/lib/supabase";
 import {
   getInstitutionAbbreviation,
-
+  formatPhoneNumber,
 } from "@/lib/utils";
 import {
   getInstitutionBaseAmounts,
@@ -3849,7 +3849,7 @@ useEffect(() => {
                         detail_course: row.course?.trim() || "미지정",
                         institution: row.institution?.trim() || "미지정",
                         customer_name: row.customerName?.trim() || "미지정",
-                        contact: row.contact?.trim() || "",
+                        contact: formatPhoneNumber(row.contact?.trim() || "") || "",
                         education: row.education?.trim() || "고등학교 졸업",
                         region: row.region?.trim() || "서울",
                         sub_region: row.subRegion?.trim() || null,

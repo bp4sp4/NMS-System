@@ -3,7 +3,7 @@
 import React, { useState, useRef } from "react";
 import { logger } from "@/lib/logger";
 import { supabase } from "@/lib/supabase";
-import { unformatPhoneNumber } from "@/lib/utils";
+import { unformatPhoneNumber, formatPhoneNumber } from "@/lib/utils";
 import {
   getInstitutionBaseAmounts,
   validatePaymentAmount,
@@ -516,7 +516,7 @@ export default function BulkUploadModal({
           classStartDate: values[3] || "",
           studentId: values[4] || "",
           customerName: values[5] || "",
-          contact: values[6] || "",
+          contact: formatPhoneNumber(values[6] || ""),
           education: values[7] || "고등학교 졸업",
           region: values[8] || "서울",
           subRegion: values[9] || "도봉구",

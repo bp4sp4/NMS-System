@@ -26,6 +26,7 @@ export default function Navigation() {
   const [isCooperationDropdownOpen, setIsCooperationDropdownOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [isInstitutionManager, setIsInstitutionManager] = useState(false);
+  const [isManagerOrTeamLeader, setIsManagerOrTeamLeader] = useState(false);
 
   // 프리랜서 여부 확인
   const isFreelancer = user?.positions?.name === "프리랜서" || user?.position === "프리랜서";
@@ -64,6 +65,55 @@ export default function Navigation() {
       };
 
       checkInstitutionManagerStatus();
+
+      // 담당자/소속팀장 여부 확인 (customers 테이블에서 확인)
+      const checkManagerOrTeamLeader = async () => {
+        if (!user?.name) return;
+        
+        try {
+          // customers 테이블에서 해당 사용자가 담당자나 소속팀장인 데이터 확인
+          const { data: managerData } = await supabase
+            .from("customers")
+            .select("manager, team")
+            .eq("manager", user.name)
+            .limit(1);
+          
+          if (managerData && managerData.length > 0) {
+            setIsManagerOrTeamLeader(true);
+            return;
+          }
+
+          // 소속팀장 확인 (team 필드가 사용자 이름과 일치하는 경우)
+          const { data: teamLeaderData } = await supabase
+            .from("customers")
+            .select("team")
+            .eq("team", user.name)
+            .limit(1);
+          
+          if (teamLeaderData && teamLeaderData.length > 0) {
+            setIsManagerOrTeamLeader(true);
+            return;
+          }
+
+          // institution_requests 테이블에서도 확인
+          const { data: requestData } = await supabase
+            .from("institution_requests")
+            .select("matched_manager, matched_team_leader")
+            .or(`matched_manager.eq.${user.name},matched_team_leader.eq.${user.name}`)
+            .limit(1);
+          
+          if (requestData && requestData.length > 0) {
+            setIsManagerOrTeamLeader(true);
+            return;
+          }
+
+          setIsManagerOrTeamLeader(false);
+        } catch (error) {
+          logger.error("담당자/소속팀장 확인 오류:", error);
+        }
+      };
+
+      checkManagerOrTeamLeader();
 
       // 관리자 권한 확인 (이메일 기반 또는 is_admin 컬럼 기반)
       const checkAdminStatus = async () => {
@@ -208,8 +258,25 @@ export default function Navigation() {
                 >
                   교육원 요청
                 </Link>
-              ) : isWonsusaBranch ? (
-                <div className="relative" data-dropdown="customer">
+              ) : (
+                <>
+                  {/* 담당자/소속팀장 또는 관리자에게만 교육원 요청 메뉴 표시 */}
+                  {(isManagerOrTeamLeader || isAdmin || isSuperAdmin) && (
+                    <Link
+                      href="/institution-requests"
+                      className={`inline-flex items-center px-4 py-2 border-b-2 border-transparent text-sm font-medium text-decoration-none transition-all duration-200 ${
+                        pathname === "/institution-requests" 
+                          ? "border-blue-500 text-gray-900 dark:text-gray-100" 
+                          : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md"
+                      }`}
+                    >
+                      교육원 요청
+                    </Link>
+                  )}
+                  </>
+                  )}
+                  {isWonsusaBranch ? (
+                    <div className="relative" data-dropdown="customer">
                   <button
                     className="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-all duration-200 border-none bg-none cursor-pointer gap-1"
                     onClick={() => {
@@ -417,11 +484,6 @@ export default function Navigation() {
                         <Link href="/sales-consultations" className={styles.dropdownItem}>
                           상담게시판
                         </Link>
-                        {!isInstitutionManager && (
-                          <Link href="/institution-requests" className={styles.dropdownItem}>
-                            교육원 요청
-                          </Link>
-                        )}
                       </div>
                     )}
                   </div>
@@ -551,7 +613,22 @@ export default function Navigation() {
             >
               교육원 요청
             </Link>
-          ) : isWonsusaBranch ? (
+          ) : (
+            <>
+              {/* 담당자/소속팀장 또는 관리자에게만 교육원 요청 메뉴 표시 */}
+              {(isManagerOrTeamLeader || isAdmin || isSuperAdmin) && (
+                <Link 
+                  href="/institution-requests" 
+                  className={`block px-3 py-2 text-base font-medium text-decoration-none transition-all duration-200 ${
+                    pathname === "/institution-requests" 
+                      ? "bg-blue-50 dark:bg-blue-900/20 border-l-4 border-blue-500 text-blue-700 dark:text-blue-300 font-semibold" 
+                      : "text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:border-l-4 hover:border-gray-300 dark:hover:border-gray-600 hover:text-gray-900 dark:hover:text-gray-100"
+                  }`}
+                >
+                  교육원 요청
+                </Link>
+              )}
+              {isWonsusaBranch ? (
             <div className="border-b border-gray-200 dark:border-gray-700" data-dropdown="customer">
               <button
                 className="flex items-center justify-between w-full px-3 py-2 text-base font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:border-l-4 hover:border-gray-300 dark:hover:border-gray-600 hover:text-gray-900 dark:hover:text-gray-100 transition-all duration-200 border-l-4 border-transparent bg-none border-none cursor-pointer"
@@ -762,11 +839,6 @@ export default function Navigation() {
                         영업지원
                       </Link>
                     )}
-                    {!isInstitutionManager && (
-                      <Link href="/institution-requests" className={styles.mobileDropdownItem}>
-                        교육원 요청
-                      </Link>
-                    )}
                     <Link href="/sales-consultations" className={styles.mobileDropdownItem}>
                       상담게시판
                     </Link>
@@ -782,6 +854,8 @@ export default function Navigation() {
                   관리자
                 </Link>
               ) : null}
+            </>
+          )}
             </>
           )}
         </div>

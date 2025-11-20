@@ -8,7 +8,8 @@ import { useEffect, useState, useCallback } from "react";
 import Header from "@/components/Navigation";
 import { ThemeWrapper } from "@/components/ThemeWrapper";
 import { useMaintenanceCheck } from "@/utils/maintenanceCheck";
-import { updateInstitutionRequest, deleteInstitutionRequest, updateRequestStatus } from "./actions";
+import { updateInstitutionRequest, deleteInstitutionRequest, updateRequestStatus, retryInstitutionRequest } from "./actions";
+import Pagination from "@/components/Pagination";
 
 interface InstitutionRequest {
   id: string;
@@ -102,6 +103,8 @@ export default function InstitutionRequestsPage() {
   const [noteType, setNoteType] = useState<"manager" | "team_leader" | null>(null);
   const [noteText, setNoteText] = useState("");
   const [noteCheckStatus, setNoteCheckStatus] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   // 교육원 담당자인지 확인 및 담당 기관 가져오기
   useEffect(() => {
@@ -192,8 +195,12 @@ export default function InstitutionRequestsPage() {
         } else {
           query = query.in("institution", [userInstitution, normalizedInstitution]);
         }
+      } else if (isAdminUser) {
+        // 관리자는 전체 조회
+        console.log("전체 요청 조회 (관리자)");
       } else {
-        console.log("전체 요청 조회 (관리자 또는 일반 사용자)");
+        // 일반 사용자(담당자/소속팀장)는 클라이언트에서 필터링
+        console.log("전체 요청 조회 후 필터링 (담당자/소속팀장)");
       }
 
       const { data, error } = await query;
@@ -307,8 +314,30 @@ export default function InstitutionRequestsPage() {
         );
 
         console.log("최종 매칭된 요청 목록:", matchedRequests);
+        
+        // 담당자/소속팀장인 경우 필터링 (관리자가 아닐 때만)
+        let filteredMatchedRequests = matchedRequests;
+        if (!isAdminUser && !isInstitutionManager && user?.name) {
+          filteredMatchedRequests = matchedRequests.filter((request) => {
+            // 담당자와 일치하는 경우
+            if (request.matched_manager === user.name) {
+              return true;
+            }
+            // 소속팀장과 일치하는 경우
+            if (request.matched_team_leader === user.name) {
+              return true;
+            }
+            return false;
+          });
+          console.log("담당자/소속팀장 필터링:", {
+            totalCount: matchedRequests.length,
+            filteredCount: filteredMatchedRequests.length,
+            userName: user.name
+          });
+        }
+        
         setRequests(
-          matchedRequests.map((req) => ({
+          filteredMatchedRequests.map((req) => ({
             ...req,
             institution: normalizeInstitutionName(req.institution),
           }))
@@ -406,6 +435,8 @@ export default function InstitutionRequestsPage() {
 
       // 목록 새로고침
       await fetchRequests();
+      // 데이터가 변경되면 첫 페이지로 리셋
+      setCurrentPage(1);
 
       // 폼 초기화
       setInstitution(userInstitution || normalizedInstitution);
@@ -474,6 +505,39 @@ export default function InstitutionRequestsPage() {
       console.error("요청 삭제 예외:", error);
       logger.error("요청 삭제 오류:", error);
       alert("요청 삭제 중 오류가 발생했습니다.");
+    }
+  };
+
+  // 재요청 처리
+  const handleRetry = async (request: InstitutionRequest) => {
+    if (!confirm("이 요청을 재요청하시겠습니까?\n기존 요청을 복사하여 새 요청이 생성됩니다.")) {
+      return;
+    }
+
+    if (!user?.id) {
+      alert("로그인이 필요합니다.");
+      return;
+    }
+
+    try {
+      console.log("재요청 시도:", { requestId: request.id, userId: user.id });
+      
+      const result = await retryInstitutionRequest(request.id, user.id);
+
+      if (!result.success) {
+        console.error("재요청 실패:", result.error);
+        alert(`재요청에 실패했습니다: ${result.error}`);
+        return;
+      }
+
+      console.log("재요청 성공");
+      alert("재요청이 생성되었습니다.");
+      await fetchRequests();
+      setCurrentPage(1);
+    } catch (error) {
+      console.error("재요청 예외:", error);
+      logger.error("재요청 오류:", error);
+      alert("재요청 중 오류가 발생했습니다.");
     }
   };
 
@@ -803,8 +867,8 @@ export default function InstitutionRequestsPage() {
               </div>
 
             {/* 오른쪽: 요청 목록 테이블 */}
-            <div className="flex-1 min-w-0 bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden">
-              <div className="overflow-x-auto min-w-full">
+            <div className="flex-1 min-w-0 bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden flex flex-col">
+              <div className="overflow-x-auto min-w-full flex-1" style={{ maxHeight: 'calc(10 * 60px + 48px)', overflowY: 'auto' }}>
                 <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-200" style={{ tableLayout: 'fixed', width: '100%' }}>
                   <thead className="bg-gray-50 dark:bg-gray-700 sticky top-0 z-10">
                     <tr>
@@ -840,11 +904,17 @@ export default function InstitutionRequestsPage() {
                     {requests.length === 0 ? (
                       <tr>
                         <td colSpan={isInstitutionManager ? 8 : 7} className="px-4 py-8 text-center text-gray-500 dark:text-gray-400">
-                          등록된 요청이 없습니다.
+                          {!isAdminUser && !isInstitutionManager && user?.name 
+                            ? "담당하신 요청이 없습니다." 
+                            : "등록된 요청이 없습니다."}
                         </td>
                       </tr>
                     ) : (
-                      requests.map((request) => (
+                      (() => {
+                        const startIndex = (currentPage - 1) * pageSize;
+                        const endIndex = startIndex + pageSize;
+                        const paginatedRequests = requests.slice(startIndex, endIndex);
+                        return paginatedRequests.map((request) => (
                         <tr key={request.id} className="hover:bg-gray-50 transition-colors">
                           <td className="px-4 py-3 whitespace-nowrap text-sm text-black text-center">
                             {request.institution}
@@ -915,6 +985,13 @@ export default function InstitutionRequestsPage() {
                                   수정
                                 </button>
                                 <button
+                                  onClick={() => handleRetry(request)}
+                                  className="px-2 py-1 text-xs bg-green-500 text-white rounded hover:bg-green-600 transition-colors"
+                                  title="기존 요청을 복사하여 새 요청 생성"
+                                >
+                                  재요청
+                                </button>
+                                <button
                                   onClick={() => handleDelete(request.id)}
                                   className="px-2 py-1 text-xs bg-red-500 text-white rounded hover:bg-red-600 transition-colors"
                                 >
@@ -924,11 +1001,29 @@ export default function InstitutionRequestsPage() {
                             </td>
                           )}
                         </tr>
-                      ))
+                        ));
+                      })()
                     )}
                   </tbody>
                 </table>
               </div>
+              {requests.length > 0 && (
+                <div className="border-t border-gray-200 dark:border-gray-700 p-4">
+                  <Pagination
+                    currentPage={currentPage}
+                    totalPages={Math.ceil(requests.length / pageSize)}
+                    totalCount={requests.length}
+                    pageSize={pageSize}
+                    onPageChange={(page) => setCurrentPage(page)}
+                    onPageSizeChange={(newPageSize) => {
+                      setPageSize(newPageSize);
+                      setCurrentPage(1);
+                    }}
+                    pageSizeOptions={[10, 20, 50, 100]}
+                    showPageSizeSelector={true}
+                  />
+                </div>
+              )}
             </div>
           </div>
         </div>

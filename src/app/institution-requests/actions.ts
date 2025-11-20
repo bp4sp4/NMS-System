@@ -146,6 +146,94 @@ export async function deleteInstitutionRequest(
   }
 }
 
+export async function retryInstitutionRequest(
+  requestId: string,
+  userId: string
+) {
+  try {
+    if (!supabaseAdmin) {
+      return { success: false, error: "서버 설정 오류가 발생했습니다." };
+    }
+
+    // userId 검증
+    if (!userId) {
+      return { success: false, error: "인증이 필요합니다." };
+    }
+
+    // 서버 측에서 사용자 존재 여부 확인
+    const { data: userCheck, error: userCheckError } = await supabaseAdmin
+      .from("users")
+      .select("id, is_admin, is_super_admin")
+      .eq("id", userId)
+      .single();
+
+    if (userCheckError || !userCheck) {
+      return { success: false, error: "인증된 사용자를 찾을 수 없습니다." };
+    }
+
+    // 기존 요청 정보 가져오기
+    const { data: originalRequest, error: fetchError } = await supabaseAdmin
+      .from("institution_requests")
+      .select("*")
+      .eq("id", requestId)
+      .single();
+
+    if (fetchError || !originalRequest) {
+      return { success: false, error: "요청을 찾을 수 없습니다." };
+    }
+
+    // 권한 확인: 요청 생성자 또는 관리자만 재요청 가능
+    const isInstitutionManager = originalRequest.institution_manager_id === userId;
+    const isAdmin = userCheck.is_admin || userCheck.is_super_admin;
+
+    if (!isInstitutionManager && !isAdmin) {
+      return { success: false, error: "재요청 권한이 없습니다." };
+    }
+
+    // 기존 요청을 복사하여 새 요청 생성 (처리 상태는 초기화)
+    const newRequestData = {
+      institution: originalRequest.institution,
+      student_name: originalRequest.student_name,
+      student_id: originalRequest.student_id,
+      contact: originalRequest.contact,
+      request_content: originalRequest.request_content,
+      institution_manager_id: userId, // 현재 사용자로 설정
+      // 매칭 정보와 처리 상태는 초기화 (새 요청이므로)
+      matched_customer_id: null,
+      matched_manager: null,
+      matched_team_leader: null,
+      is_processed_by_manager: false,
+      is_confirmed_by_team_leader: false,
+      processed_at: null,
+      confirmed_at: null,
+      manager_note: null,
+      team_leader_note: null,
+    };
+
+    const { data: newRequest, error: insertError } = await supabaseAdmin
+      .from("institution_requests")
+      .insert(newRequestData)
+      .select()
+      .single();
+
+    if (insertError) {
+      logger.error("재요청 생성 오류:", insertError);
+      return { success: false, error: insertError.message };
+    }
+
+    logger.log("재요청 생성 성공:", {
+      originalRequestId: requestId,
+      newRequestId: newRequest.id,
+      userId,
+    });
+
+    return { success: true, data: newRequest };
+  } catch (error) {
+    logger.error("재요청 생성 오류:", error);
+    return { success: false, error: "재요청 생성 중 오류가 발생했습니다." };
+  }
+}
+
 export async function updateRequestStatus(
   requestId: string,
   updateData: {

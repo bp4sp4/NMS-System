@@ -162,6 +162,7 @@ export default function HomePage() {
   const [kpiLoading, setKpiLoading] = useState(true);
   const [institutionRequests, setInstitutionRequests] = useState<InstitutionRequest[]>([]);
   const [institutionRequestsLoading, setInstitutionRequestsLoading] = useState(false);
+  const [isInstitutionManager, setIsInstitutionManager] = useState(false);
   
   // 게시판 모달 상태
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -260,6 +261,7 @@ export default function HomePage() {
           .single();
         
         if (userData?.is_institution_manager) {
+          setIsInstitutionManager(true);
           router.replace("/institution-requests");
           return;
         }
@@ -1137,31 +1139,16 @@ export default function HomePage() {
   }
 
   // 교육원 담당자는 메인 페이지를 보여주지 않고 바로 리다이렉트
-  const [isInstitutionManager, setIsInstitutionManager] = useState(false);
-  useEffect(() => {
-    const checkInstitutionManager = async () => {
-      if (!user?.id) return;
-      
-      try {
-        const { data: userData } = await supabase
-          .from("users")
-          .select("is_institution_manager")
-          .eq("id", user.id)
-          .single();
-        
-        if (userData?.is_institution_manager) {
-          setIsInstitutionManager(true);
-          router.replace("/institution-requests");
-        }
-      } catch (error) {
-        logger.error("교육원 담당자 확인 오류:", error);
-      }
-    };
-    
-    if (user) {
-      checkInstitutionManager();
-    }
-  }, [user, router]);
+  if (isInstitutionManager) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-gray-600 dark:text-gray-300">페이지 이동 중...</p>
+        </div>
+      </div>
+    );
+  }
 
   if (isInstitutionManager) {
     return (

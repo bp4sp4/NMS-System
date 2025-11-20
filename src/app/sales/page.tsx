@@ -1168,9 +1168,22 @@ useEffect(() => {
         return allCrmData.filter(item => item.manager === user.name);
       } else if (userPermission === 'team_leader' && user.team) {
         // Team Leader - 팀 내 데이터 + 자신이 등록한 매출 포함
-        const teamData = allCrmData.filter(item => 
-          item.team === user.team && item.branch === user.branch
-        );
+        // team 필드 비교 시 "1팀"과 "1-1팀" 같은 경우 처리
+        const normalizeTeam = (team: string) => {
+          if (!team) return "";
+          // "1-1팀" -> "1팀", "1-2팀" -> "1팀" 등으로 정규화
+          const match = team.match(/^(\d+)[-]?\d*팀$/);
+          if (match) {
+            return `${match[1]}팀`;
+          }
+          return team.trim();
+        };
+        
+        const userTeamNormalized = normalizeTeam(user.team);
+        const teamData = allCrmData.filter(item => {
+          const itemTeamNormalized = normalizeTeam(item.team);
+          return itemTeamNormalized === userTeamNormalized && item.branch === user.branch;
+        });
         const personalData = allCrmData.filter(item => item.manager === user.name);
         // 중복 제거를 위해 Set 사용
         const combinedIds = new Set([...teamData.map(d => d.id), ...personalData.map(d => d.id)]);
@@ -2828,36 +2841,68 @@ useEffect(() => {
                 </button>
                 <button
                   onClick={() => {
-                    // 엑셀 다운로드 로직
+                    // 엑셀 다운로드 로직 - 필터링된 전체 데이터 다운로드
                     const exportToExcel = () => {
-                      const dataToExport = crmData.map((item, index) => ({
-                        번호: index + 1,
-                        기관: item.institution,
-                        과정분류: item.courseType,
-                        세부과정: item.course,
+                      const dataToExport = filteredData.map((item) => ({
+                        소속팀장: getTeamLeader(item.manager),
+                        담당자: item.manager,
+                        과정분류: item.courseType || "-",
+                        세부과정: item.course || "-",
+                        기관명: getInstitutionAbbreviation(item.institution),
                         개강반: item.classStartDate || "-",
                         학생아이디: item.studentId || "-",
                         고객명: item.customerName,
                         연락처: item.contact,
-                        교육수준: item.education,
-                        지역: item.region,
-                        세부지역: item.subRegion,
-                        결제일: item.paymentDate || "-",
-                        결제금액: item.paymentAmount,
-                        이론과목수: item.subjectTheoryCount,
-                        대면과목수: item.subjectFaceToFaceCount,
-                        실습과목수: item.subjectPracticeCount,
-                        유입경로: item.inflowPath,
-                        비고: item.notes || "-",
-                        팀장: getTeamLeader(item.manager),
-                        담당자: item.manager,
-                        등록일: item.registrationDate || "-"
+                        최종학력: item.education || "-",
+                        지역: item.region || "-",
+                        세부지역: item.subRegion || "-",
+                        실습예정일: item.practiceScheduledDate || "-",
+                        결제일자: item.paymentDate || "-",
+                        결제금액: item.paymentAmount || 0,
+                        과목수: (() => {
+                          const totalSubjects =
+                            item.subjectTheoryCount +
+                            item.subjectFaceToFaceCount +
+                            item.subjectPracticeCount;
+                          return totalSubjects > 0 ? totalSubjects : 0;
+                        })(),
+                        특이사항: item.specialNote || "-",
+                        기재사항: item.notes || "-"
                       }));
                       
                       const ws = XLSX.utils.json_to_sheet(dataToExport);
+                      
+                      // 열 너비 자동 조정
+                      const colWidths = [
+                        { wch: 12 }, // 소속팀장
+                        { wch: 10 }, // 담당자
+                        { wch: 12 }, // 과정분류
+                        { wch: 15 }, // 세부과정
+                        { wch: 15 }, // 기관명
+                        { wch: 12 }, // 개강반
+                        { wch: 20 }, // 학생아이디
+                        { wch: 12 }, // 고객명
+                        { wch: 15 }, // 연락처
+                        { wch: 12 }, // 최종학력
+                        { wch: 10 }, // 지역
+                        { wch: 12 }, // 세부지역
+                        { wch: 15 }, // 실습예정일
+                        { wch: 12 }, // 결제일자
+                        { wch: 12 }, // 결제금액
+                        { wch: 10 }, // 과목수
+                        { wch: 12 }, // 특이사항
+                        { wch: 20 }, // 기재사항
+                      ];
+                      ws["!cols"] = colWidths;
+                      
                       const wb = XLSX.utils.book_new();
                       XLSX.utils.book_append_sheet(wb, ws, "매출데이터");
-                      XLSX.writeFile(wb, `매출데이터_${new Date().toISOString().split('T')[0]}.xlsx`);
+                      
+                      const now = new Date();
+                      const dateString = now.toISOString().split("T")[0];
+                      const fileName = `매출데이터_${dateString}.xlsx`;
+                      
+                      XLSX.writeFile(wb, fileName);
                     };
                     exportToExcel();
                   }}
@@ -3054,10 +3099,10 @@ useEffect(() => {
           {/* 데이터 테이블 */}
           <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden">
             <div className="overflow-x-auto min-w-full">
-              <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-200">
+              <table className="divide-y divide-gray-200 dark:divide-gray-200" >
                 <thead className="bg-gray-50 dark:bg-gray-700">
                   <tr>
-                    <th className="px-6 py-4 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 uppercase tracking-wider">
+                    <th className="px-6 py-4 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 uppercase tracking-wider" style={{ width: '50px' }}>
                       <input
                         type="checkbox"
                         checked={
@@ -3069,52 +3114,52 @@ useEffect(() => {
                         className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                       />
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '100px' }}>
                       소속팀장
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '100px' }}>
                       담당자
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '120px' }}>
                       과정분류
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '150px' }}>
                       세부과정
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '120px' }}>
                       기관명
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '120px' }}>
                       개강반
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '130px' }}>
                       학생아이디
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '120px' }}>
                       고객명
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '140px' }}>
                       연락처
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '120px' }}>
                       최종학력
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '100px' }}>
                       지역
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '150px' }}>
                       세부지역
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '150px' }}>
                       실습예정일
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '120px' }}>
                       결제일자
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '120px' }}>
                       결제금액
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '80px' }}>
                       과목수
                     </th>
                     {/** 수수료 컬럼 헤더 숨김 **/}
@@ -3123,10 +3168,10 @@ useEffect(() => {
                         수수료
                       </th>
                     )}
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '120px' }}>
                       특이사항
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '150px' }}>
                       기재사항
                     </th>
                   </tr>
@@ -3185,8 +3230,8 @@ useEffect(() => {
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
                         {item.studentId 
-                          ? (item.studentId.length > 15 
-                              ? `${item.studentId.substring(0, 15)}...` 
+                          ? (item.studentId.length > 10 
+                              ? `${item.studentId.substring(0, 10)}...` 
                               : item.studentId)
                           : "-"}
                       </td>

@@ -56,7 +56,7 @@ export default function CommissionGuidePage() {
 
   useEffect(() => {
     if (user && (user.is_admin || user.is_super_admin)) {
-      loadCommissionData();
+    loadCommissionData();
     }
   }, [user]);
 

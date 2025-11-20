@@ -5,6 +5,7 @@ import { logger } from "@/lib/logger";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/components/AuthContext";
+import { supabase } from "@/lib/supabase";
 import styles from "./page.module.css";
 
 export default function LoginPage() {
@@ -24,8 +25,27 @@ export default function LoginPage() {
       const result = await signIn(email, password);
 
       if (result.success) {
-        // 로그인 성공 후 홈페이지로 이동
-        logger.log("로그인 성공, 홈페이지로 이동");
+        // 로그인 성공 후 사용자 정보 확인
+        logger.log("로그인 성공, 사용자 정보 확인 중");
+        
+        // 교육원 담당자인지 확인
+        if (result.user?.id) {
+          const { data: userData } = await supabase
+            .from("users")
+            .select("is_institution_manager")
+            .eq("id", result.user.id)
+            .single();
+          
+          if (userData?.is_institution_manager) {
+            // 교육원 담당자는 바로 교육원 요청 페이지로 이동
+            logger.log("교육원 담당자 확인, 교육원 요청 페이지로 이동");
+            router.push("/institution-requests");
+            return;
+          }
+        }
+        
+        // 일반 사용자는 홈페이지로 이동
+        logger.log("일반 사용자, 홈페이지로 이동");
         router.push("/");
       } else {
         setError(result.error || "이메일 또는 비밀번호가 올바르지 않습니다.");

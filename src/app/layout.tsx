@@ -3,6 +3,7 @@ import "./globals.css";
 import { AuthProvider } from "@/components/AuthContext";
 import { ThemeProvider } from "@/components/ThemeContext";
 import PopupManager from "@/components/PopupManager";
+import InstitutionManagerGuard from "@/components/InstitutionManagerGuard";
 
 export const metadata: Metadata = {
   title: "한평생 eduvisor - 교육 관리 시스템",
@@ -19,7 +20,9 @@ export default function RootLayout({
       <head></head>
       <body className="antialiased">
         <AuthProvider>
-          {children}
+          <InstitutionManagerGuard>
+            {children}
+          </InstitutionManagerGuard>
           <PopupManager />
         </AuthProvider>
       </body>

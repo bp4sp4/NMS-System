@@ -25,6 +25,7 @@ export default function Navigation() {
   const [isApprovalDropdownOpen, setIsApprovalDropdownOpen] = useState(false);
   const [isCooperationDropdownOpen, setIsCooperationDropdownOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [isInstitutionManager, setIsInstitutionManager] = useState(false);
 
   // 프리랜서 여부 확인
   const isFreelancer = user?.positions?.name === "프리랜서" || user?.position === "프리랜서";
@@ -45,6 +46,25 @@ export default function Navigation() {
   useEffect(() => {
     setMounted(true);
     if (user) {
+      // 교육원 담당자 여부 확인
+      const checkInstitutionManagerStatus = async () => {
+        try {
+          const { data: userData } = await supabase
+            .from("users")
+            .select("is_institution_manager")
+            .eq("id", user.id)
+            .single();
+
+          if (userData?.is_institution_manager) {
+            setIsInstitutionManager(true);
+          }
+        } catch (error) {
+          logger.error("교육원 담당자 확인 오류:", error);
+        }
+      };
+
+      checkInstitutionManagerStatus();
+
       // 관리자 권한 확인 (이메일 기반 또는 is_admin 컬럼 기반)
       const checkAdminStatus = async () => {
         // 장은혜 본부장은 어드민 메뉴 숨김
@@ -157,7 +177,10 @@ export default function Navigation() {
       <div className="max-w-full mx-auto px-4 sm:px-6 lg:px-8">
         <nav className="flex justify-between items-center h-16">
           <div className="flex items-center">
-            <Link href="/" className="flex-shrink-0 flex items-center text-decoration-none cursor-pointer transition-all duration-200 relative">
+            <Link 
+              href={isInstitutionManager ? "/institution-requests" : "/"} 
+              className="flex-shrink-0 flex items-center text-decoration-none cursor-pointer transition-all duration-200 relative"
+            >
               <div className="rounded-lg flex items-center justify-center mr-3">
                 <img
                   src={isDark ? "/images/logo_white.png" : "/images/logo2.png"}
@@ -173,8 +196,19 @@ export default function Navigation() {
               </div>
             </Link>
             <div className="hidden md:flex ml-10 gap-1">
-              {/* 원수사 지점 사용자는 CRM 메뉴만 표시 */}
-              {isWonsusaBranch ? (
+              {/* 교육원 담당자는 교육원 요청 메뉴만 표시 */}
+              {isInstitutionManager ? (
+                <Link
+                  href="/institution-requests"
+                  className={`inline-flex items-center px-4 py-2 border-b-2 border-transparent text-sm font-medium text-decoration-none transition-all duration-200 ${
+                    pathname === "/institution-requests" 
+                      ? "border-blue-500 text-gray-900 dark:text-gray-100" 
+                      : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md"
+                  }`}
+                >
+                  교육원 요청
+                </Link>
+              ) : isWonsusaBranch ? (
                 <div className="relative" data-dropdown="customer">
                   <button
                     className="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-all duration-200 border-none bg-none cursor-pointer gap-1"
@@ -383,6 +417,11 @@ export default function Navigation() {
                         <Link href="/sales-consultations" className={styles.dropdownItem}>
                           상담게시판
                         </Link>
+                        {!isInstitutionManager && (
+                          <Link href="/institution-requests" className={styles.dropdownItem}>
+                            교육원 요청
+                          </Link>
+                        )}
                       </div>
                     )}
                   </div>
@@ -433,9 +472,11 @@ export default function Navigation() {
                       <User className="w-4 h-4 text-gray-400" />
                     )}
                   </div>
-                  <Link href="/profile" className="text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 transition-colors duration-200">
-                    프로필
-                  </Link>
+                  {!isInstitutionManager && (
+                    <Link href="/profile" className="text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 transition-colors duration-200">
+                      프로필
+                    </Link>
+                  )}
                 </div>
 
                 <button onClick={handleLogout} className="flex items-center px-3 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-all duration-200 border-none bg-none cursor-pointer">
@@ -498,8 +539,19 @@ export default function Navigation() {
         } md:hidden bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700`}
       >
         <div className="pt-2 pb-3 flex flex-col gap-1">
-          {/* 원수사 지점 사용자는 CRM 메뉴만 표시 */}
-          {isWonsusaBranch ? (
+          {/* 교육원 담당자는 교육원 요청 메뉴만 표시 */}
+          {isInstitutionManager ? (
+            <Link 
+              href="/institution-requests" 
+              className={`block px-3 py-2 text-base font-medium text-decoration-none transition-all duration-200 ${
+                pathname === "/institution-requests" 
+                  ? "bg-blue-50 dark:bg-blue-900/20 border-l-4 border-blue-500 text-blue-700 dark:text-blue-300 font-semibold" 
+                  : "text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:border-l-4 hover:border-gray-300 dark:hover:border-gray-600 hover:text-gray-900 dark:hover:text-gray-100"
+              }`}
+            >
+              교육원 요청
+            </Link>
+          ) : isWonsusaBranch ? (
             <div className="border-b border-gray-200 dark:border-gray-700" data-dropdown="customer">
               <button
                 className="flex items-center justify-between w-full px-3 py-2 text-base font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:border-l-4 hover:border-gray-300 dark:hover:border-gray-600 hover:text-gray-900 dark:hover:text-gray-100 transition-all duration-200 border-l-4 border-transparent bg-none border-none cursor-pointer"
@@ -710,6 +762,11 @@ export default function Navigation() {
                         영업지원
                       </Link>
                     )}
+                    {!isInstitutionManager && (
+                      <Link href="/institution-requests" className={styles.mobileDropdownItem}>
+                        교육원 요청
+                      </Link>
+                    )}
                     <Link href="/sales-consultations" className={styles.mobileDropdownItem}>
                       상담게시판
                     </Link>
@@ -754,9 +811,11 @@ export default function Navigation() {
                 </div>
               </div>
               <div className="flex flex-col gap-1">
-                <Link href="/profile" className="block w-full text-left px-4 py-2 text-base font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-700 transition-all duration-200">
-                  프로필
-                </Link>
+                {!isInstitutionManager && (
+                  <Link href="/profile" className="block w-full text-left px-4 py-2 text-base font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-700 transition-all duration-200">
+                    프로필
+                  </Link>
+                )}
                 <button
                   onClick={handleLogout}
                   className="block w-full text-left px-4 py-2 text-base font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-700 transition-all duration-200 border-none bg-none cursor-pointer"

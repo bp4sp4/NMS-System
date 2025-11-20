@@ -19,7 +19,7 @@ interface AuthContextType {
   signIn: (
     email: string,
     password: string
-  ) => Promise<{ success: boolean; error?: string }>;
+  ) => Promise<{ success: boolean; user?: User; error?: string }>;
   signOut: () => void;
   createUser: (userData: {
     email: string;

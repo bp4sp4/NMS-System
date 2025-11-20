@@ -1673,41 +1673,35 @@ export default function CRMDBPage() {
   };
 
 
-  // 엑셀 다운로드 처리
+  // 엑셀 다운로드 처리 - 필터링된 전체 데이터 다운로드
   const handleExcelDownload = () => {
     try {
-      // 필터링된 데이터를 엑셀 형식으로 변환
-      const excelData = displayData.map((item) => ({
-        팀장: getTeamLeader(item.manager),
+      // 필터링된 전체 데이터를 엑셀 형식으로 변환 (화면 표시 순서와 동일)
+      const excelData = filteredData.map((item) => ({
+        소속팀장: getTeamLeader(item.manager),
         담당자: item.manager,
-        과정분류: item.courseType,
-        과정: item.course,
-        기관: item.institution,
+        과정분류: item.courseType || "-",
+        세부과정: item.course || "-",
+        기관명: getInstitutionAbbreviation(item.institution),
+        개강반: item.classStartDate || "-",
+        학생아이디: item.studentId || "-",
         고객명: item.customerName,
         연락처: item.contact,
-        학력: item.education,
-        지역: item.region,
-        등록일: item.registrationDate,
-        결제일: item.paymentDate,
-        결제금액: item.paymentAmount,
-        과목분류:
-          item.courseType === "학점은행제"
-            ? `${
-                item.subjectTheoryCount > 0
-                  ? `이론:${item.subjectTheoryCount}`
-                  : ""
-              }${
-                item.subjectFaceToFaceCount > 0
-                  ? ` 대면:${item.subjectFaceToFaceCount}`
-                  : ""
-              }${
-                item.subjectPracticeCount > 0
-                  ? ` 실습:${item.subjectPracticeCount}`
-                  : ""
-              }`.trim()
-            : "-",
-        유입경로: item.inflowPath,
-        상태: item.status,
+        최종학력: item.education || "-",
+        지역: item.region || "-",
+        세부지역: item.subRegion || "-",
+        실습예정일: item.practiceScheduledDate || "-",
+        결제일자: item.paymentDate || "-",
+        결제금액: item.paymentAmount || 0,
+        과목수: (() => {
+          const totalSubjects =
+            item.subjectTheoryCount +
+            item.subjectFaceToFaceCount +
+            item.subjectPracticeCount;
+          return totalSubjects > 0 ? totalSubjects : 0;
+        })(),
+        특이사항: item.specialNote || "-",
+        기재사항: item.notes || "-"
       }));
 
       // 워크시트 생성
@@ -1715,20 +1709,24 @@ export default function CRMDBPage() {
 
       // 열 너비 자동 조정
       const colWidths = [
-        { wch: 10 }, // 팀장
+        { wch: 12 }, // 소속팀장
         { wch: 10 }, // 담당자
         { wch: 12 }, // 과정분류
-        { wch: 15 }, // 과정
-        { wch: 15 }, // 기관
-        { wch: 10 }, // 고객명
+        { wch: 15 }, // 세부과정
+        { wch: 15 }, // 기관명
+        { wch: 12 }, // 개강반
+        { wch: 20 }, // 학생아이디
+        { wch: 12 }, // 고객명
         { wch: 15 }, // 연락처
-        { wch: 12 }, // 학력
-        { wch: 12 }, // 지역
-        { wch: 12 }, // 등록일
+        { wch: 12 }, // 최종학력
+        { wch: 10 }, // 지역
+        { wch: 12 }, // 세부지역
+        { wch: 15 }, // 실습예정일
+        { wch: 12 }, // 결제일자
         { wch: 12 }, // 결제금액
-        { wch: 15 }, // 과목분류
-        { wch: 10 }, // 유입경로
-        { wch: 10 }, // 상태
+        { wch: 10 }, // 과목수
+        { wch: 12 }, // 특이사항
+        { wch: 20 }, // 기재사항
       ];
       ws["!cols"] = colWidths;
 
@@ -1956,10 +1954,10 @@ export default function CRMDBPage() {
           {/* 데이터 테이블 */}
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
             <div className="overflow-x-auto min-w-full">
-              <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-200">
-                <thead className="bg-gray-50 dark:bg-gray-800">
+              <table className="divide-y divide-gray-200 dark:divide-gray-200">
+                <thead className="bg-gray-50 dark:bg-gray-800 sticky top-0 z-10">
                   <tr>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 uppercase tracking-wider">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 uppercase tracking-wider" style={{ width: '50px' }}>
                       <input
                         type="checkbox"
                         checked={
@@ -1984,58 +1982,58 @@ export default function CRMDBPage() {
                         className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                       />
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '100px' }}>
                       소속팀장
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '100px' }}>
                       담당자
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '120px' }}>
                       과정분류
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '150px' }}>
                       세부과정
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '120px' }}>
                       기관명
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '120px' }}>
                       개강반
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '130px' }}>
                       학생아이디
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '120px' }}>
                       고객명
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '140px' }}>
                       연락처
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '120px' }}>
                       최종학력
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '100px' }}>
                       지역
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '120px' }}>
                       세부지역
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '150px' }}>
                       실습예정일
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '120px' }}>
                       결제일자
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '120px' }}>
                       결제금액
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '80px' }}>
                       과목수
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '120px' }}>
                       특이사항
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '150px' }}>
                       기재사항
                     </th>
                   </tr>
@@ -2096,8 +2094,8 @@ export default function CRMDBPage() {
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 text-center">
                         {item.studentId 
-                          ? (item.studentId.length > 15 
-                              ? `${item.studentId.substring(0, 15)}...` 
+                          ? (item.studentId.length > 10 
+                              ? `${item.studentId.substring(0, 10)}...` 
                               : item.studentId)
                           : "-"}
                       </td>

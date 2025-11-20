@@ -1175,9 +1175,9 @@ const ExcelTable: React.FC<ExcelTableProps> = ({ rows, setRows, user, onDeleteRo
                         ))}
                       </select>
                     ) : (
-                      <input
-                        ref={isEditing ? inputRef : null}
-                        type="text"
+                    <input
+                      ref={isEditing ? inputRef : null}
+                      type="text"
                       placeholder={
                         isActiveCell
                           ? (

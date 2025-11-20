@@ -57,6 +57,66 @@ interface Post {
   team: string;
 }
 
+interface InstitutionRequest {
+  id: string;
+  institution: string;
+  student_name: string;
+  student_id: string;
+  contact: string;
+  request_content: string | null;
+  matched_customer_id: string | null;
+  matched_manager: string | null;
+  matched_team_leader: string | null;
+  is_processed_by_manager: boolean;
+  is_confirmed_by_team_leader: boolean;
+  created_at: string;
+}
+
+// 팀장 매핑
+const teamLeaderMap: Record<string, string> = {
+  "장은혜": "장은혜",
+  "서인식": "장은혜",
+  "신푸른": "장은혜",
+  "강도연": "장은혜",
+  "강보람": "장은혜",
+  "권성범": "장은혜",
+  "김정원": "장은혜",
+  "김하준": "장은혜",
+  "오상훈": "장은혜",
+  "윤수경": "장은혜",
+  "이재준": "장은혜",
+  "임주영": "장은혜",
+  "조상현": "장은혜",
+  "조성혁": "장은혜",
+  "홍성찬": "장은혜",
+  "이하은": "이하은",
+  "이영조": "이하은",
+  "이준구": "이하은",
+  "김채완": "김채완",
+  "조민서": "김채완",
+  "김정현": "김채완",
+  "배상욱": "배상욱",
+  "박서연": "배상욱",
+  "장윤희": "배상욱",
+};
+
+const getTeamLeader = (manager: string): string => {
+  if (!manager) return "-";
+  return teamLeaderMap[manager.trim()] ?? "-";
+};
+
+const INSTITUTION_ALIAS_MAP: Record<string, string> = {
+  "서울사이버평생교육원": "서사평",
+  "서사평": "서사평",
+  "올티칭": "올티칭",
+};
+
+const normalizeInstitutionName = (value: string): string => {
+  if (!value) return "";
+  const trimmedValue = value.trim();
+  return INSTITUTION_ALIAS_MAP[trimmedValue] || trimmedValue;
+};
+
 export default function HomePage() {
   const { user, isLoading } = useAuth();
   const router = useRouter();
@@ -100,6 +160,8 @@ export default function HomePage() {
   const [calendarDate, setCalendarDate] = useState(new Date()); // 캘린더 표시용 날짜
   const [kpiData, setKpiData] = useState<KPIData[]>([]);
   const [kpiLoading, setKpiLoading] = useState(true);
+  const [institutionRequests, setInstitutionRequests] = useState<InstitutionRequest[]>([]);
+  const [institutionRequestsLoading, setInstitutionRequestsLoading] = useState(false);
   
   // 게시판 모달 상태
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -185,6 +247,27 @@ export default function HomePage() {
         return;
       }
     }
+    
+    // 교육원 담당자인지 확인
+    const checkInstitutionManager = async () => {
+      if (!user?.id) return;
+      
+      try {
+        const { data: userData } = await supabase
+          .from("users")
+          .select("is_institution_manager")
+          .eq("id", user.id)
+          .single();
+        
+        if (userData?.is_institution_manager) {
+          router.replace("/institution-requests");
+          return;
+        }
+      } catch (error) {
+        logger.error("교육원 담당자 확인 오류:", error);
+      }
+    };
+    
     // 원수사 지점 사용자는 로그인 시 바로 /sales로 리다이렉트
     if (user && user.branch === "원수사") {
       router.replace("/sales");
@@ -194,6 +277,11 @@ export default function HomePage() {
     if (user && user.branch === "한평생교육지점") {
       router.replace("/crm");
       return;
+    }
+    
+    // 교육원 담당자 확인
+    if (user) {
+      checkInstitutionManager();
     }
   }, [user, isLoading, router]);
 
@@ -707,6 +795,180 @@ export default function HomePage() {
     fetchKPIData();
   }, []);
 
+  // 교육원 요청 데이터 가져오기 (담당자와 소속팀장에게만, 마스터는 모두)
+  useEffect(() => {
+    const fetchInstitutionRequests = async () => {
+      if (!user?.id || !user?.name) {
+        setInstitutionRequests([]);
+        return;
+      }
+
+      try {
+        setInstitutionRequestsLoading(true);
+
+        // 관리자/마스터 여부 확인
+        const isAdmin = user.is_admin === true;
+        const isSuperAdmin = user.is_super_admin === true;
+        const isMaster = isAdmin || isSuperAdmin;
+
+        // user_permissions 테이블에서도 확인
+        let hasMasterPermission = false;
+        try {
+          const { data: permissionData } = await supabase
+            .from("user_permissions")
+            .select("permission_type")
+            .eq("user_id", user.id)
+            .single();
+
+          if (permissionData) {
+            hasMasterPermission = 
+              permissionData.permission_type === "master_admin" ||
+              permissionData.permission_type === "branch_manager";
+          }
+        } catch (error) {
+          // user_permissions 테이블에 데이터가 없어도 기존 로직 사용
+        }
+
+        const isMasterUser = isMaster || hasMasterPermission;
+
+        logger.log("교육원 요청 조회 시작:", {
+          userId: user.id,
+          userName: user.name,
+          isAdmin,
+          isSuperAdmin,
+          isMaster,
+          hasMasterPermission,
+          isMasterUser
+        });
+
+        // 모든 요청 가져오기 (최근 50개)
+        const { data: allRequests, error } = await supabase
+          .from("institution_requests")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .limit(50);
+
+        if (error) {
+          logger.error("교육원 요청 조회 오류:", error);
+          console.error("교육원 요청 조회 오류 상세:", {
+            code: error.code,
+            message: error.message,
+            details: error.details,
+            hint: error.hint
+          });
+          setInstitutionRequests([]);
+          return;
+        }
+
+        console.log("조회된 요청 수:", allRequests?.length || 0);
+        console.log("조회된 요청들:", allRequests);
+        
+        logger.log("교육원 요청 조회 결과:", {
+          totalCount: allRequests?.length || 0,
+          isMasterUser,
+          userName: user.name,
+          requests: allRequests
+        });
+
+        if (!allRequests || allRequests.length === 0) {
+          console.log("교육원 요청 데이터 없음 - 데이터베이스에 요청이 없거나 RLS 정책에 의해 필터링됨");
+          logger.log("교육원 요청 데이터 없음");
+          setInstitutionRequests([]);
+          return;
+        }
+
+        // 매칭 로직 실행 (matched_manager와 matched_team_leader가 없는 경우 customers 데이터와 매칭)
+        const matchedRequests = await Promise.all(
+          allRequests.map(async (request) => {
+            // 이미 매칭된 경우 그대로 반환
+            if (request.matched_customer_id && request.matched_manager) {
+              return request;
+            }
+
+            // customers 데이터에서 매칭 시도
+            const normalizedRequestInstitution = normalizeInstitutionName(request.institution);
+            const institutionNames = [request.institution, normalizedRequestInstitution].filter(Boolean);
+            
+            const { data: allCustomers, error: customerError } = await supabase
+              .from("customers")
+              .select("id, institution, customer_name, student_id, contact, manager, team")
+              .in("institution", institutionNames);
+
+            if (customerError || !allCustomers || allCustomers.length === 0) {
+              return request;
+            }
+
+            // 연락처 매칭 (포맷팅 무시하고 숫자만 비교)
+            const requestContactNumbers = request.contact.replace(/\D/g, "");
+            
+            const customerData = allCustomers.find((customer) => {
+              const customerContactNumbers = (customer.contact || "").replace(/\D/g, "");
+              const nameMatch = customer.customer_name === request.student_name;
+              const idMatch = customer.student_id === request.student_id;
+              const contactMatch = customerContactNumbers === requestContactNumbers;
+              
+              return nameMatch && idMatch && contactMatch;
+            });
+
+            if (customerData) {
+              // 매칭 정보 업데이트
+              const teamLeader = getTeamLeader(customerData.manager || "");
+              return {
+                ...request,
+                matched_customer_id: customerData.id,
+                matched_manager: customerData.manager || null,
+                matched_team_leader: teamLeader || null,
+              };
+            }
+
+            return request;
+          })
+        );
+
+        // 마스터는 모든 요청 표시, 일반 사용자는 담당자/소속팀장과 관련된 요청만 필터링
+        let filteredRequests;
+        if (isMasterUser) {
+          filteredRequests = matchedRequests;
+          logger.log("마스터 사용자 - 모든 요청 표시:", filteredRequests.length);
+        } else {
+          filteredRequests = matchedRequests.filter((request) => {
+            // 담당자와 일치하는 경우
+            const managerMatch = request.matched_manager === user.name;
+            // 소속팀장과 일치하는 경우
+            const teamLeaderMatch = request.matched_team_leader === user.name;
+            
+            if (managerMatch || teamLeaderMatch) {
+              return true;
+            }
+            return false;
+          });
+          
+          console.log("필터링 후 요청 수:", filteredRequests.length);
+          logger.log("일반 사용자 - 필터링된 요청:", {
+            filteredCount: filteredRequests.length,
+            totalCount: matchedRequests.length,
+            matchedManager: matchedRequests.filter(r => r.matched_manager === user.name).length,
+            matchedTeamLeader: matchedRequests.filter(r => r.matched_team_leader === user.name).length,
+            requestsWithManager: matchedRequests.filter(r => r.matched_manager).length,
+            requestsWithTeamLeader: matchedRequests.filter(r => r.matched_team_leader).length
+          });
+        }
+
+        console.log("최종 설정될 요청 수:", filteredRequests.length);
+        setInstitutionRequests(filteredRequests);
+      } catch (error) {
+        logger.error("교육원 요청 가져오기 오류:", error);
+        setInstitutionRequests([]);
+      } finally {
+        setInstitutionRequestsLoading(false);
+      }
+    };
+
+    if (user) {
+      fetchInstitutionRequests();
+    }
+  }, [user]);
+
   // 메시지 자동 제거
   useEffect(() => {
     if (message) {
@@ -864,6 +1126,44 @@ export default function HomePage() {
   // 한평생교육지점 사용자는 메인 페이지를 보여주지 않고 바로 리다이렉트
   if (user && user.branch === "한평생교육지점") {
     // useEffect에서 리다이렉트 처리 중이므로 로딩 화면만 표시
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-gray-600 dark:text-gray-300">페이지 이동 중...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // 교육원 담당자는 메인 페이지를 보여주지 않고 바로 리다이렉트
+  const [isInstitutionManager, setIsInstitutionManager] = useState(false);
+  useEffect(() => {
+    const checkInstitutionManager = async () => {
+      if (!user?.id) return;
+      
+      try {
+        const { data: userData } = await supabase
+          .from("users")
+          .select("is_institution_manager")
+          .eq("id", user.id)
+          .single();
+        
+        if (userData?.is_institution_manager) {
+          setIsInstitutionManager(true);
+          router.replace("/institution-requests");
+        }
+      } catch (error) {
+        logger.error("교육원 담당자 확인 오류:", error);
+      }
+    };
+    
+    if (user) {
+      checkInstitutionManager();
+    }
+  }, [user, router]);
+
+  if (isInstitutionManager) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
@@ -1945,6 +2245,105 @@ export default function HomePage() {
                   </div>
                 </div>
               </div>
+            </div>
+
+            {/* 교육원 요청 */}
+            <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700">
+              <Link 
+                href="/institution-requests" 
+                className="block p-6 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors duration-200 border-b border-gray-100 dark:border-gray-700"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-3">
+                 
+                    <div>
+                      <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+                        교육원 요청
+                      </h3>
+                     
+                    </div>
+                  </div>
+                  <ChevronRight className="w-5 h-5 text-gray-400" />
+                </div>
+              </Link>
+              
+              {/* 요청 리스트 (담당자와 소속팀장에게만 표시, 마스터는 모두) */}
+              {institutionRequests.length > 0 && (
+                <div className="p-6 space-y-3">
+                  <h4 className="text-sm font-semibold text-gray-900 dark:text-white">
+                    {user?.is_admin || user?.is_super_admin ? "교육원 요청" : "내 담당 요청"}
+                  </h4>
+                  <div className="space-y-2">
+                    {institutionRequestsLoading ? (
+                      <div className="animate-pulse space-y-2">
+                        <div className="h-16 bg-gray-200 dark:bg-gray-700 rounded"></div>
+                        <div className="h-16 bg-gray-200 dark:bg-gray-700 rounded"></div>
+                      </div>
+                    ) : (
+                      <>
+                        {institutionRequests.slice(0, 3).map((request) => (
+                          <Link
+                            key={request.id}
+                            href="/institution-requests"
+                            className="block p-4 border border-gray-200 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                          >
+                            <div className="flex items-start justify-between">
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center space-x-2 mb-2">
+                                  <span className="text-sm font-medium text-gray-900 dark:text-white">
+                                    {request.institution}
+                                  </span>
+                                  {request.matched_manager === user?.name && (
+                                    <span className="px-2 py-0.5 text-xs font-medium bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 rounded">
+                                      담당자
+                                    </span>
+                                  )}
+                                  {request.matched_team_leader === user?.name && (
+                                    <span className="px-2 py-0.5 text-xs font-medium bg-purple-100 dark:bg-purple-900 text-purple-700 dark:text-purple-300 rounded">
+                                      소속팀장
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="text-sm text-gray-600 dark:text-gray-400">
+                                  <span className="font-medium">{request.student_name}</span>
+                                  <span className="mx-2">·</span>
+                                  <span>{request.student_id}</span>
+                                </div>
+                                {request.request_content && (
+                                  <p className="text-xs font-medium text-gray-900 dark:text-white mt-1 line-clamp-1">
+                                    {request.request_content}
+                                  </p>
+                                )}
+                              </div>
+                              <div className="text-xs text-gray-400 dark:text-gray-500 ml-4">
+                                {new Date(request.created_at).toLocaleDateString("ko-KR", {
+                                  month: "short",
+                                  day: "numeric",
+                                })}
+                              </div>
+                            </div>
+                          </Link>
+                        ))}
+                        {institutionRequests.length > 3 && (
+                          <Link
+                            href="/institution-requests"
+                            className="block p-4 border border-gray-200 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors text-center"
+                          >
+                            <span className="text-sm font-medium text-blue-600 dark:text-blue-400">
+                              +{institutionRequests.length - 3}개 더 보기
+                            </span>
+                          </Link>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
+              {!institutionRequestsLoading && institutionRequests.length === 0 && user && (
+                <div className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">
+                  {(user?.is_admin || user?.is_super_admin) ? "요청이 없습니다" : "담당 요청이 없습니다"}
+                </div>
+              )}
             </div>
 
             {/* 캘린더 */}

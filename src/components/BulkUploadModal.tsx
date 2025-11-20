@@ -753,8 +753,8 @@ export default function BulkUploadModal({
         
         // 과목수 불일치 오류인 경우 과목수와 기관 필드 둘 다에 오류 추가
         if (validation.expectedSubjectCount) {
-          errors.push({
-            row: rowNum,
+        errors.push({
+          row: rowNum,
             field: "과목수",
             message: errorMessage,
           });
@@ -774,8 +774,8 @@ export default function BulkUploadModal({
             row: rowNum,
             field: "기관",
             message: errorMessage,
-          });
-        }
+        });
+      }
       }
 
       // validatePaymentAmount가 성공한 경우에만 수수료 계산 시도
@@ -819,11 +819,11 @@ export default function BulkUploadModal({
       } else {
         const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
         if (!dateRegex.test(row.paymentDate.trim())) {
-          errors.push({
-            row: rowNum,
-            field: "결제일자",
+        errors.push({
+          row: rowNum,
+          field: "결제일자",
             message: "결제일자 형식을 확인해주세요 (YYYY-MM-DD 형식으로 입력해주세요)",
-          });
+        });
         } else {
           // 유효한 날짜인지 확인
           const date = new Date(row.paymentDate.trim());
@@ -1491,7 +1491,7 @@ export default function BulkUploadModal({
                         <td className={hasFieldError("학생아이디") || hasFieldError("개강반") ? styles.errorCell : ""}>
                           <span className={styles.studentId}>
                             {row.studentId || "-"}
-                          </span>
+                            </span>
                         </td>
                         <td>
                           <span className={styles.notes}>

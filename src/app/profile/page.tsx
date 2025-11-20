@@ -243,6 +243,27 @@ export default function ProfilePage() {
       router.push("/auth/login");
       return;
     }
+    
+    // 교육원 담당자는 프로필 접근 불가 - 교육원 요청 페이지로 리다이렉트
+    const checkInstitutionManager = async () => {
+      try {
+        const { data: userData } = await supabase
+          .from("users")
+          .select("is_institution_manager")
+          .eq("id", user.id)
+          .single();
+        
+        if (userData?.is_institution_manager) {
+          router.replace("/institution-requests");
+          return;
+        }
+      } catch (error) {
+        logger.error("교육원 담당자 확인 오류:", error);
+      }
+    };
+    
+    checkInstitutionManager();
+    
     // 원수사 지점 사용자는 프로필 접근 불가 - 매출등록 페이지로 리다이렉트
     if (user.branch === "원수사") {
       router.replace("/sales");

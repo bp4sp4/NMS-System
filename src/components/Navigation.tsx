@@ -7,7 +7,6 @@ import { useAuth } from "./AuthContext";
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { User, ChevronDown } from "lucide-react";
-import ThemeToggle from "./ThemeToggle";
 import styles from "./Navigation.module.css";
 import { useTheme } from "./ThemeContext";
 
@@ -264,7 +263,7 @@ export default function Navigation() {
             >
               <div className="rounded-lg flex items-center justify-center mr-3">
                 <img
-                  src={isDark ? "/images/logo2.png" : "/images/logo_white.png"}
+                  src="/images/logo2.png"
                   alt="logo"
                   className="h-6"
                 />
@@ -585,8 +584,6 @@ export default function Navigation() {
                   </button>
                 ) : (
                   <>
-                {/* 다크모드 토글 - 관리자만 표시 (장은혜 본부장 제외) */}
-                {isAdmin && user?.name !== "장은혜" && <ThemeToggle />}
                 <span className="text-sm font-medium text-gray-900 dark:text-gray-100 transition-colors duration-300">
                   {user.name || "사용자"} ({user.email})
                 </span>

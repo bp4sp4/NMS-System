@@ -1113,7 +1113,7 @@ export default function InstitutionRequestsPage() {
           <div className="fixed inset-0 bg-[#00000070] bg-opacity-50 flex items-center justify-center z-50">
               <div className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
               <h3 className="text-lg font-semibold text-gray-900 mb-4">
-                {noteType === "manager" ? "담당자 처리 메모" : "소속팀장 확인 메모"}
+                {noteType === "manager" ? "담당자 처리 요청" : "소속팀장 확인 요청"}
               </h3>
                 
                 {/* 요청사항 표시 영역 */}

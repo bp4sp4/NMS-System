@@ -1235,7 +1235,7 @@
     max-width: 1200px;
     position: relative;
     --slider-transform: 0px;
-    --slider-width: 0px;
+    --slider-width: 100px;
     visibility: visible !important;
     opacity: 1 !important;
 }
@@ -1246,6 +1246,7 @@
     top: 0.25rem;
     left: 0.25rem;
     width: var(--slider-width, 100px);
+    min-width: 80px;
     height: calc(100% - 0.5rem);
     background: white;
     border-radius: 8px;
@@ -1256,6 +1257,7 @@
     z-index: 0;
     pointer-events: none;
     will-change: transform, width;
+    opacity: 1;
 }
 
 .mainTabButton {

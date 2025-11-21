@@ -1,3 +1,13 @@
+import { type ClassValue, clsx } from "clsx"
+import { twMerge } from "tailwind-merge"
+
+/**
+ * 클래스명을 병합하는 유틸리티 함수 (shadcn/ui용)
+ */
+export function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs))
+}
+
 /**
  * 사이트 URL을 동적으로 감지하는 함수
  * 우선순위: 환경 변수 > 현재 도메인 > 기본값

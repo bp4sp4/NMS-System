@@ -44,14 +44,6 @@ export default function SalesSupportPage() {
           tabsContainer.style.setProperty("--slider-transform", `${translateX}px`);
           tabsContainer.style.setProperty("--slider-width", `${buttonRect.width}px`);
           
-          // 배포 환경 대비: requestAnimationFrame으로 한 번 더 업데이트
-          requestAnimationFrame(() => {
-            if (tabsContainer && activeButton) {
-              tabsContainer.style.setProperty("--slider-transform", `${translateX}px`);
-              tabsContainer.style.setProperty("--slider-width", `${buttonRect.width}px`);
-            }
-          });
-          
           return true;
         }
       }
@@ -61,46 +53,71 @@ export default function SalesSupportPage() {
 
   // 메인 탭 변경 시 슬라이더 위치 업데이트 (useLayoutEffect로 초기 렌더링 시 즉시 실행)
   useLayoutEffect(() => {
+    // 즉시 실행
     updateMainSliderPosition();
+    // requestAnimationFrame으로 한 번 더 확실하게
+    requestAnimationFrame(() => {
+      updateMainSliderPosition();
+      requestAnimationFrame(() => {
+        updateMainSliderPosition();
+      });
+    });
   }, [activeMainTab]);
 
   // 메인 탭 슬라이더 위치 업데이트 (추가 안전장치)
   useEffect(() => {
-    const updateSliderPosition = () => {
-      // requestAnimationFrame을 사용하여 브라우저 렌더링 사이클에 맞춰 실행
+    const updatePosition = () => {
       requestAnimationFrame(() => {
-        updateMainSliderPosition();
-        // 한 번 더 확실하게
-        setTimeout(() => {
-          updateMainSliderPosition();
-        }, 0);
+        const success = updateMainSliderPosition();
+        if (!success) {
+          // 실패 시 여러 번 재시도
+          requestAnimationFrame(() => {
+            updateMainSliderPosition();
+          });
+        }
       });
     };
     
     // DOM이 완전히 렌더링된 후 위치 업데이트 (여러 번 시도)
-    const timeoutId1 = setTimeout(updateSliderPosition, 0);
-    const timeoutId2 = setTimeout(updateSliderPosition, 50);
-    const timeoutId3 = setTimeout(updateSliderPosition, 100);
-    const timeoutId4 = setTimeout(updateSliderPosition, 200);
-    const timeoutId5 = setTimeout(updateSliderPosition, 300);
+    const timeoutIds = [
+      setTimeout(updatePosition, 0),
+      setTimeout(updatePosition, 50),
+      setTimeout(updatePosition, 100),
+      setTimeout(updatePosition, 200),
+      setTimeout(updatePosition, 300),
+      setTimeout(updatePosition, 500),
+      setTimeout(updatePosition, 800),
+    ];
     
     // 페이지 로드 후에도 한 번 더 업데이트
     if (document.readyState === 'complete') {
-      updateSliderPosition();
+      updatePosition();
     } else {
-      window.addEventListener('load', updateSliderPosition);
+      window.addEventListener('load', updatePosition);
     }
     
     // 리사이즈 시 위치 업데이트
-    window.addEventListener("resize", updateSliderPosition);
+    window.addEventListener("resize", updatePosition);
+    
+    // MutationObserver로 DOM 변경 감지
+    const observer = new MutationObserver(() => {
+      updatePosition();
+    });
+    
+    if (mainTabsRef.current) {
+      observer.observe(mainTabsRef.current, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['class', 'style'],
+      });
+    }
     
     return () => {
-      clearTimeout(timeoutId1);
-      clearTimeout(timeoutId2);
-      clearTimeout(timeoutId3);
-      clearTimeout(timeoutId4);
-      window.removeEventListener("resize", updateSliderPosition);
-      window.removeEventListener('load', updateSliderPosition);
+      timeoutIds.forEach(clearTimeout);
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener('load', updatePosition);
+      observer.disconnect();
     };
   }, [activeMainTab]);
 

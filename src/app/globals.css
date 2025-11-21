@@ -56,13 +56,10 @@ html.dark {
   background-color: #111827;
 }
 
-
 /* 라이트모드에서 카드 배경 강제 설정 */
 .bg-white:not(input) {
   background-color: #ffffff !important;
 }
-
-
 
 /* 라이트모드에서 input 포커스 링 완전 제거 */
 html:not(.dark) input:focus {
@@ -70,8 +67,6 @@ html:not(.dark) input:focus {
   box-shadow: none !important;
   border-color: #d1d5db !important;
 }
-
-
 
 /* 라이트모드에서 모든 input 요소 강제 흰색 배경 - 최고 우선순위 */
 html:not(.dark) input[type="text"],
@@ -186,7 +181,6 @@ html:not(.dark) .bg-gray-700 {
 
 /* 라이트모드에서 그라데이션 강제 설정 */
 
-
 html:not(.dark) .from-blue-50 {
   background-color: #eff6ff !important;
 }
@@ -247,8 +241,6 @@ html:not(.dark) .p-3.rounded-lg:hover {
   background-color: #f9fafb !important;
 }
 
-
-
 html:not(.dark) .group:hover .p-3 {
   background-color: #f9fafb !important;
 }
@@ -305,7 +297,6 @@ html:not(.dark) .space-y-2 {
   background-color: #ffffff !important;
 }
 
-
 html:not(.dark) .from-blue-50 {
   background-color: #eff6ff !important;
 }
@@ -326,7 +317,6 @@ html:not(.dark) .text-blue-600 {
 html:not(.dark) .p-4.bg-gradient-to-r {
   background: linear-gradient(to right, #eff6ff, #e0e7ff) !important;
 }
-
 
 /* 다크모드에서 프로필 카드 호버 문제 해결 */
 .dark .bg-white:hover {
@@ -525,4 +515,9 @@ body {
 
 .animate-pulse-scale {
   animation: pulse-scale 3s ease-in-out infinite;
+}
+
+::view-transition-old(root), ::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
 }

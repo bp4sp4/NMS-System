@@ -24,6 +24,7 @@
     "axios": "^1.11.0",
     "bcryptjs": "^3.0.2",
     "chart.js": "^4.5.0",
+    "clsx": "^2.1.1",
     "docxtemplater": "^3.66.7",
     "dotenv": "^17.2.2",
     "framer-motion": "^12.23.13",
@@ -58,6 +59,7 @@
     "react-hook-form": "^7.66.0",
     "react-pdf": "^10.2.0",
     "react-signature-canvas": "^1.1.0-alpha.2",
+    "tailwind-merge": "^3.4.0",
     "tui-color-picker": "^2.2.8",
     "xlsx": "^0.18.5",
     "yup": "^1.7.1"

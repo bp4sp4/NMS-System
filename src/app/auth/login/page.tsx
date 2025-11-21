@@ -32,11 +32,27 @@ export default function LoginPage() {
         if (result.user?.id) {
           const { data: userData } = await supabase
             .from("users")
-            .select("is_institution_manager")
+            .select("is_institution_manager, name")
             .eq("id", result.user.id)
             .single();
           
-          if (userData?.is_institution_manager) {
+          const baseManager = !!userData?.is_institution_manager;
+
+          // institution_managers 테이블에서도 확인
+          const { data: institutionData } = await supabase
+            .from("institution_managers")
+            .select("institution")
+            .eq("user_id", result.user.id)
+            .maybeSingle();
+
+          const hasInstitutionEntry = !!institutionData?.institution;
+          const resolvedManager = baseManager || hasInstitutionEntry;
+
+          // 사용자 이름이 특정 기관명인 경우도 확인
+          const institutionNames = ["서울사이버평생교육원", "올티칭", "서사평", "해밀", "이젠에듀"];
+          const isInstitutionByName = userData?.name && institutionNames.includes(userData.name);
+
+          if (resolvedManager || isInstitutionByName) {
             // 교육원 담당자는 바로 교육원 요청 페이지로 이동
             logger.log("교육원 담당자 확인, 교육원 요청 페이지로 이동");
             router.push("/institution-requests");

@@ -1,13 +1,13 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/components/AuthContext";
 import { useRouter } from "next/navigation";
 import Header from "@/components/Navigation";
 import { logger } from "@/lib/logger";
 import TemplateEditor from "@/components/TemplateEditor";
 import { parseTemplate, validateTemplate, type ParsedTemplate } from "@/lib/templateParser";
-import { Plus, Save, Eye, Trash2, Edit, FileText } from "lucide-react";
+import { Plus, Save, Eye, Trash2, Edit, FileText, Upload } from "lucide-react";
 import styles from "./page.module.css";
 
 interface Template {
@@ -40,6 +40,9 @@ export default function AdminTemplatesNewPage() {
   // 미리보기 상태
   const [showPreview, setShowPreview] = useState(false);
   const [previewData, setPreviewData] = useState<{ [key: string]: string }>({});
+  
+  // 파일 업로드용 ref
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!isLoading && (!user || (!user.is_admin && !user.is_super_admin))) {
@@ -219,13 +222,57 @@ export default function AdminTemplatesNewPage() {
         <div className={styles.templatesSection}>
           <div className={styles.sectionHeader}>
             <h2 className={styles.sectionTitle}>템플릿 목록</h2>
-            <button
-              className={styles.createBtn}
-              onClick={() => setShowCreateModal(true)}
-            >
-              <Plus size={16} />
-              새 템플릿 생성
-            </button>
+            <div style={{ display: 'flex', gap: '0.5rem' }}>
+              <button
+                className={styles.createBtn}
+                onClick={() => fileInputRef.current?.click()}
+                style={{ backgroundColor: '#3b82f6' }}
+              >
+                <Upload size={16} />
+                파일 템플릿 만들기
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".pdf,.docx,.doc"
+                style={{ display: "none" }}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) {
+                    // 파일을 sessionStorage에 저장하고 문서 편집기로 이동
+                    const reader = new FileReader();
+                    reader.onload = (event) => {
+                      const arrayBuffer = event.target?.result as ArrayBuffer;
+                      const base64 = btoa(
+                        new Uint8Array(arrayBuffer).reduce(
+                          (data, byte) => data + String.fromCharCode(byte),
+                          ""
+                        )
+                      );
+                      
+                      // 파일 정보를 sessionStorage에 저장
+                      sessionStorage.setItem("uploadedFile", JSON.stringify({
+                        name: file.name,
+                        type: file.type,
+                        size: file.size,
+                        data: base64,
+                      }));
+                      
+                      // 문서 편집기로 이동
+                      router.push("/contracts/document-editor");
+                    };
+                    reader.readAsArrayBuffer(file);
+                  }
+                }}
+              />
+              <button
+                className={styles.createBtn}
+                onClick={() => setShowCreateModal(true)}
+              >
+                <Plus size={16} />
+                새 템플릿 생성
+              </button>
+            </div>
           </div>
 
           {(!templates || templates.length === 0) ? (

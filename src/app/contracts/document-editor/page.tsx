@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useAuth } from "@/components/AuthContext";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Header from "@/components/Navigation";
 import { logger } from "@/lib/logger";
 import { supabase } from "@/lib/supabase";
@@ -55,6 +55,8 @@ interface Annotation {
 export default function DocumentEditorPage() {
   const { user, isLoading } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const contractId = searchParams.get("id");
 
   // 상태 관리
   const [file, setFile] = useState<File | null>(null);
@@ -67,14 +69,169 @@ export default function DocumentEditorPage() {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [editMode, setEditMode] = useState<EditMode>("edit");
   const [selectedTool, setSelectedTool] = useState<ToolType>(null);
-  const [annotations, setAnnotations] = useState<Annotation[]>([]);
+  // annotations 상태를 항상 배열로 유지하기 위한 래퍼
+  const [annotationsRaw, setAnnotationsRaw] = useState<any>([]);
+  const annotations = useMemo(() => {
+    if (!annotationsRaw) return [];
+    if (!Array.isArray(annotationsRaw)) {
+      logger.error("annotationsRaw가 배열이 아닙니다:", annotationsRaw);
+      return [];
+    }
+    return annotationsRaw;
+  }, [annotationsRaw]);
+
+  // 어노테이션 검증 함수
+  const validateAnnotation = (ann: any): ann is Annotation => {
+    if (!ann || typeof ann !== 'object') return false;
+    if (typeof ann.id !== 'string' || !ann.id) return false;
+    if (typeof ann.x !== 'number' || isNaN(ann.x)) return false;
+    if (typeof ann.y !== 'number' || isNaN(ann.y)) return false;
+    if (ann.type !== 'signature' && ann.type !== 'text' && ann.type !== 'checkbox' && ann.type !== 'select' && ann.type !== null) return false;
+    return true;
+  };
+
+  // 어노테이션 배열 정리
+  const sanitizeAnnotations = useCallback((anns: any): Annotation[] => {
+    // null이나 undefined인 경우 빈 배열 반환
+    if (!anns) return [];
+    
+    // 배열이 아닌 경우 처리
+    if (!Array.isArray(anns)) {
+      // 단일 객체인 경우 배열로 변환
+      if (anns && typeof anns === 'object' && anns.id) {
+        anns = [anns];
+      } else {
+        logger.error("어노테이션이 배열이 아닙니다:", anns);
+        return [];
+      }
+    }
+    
+    try {
+      // 평탄화: 중첩 배열인 경우 평탄화
+      const flattened = anns.flat(Infinity);
+      
+      return flattened
+        .filter(validateAnnotation)
+        .map(ann => ({
+          id: String(ann.id),
+          type: ann.type,
+          x: Number(ann.x),
+          y: Number(ann.y),
+          width: ann.width != null ? Number(ann.width) : undefined,
+          height: ann.height != null ? Number(ann.height) : undefined,
+          content: typeof ann.content === 'string' ? ann.content : (ann.content != null ? String(ann.content) : undefined),
+          data: typeof ann.data === 'string' ? ann.data : undefined,
+        }))
+        .filter(ann => ann.id && !isNaN(ann.x) && !isNaN(ann.y));
+    } catch (error) {
+      logger.error("어노테이션 정리 오류:", error);
+      return [];
+    }
+  }, []);
+
+  // 안전한 어노테이션 설정 함수
+  const setAnnotationsSafe = useCallback((updater: Annotation[] | ((prev: Annotation[]) => Annotation[])) => {
+    setAnnotationsRaw((prev: any) => {
+      // prev가 배열이 아닌 경우 빈 배열로 초기화
+      const safePrev = Array.isArray(prev) ? prev : [];
+      const newAnnotations = typeof updater === 'function' ? updater(safePrev) : updater;
+      // 배열이 아닌 경우 빈 배열 반환
+      if (!Array.isArray(newAnnotations)) {
+        logger.error("어노테이션 배열이 아닙니다:", newAnnotations, typeof newAnnotations);
+        return [];
+      }
+      const cleaned = sanitizeAnnotations(newAnnotations);
+      // 최종 검증: cleaned가 배열인지 확인
+      if (!Array.isArray(cleaned)) {
+        logger.error("sanitizeAnnotations가 배열을 반환하지 않았습니다:", cleaned);
+        return [];
+      }
+      return cleaned;
+    });
+  }, [sanitizeAnnotations]);
+
+  // 안전한 어노테이션 배열 (메모이제이션)
+  const safeAnnotations = useMemo(() => {
+    try {
+      if (!annotations) return [];
+      if (!Array.isArray(annotations)) {
+        logger.error("어노테이션이 배열이 아닙니다:", annotations, typeof annotations);
+        return [];
+      }
+      const sanitized = sanitizeAnnotations(annotations);
+      if (!Array.isArray(sanitized)) {
+        logger.error("sanitizeAnnotations가 배열을 반환하지 않았습니다:", sanitized);
+        return [];
+      }
+      // 최종 검증: 모든 항목이 유효한 어노테이션인지 확인
+      const valid = sanitized.filter(ann => {
+        if (!ann || typeof ann !== 'object') return false;
+        if (Array.isArray(ann)) return false; // 배열이 아닌 객체만 허용
+        if (!ann.id || typeof ann.id !== 'string') return false;
+        if (typeof ann.x !== 'number' || isNaN(ann.x)) return false;
+        if (typeof ann.y !== 'number' || isNaN(ann.y)) return false;
+        // 어노테이션 객체의 모든 속성이 원시 타입인지 확인
+        if (ann.content !== undefined && typeof ann.content !== 'string') return false;
+        if (ann.data !== undefined && typeof ann.data !== 'string') return false;
+        if (ann.width !== undefined && (typeof ann.width !== 'number' || isNaN(ann.width))) return false;
+        if (ann.height !== undefined && (typeof ann.height !== 'number' || isNaN(ann.height))) return false;
+        return true;
+      });
+      // 최종 안전성 검증: 반환된 배열이 실제로 배열인지 확인
+      if (!Array.isArray(valid)) {
+        logger.error("필터링 결과가 배열이 아닙니다:", valid);
+        return [];
+      }
+      return valid;
+    } catch (error) {
+      logger.error("safeAnnotations 생성 오류:", error);
+      return [];
+    }
+  }, [annotations, sanitizeAnnotations]);
+
+  // annotations가 항상 배열인지 확인하는 useEffect
+  useEffect(() => {
+    if (!Array.isArray(annotations)) {
+      logger.error("어노테이션이 배열이 아닙니다:", annotations);
+      setAnnotationsSafe([]);
+      return;
+    }
+    // 배열 내부에 객체가 직접 들어있는지 확인
+    const hasInvalidItems = annotations.some(item => {
+      if (!item || typeof item !== 'object') return false;
+      // 어노테이션 객체가 아닌 경우 (예: 중첩 배열, 다른 객체)
+      if (Array.isArray(item)) return true;
+      if (!validateAnnotation(item)) return true;
+      return false;
+    });
+    if (hasInvalidItems) {
+      logger.error("어노테이션 배열에 잘못된 항목이 있습니다:", annotations);
+      const cleaned = sanitizeAnnotations(annotations);
+      if (Array.isArray(cleaned)) {
+        setAnnotationsSafe(cleaned);
+      } else {
+        setAnnotationsSafe([]);
+      }
+    }
+  }, [annotations, sanitizeAnnotations, validateAnnotation, setAnnotationsSafe]);
+
   const [isDragging, setIsDragging] = useState(false);
   const [draggedAnnotationId, setDraggedAnnotationId] = useState<string | null>(null);
   const [dragStart, setDragStart] = useState<{ x: number; y: number } | null>(null);
+  const [isDrawingText, setIsDrawingText] = useState(false);
+  const [textFieldStart, setTextFieldStart] = useState<{ x: number; y: number } | null>(null);
+  const [textFieldPreview, setTextFieldPreview] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
+  const [selectedAnnotationId, setSelectedAnnotationId] = useState<string | null>(null);
+  const [isResizing, setIsResizing] = useState(false);
+  const [resizeHandle, setResizeHandle] = useState<string | null>(null);
+  const [resizeStart, setResizeStart] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
   const [showSignaturePad, setShowSignaturePad] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [showSaveModal, setShowSaveModal] = useState(false);
+  const [showTemplateModal, setShowTemplateModal] = useState(false);
   const [contractTitle, setContractTitle] = useState("");
+  const [templateName, setTemplateName] = useState("");
+  const [templateDescription, setTemplateDescription] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   
   // Refs
@@ -223,16 +380,17 @@ export default function DocumentEditorPage() {
       height: 100,
       data: signatureData,
     };
-    setAnnotations([...annotations, newAnnotation]);
+    setAnnotationsSafe((prev) => [...prev, newAnnotation]);
   };
 
-  // 문서 클릭 시 어노테이션 추가
-  const handleDocumentClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    // 드래그 중이면 클릭 이벤트 무시
+  // 문서 마우스 다운 (텍스트 필드 드래그 시작)
+  const handleDocumentMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    // 드래그 중이면 무시
     if (isDragging || draggedAnnotationId) {
       return;
     }
 
+    // 편집 모드에서만 필드 생성 가능
     if (!selectedTool || editMode !== "edit") return;
     if (!pdfContainerRef.current) return;
 
@@ -241,17 +399,10 @@ export default function DocumentEditorPage() {
     const y = (e.clientY - containerRect.top) / zoom;
 
     if (selectedTool === "text") {
-      const text = prompt("텍스트를 입력하세요:");
-      if (text) {
-        const newAnnotation: Annotation = {
-          id: Date.now().toString(),
-          type: "text",
-          x,
-          y,
-          content: text,
-        };
-        setAnnotations([...annotations, newAnnotation]);
-      }
+      // 텍스트 필드 드래그 시작 (양식 필드 영역 지정)
+      setIsDrawingText(true);
+      setTextFieldStart({ x, y });
+      setTextFieldPreview({ x, y, width: 0, height: 0 });
     } else if (selectedTool === "checkbox") {
       const newAnnotation: Annotation = {
         id: Date.now().toString(),
@@ -261,7 +412,7 @@ export default function DocumentEditorPage() {
         width: 20,
         height: 20,
       };
-      setAnnotations([...annotations, newAnnotation]);
+      setAnnotationsSafe((prev) => [...prev, newAnnotation]);
     } else if (selectedTool === "select") {
       const newAnnotation: Annotation = {
         id: Date.now().toString(),
@@ -271,28 +422,210 @@ export default function DocumentEditorPage() {
         width: 100,
         height: 30,
       };
-      setAnnotations([...annotations, newAnnotation]);
+      setAnnotationsSafe((prev) => [...prev, newAnnotation]);
     }
+  };
+
+  // 문서 마우스 이동 (텍스트 필드 드래그 중)
+  const handleDocumentMouseMove = useCallback((e: MouseEvent) => {
+    if (!isDrawingText || !textFieldStart || !pdfContainerRef.current) return;
+
+    const containerRect = pdfContainerRef.current.getBoundingClientRect();
+    const currentX = (e.clientX - containerRect.left) / zoom;
+    const currentY = (e.clientY - containerRect.top) / zoom;
+
+    const width = Math.abs(currentX - textFieldStart.x);
+    const height = Math.abs(currentY - textFieldStart.y);
+    const x = Math.min(textFieldStart.x, currentX);
+    const y = Math.min(textFieldStart.y, currentY);
+
+    setTextFieldPreview({ x, y, width, height });
+  }, [isDrawingText, textFieldStart, zoom]);
+
+  // 문서 마우스 업 (텍스트 필드 생성)
+  const handleDocumentMouseUp = useCallback(() => {
+    if (isResizing) {
+      setIsResizing(false);
+      setResizeHandle(null);
+      setResizeStart(null);
+      return;
+    }
+
+    if (!isDrawingText || !textFieldPreview || !textFieldStart) return;
+
+    // 최소 크기 체크 (너무 작으면 무시)
+    if (textFieldPreview.width < 50 || textFieldPreview.height < 20) {
+      setIsDrawingText(false);
+      setTextFieldStart(null);
+      setTextFieldPreview(null);
+      return;
+    }
+
+    // 양식 필드 생성 (입력 필드 영역 지정)
+    const newAnnotation: Annotation = {
+      id: Date.now().toString(),
+      type: "text",
+      x: textFieldPreview.x,
+      y: textFieldPreview.y,
+      width: textFieldPreview.width,
+      height: textFieldPreview.height,
+      content: "", // 입력 모드에서 입력할 내용
+    };
+    setAnnotationsSafe((prev) => [...prev, newAnnotation]);
+    setSelectedAnnotationId(newAnnotation.id);
+
+    setIsDrawingText(false);
+    setTextFieldStart(null);
+    setTextFieldPreview(null);
+  }, [isDrawingText, textFieldPreview, textFieldStart, isResizing]);
+
+  // 문서 클릭 시 어노테이션 추가 (기존 기능 유지 - 다른 도구용)
+  const handleDocumentClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    // 드래그 중이면 클릭 이벤트 무시
+    if (isDragging || draggedAnnotationId || isDrawingText) {
+      return;
+    }
+    // 텍스트 도구는 드래그 방식만 사용
+    if (selectedTool === "text") {
+      return;
+    }
+  };
+
+  // 어노테이션 클릭 (선택)
+  const handleAnnotationClick = (e: React.MouseEvent<HTMLDivElement>, annotationId: string) => {
+    if (editMode !== "edit") return;
+    e.stopPropagation();
+    setSelectedAnnotationId(annotationId);
   };
 
   // 어노테이션 드래그 시작
   const handleAnnotationMouseDown = (e: React.MouseEvent<HTMLDivElement>, annotationId: string) => {
     if (editMode !== "edit") return;
     
+    // 크기 조절 핸들 클릭인지 확인
+    const target = e.target as HTMLElement;
+    if (target.classList.contains(styles.resizeHandle)) {
+      return; // 크기 조절 핸들 이벤트는 별도 처리
+    }
+    
     e.stopPropagation();
     setIsDragging(true);
     setDraggedAnnotationId(annotationId);
+    setSelectedAnnotationId(annotationId);
     
     if (!pdfContainerRef.current) return;
     
     const containerRect = pdfContainerRef.current.getBoundingClientRect();
-    const annotation = annotations.find((ann) => ann.id === annotationId);
-    if (!annotation) return;
+    if (!Array.isArray(annotations)) return;
+    const annotation = annotations.find((ann) => ann && typeof ann === 'object' && ann.id === annotationId);
+    if (!annotation || !validateAnnotation(annotation)) return;
     
     const startX = (e.clientX - containerRect.left) / zoom - annotation.x;
     const startY = (e.clientY - containerRect.top) / zoom - annotation.y;
     setDragStart({ x: startX, y: startY });
   };
+
+  // 크기 조절 핸들 마우스 다운
+  const handleResizeMouseDown = (e: React.MouseEvent<HTMLDivElement>, annotationId: string, handle: string) => {
+    if (editMode !== "edit") return;
+    e.stopPropagation();
+    
+    if (!Array.isArray(annotations)) return;
+    const annotation = annotations.find((ann) => ann && typeof ann === 'object' && ann.id === annotationId);
+    if (!annotation || !validateAnnotation(annotation) || !annotation.width || !annotation.height) return;
+    
+    setIsResizing(true);
+    setResizeHandle(handle);
+    setSelectedAnnotationId(annotationId);
+    
+    if (!pdfContainerRef.current) return;
+    
+    const containerRect = pdfContainerRef.current.getBoundingClientRect();
+    const startX = (e.clientX - containerRect.left) / zoom;
+    const startY = (e.clientY - containerRect.top) / zoom;
+    
+    setResizeStart({
+      x: startX,
+      y: startY,
+      width: annotation.width,
+      height: annotation.height,
+    });
+  };
+
+  // 크기 조절 중 마우스 이동
+  const handleResizeMouseMove = useCallback((e: MouseEvent) => {
+    if (!isResizing || !resizeHandle || !resizeStart || !selectedAnnotationId || !pdfContainerRef.current) return;
+
+    const containerRect = pdfContainerRef.current.getBoundingClientRect();
+    const currentX = (e.clientX - containerRect.left) / zoom;
+    const currentY = (e.clientY - containerRect.top) / zoom;
+
+    // 현재 annotations에서 찾기 (safeAnnotations는 의존성 문제로 직접 사용 불가)
+    const currentAnnotations = Array.isArray(annotations) ? annotations : [];
+    const annotation = currentAnnotations.find((ann) => ann && typeof ann === 'object' && ann.id === selectedAnnotationId);
+    if (!annotation || !validateAnnotation(annotation)) return;
+
+    let newWidth = resizeStart.width;
+    let newHeight = resizeStart.height;
+    let newX = annotation.x;
+    let newY = annotation.y;
+
+    const deltaX = currentX - resizeStart.x;
+    const deltaY = currentY - resizeStart.y;
+
+    // 핸들 위치에 따라 크기 조절
+    switch (resizeHandle) {
+      case "nw": // 왼쪽 위
+        newWidth = Math.max(50, resizeStart.width - deltaX);
+        newHeight = Math.max(20, resizeStart.height - deltaY);
+        newX = annotation.x + (resizeStart.width - newWidth);
+        newY = annotation.y + (resizeStart.height - newHeight);
+        break;
+      case "n": // 위
+        newHeight = Math.max(20, resizeStart.height - deltaY);
+        newY = annotation.y + (resizeStart.height - newHeight);
+        break;
+      case "ne": // 오른쪽 위
+        newWidth = Math.max(50, resizeStart.width + deltaX);
+        newHeight = Math.max(20, resizeStart.height - deltaY);
+        newY = annotation.y + (resizeStart.height - newHeight);
+        break;
+      case "e": // 오른쪽
+        newWidth = Math.max(50, resizeStart.width + deltaX);
+        break;
+      case "se": // 오른쪽 아래
+        newWidth = Math.max(50, resizeStart.width + deltaX);
+        newHeight = Math.max(20, resizeStart.height + deltaY);
+        break;
+      case "s": // 아래
+        newHeight = Math.max(20, resizeStart.height + deltaY);
+        break;
+      case "sw": // 왼쪽 아래
+        newWidth = Math.max(50, resizeStart.width - deltaX);
+        newHeight = Math.max(20, resizeStart.height + deltaY);
+        newX = annotation.x + (resizeStart.width - newWidth);
+        break;
+      case "w": // 왼쪽
+        newWidth = Math.max(50, resizeStart.width - deltaX);
+        newX = annotation.x + (resizeStart.width - newWidth);
+        break;
+    }
+
+    setAnnotationsSafe((prev) =>
+      prev.map((ann) =>
+        ann.id === selectedAnnotationId
+          ? { ...ann, x: newX, y: newY, width: newWidth, height: newHeight }
+          : ann
+      )
+    );
+  }, [isResizing, resizeHandle, resizeStart, selectedAnnotationId, zoom, annotations, validateAnnotation]);
+
+  // 크기 조절 종료
+  const handleResizeMouseUp = useCallback(() => {
+    setIsResizing(false);
+    setResizeHandle(null);
+    setResizeStart(null);
+  }, []);
 
   // 드래그 상태를 ref로 관리하여 최신 값 유지
   const dragStateRef = useRef({
@@ -319,7 +652,7 @@ export default function DocumentEditorPage() {
     const x = (e.clientX - containerRect.left) / zoom - dragState.dragStart.x;
     const y = (e.clientY - containerRect.top) / zoom - dragState.dragStart.y;
 
-    setAnnotations((prev) =>
+    setAnnotationsSafe((prev) =>
       prev.map((ann) =>
         ann.id === dragState.draggedAnnotationId
           ? { ...ann, x: Math.max(0, x), y: Math.max(0, y) }
@@ -337,7 +670,7 @@ export default function DocumentEditorPage() {
 
   // 어노테이션 삭제
   const handleAnnotationDelete = (id: string) => {
-    setAnnotations(annotations.filter((ann) => ann.id !== id));
+    setAnnotationsSafe((prev) => prev.filter((ann) => ann.id !== id));
   };
 
   // PDF 생성 (공통 함수)
@@ -495,12 +828,16 @@ export default function DocumentEditorPage() {
               logging: false,
               backgroundColor: "#ffffff",
             }).then(canvas => {
-              const pageAnnotations = annotations
+              // 안전한 어노테이션 배열 사용
+              const safeAnns = Array.isArray(annotations) ? sanitizeAnnotations(annotations) : [];
+              const pageAnnotations = safeAnns
                 .map(ann => {
+                  if (!ann || typeof ann !== 'object' || !ann.id) return "";
                   if (ann.type === "signature" && ann.data) {
                     return `<div style="position: absolute; left: ${ann.x}px; top: ${ann.y}px; z-index: 10;"><img src="${ann.data}" alt="서명" style="max-width: ${ann.width || 200}px; max-height: ${ann.height || 100}px;" /></div>`;
                   } else if (ann.type === "text") {
-                    return `<div style="position: absolute; left: ${ann.x}px; top: ${ann.y}px; z-index: 10; background: rgba(255, 255, 0, 0.3); padding: 2px 4px; border-radius: 2px;">${ann.content}</div>`;
+                    const textContent = typeof ann.content === "string" ? ann.content : "";
+                    return `<div style="position: absolute; left: ${ann.x}px; top: ${ann.y}px; z-index: 10; background: rgba(255, 255, 0, 0.3); padding: 2px 4px; border-radius: 2px;">${textContent}</div>`;
                   } else if (ann.type === "checkbox") {
                     return `<div style="position: absolute; left: ${ann.x}px; top: ${ann.y}px; z-index: 10;"><input type="checkbox" checked disabled /></div>`;
                   } else if (ann.type === "select") {
@@ -525,12 +862,16 @@ export default function DocumentEditorPage() {
         }
       } else if (fileType === "docx" && documentContent) {
         // DOCX의 경우: 원본 HTML + 어노테이션
-        const annotationsHtml = annotations
+        // 안전한 어노테이션 배열 사용
+        const safeAnns = Array.isArray(annotations) ? sanitizeAnnotations(annotations) : [];
+        const annotationsHtml = safeAnns
           .map(ann => {
+            if (!ann || typeof ann !== 'object' || !ann.id) return "";
             if (ann.type === "signature" && ann.data) {
               return `<div style="position: absolute; left: ${ann.x}px; top: ${ann.y}px; z-index: 10;"><img src="${ann.data}" alt="서명" style="max-width: ${ann.width || 200}px; max-height: ${ann.height || 100}px;" /></div>`;
             } else if (ann.type === "text") {
-              return `<div style="position: absolute; left: ${ann.x}px; top: ${ann.y}px; z-index: 10; background: rgba(255, 255, 0, 0.3); padding: 2px 4px; border-radius: 2px;">${ann.content}</div>`;
+              const textContent = typeof ann.content === "string" ? ann.content : "";
+              return `<div style="position: absolute; left: ${ann.x}px; top: ${ann.y}px; z-index: 10; background: rgba(255, 255, 0, 0.3); padding: 2px 4px; border-radius: 2px;">${textContent}</div>`;
             } else if (ann.type === "checkbox") {
               return `<div style="position: absolute; left: ${ann.x}px; top: ${ann.y}px; z-index: 10;"><input type="checkbox" checked disabled /></div>`;
             } else if (ann.type === "select") {
@@ -546,24 +887,39 @@ export default function DocumentEditorPage() {
         </div>`;
       }
 
+      // 사용자 정보를 쿠키에 저장
+      if (user?.id) {
+        document.cookie = `userId=${encodeURIComponent(user.id)}; path=/; max-age=3600`;
+        if (user.branch) {
+          document.cookie = `userBranch=${encodeURIComponent(user.branch)}; path=/; max-age=3600`;
+        }
+      }
+
       // 세션 가져오기
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session) {
-        throw new Error("인증 세션이 없습니다.");
+      
+      // 헤더 설정
+      const headers: HeadersInit = {
+        "Content-Type": "application/json",
+      };
+      
+      // 세션이 있으면 토큰 추가
+      if (session?.access_token) {
+        headers["Authorization"] = `Bearer ${session.access_token}`;
       }
+
+      // 안전한 어노테이션 배열 사용
+      const safeAnnsForSave = Array.isArray(annotations) ? sanitizeAnnotations(annotations) : [];
 
       // 계약서 저장 API 호출
       const response = await fetch("/api/contracts", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${session.access_token}`,
-        },
+        headers,
         body: JSON.stringify({
           template_id: "00000000-0000-0000-0000-000000000000", // 파일 업로드 방식이므로 임시 ID
           title: contractTitle,
           form_data: {
-            annotations: annotations,
+            annotations: safeAnnsForSave,
             fileName: file?.name || "uploaded_document",
             fileType: fileType,
           },
@@ -587,6 +943,97 @@ export default function DocumentEditorPage() {
     } catch (error) {
       logger.error("계약서 저장 오류:", error);
       alert(error instanceof Error ? error.message : "계약서 저장 중 오류가 발생했습니다.");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  // 템플릿으로 저장
+  const handleSaveAsTemplate = async () => {
+    if (!templateName.trim()) {
+      alert("템플릿 이름을 입력해주세요.");
+      return;
+    }
+
+    if (!user) {
+      alert("로그인이 필요합니다.");
+      return;
+    }
+
+    if (!user.is_admin && !user.is_super_admin) {
+      alert("템플릿 저장은 관리자만 가능합니다.");
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      // PDF 생성
+      const pdf = await generatePDF();
+      const pdfBlob = pdf.output("blob");
+      
+      // PDF를 base64로 변환
+      const reader = new FileReader();
+      const pdfBase64 = await new Promise<string>((resolve, reject) => {
+        reader.onload = () => {
+          const result = reader.result as string;
+          const base64 = result.split(",")[1];
+          resolve(base64);
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(pdfBlob);
+      });
+
+      // 안전한 어노테이션 배열 사용
+      const safeAnnsForSave = Array.isArray(annotations) ? sanitizeAnnotations(annotations) : [];
+
+      // 템플릿 데이터 생성 (어노테이션 정보를 포함한 JSON)
+      const templateData = {
+        name: templateName,
+        description: templateDescription || `파일 업로드로 생성된 양식 (${safeAnnsForSave.length}개 입력 필드)`,
+        content: JSON.stringify({
+          type: 'uploaded_template',
+          fileName: file?.name || "uploaded_document",
+          fileType: fileType,
+          annotations: safeAnnsForSave,
+          pdf_data: pdfBase64,
+        }),
+        variables: [] // 파일 업로드 템플릿은 변수가 없음
+      };
+
+      // 세션 가져오기
+      const { data: { session } } = await supabase.auth.getSession();
+      
+      const headers: HeadersInit = {
+        "Content-Type": "application/json",
+      };
+      
+      if (session?.access_token) {
+        headers["Authorization"] = `Bearer ${session.access_token}`;
+      }
+
+      // 템플릿 저장 API 호출
+      const response = await fetch("/api/contract-templates", {
+        method: "POST",
+        headers,
+        body: JSON.stringify(templateData),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({ error: "알 수 없는 오류" }));
+        throw new Error(errorData.error || "템플릿 저장에 실패했습니다.");
+      }
+
+      const result = await response.json();
+      setShowTemplateModal(false);
+      setTemplateName("");
+      setTemplateDescription("");
+      alert("템플릿이 저장되었습니다.");
+      
+      // 어드민 템플릿 관리 페이지로 이동
+      router.push("/admin/templates");
+    } catch (error) {
+      logger.error("템플릿 저장 오류:", error);
+      alert(error instanceof Error ? error.message : "템플릿 저장 중 오류가 발생했습니다.");
     } finally {
       setIsSaving(false);
     }
@@ -686,6 +1133,83 @@ export default function DocumentEditorPage() {
     }
   }, [isLoading, user, loadPDF, loadWordDocument]); // loadPDF, loadWordDocument 의존성 추가
 
+  // 계약서 불러오기 (contractId가 있을 때)
+  useEffect(() => {
+    if (!contractId || !user) return;
+
+    const loadContract = async () => {
+      try {
+        // 사용자 정보를 쿠키에 저장
+        document.cookie = `userId=${encodeURIComponent(user.id)}; path=/; max-age=3600`;
+        if (user.branch) {
+          document.cookie = `userBranch=${encodeURIComponent(user.branch)}; path=/; max-age=3600`;
+        }
+
+        // 세션 가져오기
+        const { data: { session } } = await supabase.auth.getSession();
+        
+        const headers: HeadersInit = {
+          "Content-Type": "application/json",
+        };
+        
+        if (session?.access_token) {
+          headers["Authorization"] = `Bearer ${session.access_token}`;
+        }
+
+        const response = await fetch(`/api/contracts/${contractId}`, { headers });
+        
+        if (response.ok) {
+          const data = await response.json();
+          const contractData = data.contract;
+          
+          // 계약서 제목 설정
+          if (contractData.title) {
+            setContractTitle(contractData.title);
+          }
+          
+          // 어노테이션 복원
+          if (contractData.form_data?.annotations) {
+            const annotationsData = contractData.form_data.annotations;
+            if (Array.isArray(annotationsData)) {
+              const restoredAnnotations = sanitizeAnnotations(annotationsData);
+              setAnnotationsSafe(restoredAnnotations);
+            } else if (typeof annotationsData === 'object' && annotationsData !== null) {
+              // 단일 객체인 경우 배열로 변환
+              const restoredAnnotations = sanitizeAnnotations([annotationsData]);
+              setAnnotationsSafe(restoredAnnotations);
+            }
+          }
+          
+          // PDF 데이터가 있으면 로드
+          if (contractData.pdf_data) {
+            try {
+              // base64를 Blob으로 변환
+              const binaryString = atob(contractData.pdf_data);
+              const bytes = new Uint8Array(binaryString.length);
+              for (let i = 0; i < binaryString.length; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+              }
+              const blob = new Blob([bytes], { type: "application/pdf" });
+              const pdfFile = new File([blob], contractData.form_data?.fileName || "contract.pdf", { type: "application/pdf" });
+              
+              setFile(pdfFile);
+              await new Promise(resolve => setTimeout(resolve, 200));
+              
+              setFileType("pdf");
+              await loadPDF(pdfFile);
+            } catch (error) {
+              logger.error("PDF 로드 오류:", error);
+            }
+          }
+        }
+      } catch (error) {
+        logger.error("계약서 불러오기 오류:", error);
+      }
+    };
+
+    loadContract();
+  }, [contractId, user, loadPDF]);
+
   useEffect(() => {
     // 전체화면 이벤트 리스너
     const handleFullscreenChange = () => {
@@ -699,7 +1223,7 @@ export default function DocumentEditorPage() {
     };
   }, []);
 
-  // 드래그 이벤트 리스너
+  // 드래그 이벤트 리스너 (어노테이션 이동용)
   useEffect(() => {
     if (isDragging) {
       document.addEventListener("mousemove", handleMouseMove);
@@ -716,6 +1240,58 @@ export default function DocumentEditorPage() {
       }
     };
   }, [isDragging, handleMouseMove, handleMouseUp]);
+
+  // 텍스트 필드 드래그 이벤트 리스너
+  useEffect(() => {
+    if (isDrawingText) {
+      document.addEventListener("mousemove", handleDocumentMouseMove);
+      document.addEventListener("mouseup", handleDocumentMouseUp);
+      document.addEventListener("mouseleave", handleDocumentMouseUp);
+    }
+
+    return () => {
+      if (isDrawingText) {
+        document.removeEventListener("mousemove", handleDocumentMouseMove);
+        document.removeEventListener("mouseup", handleDocumentMouseUp);
+        document.removeEventListener("mouseleave", handleDocumentMouseUp);
+      }
+    };
+  }, [isDrawingText, handleDocumentMouseMove, handleDocumentMouseUp]);
+
+  // 크기 조절 이벤트 리스너
+  useEffect(() => {
+    if (isResizing) {
+      document.addEventListener("mousemove", handleResizeMouseMove);
+      document.addEventListener("mouseup", handleResizeMouseUp);
+      document.addEventListener("mouseleave", handleResizeMouseUp);
+    }
+
+    return () => {
+      if (isResizing) {
+        document.removeEventListener("mousemove", handleResizeMouseMove);
+        document.removeEventListener("mouseup", handleResizeMouseUp);
+        document.removeEventListener("mouseleave", handleResizeMouseUp);
+      }
+    };
+  }, [isResizing, handleResizeMouseMove, handleResizeMouseUp]);
+
+  // 문서 클릭 시 선택 해제
+  useEffect(() => {
+    const handleDocumentClickOutside = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      if (!target.closest(`.${styles.annotation}`) && !target.closest(`.${styles.resizeHandle}`)) {
+        setSelectedAnnotationId(null);
+      }
+    };
+
+    if (editMode === "edit") {
+      document.addEventListener("click", handleDocumentClickOutside);
+    }
+
+    return () => {
+      document.removeEventListener("click", handleDocumentClickOutside);
+    };
+  }, [editMode]);
 
   // react-pdf CSS는 자동으로 로드됨 (필요시 추가)
 
@@ -858,6 +1434,8 @@ export default function DocumentEditorPage() {
             ref={documentViewerRef}
             className={styles.documentViewer}
             onClick={handleDocumentClick}
+            onMouseDown={handleDocumentMouseDown}
+            style={{ cursor: selectedTool === "text" && editMode === "edit" ? "crosshair" : "default" }}
           >
             <div
               ref={pdfContainerRef}
@@ -865,7 +1443,7 @@ export default function DocumentEditorPage() {
               style={{ transform: `scale(${zoom})`, transformOrigin: "top center" }}
             >
               {fileType === "pdf" && pdfFileUrl ? (
-                <div className={styles.pdfPages}>
+                <div className={styles.pdfPages} style={{ position: "relative" }}>
                   <DynamicPDFViewer
                     file={pdfFileUrl}
                     onLoadSuccess={onDocumentLoadSuccess}
@@ -873,19 +1451,49 @@ export default function DocumentEditorPage() {
                     zoom={zoom}
                   />
                   {/* 어노테이션 레이어 */}
-                  {numPages > 0 && annotations.map((annotation) => (
+                  <div className={styles.annotationLayer} style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%" }}>
+                    {/* 텍스트 필드 드래그 미리보기 */}
+                    {isDrawingText && textFieldPreview && (
+                      <div
+                        style={{
+                          position: "absolute",
+                          left: `${textFieldPreview.x}px`,
+                          top: `${textFieldPreview.y}px`,
+                          width: `${textFieldPreview.width}px`,
+                          height: `${textFieldPreview.height}px`,
+                          border: "2px dashed #2563eb",
+                          backgroundColor: "rgba(37, 99, 235, 0.1)",
+                          pointerEvents: "none",
+                          zIndex: 100,
+                        }}
+                      />
+                    )}
+                    {/* 어노테이션들 */}
+                    {numPages > 0 && Array.isArray(safeAnnotations) && safeAnnotations.length > 0 && safeAnnotations.map((annotation) => {
+                    // 추가 안전 검증
+                    if (!annotation || typeof annotation !== 'object' || Array.isArray(annotation)) {
+                      return null;
+                    }
+                    if (!annotation.id || typeof annotation.id !== 'string') {
+                      return null;
+                    }
+                    if (typeof annotation.x !== 'number' || typeof annotation.y !== 'number') {
+                      return null;
+                    }
+                    return (
                     <div
                       key={annotation.id}
-                      className={`${styles.annotation} ${draggedAnnotationId === annotation.id ? styles.annotationDragging : ""}`}
+                      className={`${styles.annotation} ${draggedAnnotationId === annotation.id ? styles.annotationDragging : ""} ${selectedAnnotationId === annotation.id ? styles.annotationSelected : ""}`}
                       style={{
                         position: "absolute",
                         left: `${annotation.x}px`,
                         top: `${annotation.y}px`,
                         width: annotation.width ? `${annotation.width}px` : "auto",
                         height: annotation.height ? `${annotation.height}px` : "auto",
-                        zIndex: draggedAnnotationId === annotation.id ? 20 : 10,
-                        cursor: editMode === "edit" ? "move" : "default",
+                        zIndex: draggedAnnotationId === annotation.id || selectedAnnotationId === annotation.id ? 20 : 10,
+                        cursor: editMode === "edit" && annotation.type !== "text" ? "move" : "default",
                       }}
+                      onClick={(e) => handleAnnotationClick(e, annotation.id)}
                       onMouseDown={(e) => handleAnnotationMouseDown(e, annotation.id)}
                     >
                       {annotation.type === "signature" && annotation.data && (
@@ -900,9 +1508,87 @@ export default function DocumentEditorPage() {
                         />
                       )}
                       {annotation.type === "text" && (
-                        <span className={styles.textAnnotation}>
-                          {annotation.content}
-                        </span>
+                        <>
+                          {editMode === "edit" ? (
+                            // 편집 모드: 필드 영역만 표시 (입력 불가)
+                            <div
+                              className={styles.textFieldPlaceholder}
+                              style={{
+                                width: annotation.width ? `${annotation.width}px` : "200px",
+                                height: annotation.height ? `${annotation.height}px` : "30px",
+                                position: "absolute",
+                                left: 0,
+                                top: 0,
+                              }}
+                            >
+                              <span className={styles.fieldLabel}>입력 필드</span>
+                            </div>
+                          ) : (
+                            // 입력 모드: 실제 입력 가능한 필드
+                            <input
+                              type="text"
+                              className={styles.textInput}
+                              value={typeof annotation.content === "string" ? annotation.content : ""}
+                              onChange={(e) => {
+                                setAnnotationsSafe((prev) =>
+                                  prev.map((ann) =>
+                                    ann.id === annotation.id
+                                      ? { ...ann, content: e.target.value }
+                                      : ann
+                                  )
+                                );
+                              }}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                              }}
+                              style={{
+                                width: annotation.width ? `${annotation.width}px` : "200px",
+                                height: annotation.height ? `${annotation.height}px` : "30px",
+                                position: "absolute",
+                                left: 0,
+                                top: 0,
+                              }}
+                              placeholder="여기에 입력하세요"
+                            />
+                          )}
+                          {selectedAnnotationId === annotation.id && editMode === "edit" && (
+                            <>
+                              {/* 크기 조절 핸들들 */}
+                              <div
+                                className={`${styles.resizeHandle} ${styles.resizeHandleNw}`}
+                                onMouseDown={(e) => handleResizeMouseDown(e, annotation.id, "nw")}
+                              />
+                              <div
+                                className={`${styles.resizeHandle} ${styles.resizeHandleN}`}
+                                onMouseDown={(e) => handleResizeMouseDown(e, annotation.id, "n")}
+                              />
+                              <div
+                                className={`${styles.resizeHandle} ${styles.resizeHandleNe}`}
+                                onMouseDown={(e) => handleResizeMouseDown(e, annotation.id, "ne")}
+                              />
+                              <div
+                                className={`${styles.resizeHandle} ${styles.resizeHandleE}`}
+                                onMouseDown={(e) => handleResizeMouseDown(e, annotation.id, "e")}
+                              />
+                              <div
+                                className={`${styles.resizeHandle} ${styles.resizeHandleSe}`}
+                                onMouseDown={(e) => handleResizeMouseDown(e, annotation.id, "se")}
+                              />
+                              <div
+                                className={`${styles.resizeHandle} ${styles.resizeHandleS}`}
+                                onMouseDown={(e) => handleResizeMouseDown(e, annotation.id, "s")}
+                              />
+                              <div
+                                className={`${styles.resizeHandle} ${styles.resizeHandleSw}`}
+                                onMouseDown={(e) => handleResizeMouseDown(e, annotation.id, "sw")}
+                              />
+                              <div
+                                className={`${styles.resizeHandle} ${styles.resizeHandleW}`}
+                                onMouseDown={(e) => handleResizeMouseDown(e, annotation.id, "w")}
+                              />
+                            </>
+                          )}
+                        </>
                       )}
                       {annotation.type === "checkbox" && (
                         <input type="checkbox" className={styles.checkboxAnnotation} />
@@ -912,19 +1598,22 @@ export default function DocumentEditorPage() {
                           <option>선택하세요</option>
                         </select>
                       )}
-                      {editMode === "edit" && (
+                      {editMode === "edit" && selectedAnnotationId === annotation.id && (
                         <button
                           className={styles.annotationDelete}
                           onClick={(e) => {
                             e.stopPropagation();
                             handleAnnotationDelete(annotation.id);
+                            setSelectedAnnotationId(null);
                           }}
                         >
                           <X size={16} />
                         </button>
                       )}
                     </div>
-                  ))}
+                    );
+                  })}
+                  </div>
                 </div>
               ) : fileType === "docx" && documentContent ? (
                 <div className={styles.htmlViewerContainer}>
@@ -934,19 +1623,47 @@ export default function DocumentEditorPage() {
                   />
                   {/* DOCX 문서의 어노테이션 레이어 */}
                   <div className={styles.annotationLayer}>
-                    {annotations.map((annotation) => (
+                    {/* 텍스트 필드 드래그 미리보기 */}
+                    {isDrawingText && textFieldPreview && (
+                      <div
+                        style={{
+                          position: "absolute",
+                          left: `${textFieldPreview.x}px`,
+                          top: `${textFieldPreview.y}px`,
+                          width: `${textFieldPreview.width}px`,
+                          height: `${textFieldPreview.height}px`,
+                          border: "2px dashed #2563eb",
+                          backgroundColor: "rgba(37, 99, 235, 0.1)",
+                          pointerEvents: "none",
+                          zIndex: 100,
+                        }}
+                      />
+                    )}
+                    {Array.isArray(safeAnnotations) && safeAnnotations.length > 0 && safeAnnotations.map((annotation) => {
+                      // 추가 안전 검증
+                      if (!annotation || typeof annotation !== 'object' || Array.isArray(annotation)) {
+                        return null;
+                      }
+                      if (!annotation.id || typeof annotation.id !== 'string') {
+                        return null;
+                      }
+                      if (typeof annotation.x !== 'number' || typeof annotation.y !== 'number') {
+                        return null;
+                      }
+                      return (
                       <div
                         key={annotation.id}
-                        className={`${styles.annotation} ${draggedAnnotationId === annotation.id ? styles.annotationDragging : ""}`}
+                        className={`${styles.annotation} ${draggedAnnotationId === annotation.id ? styles.annotationDragging : ""} ${selectedAnnotationId === annotation.id ? styles.annotationSelected : ""}`}
                         style={{
                           position: "absolute",
                           left: `${annotation.x}px`,
                           top: `${annotation.y}px`,
                           width: annotation.width ? `${annotation.width}px` : "auto",
                           height: annotation.height ? `${annotation.height}px` : "auto",
-                          zIndex: draggedAnnotationId === annotation.id ? 20 : 10,
-                          cursor: editMode === "edit" ? "move" : "default",
+                          zIndex: draggedAnnotationId === annotation.id || selectedAnnotationId === annotation.id ? 20 : 10,
+                          cursor: editMode === "edit" && annotation.type !== "text" ? "move" : "default",
                         }}
+                        onClick={(e) => handleAnnotationClick(e, annotation.id)}
                         onMouseDown={(e) => handleAnnotationMouseDown(e, annotation.id)}
                       >
                         {annotation.type === "signature" && annotation.data && (
@@ -961,9 +1678,87 @@ export default function DocumentEditorPage() {
                           />
                         )}
                         {annotation.type === "text" && (
-                          <span className={styles.textAnnotation}>
-                            {annotation.content}
-                          </span>
+                          <>
+                            {editMode === "edit" ? (
+                              // 편집 모드: 필드 영역만 표시 (입력 불가)
+                              <div
+                                className={styles.textFieldPlaceholder}
+                                style={{
+                                  width: annotation.width ? `${annotation.width}px` : "200px",
+                                  height: annotation.height ? `${annotation.height}px` : "30px",
+                                  position: "absolute",
+                                  left: 0,
+                                  top: 0,
+                                }}
+                              >
+                                <span className={styles.fieldLabel}>입력 필드</span>
+                              </div>
+                            ) : (
+                              // 입력 모드: 실제 입력 가능한 필드
+                              <input
+                                type="text"
+                                className={styles.textInput}
+                                value={typeof annotation.content === "string" ? annotation.content : ""}
+                                onChange={(e) => {
+                                  setAnnotationsSafe((prev) =>
+                                    prev.map((ann) =>
+                                      ann.id === annotation.id
+                                        ? { ...ann, content: e.target.value }
+                                        : ann
+                                    )
+                                  );
+                                }}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                }}
+                                style={{
+                                  width: annotation.width ? `${annotation.width}px` : "200px",
+                                  height: annotation.height ? `${annotation.height}px` : "30px",
+                                  position: "absolute",
+                                  left: 0,
+                                  top: 0,
+                                }}
+                                placeholder="여기에 입력하세요"
+                              />
+                            )}
+                            {selectedAnnotationId === annotation.id && editMode === "edit" && (
+                              <>
+                                {/* 크기 조절 핸들들 */}
+                                <div
+                                  className={`${styles.resizeHandle} ${styles.resizeHandleNw}`}
+                                  onMouseDown={(e) => handleResizeMouseDown(e, annotation.id, "nw")}
+                                />
+                                <div
+                                  className={`${styles.resizeHandle} ${styles.resizeHandleN}`}
+                                  onMouseDown={(e) => handleResizeMouseDown(e, annotation.id, "n")}
+                                />
+                                <div
+                                  className={`${styles.resizeHandle} ${styles.resizeHandleNe}`}
+                                  onMouseDown={(e) => handleResizeMouseDown(e, annotation.id, "ne")}
+                                />
+                                <div
+                                  className={`${styles.resizeHandle} ${styles.resizeHandleE}`}
+                                  onMouseDown={(e) => handleResizeMouseDown(e, annotation.id, "e")}
+                                />
+                                <div
+                                  className={`${styles.resizeHandle} ${styles.resizeHandleSe}`}
+                                  onMouseDown={(e) => handleResizeMouseDown(e, annotation.id, "se")}
+                                />
+                                <div
+                                  className={`${styles.resizeHandle} ${styles.resizeHandleS}`}
+                                  onMouseDown={(e) => handleResizeMouseDown(e, annotation.id, "s")}
+                                />
+                                <div
+                                  className={`${styles.resizeHandle} ${styles.resizeHandleSw}`}
+                                  onMouseDown={(e) => handleResizeMouseDown(e, annotation.id, "sw")}
+                                />
+                                <div
+                                  className={`${styles.resizeHandle} ${styles.resizeHandleW}`}
+                                  onMouseDown={(e) => handleResizeMouseDown(e, annotation.id, "w")}
+                                />
+                              </>
+                            )}
+                          </>
                         )}
                         {annotation.type === "checkbox" && (
                           <input type="checkbox" className={styles.checkboxAnnotation} />
@@ -973,19 +1768,21 @@ export default function DocumentEditorPage() {
                             <option>선택하세요</option>
                           </select>
                         )}
-                        {editMode === "edit" && (
+                        {editMode === "edit" && selectedAnnotationId === annotation.id && (
                           <button
                             className={styles.annotationDelete}
                             onClick={(e) => {
                               e.stopPropagation();
                               handleAnnotationDelete(annotation.id);
+                              setSelectedAnnotationId(null);
                             }}
                           >
                             <X size={16} />
                           </button>
                         )}
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               ) : (
@@ -1015,11 +1812,22 @@ export default function DocumentEditorPage() {
               className={styles.navButtonPrimary} 
               onClick={() => setShowSaveModal(true)}
               disabled={!file}
-              title="서버에 저장"
+              title="계약서로 저장"
             >
               <Save size={20} />
-              저장
+              계약서 저장
             </button>
+            {user && (user.is_admin || user.is_super_admin) && (
+              <button 
+                className={styles.navButtonPrimary}
+                onClick={() => setShowTemplateModal(true)}
+                disabled={!file}
+                title="템플릿으로 저장"
+              >
+                <Save size={20} />
+                템플릿 저장
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -1071,6 +1879,65 @@ export default function DocumentEditorPage() {
                 <li>다운로드: 하단의 다운로드 버튼을 클릭하여 편집한 문서를 PDF로 다운로드하세요.</li>
                 <li>저장: 하단의 저장 버튼을 클릭하여 편집한 문서를 서버에 저장하세요.</li>
               </ul>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 템플릿 저장 모달 */}
+      {showTemplateModal && (
+        <div className={styles.modal} onClick={() => setShowTemplateModal(false)}>
+          <div className={styles.modalContent} onClick={(e) => e.stopPropagation()}>
+            <div className={styles.modalHeader}>
+              <h2>템플릿으로 저장</h2>
+              <button
+                className={styles.modalClose}
+                onClick={() => setShowTemplateModal(false)}
+              >
+                <X size={24} />
+              </button>
+            </div>
+            <div className={styles.modalBody}>
+              <div className={styles.formGroup}>
+                <label>템플릿 이름 *</label>
+                <input
+                  type="text"
+                  value={templateName}
+                  onChange={(e) => setTemplateName(e.target.value)}
+                  placeholder="예: 근로계약서 양식"
+                  className={styles.input}
+                />
+              </div>
+              <div className={styles.formGroup}>
+                <label>설명</label>
+                <textarea
+                  value={templateDescription}
+                  onChange={(e) => setTemplateDescription(e.target.value)}
+                  placeholder="템플릿에 대한 설명을 입력하세요"
+                  className={styles.textarea}
+                  rows={3}
+                />
+              </div>
+              <div className={styles.modalFooter}>
+                <button
+                  className={styles.cancelButton}
+                  onClick={() => {
+                    setShowTemplateModal(false);
+                    setTemplateName("");
+                    setTemplateDescription("");
+                  }}
+                  disabled={isSaving}
+                >
+                  취소
+                </button>
+                <button
+                  className={styles.saveButton}
+                  onClick={handleSaveAsTemplate}
+                  disabled={isSaving || !templateName.trim()}
+                >
+                  {isSaving ? "저장 중..." : "템플릿 저장"}
+                </button>
+              </div>
             </div>
           </div>
         </div>

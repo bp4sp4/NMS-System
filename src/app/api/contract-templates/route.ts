@@ -25,17 +25,29 @@ export async function GET() {
       return NextResponse.json({ error: 'Supabase admin client not available' }, { status: 500 });
     }
     
-    const { data: templates, error } = await supabaseAdmin
+    // 일반 템플릿 조회
+    const { data: templates, error: templatesError } = await supabaseAdmin
       .from('contract_templates')
       .select('*')
       .order('created_at', { ascending: false });
 
-    if (error) {
-      logger.error('템플릿 조회 오류:', error);
+    if (templatesError) {
+      logger.error('템플릿 조회 오류:', templatesError);
       return NextResponse.json({ error: '템플릿을 불러오는데 실패했습니다.' }, { status: 500 });
     }
 
-    // 템플릿 데이터 변환
+    // 파일 업로드로 만든 계약서(양식) 조회 (template_id가 "00000000-0000-0000-0000-000000000000"인 것들)
+    const { data: uploadedContracts, error: contractsError } = await supabaseAdmin
+      .from('contracts')
+      .select('id, title, form_data, pdf_data, created_at')
+      .eq('template_id', '00000000-0000-0000-0000-000000000000')
+      .order('created_at', { ascending: false });
+
+    if (contractsError) {
+      logger.error('파일 업로드 계약서 조회 오류:', contractsError);
+    }
+
+    // 일반 템플릿 데이터 변환
     const transformedTemplates = templates?.map(template => {
       let content = '';
       let variables: string[] = [];
@@ -54,11 +66,35 @@ export async function GET() {
       return {
         ...template,
         content,
-        variables
+        variables,
+        isUploadedTemplate: false
       };
     }) || [];
 
-    return NextResponse.json({ templates: transformedTemplates });
+    // 파일 업로드로 만든 계약서를 템플릿 형식으로 변환
+    const uploadedTemplates = (uploadedContracts || []).map(contract => {
+      // form_data에서 어노테이션 개수 계산
+      const annotationCount = contract.form_data?.annotations 
+        ? (Array.isArray(contract.form_data.annotations) ? contract.form_data.annotations.length : 0)
+        : 0;
+
+      return {
+        id: contract.id,
+        name: contract.title || '업로드된 양식',
+        description: `파일 업로드로 생성된 양식 (${annotationCount}개 입력 필드)`,
+        content: '', // 파일 업로드 템플릿은 content가 없음
+        variables: [],
+        created_at: contract.created_at,
+        isUploadedTemplate: true,
+        pdf_data: contract.pdf_data,
+        form_data: contract.form_data
+      };
+    });
+
+    // 두 목록 합치기 (일반 템플릿 먼저, 그 다음 업로드된 템플릿)
+    const allTemplates = [...transformedTemplates, ...uploadedTemplates];
+
+    return NextResponse.json({ templates: allTemplates });
   } catch (error) {
     logger.error('템플릿 조회 오류:', error);
     return NextResponse.json({ error: '서버 오류가 발생했습니다.' }, { status: 500 });

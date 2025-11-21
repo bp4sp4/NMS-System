@@ -27,6 +27,7 @@ export default function Navigation() {
   const [mounted, setMounted] = useState(false);
   const [isInstitutionManager, setIsInstitutionManager] = useState(false);
   const [isManagerOrTeamLeader, setIsManagerOrTeamLeader] = useState(false);
+  const [userInstitution, setUserInstitution] = useState<string | null>(null);
 
   // 프리랜서 여부 확인
   const isFreelancer = user?.positions?.name === "프리랜서" || user?.position === "프리랜서";
@@ -52,15 +53,41 @@ export default function Navigation() {
         try {
           const { data: userData } = await supabase
             .from("users")
-            .select("is_institution_manager")
+            .select("is_institution_manager, name")
             .eq("id", user.id)
             .single();
 
-          if (userData?.is_institution_manager) {
+          const baseManager = !!userData?.is_institution_manager;
+
+          // institution_managers 테이블에서도 확인
+          const { data: institutionData } = await supabase
+            .from("institution_managers")
+            .select("institution")
+            .eq("user_id", user.id)
+            .maybeSingle();
+
+          const hasInstitutionEntry = !!institutionData?.institution;
+          const resolvedManager = baseManager || hasInstitutionEntry;
+
+          if (resolvedManager) {
+            const resolvedInstitution = institutionData?.institution || userData?.name || "";
+            setUserInstitution(resolvedInstitution);
             setIsInstitutionManager(true);
+          } else {
+            // 사용자 이름이 특정 기관명인 경우도 확인
+            const institutionNames = ["서울사이버평생교육원", "올티칭", "서사평", "해밀", "이젠에듀"];
+            if (userData?.name && institutionNames.includes(userData.name)) {
+              setUserInstitution(userData.name);
+              setIsInstitutionManager(true);
+            } else {
+              setIsInstitutionManager(false);
+              setUserInstitution(null);
+            }
           }
         } catch (error) {
           logger.error("교육원 담당자 확인 오류:", error);
+          setIsInstitutionManager(false);
+          setUserInstitution(null);
         }
       };
 
@@ -222,6 +249,9 @@ export default function Navigation() {
     return null;
   }
 
+  // 특정 기관 계정은 메뉴를 완전히 숨김
+  const isRestrictedInstitution = userInstitution && ["서울사이버평생교육원", "올티칭", "서사평", "해밀", "이젠에듀"].includes(userInstitution);
+
   return (
     <header className="bg-white dark:bg-gray-800 shadow-sm border-b border-gray-200 dark:border-gray-700 transition-colors duration-300">
       <div className="max-w-full mx-auto px-4 sm:px-6 lg:px-8">
@@ -245,20 +275,22 @@ export default function Navigation() {
                 </span>
               </div>
             </Link>
-            <div className="hidden md:flex ml-10 gap-1">
-              {/* 교육원 담당자는 교육원 요청 메뉴만 표시 */}
-              {isInstitutionManager ? (
-                <Link
-                  href="/institution-requests"
-                  className={`inline-flex items-center px-4 py-2 border-b-2 border-transparent text-sm font-medium text-decoration-none transition-all duration-200 ${
-                    pathname === "/institution-requests" 
-                      ? "border-blue-500 text-gray-900 dark:text-gray-100" 
-                      : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md"
-                  }`}
-                >
-                  교육원 요청
-                </Link>
-              ) : (
+            {/* 특정 기관 계정은 메뉴 숨김 */}
+            {!isRestrictedInstitution && (
+              <div className="hidden md:flex ml-10 gap-1">
+                {/* 교육원 담당자는 교육원 요청 메뉴만 표시 */}
+                {isInstitutionManager ? (
+                  <Link
+                    href="/institution-requests"
+                    className={`inline-flex items-center px-4 py-2 border-b-2 border-transparent text-sm font-medium text-decoration-none transition-all duration-200 ${
+                      pathname === "/institution-requests" 
+                        ? "border-blue-500 text-gray-900 dark:text-gray-100" 
+                        : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md"
+                    }`}
+                  >
+                    교육원 요청
+                  </Link>
+                ) : (
                 <>
                   {/* 담당자/소속팀장 또는 관리자에게만 교육원 요청 메뉴 표시 */}
                   {(isManagerOrTeamLeader || isAdmin || isSuperAdmin) && (
@@ -509,41 +541,51 @@ export default function Navigation() {
                 </>
               )}
             </div>
+            )}
           </div>
 
           {/* Desktop Menu */}
           <div className="flex items-center gap-4">
             {user ? (
               <div className="flex items-center gap-4">
-                {/* 다크모드 토글 - 관리자만 표시 (장은혜 본부장 제외) */}
-                {isAdmin && user?.name !== "장은혜" && <ThemeToggle />}
-                <span className="text-sm font-medium text-gray-900 dark:text-gray-100 transition-colors duration-300">
-                  {user.name || "사용자"} ({user.email})
-                </span>
+                {/* 특정 기관 계정은 로그아웃 버튼만 표시 */}
+                {isRestrictedInstitution ? (
+                  <button onClick={handleLogout} className="flex items-center px-3 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-all duration-200 border-none bg-none cursor-pointer">
+                    로그아웃
+                  </button>
+                ) : (
+                  <>
+                    {/* 다크모드 토글 - 관리자만 표시 (장은혜 본부장 제외) */}
+                    {isAdmin && user?.name !== "장은혜" && <ThemeToggle />}
+                    <span className="text-sm font-medium text-gray-900 dark:text-gray-100 transition-colors duration-300">
+                      {user.name || "사용자"} ({user.email})
+                    </span>
 
-                {/* 프로필 사진 */}
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-full bg-blue-500 text-white flex items-center justify-center text-sm font-semibold border-2 border-gray-200 dark:border-gray-600">
-                    {userAvatar ? (
-                      <img
-                        src={userAvatar}
-                        alt="Profile"
-                        className="w-full h-full rounded-full object-cover"
-                      />
-                    ) : (
-                      <User className="w-4 h-4 text-gray-400" />
-                    )}
-                  </div>
-                  {!isInstitutionManager && (
-                    <Link href="/profile" className="text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 transition-colors duration-200">
-                      프로필
-                    </Link>
-                  )}
-                </div>
+                    {/* 프로필 사진 */}
+                    <div className="flex items-center gap-2">
+                      <div className="w-8 h-8 rounded-full bg-blue-500 text-white flex items-center justify-center text-sm font-semibold border-2 border-gray-200 dark:border-gray-600">
+                        {userAvatar ? (
+                          <img
+                            src={userAvatar}
+                            alt="Profile"
+                            className="w-full h-full rounded-full object-cover"
+                          />
+                        ) : (
+                          <User className="w-4 h-4 text-gray-400" />
+                        )}
+                      </div>
+                      {!isInstitutionManager && (
+                        <Link href="/profile" className="text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 transition-colors duration-200">
+                          프로필
+                        </Link>
+                      )}
+                    </div>
 
-                <button onClick={handleLogout} className="flex items-center px-3 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-all duration-200 border-none bg-none cursor-pointer">
-                  로그아웃
-                </button>
+                    <button onClick={handleLogout} className="flex items-center px-3 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-all duration-200 border-none bg-none cursor-pointer">
+                      로그아웃
+                    </button>
+                  </>
+                )}
               </div>
             ) : (
               <Link href="/auth/login" className="text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 transition-colors duration-200">
@@ -552,8 +594,9 @@ export default function Navigation() {
             )}
           </div>
 
-          {/* Mobile menu button */}
-          <div className="md:hidden">
+          {/* Mobile menu button - 특정 기관 계정은 숨김 */}
+          {!isRestrictedInstitution && (
+            <div className="md:hidden">
             <button
               onClick={() => setIsMenuOpen(!isMenuOpen)}
               className="flex items-center justify-center p-2 rounded-md text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-all duration-200 border-none bg-none cursor-pointer"
@@ -591,18 +634,20 @@ export default function Navigation() {
               </svg>
             </button>
           </div>
+          )}
         </nav>
       </div>
 
-      {/* Mobile menu */}
-      <div
-        className={`${
-          isMenuOpen ? "block" : "hidden"
-        } md:hidden bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700`}
-      >
-        <div className="pt-2 pb-3 flex flex-col gap-1">
-          {/* 교육원 담당자는 교육원 요청 메뉴만 표시 */}
-          {isInstitutionManager ? (
+      {/* Mobile menu - 특정 기관 계정은 숨김 */}
+      {!isRestrictedInstitution && (
+        <div
+          className={`${
+            isMenuOpen ? "block" : "hidden"
+          } md:hidden bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700`}
+        >
+          <div className="pt-2 pb-3 flex flex-col gap-1">
+            {/* 교육원 담당자는 교육원 요청 메뉴만 표시 */}
+            {isInstitutionManager ? (
             <Link 
               href="/institution-requests" 
               className={`block px-3 py-2 text-base font-medium text-decoration-none transition-all duration-200 ${
@@ -907,6 +952,7 @@ export default function Navigation() {
           )}
         </div>
       </div>
+      )}
     </header>
   );
 }

@@ -10,6 +10,7 @@ import { ThemeWrapper } from "@/components/ThemeWrapper";
 import { useMaintenanceCheck } from "@/utils/maintenanceCheck";
 import { updateInstitutionRequest, deleteInstitutionRequest, updateRequestStatus, retryInstitutionRequest } from "./actions";
 import Pagination from "@/components/Pagination";
+import { Edit, RotateCw, Trash2 } from "lucide-react";
 
 interface InstitutionRequest {
   id: string;
@@ -58,15 +59,15 @@ const teamLeaderMap: Record<string, string> = {
   "조상현": "장은혜",
   "조성혁": "장은혜",
   "홍성찬": "장은혜",
-  "이하은": "이하은",
+  "이하은": "장은혜",
   "이영조": "이하은",
   "이준구": "이하은",
-  "김채완": "김채완",
-  "조민서": "김채완",
-  "김정현": "김채완",
-  "배상욱": "배상욱",
+  "배상욱": "이하은",
   "박서연": "배상욱",
   "장윤희": "배상욱",
+  "김채완": "장은혜",
+  "조민서": "김채완",
+  "김정현": "김채완",
 };
 
 const getTeamLeader = (manager: string) => {
@@ -77,6 +78,8 @@ const getTeamLeader = (manager: string) => {
 const INSTITUTION_ALIAS_MAP: Record<string, string> = {
   "서울사이버평생교육원": "서사평",
   서사평: "서사평",
+  "올티칭": "올티칭",
+  "올티칭교육원": "올티칭",
 };
 
 const normalizeInstitutionName = (value: string) => {
@@ -105,6 +108,7 @@ export default function InstitutionRequestsPage() {
   const [noteCheckStatus, setNoteCheckStatus] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const [isRequestFormOpen, setIsRequestFormOpen] = useState(false);
 
   // 교육원 담당자인지 확인 및 담당 기관 가져오기
   useEffect(() => {
@@ -445,6 +449,7 @@ export default function InstitutionRequestsPage() {
       setContact("");
       setRequestContent("");
       setEditingRequestId(null);
+      setIsRequestFormOpen(false);
     } catch (error) {
       logger.error("요청 처리 오류:", error);
       alert("요청 처리 중 오류가 발생했습니다.");
@@ -461,9 +466,7 @@ export default function InstitutionRequestsPage() {
     setContact(request.contact);
     setRequestContent(request.request_content || "");
     setEditingRequestId(request.id);
-    
-    // 폼으로 스크롤
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    setIsRequestFormOpen(true);
   };
 
   // 요청 삭제
@@ -745,168 +748,85 @@ export default function InstitutionRequestsPage() {
 
   return (
     <ThemeWrapper>
-      <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
+      <div className="min-h-screen bg-white">
         <Header />
-        <div className="mx-auto px-4 py-8">
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-6">
-            교육원 요청
-          </h1>
-
-          <div className="flex flex-col lg:flex-row gap-6">
-            {/* 왼쪽: 입력 폼 */}
-            <div className="w-full lg:w-96 flex-shrink-0 bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-6">
-              <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-4">
-                {editingRequestId ? "요청 수정" : "요청 등록"}
-              </h2>
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                    기관 <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={institution || ""}
-                    onChange={(e) => {
-                      // 교육원 담당자는 정규화하지 않고 원본 기관명 유지
-                      if (userInstitution) {
-                        setInstitution(e.target.value);
-                      } else {
-                        // 일반 사용자는 정규화 적용
-                        setInstitution(normalizeInstitutionName(e.target.value));
-                      }
-                    }}
-                    readOnly={!!userInstitution}
-                    disabled={!!userInstitution}
-                    className={`w-full px-3 py-2 text-base border border-gray-300 rounded-lg ${
-                      userInstitution 
-                        ? "bg-gray-100 text-black cursor-not-allowed" 
-                        : "bg-white text-gray-900"
-                    }`}
-                    placeholder={userInstitution ? userInstitution : "기관명을 입력하세요"}
-                    required
-                  />
-                  {userInstitution && (
-                    <p className="mt-1 text-xs text-gray-500">
-                      현재 기관: {userInstitution}
-                    </p>
-                  )}
-                </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                      학생명 <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={studentName}
-                      onChange={(e) => setStudentName(e.target.value)}
-                      className="w-full px-3 py-2 text-base border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white"
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                      학생ID <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={studentId}
-                      onChange={(e) => setStudentId(e.target.value)}
-                      className="w-full px-3 py-2 text-base border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white"
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                      연락처 <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={contact}
-                      onChange={(e) => {
-                        const formatted = formatPhoneNumber(e.target.value);
-                        setContact(formatted);
-                      }}
-                      className="w-full px-3 py-2 text-base border border-gray-300 rounded-lg bg-gray-50 text-black placeholder:text-gray-400"
-                      placeholder="010-1234-5678"
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                      요청사항
-                    </label>
-                    <textarea
-                      value={requestContent}
-                      onChange={(e) => setRequestContent(e.target.value)}
-                      rows={4}
-                      className="w-full px-3 py-2 text-base border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white"
-                    />
-                  </div>
-                  <div className="flex gap-2">
-                    <button
-                      type="submit"
-                      disabled={isSubmitting}
-                      className="flex-1 px-4 py-2.5 text-base bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed font-medium"
-                    >
-                      {isSubmitting 
-                        ? (editingRequestId ? "수정 중..." : "등록 중...") 
-                        : (editingRequestId ? "수정" : "등록")}
-                    </button>
-                    {editingRequestId && (
-                      <button
-                        type="button"
-                        onClick={handleCancel}
-                        disabled={isSubmitting}
-                        className="px-4 py-2.5 text-base bg-gray-300 text-gray-700 rounded-lg hover:bg-gray-400 disabled:opacity-50 disabled:cursor-not-allowed font-medium"
-                      >
-                        취소
-                      </button>
-                    )}
-                  </div>
-                </form>
+        <div className="w-full p-8">
+          <div className="mb-6">
+            <div className="flex justify-between items-center mb-6">
+              <div className="flex items-center gap-3">
+                <h2 className="text-3xl font-bold text-gray-900">교육원 요청</h2>
+                {userInstitution && (
+                  <span className="px-4 py-1.5 bg-gradient-to-r from-blue-50 to-indigo-50 text-blue-700 font-semibold rounded-lg border border-blue-200">
+                    {normalizeInstitutionName(userInstitution)}
+                  </span>
+                )}
               </div>
+              {isInstitutionManager && (
+                <div className="flex space-x-3">
+                  <button
+                    onClick={() => {
+                      handleCancel();
+                      setIsRequestFormOpen(true);
+                    }}
+                    className="bg-gradient-to-r from-blue-600 to-blue-700 text-white px-6 py-2.5 rounded-lg hover:from-blue-700 hover:to-blue-800 transition-all font-semibold shadow-md hover:shadow-lg transform hover:scale-105"
+                  >
+                    요청 등록
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
 
-            {/* 오른쪽: 요청 목록 테이블 */}
-            <div className="flex-1 min-w-0 bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden flex flex-col">
-              <div className="overflow-x-auto min-w-full flex-1" style={{ maxHeight: 'calc(10 * 60px + 48px)', overflowY: 'auto' }}>
-                <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-200" style={{ tableLayout: 'fixed', width: '100%' }}>
-                  <thead className="bg-gray-50 dark:bg-gray-700 sticky top-0 z-10">
+          {/* 요청 목록 테이블 */}
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+            <div className="overflow-x-auto w-full">
+              <table className="w-full divide-y divide-gray-200">
+                    <thead className="bg-gradient-to-r from-gray-50 to-gray-100">
                     <tr>
-                      <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '120px' }}>
+                        <th className="px-6 py-4 text-center text-xs font-bold text-gray-800 whitespace-nowrap">
                         기관
                       </th>
-                      <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '120px' }}>
+                        <th className="px-6 py-4 text-center text-xs font-bold text-gray-800 whitespace-nowrap">
                         학생명
                       </th>
-                      <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '130px' }}>
+                        <th className="px-6 py-4 text-center text-xs font-bold text-gray-800 whitespace-nowrap">
                         학생ID
                       </th>
-                      <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '140px' }}>
+                        <th className="px-6 py-4 text-center text-xs font-bold text-gray-800 whitespace-nowrap">
                         연락처
                       </th>
-                      <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '200px' }}>
+                        <th className="px-6 py-4 text-center text-xs font-bold text-gray-800 whitespace-nowrap">
                         요청사항
                       </th>
-                      <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '150px' }}>
+                        <th className="px-6 py-4 text-center text-xs font-bold text-gray-800 whitespace-nowrap">
                         담당자
                       </th>
-                      <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '150px' }}>
+                        <th className="px-6 py-4 text-center text-xs font-bold text-gray-800 whitespace-nowrap">
                         소속팀장
                       </th>
                       {isInstitutionManager && (
-                        <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap" style={{ width: '100px' }}>
+                          <th className="px-6 py-4 text-center text-xs font-bold text-gray-800 whitespace-nowrap">
                           관리
                         </th>
                       )}
                     </tr>
                   </thead>
-                  <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-200">
+                    <tbody className="bg-white divide-y divide-gray-200">
                     {requests.length === 0 ? (
                       <tr>
-                        <td colSpan={isInstitutionManager ? 8 : 7} className="px-4 py-8 text-center text-gray-500 dark:text-gray-400">
+                        <td colSpan={isInstitutionManager ? 8 : 7} className="px-6 py-16 text-center">
+                          <div className="flex flex-col items-center justify-center">
+                            <div className="w-16 h-16 rounded-full bg-gray-100 flex items-center justify-center mb-4">
+                              <svg className="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                              </svg>
+                            </div>
+                            <p className="text-sm font-medium text-gray-500">
                           {!isAdminUser && !isInstitutionManager && user?.name 
                             ? "담당하신 요청이 없습니다." 
                             : "등록된 요청이 없습니다."}
+                            </p>
+                          </div>
                         </td>
                       </tr>
                     ) : (
@@ -916,86 +836,113 @@ export default function InstitutionRequestsPage() {
                         const paginatedRequests = requests.slice(startIndex, endIndex);
                         return paginatedRequests.map((request) => (
                         <tr key={request.id} className="hover:bg-gray-50 transition-colors">
-                          <td className="px-4 py-3 whitespace-nowrap text-sm text-black text-center">
-                            {request.institution}
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 text-center">
+                            <span className="font-semibold text-gray-800">
+                              {normalizeInstitutionName(request.institution)}
+                            </span>
                           </td>
-                          <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 text-center">
                             {request.student_name}
                           </td>
-                          <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 text-center">
                             {request.student_id}
                           </td>
-                          <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-600 text-center">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 text-center">
                             {request.contact}
                           </td>
-                          <td className="px-4 py-3 text-sm text-gray-900 dark:text-gray-200 text-center max-w-xs truncate" title={request.request_content || ""}>
-                            {request.request_content || "-"}
+                          <td className="px-6 py-4 text-sm text-gray-900 text-center max-w-xs truncate" title={request.request_content || ""}>
+                            {request.request_content || <span className="text-gray-400">-</span>}
                           </td>
-                          <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
-                            <div className="flex flex-col items-center gap-1">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-center">
+                            <div className="flex flex-col items-center gap-1.5">
                               <div className="flex items-center justify-center gap-2">
-                                <span>{request.matched_manager || "-"}</span>
+                                <span className="font-medium text-gray-900">{request.matched_manager || <span className="text-gray-400">-</span>}</span>
                                 {request.matched_manager && request.matched_manager === user?.name ? (
                                   <input
                                     type="checkbox"
                                     checked={request.is_processed_by_manager}
                                     onChange={() => handleManagerProcess(request.id)}
-                                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                                    className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-2 focus:ring-blue-500 cursor-pointer"
                                   />
                                 ) : request.is_processed_by_manager ? (
-                                  <span className="text-green-600">✓</span>
+                                  <span className="text-green-600 font-bold">✓</span>
                                 ) : null}
                               </div>
                               {request.manager_note && (
-                                <span className="text-xs text-gray-500 dark:text-gray-400" title={request.manager_note}>
-                                  📝 {request.manager_note.length > 20 ? request.manager_note.substring(0, 20) + "..." : request.manager_note}
-                                </span>
+                                <button
+                                  onClick={() => {
+                                    setNoteRequestId(request.id);
+                                    setNoteType("manager");
+                                    setNoteText(request.manager_note || "");
+                                    setNoteCheckStatus(request.is_processed_by_manager);
+                                    setNoteModalOpen(true);
+                                  }}
+                                  className="text-xs text-blue-600 hover:text-blue-800 truncate max-w-[120px]"
+                                  title={request.manager_note}
+                                >
+                                  📝 {request.manager_note.length > 15 ? request.manager_note.substring(0, 15) + "..." : request.manager_note}
+                                </button>
                               )}
                             </div>
                           </td>
-                          <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
-                            <div className="flex flex-col items-center gap-1">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-center">
+                            <div className="flex flex-col items-center gap-1.5">
                               <div className="flex items-center justify-center gap-2">
-                                <span>{request.matched_team_leader || "-"}</span>
+                                <span className="font-medium text-gray-900">{request.matched_team_leader || <span className="text-gray-400">-</span>}</span>
                                 {request.matched_team_leader && request.matched_team_leader === user?.name ? (
                                   <input
                                     type="checkbox"
                                     checked={request.is_confirmed_by_team_leader}
                                     onChange={() => handleTeamLeaderConfirm(request.id)}
-                                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                                    className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-2 focus:ring-blue-500 cursor-pointer"
                                   />
                                 ) : request.is_confirmed_by_team_leader ? (
-                                  <span className="text-green-600">✓</span>
+                                  <span className="text-green-600 font-bold">✓</span>
                                 ) : null}
                               </div>
                               {request.team_leader_note && (
-                                <span className="text-xs text-gray-500 dark:text-gray-400" title={request.team_leader_note}>
-                                  📝 {request.team_leader_note.length > 20 ? request.team_leader_note.substring(0, 20) + "..." : request.team_leader_note}
-                                </span>
+                                <button
+                                  onClick={() => {
+                                    setNoteRequestId(request.id);
+                                    setNoteType("team_leader");
+                                    setNoteText(request.team_leader_note || "");
+                                    setNoteCheckStatus(request.is_confirmed_by_team_leader);
+                                    setNoteModalOpen(true);
+                                  }}
+                                  className="text-xs text-blue-600 hover:text-blue-800 truncate max-w-[120px]"
+                                  title={request.team_leader_note}
+                                >
+                                  📝 {request.team_leader_note.length > 15 ? request.team_leader_note.substring(0, 15) + "..." : request.team_leader_note}
+                                </button>
                               )}
                             </div>
                           </td>
                           {isInstitutionManager && (
-                            <td className="px-4 py-3 whitespace-nowrap text-sm text-center">
+                            <td className="px-6 py-4 whitespace-nowrap text-sm text-center">
                               <div className="flex items-center justify-center gap-2">
                                 <button
                                   onClick={() => handleEdit(request)}
-                                  className="px-2 py-1 text-xs bg-blue-500 text-white rounded hover:bg-blue-600 transition-colors"
+                                  className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-lg hover:from-blue-600 hover:to-blue-700 transition-all duration-200 shadow-md hover:shadow-lg transform hover:scale-105"
+                                  title="수정"
                                 >
-                                  수정
+                                  <Edit size={14} />
+                                  <span>수정</span>
                                 </button>
                                 <button
                                   onClick={() => handleRetry(request)}
-                                  className="px-2 py-1 text-xs bg-green-500 text-white rounded hover:bg-green-600 transition-colors"
+                                  className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-gradient-to-r from-emerald-500 to-emerald-600 text-white rounded-lg hover:from-emerald-600 hover:to-emerald-700 transition-all duration-200 shadow-md hover:shadow-lg transform hover:scale-105"
                                   title="기존 요청을 복사하여 새 요청 생성"
                                 >
-                                  재요청
+                                  <RotateCw size={14} />
+                                  <span>재요청</span>
                                 </button>
                                 <button
                                   onClick={() => handleDelete(request.id)}
-                                  className="px-2 py-1 text-xs bg-red-500 text-white rounded hover:bg-red-600 transition-colors"
+                                  className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-gradient-to-r from-rose-500 to-rose-600 text-white rounded-lg hover:from-rose-600 hover:to-rose-700 transition-all duration-200 shadow-md hover:shadow-lg transform hover:scale-105"
+                                  title="삭제"
                                 >
-                                  삭제
+                                  <Trash2 size={14} />
+                                  <span>삭제</span>
                                 </button>
                               </div>
                             </td>
@@ -1004,11 +951,10 @@ export default function InstitutionRequestsPage() {
                         ));
                       })()
                     )}
-                  </tbody>
-                </table>
-              </div>
-              {requests.length > 0 && (
-                <div className="border-t border-gray-200 dark:border-gray-700 p-4">
+                    </tbody>
+                  </table>
+                </div>
+                {requests.length > 0 && (
                   <Pagination
                     currentPage={currentPage}
                     totalPages={Math.ceil(requests.length / pageSize)}
@@ -1021,40 +967,198 @@ export default function InstitutionRequestsPage() {
                     }}
                     pageSizeOptions={[10, 20, 50, 100]}
                     showPageSizeSelector={true}
+                    className="mt-4"
                   />
-                </div>
-              )}
-            </div>
+                )}
           </div>
         </div>
 
-        {/* 메모 입력 모달 */}
-        {noteModalOpen && (
+        {/* 요청 등록/수정 모달 */}
+        {isRequestFormOpen && (
           <div className="fixed inset-0 bg-[#00000070] bg-opacity-50 flex items-center justify-center z-50">
-            <div className="bg-white dark:bg-gray-800 rounded-lg p-6 w-full max-w-md">
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+            <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto mx-4">
+              <div className="p-6">
+                <div className="flex items-center justify-between mb-6">
+                  <h3 className="text-xl font-semibold text-gray-900">
+                    {editingRequestId ? "요청 수정" : "요청 등록"}
+                  </h3>
+                  <button
+                    onClick={() => {
+                      handleCancel();
+                      setIsRequestFormOpen(false);
+                    }}
+                    className="text-gray-400 hover:text-gray-600"
+                  >
+                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                </div>
+                <form onSubmit={handleSubmit} className="space-y-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      기관 <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={institution || ""}
+                      onChange={(e) => {
+                        // 교육원 담당자는 정규화하지 않고 원본 기관명 유지
+                        if (userInstitution) {
+                          setInstitution(e.target.value);
+                        } else {
+                          // 일반 사용자는 정규화 적용
+                          setInstitution(normalizeInstitutionName(e.target.value));
+                        }
+                      }}
+                      readOnly={!!userInstitution}
+                      disabled={!!userInstitution}
+                      className={`w-full px-3 py-2 text-base border border-gray-300 rounded-lg ${
+                        userInstitution 
+                          ? "bg-gray-100 text-black cursor-not-allowed" 
+                          : "bg-white text-gray-900"
+                      }`}
+                      placeholder={userInstitution ? userInstitution : "기관명을 입력하세요"}
+                      required
+                    />
+                    {userInstitution && (
+                      <p className="mt-1 text-xs text-gray-500">
+                        현재 기관: {userInstitution}
+                      </p>
+                    )}
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      학생명 <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={studentName}
+                      onChange={(e) => setStudentName(e.target.value)}
+                      className="w-full px-3 py-2 text-base border border-gray-300 rounded-lg bg-white text-gray-900"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      학생ID <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={studentId}
+                      onChange={(e) => setStudentId(e.target.value)}
+                      className="w-full px-3 py-2 text-base border border-gray-300 rounded-lg bg-white text-gray-900"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      연락처 <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={contact}
+                      onChange={(e) => {
+                        const formatted = formatPhoneNumber(e.target.value);
+                        setContact(formatted);
+                      }}
+                      className="w-full px-3 py-2 text-base border border-gray-300 rounded-lg bg-white text-gray-900 placeholder:text-gray-400"
+                      placeholder="010-1234-5678"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      요청사항
+                    </label>
+                    <textarea
+                      value={requestContent}
+                      onChange={(e) => setRequestContent(e.target.value)}
+                      rows={4}
+                      className="w-full px-3 py-2 text-base border border-gray-300 rounded-lg bg-white text-gray-900"
+                    />
+                  </div>
+                  <div className="flex gap-2 pt-2">
+                    <button
+                      type="submit"
+                      disabled={isSubmitting}
+                      className="flex-1 px-4 py-2.5 text-sm font-semibold bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-md hover:shadow-lg"
+                    >
+                      {isSubmitting 
+                        ? (editingRequestId ? "수정 중..." : "등록 중...") 
+                        : (editingRequestId ? "수정" : "등록")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleCancel();
+                        setIsRequestFormOpen(false);
+                      }}
+                      disabled={isSubmitting}
+                      className="px-4 py-2.5 text-sm font-medium bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200"
+                    >
+                      취소
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 메모 입력 모달 */}
+        {noteModalOpen && (() => {
+          const currentRequest = requests.find((r) => r.id === noteRequestId);
+          return (
+          <div className="fixed inset-0 bg-[#00000070] bg-opacity-50 flex items-center justify-center z-50">
+              <div className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+              <h3 className="text-lg font-semibold text-gray-900 mb-4">
                 {noteType === "manager" ? "담당자 처리 메모" : "소속팀장 확인 메모"}
               </h3>
+                
+                {/* 요청사항 표시 영역 */}
+                {currentRequest?.request_content && (
+                  <div className="mb-6">
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                      요청사항
+                    </label>
+                    <div className="px-4 py-3 bg-gray-50 rounded-lg border border-gray-200">
+                      <p className="text-sm text-gray-900 whitespace-pre-wrap">
+                        {currentRequest.request_content}
+                      </p>
+                    </div>
+                  </div>
+                )}
+                
+                {/* 답변 입력 영역 */}
               <div className="mb-4">
-                <label className="flex items-center gap-2 mb-3">
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    답변
+                  </label>
+                  <textarea
+                    value={noteText}
+                    onChange={(e) => setNoteText(e.target.value)}
+                    rows={6}
+                    className="w-full px-3 py-2 text-base border border-gray-300 rounded-lg bg-white text-gray-900"
+                    placeholder="답변을 입력하세요..."
+                  />
+                </div>
+                
+                {/* 체크박스 */}
+                <div className="mb-4">
+                  <label className="flex items-center gap-2">
                   <input
                     type="checkbox"
                     checked={noteCheckStatus}
                     onChange={(e) => setNoteCheckStatus(e.target.checked)}
                     className="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
                   />
-                  <span className="text-sm font-medium text-gray-900 dark:text-white">
+                  <span className="text-sm font-medium text-gray-900">
                     {noteType === "manager" ? "처리 완료" : "확인 완료"}
                   </span>
                 </label>
-                <textarea
-                  value={noteText}
-                  onChange={(e) => setNoteText(e.target.value)}
-                  rows={4}
-                  className="w-full px-3 py-2 text-base border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white"
-                  placeholder="메모를 입력하세요..."
-                />
               </div>
+                
               <div className="flex gap-2">
                 <button
                   onClick={() => {
@@ -1083,7 +1187,8 @@ export default function InstitutionRequestsPage() {
               </div>
             </div>
           </div>
-        )}
+          );
+        })()}
       </div>
     </ThemeWrapper>
   );

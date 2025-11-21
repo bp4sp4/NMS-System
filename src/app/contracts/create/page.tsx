@@ -1,12 +1,12 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/components/AuthContext";
 import { useRouter } from "next/navigation";
 import Header from "@/components/Navigation";
 import { logger } from "@/lib/logger";
 import { parseTemplate, renderTemplate, type ParsedTemplate } from "@/lib/templateParser";
-import { FileText, Download, Save } from "lucide-react";
+import { FileText, Download, Save, Upload } from "lucide-react";
 import SignaturePad from "@/components/SignaturePad";
 import { supabase } from "@/lib/supabase";
 import styles from "./page.module.css";
@@ -19,6 +19,9 @@ interface Template {
   content: string;
   variables: string[];
   created_at: string;
+  isUploadedTemplate?: boolean;
+  pdf_data?: string;
+  form_data?: any;
 }
 
 export default function CreateContractNewPage() {
@@ -33,6 +36,7 @@ export default function CreateContractNewPage() {
   const [renderedContent, setRenderedContent] = useState<string>("");
   const [signatureData, setSignatureData] = useState<string>("");
   const [hasSignatureVariables, setHasSignatureVariables] = useState<boolean>(false);
+  const [pdfPreviewUrl, setPdfPreviewUrl] = useState<string | null>(null);
   
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -41,6 +45,7 @@ export default function CreateContractNewPage() {
   const [residentCertSummary, setResidentCertSummary] = useState<File | null>(null);
   const [residentCertSummaryUrl, setResidentCertSummaryUrl] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
 
   useEffect(() => {
@@ -67,8 +72,22 @@ export default function CreateContractNewPage() {
   // 템플릿 선택
   const handleTemplateSelect = (template: Template) => {
     setSelectedTemplate(template);
+    
+    // 파일 업로드로 만든 템플릿인 경우 PDF 미리보기 설정
+    if ((template as any).isUploadedTemplate && (template as any).pdf_data) {
+      const pdfData = (template as any).pdf_data;
+      const pdfBlob = new Blob([Uint8Array.from(atob(pdfData), c => c.charCodeAt(0))], { type: 'application/pdf' });
+      const pdfUrl = URL.createObjectURL(pdfBlob);
+      setPdfPreviewUrl(pdfUrl);
+      setParsedTemplate(null);
+      setFormData({});
+      setRenderedContent("");
+      return;
+    }
+
     const parsed = parseTemplate(template.content);
     setParsedTemplate(parsed);
+    setPdfPreviewUrl(null);
     
     // 서명 변수 확인
     const signatureVariables = ['signature', 'worker_signature'];
@@ -463,10 +482,14 @@ export default function CreateContractNewPage() {
       
       <div className={styles.content}>
         <div className={styles.header}>
-          <h1 className={styles.title}> 전자계약 생성</h1>
-          <p className={styles.subtitle}>
-            템플릿을 선택하고 정보를 입력하여 계약서를 생성하세요
-          </p>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+            <div>
+              <h1 className={styles.title}> 전자계약 생성</h1>
+              <p className={styles.subtitle}>
+                템플릿을 선택하고 정보를 입력하여 계약서를 생성하세요
+              </p>
+            </div>
+          </div>
         </div>
 
         {error && (
@@ -492,7 +515,7 @@ export default function CreateContractNewPage() {
                 {templates.map((template) => (
                   <div key={template.id} className={styles.templateCard}>
                     <div className={styles.templateIcon}>
-                      <FileText size={32} />
+                      {template.isUploadedTemplate ? <Upload size={32} /> : <FileText size={32} />}
                     </div>
                     <h3 className={styles.templateName}>{template.name}</h3>
                     <p className={styles.templateDescription}>
@@ -500,7 +523,9 @@ export default function CreateContractNewPage() {
                     </p>
                     <div className={styles.templateInfo}>
                       <span className={styles.templateVariables}>
-                        {template.variables?.length || 0}개 필드
+                        {template.isUploadedTemplate 
+                          ? `${template.form_data?.annotations?.length || 0}개 입력 필드`
+                          : `${template.variables?.length || 0}개 필드`}
                       </span>
                       <span className={styles.templateDate}>
                         {new Date(template.created_at).toLocaleDateString()}
@@ -510,7 +535,7 @@ export default function CreateContractNewPage() {
                       className={styles.selectBtn}
                       onClick={() => handleTemplateSelect(template)}
                     >
-                      이 템플릿 사용
+                      {template.isUploadedTemplate ? '이 양식 사용' : '이 템플릿 사용'}
                     </button>
                   </div>
                 ))}
@@ -525,6 +550,13 @@ export default function CreateContractNewPage() {
                 <h2>{selectedTemplate.name}</h2>
                 <p>{selectedTemplate.description}</p>
               </div>
+              {pdfPreviewUrl && (
+                <div style={{ marginTop: '1rem', padding: '1rem', backgroundColor: '#f3f4f6', borderRadius: '0.5rem' }}>
+                  <p style={{ fontSize: '0.875rem', color: '#6b7280', margin: 0 }}>
+                    파일 템플릿입니다. 미리보기에서 PDF를 확인하고 입력 필드를 작성하세요.
+                  </p>
+                </div>
+              )}
               <div className={styles.formActions}>
                 <button
                   className={styles.saveBtn}
@@ -540,9 +572,38 @@ export default function CreateContractNewPage() {
             <div className={styles.formContent}>
               <div className={styles.splitLayout}>
                 {/* 왼쪽: 입력 폼 */}
-                <div className={styles.inputSection}>
-                  <h3 className={styles.formSectionTitle}>계약 정보 입력</h3>
-                  <div className={styles.formFields}>
+                {pdfPreviewUrl ? (
+                  <div className={styles.inputSection}>
+                    <h3 className={styles.formSectionTitle}>입력 필드</h3>
+                    <div className={styles.formFields}>
+                      {selectedTemplate.form_data?.annotations && Array.isArray(selectedTemplate.form_data.annotations) && selectedTemplate.form_data.annotations.length > 0 ? (
+                        selectedTemplate.form_data.annotations
+                          .filter((ann: any) => ann.type === 'text')
+                          .map((annotation: any, index: number) => (
+                            <div key={annotation.id || index} className={styles.formField}>
+                              <label className={styles.fieldLabel}>
+                                {annotation.content || `입력 필드 ${index + 1}`}
+                              </label>
+                              <input
+                                type="text"
+                                className={styles.fieldInput}
+                                value={formData[annotation.id] || ''}
+                                onChange={(e) => {
+                                  setFormData(prev => ({ ...prev, [annotation.id]: e.target.value }));
+                                }}
+                                placeholder="여기에 입력하세요"
+                              />
+                            </div>
+                          ))
+                      ) : (
+                        <p style={{ color: '#6b7280', fontSize: '0.875rem' }}>입력 필드가 없습니다.</p>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <div className={styles.inputSection}>
+                    <h3 className={styles.formSectionTitle}>계약 정보 입력</h3>
+                    <div className={styles.formFields}>
                     {parsedTemplate?.variables.map((variable) => (
                       <div key={variable.name} className={styles.formField}>
                         <label className={styles.fieldLabel}>
@@ -878,7 +939,8 @@ export default function CreateContractNewPage() {
                     ))}
                   </div>
                   
-                  {/* 주민등록증 등본/초본 업로드 */}
+                  {/* 주민등록증 등본/초본 업로드 (파일 템플릿이 아닐 때만) */}
+                  {!pdfPreviewUrl && (
                   <div className={styles.fileUploadSection}>
                     <h4 className={styles.sectionTitle}>주민등록증 첨부</h4>
                     <div className={styles.fileUploadGrid}>
@@ -953,9 +1015,10 @@ export default function CreateContractNewPage() {
                       <div className={styles.uploadingMessage}>파일 업로드 중...</div>
                     )}
                   </div>
+                  )}
 
-                  {/* 서명 패드 - 서명 변수가 있을 때만 표시 */}
-                  {hasSignatureVariables && (
+                  {/* 서명 패드 - 서명 변수가 있을 때만 표시 (파일 템플릿이 아닐 때만) */}
+                  {!pdfPreviewUrl && hasSignatureVariables && (
                     <div className={styles.signatureSection}>
                       <h4 className={styles.signatureTitle}>서명</h4>
                       <SignaturePad 
@@ -967,24 +1030,35 @@ export default function CreateContractNewPage() {
                     </div>
                   )}
                 </div>
+                )}
 
-            {/* 오른쪽: 실시간 미리보기 */}
-            <div className={styles.previewSection}>
-              <h3 className={styles.previewTitle}>실시간 미리보기</h3>
-              <div 
-                className={styles.previewContent}
-                dangerouslySetInnerHTML={{ __html: renderedContent }}
-                onClick={(e) => {
-                  const target = e.target as HTMLElement;
-                  if (target.classList.contains('variable')) {
-                    const variableName = target.getAttribute('data-variable');
-                    if (variableName) {
-                      handleVariableClick(variableName);
-                    }
-                  }
-                }}
-              />
-            </div>
+                {/* 오른쪽: 실시간 미리보기 */}
+                <div className={styles.previewSection}>
+                  <h3 className={styles.previewTitle}>실시간 미리보기</h3>
+                  {pdfPreviewUrl ? (
+                    <div className={styles.previewContent} style={{ padding: 0, height: '600px', overflow: 'auto' }}>
+                      <iframe
+                        src={pdfPreviewUrl}
+                        style={{ width: '100%', height: '100%', border: 'none' }}
+                        title="PDF 미리보기"
+                      />
+                    </div>
+                  ) : (
+                    <div 
+                      className={styles.previewContent}
+                      dangerouslySetInnerHTML={{ __html: renderedContent }}
+                      onClick={(e) => {
+                        const target = e.target as HTMLElement;
+                        if (target.classList.contains('variable')) {
+                          const variableName = target.getAttribute('data-variable');
+                          if (variableName) {
+                            handleVariableClick(variableName);
+                          }
+                        }
+                      }}
+                    />
+                  )}
+                </div>
               </div>
             </div>
 

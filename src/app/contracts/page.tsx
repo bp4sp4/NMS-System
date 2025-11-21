@@ -35,7 +35,6 @@ export default function ContractsPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const pageSize = 6;
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
 
   useEffect(() => {
@@ -78,8 +77,12 @@ export default function ContractsPage() {
         
         if (response.ok) {
           const data = await response.json();
-          setContracts(data.contracts || []);
-          setTotalCount(data.totalCount || 0);
+          // 파일 업로드로 만든 계약서(template_id가 "00000000-0000-0000-0000-000000000000")는 제외
+          const filteredContracts = (data.contracts || []).filter((contract: Contract) => 
+            contract.template_id !== "00000000-0000-0000-0000-000000000000"
+          );
+          setContracts(filteredContracts);
+          setTotalCount(filteredContracts.length);
         } else {
           const errorData = await response.json().catch(() => ({ error: '알 수 없는 오류' }));
           console.log('API 오류 응답 (GET):', errorData);
@@ -107,8 +110,12 @@ export default function ContractsPage() {
       
       if (response.ok) {
         const data = await response.json();
-        setContracts(data.contracts || []);
-        setTotalCount(data.totalCount || 0);
+        // 파일 업로드로 만든 계약서(template_id가 "00000000-0000-0000-0000-000000000000")는 제외
+        const filteredContracts = (data.contracts || []).filter((contract: Contract) => 
+          contract.template_id !== "00000000-0000-0000-0000-000000000000"
+        );
+        setContracts(filteredContracts);
+        setTotalCount(filteredContracts.length);
       } else if (response.status === 401) {
         setError('인증이 필요합니다.');
         router.push('/auth/login');
@@ -246,47 +253,6 @@ export default function ContractsPage() {
             <Plus size={16} />
             새 계약서 생성
           </button>
-          <button
-            className={styles.uploadBtn}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            <Upload size={16} />
-            파일 업로드
-          </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".pdf,.docx,.doc"
-            style={{ display: "none" }}
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) {
-                // 파일을 sessionStorage에 저장하고 문서 편집기로 이동
-                const reader = new FileReader();
-                reader.onload = (event) => {
-                  const arrayBuffer = event.target?.result as ArrayBuffer;
-                  const base64 = btoa(
-                    new Uint8Array(arrayBuffer).reduce(
-                      (data, byte) => data + String.fromCharCode(byte),
-                      ""
-                    )
-                  );
-                  
-                  // 파일 정보를 sessionStorage에 저장
-                  sessionStorage.setItem("uploadedFile", JSON.stringify({
-                    name: file.name,
-                    type: file.type,
-                    size: file.size,
-                    data: base64,
-                  }));
-                  
-                  // 문서 편집기로 이동
-                  router.push("/contracts/document-editor");
-                };
-                reader.readAsArrayBuffer(file);
-              }
-            }}
-          />
         </div>
 
         {(!contracts || contracts.length === 0) ? (
@@ -328,17 +294,40 @@ export default function ContractsPage() {
                   <div className={styles.contractPreview}>
                     <h4>입력된 정보:</h4>
                     <div className={styles.formDataList}>
-                      {contract.form_data && Object.entries(contract.form_data).slice(0, 3).map(([key, value]) => (
-                        <div key={key} className={styles.formDataItem}>
-                          <span className={styles.formDataKey}>{key}:</span>
-                          <span className={styles.formDataValue}>{value}</span>
-                        </div>
-                      ))}
-                      {contract.form_data && Object.keys(contract.form_data).length > 3 && (
-                        <div className={styles.moreData}>
-                          +{Object.keys(contract.form_data).length - 3}개 더...
-                        </div>
-                      )}
+                      {contract.form_data && Object.entries(contract.form_data)
+                        .filter(([key]) => key !== 'annotations' && key !== 'fileName' && key !== 'fileType') // annotations, fileName, fileType 제외
+                        .slice(0, 3)
+                        .map(([key, value]) => {
+                          // value가 객체나 배열인 경우 문자열로 변환
+                          let displayValue: string = '';
+                          if (value === null || value === undefined) {
+                            displayValue = '';
+                          } else if (typeof value === 'object') {
+                            if (Array.isArray(value)) {
+                              displayValue = `[${(value as any[]).length}개 항목]`;
+                            } else {
+                              displayValue = '[객체]';
+                            }
+                          } else {
+                            displayValue = String(value);
+                          }
+                          return (
+                            <div key={key} className={styles.formDataItem}>
+                              <span className={styles.formDataKey}>{key}:</span>
+                              <span className={styles.formDataValue}>{displayValue}</span>
+                            </div>
+                          );
+                        })}
+                      {contract.form_data && (() => {
+                        const filteredKeys = Object.keys(contract.form_data).filter(key => 
+                          key !== 'annotations' && key !== 'fileName' && key !== 'fileType'
+                        );
+                        return filteredKeys.length > 3 && (
+                          <div className={styles.moreData}>
+                            +{filteredKeys.length - 3}개 더...
+                          </div>
+                        );
+                      })()}
                       {!contract.form_data && (
                         <div className={styles.noData}>
                           입력된 정보가 없습니다.
@@ -351,7 +340,7 @@ export default function ContractsPage() {
                 <div className={styles.contractActions}>
                   <button
                     className={styles.actionBtn}
-                    onClick={() => router.push(`/contracts/${contract.id}`)}
+                    onClick={() => router.push(`/contracts/document-editor?id=${contract.id}`)}
                     title="상세보기"
                   >
                     <ExternalLink size={16} />

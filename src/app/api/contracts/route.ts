@@ -42,10 +42,11 @@ export async function GET(request: NextRequest) {
     const isManagementSupport = userBranch === '경영지원본부';
     logger.log('경영지원본부 여부:', isManagementSupport);
     
-    // 총 개수 조회
+    // 총 개수 조회 (파일 업로드로 만든 계약서 제외)
     let countQuery = supabaseAdmin
       .from('contracts')
-      .select('*', { count: 'exact', head: true });
+      .select('*', { count: 'exact', head: true })
+      .neq('template_id', '00000000-0000-0000-0000-000000000000'); // 파일 업로드 계약서 제외
 
     if (!isManagementSupport) {
       countQuery = countQuery.eq('applicant_id', userId);
@@ -61,10 +62,11 @@ export async function GET(request: NextRequest) {
       }, { status: 500 });
     }
 
-    // 페이징된 데이터 조회
+    // 페이징된 데이터 조회 (파일 업로드로 만든 계약서 제외)
     let query = supabaseAdmin
       .from('contracts')
       .select('*')
+      .neq('template_id', '00000000-0000-0000-0000-000000000000') // 파일 업로드 계약서 제외
       .order('created_at', { ascending: false })
       .range(offset, offset + pageSize - 1);
 

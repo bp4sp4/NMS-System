@@ -69,6 +69,8 @@ interface InstitutionRequest {
   matched_team_leader: string | null;
   is_processed_by_manager: boolean;
   is_confirmed_by_team_leader: boolean;
+  manager_note: string | null;
+  team_leader_note: string | null;
   created_at: string;
 }
 
@@ -89,15 +91,15 @@ const teamLeaderMap: Record<string, string> = {
   "조상현": "장은혜",
   "조성혁": "장은혜",
   "홍성찬": "장은혜",
-  "이하은": "이하은",
+  "이하은": "장은혜",
   "이영조": "이하은",
   "이준구": "이하은",
-  "김채완": "김채완",
-  "조민서": "김채완",
-  "김정현": "김채완",
-  "배상욱": "배상욱",
+  "배상욱": "이하은",
   "박서연": "배상욱",
   "장윤희": "배상욱",
+  "김채완": "장은혜",
+  "조민서": "김채완",
+  "김정현": "김채완",
 };
 
 const getTeamLeader = (manager: string): string => {
@@ -956,8 +958,46 @@ export default function HomePage() {
           });
         }
 
-        console.log("최종 설정될 요청 수:", filteredRequests.length);
-        setInstitutionRequests(filteredRequests);
+        // 담당자와 소속팀장 둘 다 메모가 있으면 메인 리스트에서 제외 (체크박스는 선택사항)
+        const finalFilteredRequests = filteredRequests.filter((request) => {
+          const hasBothNotes = 
+            request.manager_note && 
+            request.manager_note.trim() !== "" &&
+            request.team_leader_note && 
+            request.team_leader_note.trim() !== "";
+          
+          // 둘 다 메모가 있으면 제외 (체크박스는 확인하지 않음)
+          if (hasBothNotes) {
+            console.log("필터링 제외 요청 (메모만 확인):", {
+              id: request.id,
+              student_name: request.student_name,
+              is_processed_by_manager: request.is_processed_by_manager,
+              is_confirmed_by_team_leader: request.is_confirmed_by_team_leader,
+              manager_note: request.manager_note,
+              team_leader_note: request.team_leader_note
+            });
+            return false;
+          }
+          
+          return true;
+        });
+
+        console.log("완료된 요청 필터링:", {
+          beforeCount: filteredRequests.length,
+          afterCount: finalFilteredRequests.length,
+          filteredOut: filteredRequests.length - finalFilteredRequests.length,
+          filteredRequests: filteredRequests.map(r => ({
+            id: r.id,
+            student_name: r.student_name,
+            is_processed: r.is_processed_by_manager,
+            is_confirmed: r.is_confirmed_by_team_leader,
+            has_manager_note: !!(r.manager_note && r.manager_note.trim()),
+            has_team_leader_note: !!(r.team_leader_note && r.team_leader_note.trim())
+          }))
+        });
+
+        console.log("최종 설정될 요청 수:", finalFilteredRequests.length);
+        setInstitutionRequests(finalFilteredRequests);
       } catch (error) {
         logger.error("교육원 요청 가져오기 오류:", error);
         setInstitutionRequests([]);

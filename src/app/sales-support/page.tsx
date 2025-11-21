@@ -40,8 +40,18 @@ export default function SalesSupportPage() {
         if (buttonRect.width > 0) {
           const translateX = buttonRect.left - containerRect.left - 4; // padding 0.25rem (4px) 고려
           
+          // CSS 변수 설정 (슬라이더 애니메이션용)
           tabsContainer.style.setProperty("--slider-transform", `${translateX}px`);
           tabsContainer.style.setProperty("--slider-width", `${buttonRect.width}px`);
+          
+          // 배포 환경 대비: requestAnimationFrame으로 한 번 더 업데이트
+          requestAnimationFrame(() => {
+            if (tabsContainer && activeButton) {
+              tabsContainer.style.setProperty("--slider-transform", `${translateX}px`);
+              tabsContainer.style.setProperty("--slider-width", `${buttonRect.width}px`);
+            }
+          });
+          
           return true;
         }
       }
@@ -57,7 +67,14 @@ export default function SalesSupportPage() {
   // 메인 탭 슬라이더 위치 업데이트 (추가 안전장치)
   useEffect(() => {
     const updateSliderPosition = () => {
-      updateMainSliderPosition();
+      // requestAnimationFrame을 사용하여 브라우저 렌더링 사이클에 맞춰 실행
+      requestAnimationFrame(() => {
+        updateMainSliderPosition();
+        // 한 번 더 확실하게
+        setTimeout(() => {
+          updateMainSliderPosition();
+        }, 0);
+      });
     };
     
     // DOM이 완전히 렌더링된 후 위치 업데이트 (여러 번 시도)
@@ -65,6 +82,7 @@ export default function SalesSupportPage() {
     const timeoutId2 = setTimeout(updateSliderPosition, 50);
     const timeoutId3 = setTimeout(updateSliderPosition, 100);
     const timeoutId4 = setTimeout(updateSliderPosition, 200);
+    const timeoutId5 = setTimeout(updateSliderPosition, 300);
     
     // 페이지 로드 후에도 한 번 더 업데이트
     if (document.readyState === 'complete') {

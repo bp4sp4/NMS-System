@@ -49,7 +49,7 @@ export default function Navigation() {
   useEffect(() => {
     // 이미 클라이언트 사이드에서는 mounted가 true로 시작하므로 중복 설정 방지
     if (!mounted) {
-      setMounted(true);
+    setMounted(true);
     }
     if (user) {
       // 교육원 담당자 여부 확인
@@ -264,7 +264,7 @@ export default function Navigation() {
             >
               <div className="rounded-lg flex items-center justify-center mr-3">
                 <img
-                  src={isDark ? "/images/logo_white.png" : "/images/logo2.png"}
+                  src={isDark ? "/images/logo2.png" : "/images/logo_white.png"}
                   alt="logo"
                   className="h-6"
                 />
@@ -278,7 +278,7 @@ export default function Navigation() {
             </Link>
             {/* 특정 기관 계정은 메뉴 숨김 */}
             {!isRestrictedInstitution && (
-              <div className="hidden md:flex ml-10 gap-1">
+            <div className="hidden md:flex ml-10 gap-1">
                   {isWonsusaBranch ? (
                     <div className="relative" data-dropdown="customer">
                   <button
@@ -585,35 +585,35 @@ export default function Navigation() {
                   </button>
                 ) : (
                   <>
-                    {/* 다크모드 토글 - 관리자만 표시 (장은혜 본부장 제외) */}
-                    {isAdmin && user?.name !== "장은혜" && <ThemeToggle />}
-                    <span className="text-sm font-medium text-gray-900 dark:text-gray-100 transition-colors duration-300">
-                      {user.name || "사용자"} ({user.email})
-                    </span>
+                {/* 다크모드 토글 - 관리자만 표시 (장은혜 본부장 제외) */}
+                {isAdmin && user?.name !== "장은혜" && <ThemeToggle />}
+                <span className="text-sm font-medium text-gray-900 dark:text-gray-100 transition-colors duration-300">
+                  {user.name || "사용자"} ({user.email})
+                </span>
 
-                    {/* 프로필 사진 */}
-                    <div className="flex items-center gap-2">
-                      <div className="w-8 h-8 rounded-full bg-blue-500 text-white flex items-center justify-center text-sm font-semibold border-2 border-gray-200 dark:border-gray-600">
-                        {userAvatar ? (
-                          <img
-                            src={userAvatar}
-                            alt="Profile"
-                            className="w-full h-full rounded-full object-cover"
-                          />
-                        ) : (
-                          <User className="w-4 h-4 text-gray-400" />
-                        )}
-                      </div>
-                      {!isInstitutionManager && (
-                        <Link href="/profile" className="text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 transition-colors duration-200">
-                          프로필
-                        </Link>
-                      )}
-                    </div>
+                {/* 프로필 사진 */}
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-full bg-blue-500 text-white flex items-center justify-center text-sm font-semibold border-2 border-gray-200 dark:border-gray-600">
+                    {userAvatar ? (
+                      <img
+                        src={userAvatar}
+                        alt="Profile"
+                        className="w-full h-full rounded-full object-cover"
+                      />
+                    ) : (
+                      <User className="w-4 h-4 text-gray-400" />
+                    )}
+                  </div>
+                  {!isInstitutionManager && (
+                    <Link href="/profile" className="text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 transition-colors duration-200">
+                      프로필
+                    </Link>
+                  )}
+                </div>
 
-                    <button onClick={handleLogout} className="flex items-center px-3 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-all duration-200 border-none bg-none cursor-pointer">
-                      로그아웃
-                    </button>
+                <button onClick={handleLogout} className="flex items-center px-3 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-all duration-200 border-none bg-none cursor-pointer">
+                  로그아웃
+                </button>
                   </>
                 )}
               </div>
@@ -626,7 +626,7 @@ export default function Navigation() {
 
           {/* Mobile menu button - 특정 기관 계정은 숨김 */}
           {!isRestrictedInstitution && (
-            <div className="md:hidden">
+          <div className="md:hidden">
             <button
               onClick={() => setIsMenuOpen(!isMenuOpen)}
               className="flex items-center justify-center p-2 rounded-md text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-all duration-200 border-none bg-none cursor-pointer"
@@ -670,12 +670,12 @@ export default function Navigation() {
 
       {/* Mobile menu - 특정 기관 계정은 숨김 */}
       {!isRestrictedInstitution && (
-        <div
-          className={`${
-            isMenuOpen ? "block" : "hidden"
-          } md:hidden bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700`}
-        >
-          <div className="pt-2 pb-3 flex flex-col gap-1">
+      <div
+        className={`${
+          isMenuOpen ? "block" : "hidden"
+        } md:hidden bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700`}
+      >
+        <div className="pt-2 pb-3 flex flex-col gap-1">
               {isWonsusaBranch ? (
             <div className="border-b border-gray-200 dark:border-gray-700" data-dropdown="customer">
               <button
@@ -883,11 +883,11 @@ export default function Navigation() {
                 </button>
                 {isCooperationDropdownOpen && (
                   <div className={styles.mobileDropdownMenu}>
-                    <Link href="/work-cooperation" className={styles.mobileDropdownItem}>
+                      <Link href="/work-cooperation" className={styles.mobileDropdownItem}>
                       요청 게시판
-                    </Link>
+                      </Link>
                   </div>
-                )}
+                    )}
               </div>
 
               {/* 모바일 영업지원 드롭다운 */}

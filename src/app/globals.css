@@ -37,7 +37,17 @@
 body {
   background-color: var(--bg-primary);
   color: var(--text-primary);
-  transition: background-color 0.3s ease, color 0.3s ease;
+  /* 깜빡임 방지를 위해 transition 제거 또는 최소화 */
+  transition: none;
+}
+
+/* 초기 로딩 시 깜빡임 방지 */
+html {
+  background-color: #ffffff;
+}
+
+html.dark {
+  background-color: #111827;
 }
 
 /* 메인 페이지 배경 강제 설정 */

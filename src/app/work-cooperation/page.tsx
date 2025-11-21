@@ -38,12 +38,6 @@ import {
 import styles from "./page.module.css";
 import { ThemeWrapper } from "@/components/ThemeWrapper";
 import { useMaintenanceCheck } from "@/utils/maintenanceCheck";
-import ServiceCatalog from "./ServiceCatalog";
-import {
-  practicalSections,
-  educationSections,
-  marketingSections,
-} from "./serviceData";
 
 export default function WorkCooperationPage() {
   const { user, isLoading } = useAuth();
@@ -98,78 +92,9 @@ export default function WorkCooperationPage() {
   const [branchSearch, setBranchSearch] = useState("");
   const [selectedBranch, setSelectedBranch] = useState<string | null>(null);
 
-  // 서비스 카탈로그 상태
-  const [selectedMainSection, setSelectedMainSection] = useState<string>("section1");
-  
-  // 메인 탭 상태 (요청 관리 / 실무지원 / 교육지원 / 마케팅지원) - 초기값: "requests" (요청 관리)
-  const [activeMainTab, setActiveMainTab] = useState<"requests" | "practical" | "education" | "marketing">("requests");
-  
-  // 탭 슬라이더 위치를 위한 ref
-  const mainTabsRef = useRef<HTMLDivElement>(null);
-  const tabButtonRefs = useRef<{ [key: string]: HTMLButtonElement | null }>({});
-  
   // 필터 탭 슬라이더 위치를 위한 ref
   const filterTabsRef = useRef<HTMLDivElement>(null);
   const filterTabButtonRefs = useRef<{ [key: string]: HTMLButtonElement | null }>({});
-  
-  // 메인 탭 슬라이더 위치 업데이트 함수
-  const updateMainSliderPosition = () => {
-    if (mainTabsRef.current && tabButtonRefs.current[activeMainTab]) {
-      const activeButton = tabButtonRefs.current[activeMainTab];
-      const tabsContainer = mainTabsRef.current;
-      
-      if (activeButton && tabsContainer) {
-        const containerRect = tabsContainer.getBoundingClientRect();
-        const buttonRect = activeButton.getBoundingClientRect();
-        
-        if (buttonRect.width > 0) {
-          const translateX = buttonRect.left - containerRect.left - 4; // padding 0.25rem (4px) 고려
-          
-          tabsContainer.style.setProperty("--slider-transform", `${translateX}px`);
-          tabsContainer.style.setProperty("--slider-width", `${buttonRect.width}px`);
-          return true;
-        }
-      }
-    }
-    return false;
-  };
-
-  // 메인 탭 변경 시 슬라이더 위치 업데이트 (useLayoutEffect로 초기 렌더링 시 즉시 실행)
-  useLayoutEffect(() => {
-    updateMainSliderPosition();
-  }, [activeMainTab]);
-
-  // 메인 탭 슬라이더 위치 업데이트 (추가 안전장치)
-  useEffect(() => {
-    const updateSliderPosition = () => {
-      updateMainSliderPosition();
-    };
-    
-    // DOM이 완전히 렌더링된 후 위치 업데이트 (여러 번 시도)
-    const timeoutId1 = setTimeout(updateSliderPosition, 0);
-    const timeoutId2 = setTimeout(updateSliderPosition, 50);
-    const timeoutId3 = setTimeout(updateSliderPosition, 100);
-    const timeoutId4 = setTimeout(updateSliderPosition, 200);
-    
-    // 페이지 로드 후에도 한 번 더 업데이트
-    if (document.readyState === 'complete') {
-      updateSliderPosition();
-    } else {
-      window.addEventListener('load', updateSliderPosition);
-    }
-    
-    // 리사이즈 시 위치 업데이트
-    window.addEventListener("resize", updateSliderPosition);
-    
-    return () => {
-      clearTimeout(timeoutId1);
-      clearTimeout(timeoutId2);
-      clearTimeout(timeoutId3);
-      clearTimeout(timeoutId4);
-      window.removeEventListener("resize", updateSliderPosition);
-      window.removeEventListener('load', updateSliderPosition);
-    };
-  }, [activeMainTab]);
   
   // 필터 탭 슬라이더 위치 업데이트 함수
   const updateFilterSliderPosition = () => {
@@ -195,19 +120,11 @@ export default function WorkCooperationPage() {
 
   // 필터 탭 변경 시 슬라이더 위치 업데이트 (useLayoutEffect로 초기 렌더링 시 즉시 실행)
   useLayoutEffect(() => {
-    // 요청 관리 탭이 활성화되어 있을 때만 필터 탭 슬라이더 위치 업데이트
-    if (activeMainTab === "requests") {
-      updateFilterSliderPosition();
-    }
-  }, [filter, activeMainTab]);
+    updateFilterSliderPosition();
+  }, [filter]);
 
   // 필터 탭 슬라이더 위치 업데이트 (추가 안전장치)
   useEffect(() => {
-    // 요청 관리 탭이 활성화되어 있을 때만 필터 탭 슬라이더 위치 업데이트
-    if (activeMainTab !== "requests") {
-      return;
-    }
-    
     const updatePosition = () => {
       updateFilterSliderPosition();
     };
@@ -236,7 +153,7 @@ export default function WorkCooperationPage() {
       window.removeEventListener("resize", updatePosition);
       window.removeEventListener('load', updatePosition);
     };
-  }, [filter, activeMainTab]);
+  }, [filter]);
 
   // 응답 상태
   const [responseData, setResponseData] = useState({
@@ -839,56 +756,11 @@ export default function WorkCooperationPage() {
         <Header />
 
         <div className={styles.contentWrapper}>
-        {/* 메인 탭과 새 요청 작성 버튼 */}
+        {/* 새 요청 작성 버튼 */}
         <div className={styles.headerTop}>
-          {/* 메인 탭 (요청 관리 / 실무지원 / 교육지원 / 마케팅지원) */}
-          <div ref={mainTabsRef} className={styles.mainTabs}>
-            <button
-              ref={(el) => {
-                tabButtonRefs.current["requests"] = el;
-              }}
-              onClick={() => setActiveMainTab("requests")}
-              className={`${styles.mainTabButton} ${
-                activeMainTab === "requests" ? styles.mainTabButtonActive : ""
-              }`}
-            >
-              요청 관리
-            </button>
-            <button
-              ref={(el) => {
-                tabButtonRefs.current["practical"] = el;
-              }}
-              onClick={() => setActiveMainTab("practical")}
-              className={`${styles.mainTabButton} ${
-                activeMainTab === "practical" ? styles.mainTabButtonActive : ""
-              }`}
-            >
-              실무지원
-            </button>
-            <button
-              ref={(el) => {
-                tabButtonRefs.current["education"] = el;
-              }}
-              onClick={() => setActiveMainTab("education")}
-              className={`${styles.mainTabButton} ${
-                activeMainTab === "education" ? styles.mainTabButtonActive : ""
-              }`}
-            >
-              교육지원
-            </button>
-            <button
-              ref={(el) => {
-                tabButtonRefs.current["marketing"] = el;
-              }}
-              onClick={() => setActiveMainTab("marketing")}
-              className={`${styles.mainTabButton} ${
-                activeMainTab === "marketing" ? styles.mainTabButtonActive : ""
-              }`}
-            >
-              마케팅지원
-            </button>
+          <div className={styles.headerTitle}>
+            <h2 className={styles.pageTitle}>요청 관리</h2>
           </div>
-          
           <button
             onClick={() => setShowCreateModal(true)}
             className={styles.createButton}
@@ -898,9 +770,8 @@ export default function WorkCooperationPage() {
           </button>
         </div>
 
-        {/* 요청 관리 탭 컨텐츠 */}
-        {activeMainTab === "requests" && (
-          <>
+        {/* 요청 관리 컨텐츠 */}
+        <>
             {/* 필터 및 검색 */}
             <div className={styles.filterSection}>
               <div className={styles.filterRow}>
@@ -1119,56 +990,8 @@ export default function WorkCooperationPage() {
                 </div>
               </div>
             )}
-          </>
-        )}
+        </>
 
-        {/* 실무지원 탭 컨텐츠 */}
-        {activeMainTab === "practical" && (
-          <>
-            <div className={styles.developmentNotice}>
-              <AlertTriangle size={20} className={styles.noticeIcon} />
-              <div className={styles.noticeContent}>
-                <p className={styles.noticeTitle}>현재 개발 진행 중입니다</p>
-                <p className={styles.noticeMessage}>
-                  서비스 카탈로그는 준비 중입니다. 필요한 서비스는 <strong>요청 관리</strong>에서 요청해주세요.
-                </p>
-              </div>
-            </div>
-            <ServiceCatalog sections={practicalSections} />
-          </>
-        )}
-
-        {/* 교육지원 탭 컨텐츠 */}
-        {activeMainTab === "education" && (
-          <>
-            <div className={styles.developmentNotice}>
-              <AlertTriangle size={20} className={styles.noticeIcon} />
-              <div className={styles.noticeContent}>
-                <p className={styles.noticeTitle}>현재 개발 진행 중입니다</p>
-                <p className={styles.noticeMessage}>
-                  서비스 카탈로그는 준비 중입니다. 필요한 서비스는 <strong>요청 관리</strong>에서 요청해주세요.
-                </p>
-              </div>
-            </div>
-            <ServiceCatalog sections={educationSections} />
-          </>
-        )}
-
-        {/* 마케팅지원 탭 컨텐츠 */}
-        {activeMainTab === "marketing" && (
-          <>
-            <div className={styles.developmentNotice}>
-              <AlertTriangle size={20} className={styles.noticeIcon} />
-              <div className={styles.noticeContent}>
-                <p className={styles.noticeTitle}>현재 개발 진행 중입니다</p>
-                <p className={styles.noticeMessage}>
-                  서비스 카탈로그는 준비 중입니다. 필요한 서비스는 <strong>요청 관리</strong>에서 요청해주세요.
-                </p>
-              </div>
-            </div>
-            <ServiceCatalog sections={marketingSections} />
-          </>
-        )}
 
 
        

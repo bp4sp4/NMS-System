@@ -27,6 +27,19 @@
     max-width: 1200px;
 }
 
+.headerTitle {
+    flex: 1;
+}
+
+.pageTitle {
+    font-size: 2rem;
+    font-weight: 900;
+    color: #191f28;
+    margin: 0;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+}
+
 .titleSection {
     flex: 1;
 }

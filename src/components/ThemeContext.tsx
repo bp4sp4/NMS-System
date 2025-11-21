@@ -12,24 +12,39 @@ interface ThemeContextType {
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setTheme] = useState<Theme>("light");
-  const [mounted, setMounted] = useState(false);
+  // 초기 테마를 스크립트에서 이미 적용된 상태로 시작
+  const [theme, setTheme] = useState<Theme>(() => {
+    if (typeof window !== "undefined") {
+      const savedTheme = localStorage.getItem("theme") as Theme;
+      return savedTheme || "light";
+    }
+    return "light";
+  });
+  const [mounted, setMounted] = useState(() => {
+    // 클라이언트 사이드에서는 즉시 마운트된 것으로 간주
+    return typeof window !== "undefined";
+  });
 
   useEffect(() => {
-    setMounted(true);
-    // localStorage에서 테마 설정 불러오기
+    // localStorage에서 테마 설정 불러오기 (스크립트에서 이미 적용되었을 수 있음)
     const savedTheme = localStorage.getItem("theme") as Theme;
-    if (savedTheme) {
-      setTheme(savedTheme);
-    } else {
-      // 기본값: 라이트모드
+    const currentTheme = savedTheme || "light";
+    
+    // 현재 HTML에 적용된 테마와 일치시키기
+    const htmlHasDark = document.documentElement.classList.contains("dark");
+    if (htmlHasDark && currentTheme !== "dark") {
+      setTheme("dark");
+    } else if (!htmlHasDark && currentTheme !== "light") {
       setTheme("light");
+    } else {
+      setTheme(currentTheme);
     }
+    
+    setMounted(true);
   }, []);
 
   useEffect(() => {
     if (mounted) {
-      
       localStorage.setItem("theme", theme);
       // HTML 요소에 다크모드 클래스 추가/제거
       if (theme === "dark") {
@@ -50,11 +65,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       return newTheme;
     });
   };
-
-  // 마운트되지 않은 경우 기본 테마로 렌더링
-  if (!mounted) {
-    return <>{children}</>;
-  }
 
   return (
     <ThemeContext.Provider value={{ theme, toggleTheme }}>

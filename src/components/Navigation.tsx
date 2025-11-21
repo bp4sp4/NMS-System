@@ -24,6 +24,7 @@ export default function Navigation() {
   const [isWorkDropdownOpen, setIsWorkDropdownOpen] = useState(false);
   const [isApprovalDropdownOpen, setIsApprovalDropdownOpen] = useState(false);
   const [isCooperationDropdownOpen, setIsCooperationDropdownOpen] = useState(false);
+  const [isSalesSupportDropdownOpen, setIsSalesSupportDropdownOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [isInstitutionManager, setIsInstitutionManager] = useState(false);
   const [isManagerOrTeamLeader, setIsManagerOrTeamLeader] = useState(false);
@@ -46,7 +47,10 @@ export default function Navigation() {
   const isJangEunhye = user?.name === "장은혜";
 
   useEffect(() => {
-    setMounted(true);
+    // 이미 클라이언트 사이드에서는 mounted가 true로 시작하므로 중복 설정 방지
+    if (!mounted) {
+      setMounted(true);
+    }
     if (user) {
       // 교육원 담당자 여부 확인
       const checkInstitutionManagerStatus = async () => {
@@ -213,10 +217,7 @@ export default function Navigation() {
   };
 
   useEffect(() => {
-    if (!mounted) {
-      return;
-    }
-
+    // mounted 체크 제거 - 즉시 이벤트 리스너 등록
     const handleClickOutside = (event: Event) => {
       const target = event.target as HTMLElement | null;
       if (!target) return;
@@ -232,6 +233,9 @@ export default function Navigation() {
       if (!target.closest('[data-dropdown="cooperation"]')) {
         setIsCooperationDropdownOpen(false);
       }
+      if (!target.closest('[data-dropdown="sales-support"]')) {
+        setIsSalesSupportDropdownOpen(false);
+      }
     };
 
     document.addEventListener("mousedown", handleClickOutside);
@@ -241,19 +245,16 @@ export default function Navigation() {
       document.removeEventListener("mousedown", handleClickOutside);
       document.removeEventListener("touchstart", handleClickOutside);
     };
-  }, [mounted]);
+  }, []); // mounted 의존성 제거
 
-  if (!mounted) {
-    // SSR 단계에서 사용자/테마 등에 의해 달라질 수 있는 영역을 렌더하지 않아
-    // hydration mismatch를 방지한다.
-    return null;
-  }
+  // mounted가 false일 때도 기본 레이아웃은 렌더링하여 깜빡임 방지
+  // 다만 사용자 관련 동적 내용은 조건부로 처리
 
   // 특정 기관 계정은 메뉴를 완전히 숨김
   const isRestrictedInstitution = userInstitution && ["서울사이버평생교육원", "올티칭", "서사평", "해밀", "이젠에듀"].includes(userInstitution);
 
   return (
-    <header className="bg-white dark:bg-gray-800 shadow-sm border-b border-gray-200 dark:border-gray-700 transition-colors duration-300">
+    <header className="bg-white dark:bg-gray-800 shadow-sm border-b border-gray-200 dark:border-gray-700">
       <div className="max-w-full mx-auto px-4 sm:px-6 lg:px-8">
         <nav className="flex justify-between items-center h-16">
           <div className="flex items-center">
@@ -278,35 +279,6 @@ export default function Navigation() {
             {/* 특정 기관 계정은 메뉴 숨김 */}
             {!isRestrictedInstitution && (
               <div className="hidden md:flex ml-10 gap-1">
-                {/* 교육원 담당자는 교육원 요청 메뉴만 표시 */}
-                {isInstitutionManager ? (
-                  <Link
-                    href="/institution-requests"
-                    className={`inline-flex items-center px-4 py-2 border-b-2 border-transparent text-sm font-medium text-decoration-none transition-all duration-200 ${
-                      pathname === "/institution-requests" 
-                        ? "border-blue-500 text-gray-900 dark:text-gray-100" 
-                        : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md"
-                    }`}
-                  >
-                    교육원 요청
-                  </Link>
-                ) : (
-                <>
-                  {/* 담당자/소속팀장 또는 관리자에게만 교육원 요청 메뉴 표시 */}
-                  {(isManagerOrTeamLeader || isAdmin || isSuperAdmin) && (
-                    <Link
-                      href="/institution-requests"
-                      className={`inline-flex items-center px-4 py-2 border-b-2 border-transparent text-sm font-medium text-decoration-none transition-all duration-200 ${
-                        pathname === "/institution-requests" 
-                          ? "border-blue-500 text-gray-900 dark:text-gray-100" 
-                          : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md"
-                      }`}
-                    >
-                      교육원 요청
-                    </Link>
-                  )}
-                  </>
-                  )}
                   {isWonsusaBranch ? (
                     <div className="relative" data-dropdown="customer">
                   <button
@@ -499,6 +471,7 @@ export default function Navigation() {
                         setIsCustomerDropdownOpen(false);
                         setIsWorkDropdownOpen(false);
                         setIsApprovalDropdownOpen(false);
+                        setIsSalesSupportDropdownOpen(false);
                       }}
                     >
                       협업관리
@@ -511,7 +484,35 @@ export default function Navigation() {
                     {isCooperationDropdownOpen && (
                       <div className={styles.dropdownMenu}>
                         <Link href="/work-cooperation" className={styles.dropdownItem}>
-                          영업지원
+                          요청 게시판
+                        </Link>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 영업지원 드롭다운 - 모든 사용자 표시 */}
+                  <div className={styles.dropdownContainer} data-dropdown="sales-support">
+                    <button
+                      className={`${styles.menuLink} ${styles.menuLinkInactive} ${styles.dropdownButton}`}
+                      onClick={() => {
+                        setIsSalesSupportDropdownOpen(!isSalesSupportDropdownOpen);
+                        setIsCustomerDropdownOpen(false);
+                        setIsWorkDropdownOpen(false);
+                        setIsApprovalDropdownOpen(false);
+                        setIsCooperationDropdownOpen(false);
+                      }}
+                    >
+                      영업지원
+                      <ChevronDown
+                        className={`${styles.dropdownIcon} ${
+                          isSalesSupportDropdownOpen ? styles.dropdownIconRotated : ""
+                        }`}
+                      />
+                    </button>
+                    {isSalesSupportDropdownOpen && (
+                      <div className={styles.dropdownMenu}>
+                        <Link href="/sales-support" className={styles.dropdownItem}>
+                          업무 지원
                         </Link>
                         <Link href="/sales-consultations" className={styles.dropdownItem}>
                           상담게시판
@@ -519,6 +520,35 @@ export default function Navigation() {
                       </div>
                     )}
                   </div>
+                  {/* 교육원 담당자는 교육원 요청 메뉴만 표시 */}
+                  {isInstitutionManager ? (
+                    <Link
+                      href="/institution-requests"
+                      className={`inline-flex items-center px-4 py-2 border-b-2 border-transparent text-sm font-medium text-decoration-none transition-all duration-200 ${
+                        pathname === "/institution-requests" 
+                          ? "border-blue-500 text-gray-900 dark:text-gray-100" 
+                          : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md"
+                      }`}
+                    >
+                      교육원 요청
+                    </Link>
+                  ) : (
+                    <>
+                      {/* 담당자/소속팀장 또는 관리자에게만 교육원 요청 메뉴 표시 */}
+                      {(isManagerOrTeamLeader || isAdmin || isSuperAdmin) && (
+                        <Link
+                          href="/institution-requests"
+                          className={`inline-flex items-center px-4 py-2 border-b-2 border-transparent text-sm font-medium text-decoration-none transition-all duration-200 ${
+                            pathname === "/institution-requests" 
+                              ? "border-blue-500 text-gray-900 dark:text-gray-100" 
+                              : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md"
+                          }`}
+                        >
+                          교육원 요청
+                        </Link>
+                      )}
+                    </>
+                  )}
                   {isSuperAdmin ? (
                     <Link
                       href="/admin"
@@ -646,33 +676,6 @@ export default function Navigation() {
           } md:hidden bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700`}
         >
           <div className="pt-2 pb-3 flex flex-col gap-1">
-            {/* 교육원 담당자는 교육원 요청 메뉴만 표시 */}
-            {isInstitutionManager ? (
-            <Link 
-              href="/institution-requests" 
-              className={`block px-3 py-2 text-base font-medium text-decoration-none transition-all duration-200 ${
-                pathname === "/institution-requests" 
-                  ? "bg-blue-50 dark:bg-blue-900/20 border-l-4 border-blue-500 text-blue-700 dark:text-blue-300 font-semibold" 
-                  : "text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:border-l-4 hover:border-gray-300 dark:hover:border-gray-600 hover:text-gray-900 dark:hover:text-gray-100"
-              }`}
-            >
-              교육원 요청
-            </Link>
-          ) : (
-            <>
-              {/* 담당자/소속팀장 또는 관리자에게만 교육원 요청 메뉴 표시 */}
-              {(isManagerOrTeamLeader || isAdmin || isSuperAdmin) && (
-                <Link 
-                  href="/institution-requests" 
-                  className={`block px-3 py-2 text-base font-medium text-decoration-none transition-all duration-200 ${
-                    pathname === "/institution-requests" 
-                      ? "bg-blue-50 dark:bg-blue-900/20 border-l-4 border-blue-500 text-blue-700 dark:text-blue-300 font-semibold" 
-                      : "text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:border-l-4 hover:border-gray-300 dark:hover:border-gray-600 hover:text-gray-900 dark:hover:text-gray-100"
-                  }`}
-                >
-                  교육원 요청
-                </Link>
-              )}
               {isWonsusaBranch ? (
             <div className="border-b border-gray-200 dark:border-gray-700" data-dropdown="customer">
               <button
@@ -868,6 +871,7 @@ export default function Navigation() {
                     setIsCustomerDropdownOpen(false);
                     setIsWorkDropdownOpen(false);
                     setIsApprovalDropdownOpen(false);
+                    setIsSalesSupportDropdownOpen(false);
                   }}
                 >
                   협업관리
@@ -879,17 +883,72 @@ export default function Navigation() {
                 </button>
                 {isCooperationDropdownOpen && (
                   <div className={styles.mobileDropdownMenu}>
-                    {!isFreelancer && (
-                      <Link href="/work-cooperation" className={styles.mobileDropdownItem}>
-                        영업지원
-                      </Link>
-                    )}
+                    <Link href="/work-cooperation" className={styles.mobileDropdownItem}>
+                      요청 게시판
+                    </Link>
+                  </div>
+                )}
+              </div>
+
+              {/* 모바일 영업지원 드롭다운 */}
+              <div className={styles.mobileDropdownContainer} data-dropdown="sales-support">
+                <button
+                  className={styles.mobileDropdownButton}
+                  onClick={() => {
+                    setIsSalesSupportDropdownOpen(!isSalesSupportDropdownOpen);
+                    setIsCustomerDropdownOpen(false);
+                    setIsWorkDropdownOpen(false);
+                    setIsApprovalDropdownOpen(false);
+                    setIsCooperationDropdownOpen(false);
+                  }}
+                >
+                  영업지원
+                  <ChevronDown
+                    className={`${styles.mobileDropdownIcon} ${
+                      isSalesSupportDropdownOpen ? styles.dropdownIconRotated : ""
+                    }`}
+                  />
+                </button>
+                {isSalesSupportDropdownOpen && (
+                  <div className={styles.mobileDropdownMenu}>
+                    <Link href="/sales-support" className={styles.mobileDropdownItem}>
+                      업무 지원
+                    </Link>
                     <Link href="/sales-consultations" className={styles.mobileDropdownItem}>
                       상담게시판
                     </Link>
                   </div>
                 )}
               </div>
+              {/* 교육원 담당자는 교육원 요청 메뉴만 표시 */}
+              {isInstitutionManager ? (
+                <Link 
+                  href="/institution-requests" 
+                  className={`block px-3 py-2 text-base font-medium text-decoration-none transition-all duration-200 ${
+                    pathname === "/institution-requests" 
+                      ? "bg-blue-50 dark:bg-blue-900/20 border-l-4 border-blue-500 text-blue-700 dark:text-blue-300 font-semibold" 
+                      : "text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:border-l-4 hover:border-gray-300 dark:hover:border-gray-600 hover:text-gray-900 dark:hover:text-gray-100"
+                  }`}
+                >
+                  교육원 요청
+                </Link>
+              ) : (
+                <>
+                  {/* 담당자/소속팀장 또는 관리자에게만 교육원 요청 메뉴 표시 */}
+                  {(isManagerOrTeamLeader || isAdmin || isSuperAdmin) && (
+                    <Link 
+                      href="/institution-requests" 
+                      className={`block px-3 py-2 text-base font-medium text-decoration-none transition-all duration-200 ${
+                        pathname === "/institution-requests" 
+                          ? "bg-blue-50 dark:bg-blue-900/20 border-l-4 border-blue-500 text-blue-700 dark:text-blue-300 font-semibold" 
+                          : "text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:border-l-4 hover:border-gray-300 dark:hover:border-gray-600 hover:text-gray-900 dark:hover:text-gray-100"
+                      }`}
+                    >
+                      교육원 요청
+                    </Link>
+                  )}
+                </>
+              )}
               {isSuperAdmin ? (
                 <Link href="/admin" className={styles.mobileMenuItem}>
                   슈퍼 어드민
@@ -899,8 +958,6 @@ export default function Navigation() {
                   관리자
                 </Link>
               ) : null}
-            </>
-          )}
             </>
           )}
         </div>

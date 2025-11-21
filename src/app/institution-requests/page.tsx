@@ -850,8 +850,16 @@ export default function InstitutionRequestsPage() {
                           <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 text-center">
                             {request.contact}
                           </td>
-                          <td className="px-6 py-4 text-sm text-gray-900 text-center max-w-xs truncate" title={request.request_content || ""}>
-                            {request.request_content || <span className="text-gray-400">-</span>}
+                          <td className="px-6 py-4 text-sm text-gray-900 text-center" title={request.request_content || ""}>
+                            {request.request_content ? (
+                              request.request_content.length > 15 ? (
+                                <span>{request.request_content.substring(0, 15)}...</span>
+                              ) : (
+                                request.request_content
+                              )
+                            ) : (
+                              <span className="text-gray-400">-</span>
+                            )}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-sm text-center">
                             <div className="flex flex-col items-center gap-1.5">

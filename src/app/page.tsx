@@ -1384,263 +1384,219 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* 업무협조요청 카드 */}
-            <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-gray-700">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-                  업무협조요청
-                </h3>
-                <div className="flex items-center space-x-2 sm:space-x-3">
-                  {/* 데드라인 알림 */}
-                  {user && <DeadlineAlert userId={user.id} />}
-                  <Link
-                    href="/work-cooperation"
-                    className="text-sm text-blue-600 hover:text-blue-800 transition-colors whitespace-nowrap"
-                  >
-                    전체보기
-                  </Link>
+            {/* KPI 목표 */}
+            <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700">
+              <div className="p-6 border-b border-gray-100 dark:border-gray-700">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+                    KPI 목표
+                  </h3>
+                  <div className="flex items-center space-x-2">
+                    <Target className="w-4 h-4 text-blue-600" />
+                    <span className="text-sm text-gray-600 dark:text-gray-300">
+                      {new Date().getFullYear()}년 연 목표
+                    </span>
+                  </div>
                 </div>
               </div>
 
-              <div className="space-y-4">
-                {workCooperationLoading ? (
-                  <div className="text-center py-4">
-                    <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600 mx-auto mb-2"></div>
-                    <p className="text-gray-500 text-sm">
-                      요청을 불러오는 중...
-                    </p>
+              <div className="p-6 space-y-6">
+                {/* 전체 매출 목표 */}
+                <div className="space-y-3 p-4 bg-gray-50 dark:bg-gray-700 rounded-xl border border-gray-200 dark:border-gray-600">
+                  <div className="flex items-center space-x-2">
+                    <DollarSign className="w-4 h-4 text-green-600" />
+                    <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                      전체 매출
+                    </span>
                   </div>
-                ) : workCooperationRequests.length > 0 ? (
-                  workCooperationRequests.map((request) => {
-                    // 마감일 표시 로직 개선: deadline_end가 없으면 deadline 필드 사용
-                    let daysLeft: number | null = null;
-                    let deadlineDisplay: string | null = null;
-
-                    const deadlineSource = request.deadline_end || request.deadline;
-                    if (deadlineSource) {
-                      const deadlineDate = new Date(deadlineSource);
-                      if (!Number.isNaN(deadlineDate.getTime())) {
-                        deadlineDisplay = formatDeadlineDisplay(deadlineDate);
-                        daysLeft = Math.ceil(
-                          (deadlineDate.getTime() - new Date().getTime()) /
-                          (1000 * 60 * 60 * 24)
-                        );
-                      }
-                    }
-
-                    let daysLeftLabel: string | null = null;
-                    let deadlineBadgeText: string | null = null;
-                    if (typeof daysLeft === "number") {
-                      if (daysLeft > 0) {
-                        daysLeftLabel = `D-${daysLeft}`;
-                        deadlineBadgeText = `${daysLeft}일 남음`;
-                      } else if (daysLeft === 0) {
-                        daysLeftLabel = "D-DAY";
-                        deadlineBadgeText = "오늘 마감";
-                      } else {
-                        daysLeftLabel = `D+${Math.abs(daysLeft)}`;
-                        deadlineBadgeText = `${Math.abs(daysLeft)}일 경과`;
-                      }
-                    }
-
-                    return (
+                  <div className="space-y-2">
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-600 dark:text-gray-300">연 목표</span>
+                      <span className="font-semibold text-gray-900 dark:text-white">
+                        {kpiLoading ? (
+                          <div className="animate-pulse bg-gray-200 h-4 w-24 rounded"></div>
+                        ) : (
+                          `${
+                            kpiData[0]?.target_amount.toLocaleString("ko-KR") ||
+                            0
+                          }원`
+                        )}
+                      </span>
+                    </div>
+                    <div className="w-full bg-gray-200 dark:bg-gray-600 rounded-full h-2">
                       <div
-                        key={request.id}
-                        className="group cursor-pointer p-3 rounded-lg border border-gray-200 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-                      >
-                        <div className="flex items-start justify-between gap-4">
-                          <div className="flex-1 min-w-0">
-                            <h4 className="text-sm font-medium text-gray-900 dark:text-white group-hover:text-blue-600 transition-colors line-clamp-2 leading-relaxed mb-2">
-                              {request.title}
-                            </h4>
-                            <div className="flex items-center flex-wrap gap-2 text-xs text-gray-500 mb-1">
-                              <span className="font-medium text-gray-700">
-                                {request.requester_name}
-                              </span>
-                              {deadlineDisplay && (
-                                <>
-                                  <span className="text-gray-400">•</span>
-                                  <span>
-                                    마감일 : {deadlineDisplay}
-                                    {daysLeftLabel ? ` (${daysLeftLabel})` : ""}
-                                  </span>
-                                </>
-                              )}
+                        className="bg-green-500 h-2 rounded-full transition-all duration-300"
+                        style={{
+                          width: kpiLoading
+                            ? "0%"
+                            : `${Math.min(
+                                ((kpiData[0]?.current_amount || 0) /
+                                  (kpiData[0]?.target_amount || 1)) *
+                                  100,
+                                100
+                              )}%`,
+                        }}
+                      ></div>
+                    </div>
+                    <div className="flex justify-between text-xs text-gray-500 dark:text-gray-400">
+                      <span>
+                        {kpiLoading ? (
+                          <div className="animate-pulse bg-gray-200 dark:bg-gray-600 h-3 w-20 rounded"></div>
+                        ) : (
+                          `${
+                            kpiData[0]?.current_amount.toLocaleString(
+                              "ko-KR"
+                            ) || 0
+                          }원`
+                        )}
+                      </span>
+                      <span>
+                        {kpiLoading ? (
+                          <div className="animate-pulse bg-gray-200 dark:bg-gray-600 h-3 w-8 rounded"></div>
+                        ) : (
+                          `${Math.min(
+                            ((kpiData[0]?.current_amount || 0) /
+                              (kpiData[0]?.target_amount || 1)) *
+                              100,
+                            100
+                          ).toFixed(0)}%`
+                        )}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 지점별 매출 목표 */}
+                <div>
+                  <h4 className="text-md font-semibold text-gray-900 dark:text-white mb-4 flex items-center space-x-2">
+                    <TrendingUp className="w-4 h-4 text-purple-600" />
+                    <span>하반기 매출 합계</span>
+                  </h4>
+                  <div className="space-y-4">
+                    {kpiLoading ? (
+                      // 로딩 상태
+                      <>
+                        <div className="p-4 border border-gray-200 dark:border-gray-600 rounded-xl">
+                          <div className="animate-pulse space-y-3">
+                            <div className="flex items-center justify-between">
+                              <div className="h-4 bg-gray-200 dark:bg-gray-600 rounded w-16"></div>
+                              <div className="h-3 bg-gray-200 dark:bg-gray-600 rounded w-8"></div>
                             </div>
-                          </div>
-                          <div className="flex items-center space-x-2 flex-shrink-0">
-                            {deadlineBadgeText && daysLeft !== null && daysLeft <= 3 && daysLeft > 0 && (
-                              <span
-                                className="inline-flex items-center justify-center px-2.5 py-1 rounded-md text-[0.65rem] font-semibold tracking-tight"
-                                style={{
-                                  backgroundColor: "#fff8e1",
-                                  color: "#f57c00",
-                                  border: "1px solid #ffe0b2",
-                                  minWidth: "48px"
-                                }}
-                              >
-                                {deadlineBadgeText}
-                              </span>
-                            )}
-                            <ChevronRight className="w-4 h-4 text-gray-400 group-hover:text-blue-600 transition-colors flex-shrink-0" />
+                            <div className="h-3 bg-gray-200 dark:bg-gray-600 rounded w-full"></div>
+                            <div className="h-2 bg-gray-200 dark:bg-gray-600 rounded w-full"></div>
+                            <div className="flex justify-between">
+                              <div className="h-3 bg-gray-200 dark:bg-gray-600 rounded w-20"></div>
+                              <div className="h-3 bg-gray-200 dark:bg-gray-600 rounded w-8"></div>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    );
-                  })
-                ) : (
-                  <div className="text-center py-4">
-                    <div className="w-8 h-8 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-2">
-                      📋
-                    </div>
-                    <p className="text-sm text-gray-500">
-                      업무협조요청이 없습니다
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* 상담게시판 요청 카드 */}
-            <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-gray-700">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-                  상담게시판 요청
-                </h3>
-                <Link
-                  href="/sales-consultations"
-                  className="text-sm text-blue-600 hover:text-blue-800 transition-colors"
-                >
-                  전체보기
-                </Link>
-              </div>
-
-              {salesConsultationLoading ? (
-                <div className="text-center py-4">
-                  <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600 mx-auto mb-2"></div>
-                  <p className="text-gray-500 text-sm">
-                    상담 요청을 불러오는 중...
-                  </p>
-                </div>
-              ) : salesConsultationRequests.length > 0 ? (
-                <div className="flex items-center space-x-3 p-4 bg-blue-50 rounded-lg border border-blue-200">
-                  <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
-                    💬
-                  </div>
-                  <div className="flex-1">
-                    <p className="text-sm font-medium text-blue-900">
-                      상담게시판에 새로운 요청이 있습니다
-                    </p>
-                    <p className="text-xs text-blue-600 mt-1">
-                      {salesConsultationRequests.length}개의 요청이 대기중입니다
-                    </p>
-                  </div>
-                  <ChevronRight className="w-4 h-4 text-blue-400" />
-                </div>
-              ) : (
-                <div className="text-center py-4">
-                  <div className="w-8 h-8 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-2">
-                    💬
-                  </div>
-                  <p className="text-sm text-gray-500">
-                    상담 요청이 없습니다
-                  </p>
-                </div>
-              )}
-            </div>
-
-            {/* 회의 알림 */}
-            <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-gray-700">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-                  회의 알림
-                </h3>
-                <Link
-                  href="/meeting-rooms"
-                  className="text-sm text-blue-600 hover:text-blue-800 transition-colors"
-                >
-                  전체보기
-                </Link>
-              </div>
-
-              <div className="space-y-4">
-                {meetingReservationsLoading ? (
-                  <div className="text-center py-4">
-                    <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600 mx-auto mb-2"></div>
-                    <p className="text-gray-500 text-sm">
-                      알림을 불러오는 중...
-                    </p>
-                  </div>
-                ) : (
-                  <>
-                    {/* 회의실 예약 알림 */}
-                    {recentMeetingReservations.length > 0 ? (
-                      recentMeetingReservations.map((reservation) => {
-                        const startTime = new Date(reservation.start_time);
-                        const endTime = new Date(reservation.end_time);
-                        const timeString = `${startTime
-                          .getHours()
-                          .toString()
-                          .padStart(2, "0")}:${startTime
-                          .getMinutes()
-                          .toString()
-                          .padStart(2, "0")} - ${endTime
-                          .getHours()
-                          .toString()
-                          .padStart(2, "0")}:${endTime
-                          .getMinutes()
-                          .toString()
-                          .padStart(2, "0")}`;
-                        const dateString = `${
-                          startTime.getMonth() + 1
-                        }-${startTime
-                          .getDate()
-                          .toString()
-                          .padStart(2, "0")} ${timeString}`;
-
-                        const colorClass = getDepartmentColor(
-                          reservation.meeting_rooms.name
-                        );
-
-                        return (
-                          <div
-                            key={reservation.id}
-                            className="flex items-start space-x-3 group cursor-pointer"
-                          >
-                            <div
-                              className={`w-8 h-8 ${colorClass} rounded-full flex items-center justify-center text-white text-xs font-bold flex-shrink-0`}
-                            >
-                              📅
+                        <div className="p-4 border border-gray-200 dark:border-gray-600 rounded-xl">
+                          <div className="animate-pulse space-y-3">
+                            <div className="flex items-center justify-between">
+                              <div className="h-4 bg-gray-200 dark:bg-gray-600 rounded w-20"></div>
+                              <div className="h-3 bg-gray-200 dark:bg-gray-600 rounded w-8"></div>
                             </div>
-                            <div className="flex-1 min-w-0">
-                              <p className="text-sm text-gray-900 dark:text-white group-hover:text-blue-600 transition-colors line-clamp-2">
-                                [회의 예약] {reservation.title} -{" "}
-                                {reservation.meeting_rooms.name}
-                              </p>
-                              <div className="flex items-center space-x-2 mt-1">
-                                <span className="text-xs text-gray-500">
-                                  {reservation.meeting_rooms.location}
+                            <div className="h-3 bg-gray-200 dark:bg-gray-600 rounded w-full"></div>
+                            <div className="h-2 bg-gray-200 dark:bg-gray-600 rounded w-full"></div>
+                            <div className="flex justify-between">
+                              <div className="h-3 bg-gray-200 dark:bg-gray-600 rounded w-20"></div>
+                              <div className="h-3 bg-gray-200 dark:bg-gray-600 rounded w-8"></div>
+                            </div>
+                          </div>
+                        </div>
+                      </>
+                    ) : (
+                      // 실제 데이터 - 전체 매출과 동일한 값 사용 (담당자별 매출 합계)
+                      (() => {
+                        // type === "total"인 항목 찾기 (담당자별 매출 합계가 이미 계산되어 있음)
+                        const totalData = kpiData.find((item) => item.type === "total");
+                        // 담당자별 목표 합계 계산 (하반기 목표)
+                        const branchData = kpiData.filter((branch) => branch.type === "branch");
+                        const totalBranchTarget = branchData.reduce((sum, branch) => sum + branch.target_amount, 0);
+                        
+                        // 전체 매출과 동일한 값 사용
+                        const secondHalfSales = totalData?.current_amount || 0;
+                        // 하반기 목표는 담당자별 목표 합계 또는 전체 매출의 목표 사용
+                        const secondHalfTarget = totalBranchTarget > 0 ? totalBranchTarget : (totalData?.target_amount || 0);
+                        
+                        return (
+                          <div className="p-4 border border-gray-200 dark:border-gray-600 rounded-xl">
+                            <div className="flex items-center justify-between mb-3">
+                              <h5 className="font-medium text-gray-900 dark:text-white">
+                                하반기 매출
+                              </h5>
+                            </div>
+                            <div className="space-y-2">
+                              <div className="flex justify-between text-sm">
+                                <span className="text-gray-600 dark:text-gray-300">매출 목표</span>
+                                <span className="font-semibold text-gray-900 dark:text-white">
+                                  {secondHalfTarget.toLocaleString("ko-KR")}
+                                  원
                                 </span>
                               </div>
-                              <span className="text-xs text-gray-500">
-                                {dateString}
-                              </span>
+                              <div className="w-full bg-gray-200 dark:bg-gray-600 rounded-full h-2">
+                                <div
+                                  className="bg-green-500 h-2 rounded-full transition-all duration-300"
+                                  style={{
+                                    width: `${Math.min(
+                                      (secondHalfSales / secondHalfTarget) * 100,
+                                      100
+                                    )}%`,
+                                  }}
+                                ></div>
+                              </div>
+                              <div className="flex justify-between text-xs text-gray-500 dark:text-gray-400">
+                                <span>
+                                  {secondHalfSales.toLocaleString("ko-KR")}
+                                  원
+                                </span>
+                                <span>
+                                  {Math.min(
+                                    (secondHalfSales / secondHalfTarget) * 100,
+                                    100
+                                  ).toFixed(0)}
+                                  %
+                                </span>
+                              </div>
                             </div>
                           </div>
                         );
-                      })
-                    ) : (
-                      <div className="text-center py-4">
-                        <div className="w-8 h-8 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-2">
-                          📅
-                        </div>
-                        <p className="text-sm text-gray-500">
-                          예정된 회의실 예약이 없습니다
-                        </p>
-                      </div>
+                      })()
                     )}
-                  </>
-                )}
+                  </div>
+                </div>
+
+                {/* 전체 진행률 요약 */}
+                <div className="p-4 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-gray-700 dark:to-gray-600 rounded-xl border border-blue-100 dark:border-gray-600">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h4 className="text-sm font-semibold text-gray-900 dark:text-white">
+                        연간 목표 달성률
+                      </h4>
+                      <p className="text-xs text-gray-600 dark:text-gray-300 mt-1">
+                        {new Date().getFullYear()}년 1월 ~{" "}
+                        {new Date().getMonth() + 1}월 누적
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-2xl font-bold text-blue-600 dark:text-blue-400">
+                        {kpiLoading ? (
+                          <div className="animate-pulse bg-gray-200 dark:bg-gray-600 h-8 w-12 rounded"></div>
+                        ) : (
+                          `${Math.min(
+                            ((kpiData[0]?.current_amount || 0) /
+                              (kpiData[0]?.target_amount || 1)) *
+                              100,
+                            100
+                          ).toFixed(0)}%`
+                        )}
+                      </div>
+                      <div className="text-xs text-gray-500 dark:text-gray-400">
+                        연간 목표 대비 달성률
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -2056,222 +2012,171 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* 오른쪽 컬럼 - KPI 목표, 회의 알림 및 캘린더 */}
+          {/* 오른쪽 컬럼 - 요청 목록 */}
           <div className="lg:col-span-2 space-y-6">
-            {/* KPI 목표 */}
-            <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700">
-              <div className="p-6 border-b border-gray-100 dark:border-gray-700">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-                    KPI 목표
-                  </h3>
-                  <div className="flex items-center space-x-2">
-                    <Target className="w-4 h-4 text-blue-600" />
-                    <span className="text-sm text-gray-600 dark:text-gray-300">
-                      {new Date().getFullYear()}년 연 목표
-                    </span>
-                  </div>
+            {/* 업무협조요청 카드 */}
+            <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-gray-700">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+                  업무협조요청
+                </h3>
+                <div className="flex items-center space-x-2 sm:space-x-3">
+                  {/* 데드라인 알림 */}
+                  {user && <DeadlineAlert userId={user.id} />}
+                  <Link
+                    href="/work-cooperation"
+                    className="text-sm text-blue-600 hover:text-blue-800 transition-colors whitespace-nowrap"
+                  >
+                    전체보기
+                  </Link>
                 </div>
               </div>
 
-              <div className="p-6 space-y-6">
-                {/* 전체 매출 목표 */}
-                <div className="space-y-3 p-4 bg-gray-50 dark:bg-gray-700 rounded-xl border border-gray-200 dark:border-gray-600">
-                  <div className="flex items-center space-x-2">
-                    <DollarSign className="w-4 h-4 text-green-600" />
-                    <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                      전체 매출
-                    </span>
+              <div className="space-y-4">
+                {workCooperationLoading ? (
+                  <div className="text-center py-4">
+                    <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600 mx-auto mb-2"></div>
+                    <p className="text-gray-500 text-sm">
+                      요청을 불러오는 중...
+                    </p>
                   </div>
-                  <div className="space-y-2">
-                    <div className="flex justify-between text-sm">
-                      <span className="text-gray-600 dark:text-gray-300">연 목표</span>
-                      <span className="font-semibold text-gray-900 dark:text-white">
-                        {kpiLoading ? (
-                          <div className="animate-pulse bg-gray-200 h-4 w-24 rounded"></div>
-                        ) : (
-                          `${
-                            kpiData[0]?.target_amount.toLocaleString("ko-KR") ||
-                            0
-                          }원`
-                        )}
-                      </span>
-                    </div>
-                    <div className="w-full bg-gray-200 dark:bg-gray-600 rounded-full h-2">
-                      <div
-                        className="bg-green-500 h-2 rounded-full transition-all duration-300"
-                        style={{
-                          width: kpiLoading
-                            ? "0%"
-                            : `${Math.min(
-                                ((kpiData[0]?.current_amount || 0) /
-                                  (kpiData[0]?.target_amount || 1)) *
-                                  100,
-                                100
-                              )}%`,
-                        }}
-                      ></div>
-                    </div>
-                    <div className="flex justify-between text-xs text-gray-500 dark:text-gray-400">
-                      <span>
-                        {kpiLoading ? (
-                          <div className="animate-pulse bg-gray-200 dark:bg-gray-600 h-3 w-20 rounded"></div>
-                        ) : (
-                          `${
-                            kpiData[0]?.current_amount.toLocaleString(
-                              "ko-KR"
-                            ) || 0
-                          }원`
-                        )}
-                      </span>
-                      <span>
-                        {kpiLoading ? (
-                          <div className="animate-pulse bg-gray-200 dark:bg-gray-600 h-3 w-8 rounded"></div>
-                        ) : (
-                          `${Math.min(
-                            ((kpiData[0]?.current_amount || 0) /
-                              (kpiData[0]?.target_amount || 1)) *
-                              100,
-                            100
-                          ).toFixed(0)}%`
-                        )}
-                      </span>
-                    </div>
-                  </div>
-                </div>
+                ) : workCooperationRequests.length > 0 ? (
+                  workCooperationRequests.map((request) => {
+                    // 마감일 표시 로직 개선: deadline_end가 없으면 deadline 필드 사용
+                    let daysLeft: number | null = null;
+                    let deadlineDisplay: string | null = null;
 
-                {/* 지점별 매출 목표 */}
-                <div>
-                  <h4 className="text-md font-semibold text-gray-900 dark:text-white mb-4 flex items-center space-x-2">
-                    <TrendingUp className="w-4 h-4 text-purple-600" />
-                    <span>하반기 매출 합계</span>
-                  </h4>
-                  <div className="space-y-4">
-                    {kpiLoading ? (
-                      // 로딩 상태
-                      <>
-                        <div className="p-4 border border-gray-200 dark:border-gray-600 rounded-xl">
-                          <div className="animate-pulse space-y-3">
-                            <div className="flex items-center justify-between">
-                              <div className="h-4 bg-gray-200 dark:bg-gray-600 rounded w-16"></div>
-                              <div className="h-3 bg-gray-200 dark:bg-gray-600 rounded w-8"></div>
-                            </div>
-                            <div className="h-3 bg-gray-200 dark:bg-gray-600 rounded w-full"></div>
-                            <div className="h-2 bg-gray-200 dark:bg-gray-600 rounded w-full"></div>
-                            <div className="flex justify-between">
-                              <div className="h-3 bg-gray-200 dark:bg-gray-600 rounded w-20"></div>
-                              <div className="h-3 bg-gray-200 dark:bg-gray-600 rounded w-8"></div>
-                            </div>
-                          </div>
-                        </div>
-                        <div className="p-4 border border-gray-200 dark:border-gray-600 rounded-xl">
-                          <div className="animate-pulse space-y-3">
-                            <div className="flex items-center justify-between">
-                              <div className="h-4 bg-gray-200 dark:bg-gray-600 rounded w-20"></div>
-                              <div className="h-3 bg-gray-200 dark:bg-gray-600 rounded w-8"></div>
-                            </div>
-                            <div className="h-3 bg-gray-200 dark:bg-gray-600 rounded w-full"></div>
-                            <div className="h-2 bg-gray-200 dark:bg-gray-600 rounded w-full"></div>
-                            <div className="flex justify-between">
-                              <div className="h-3 bg-gray-200 dark:bg-gray-600 rounded w-20"></div>
-                              <div className="h-3 bg-gray-200 dark:bg-gray-600 rounded w-8"></div>
-                            </div>
-                          </div>
-                        </div>
-                      </>
-                    ) : (
-                      // 실제 데이터 - 전체 매출과 동일한 값 사용 (담당자별 매출 합계)
-                      (() => {
-                        // type === "total"인 항목 찾기 (담당자별 매출 합계가 이미 계산되어 있음)
-                        const totalData = kpiData.find((item) => item.type === "total");
-                        // 담당자별 목표 합계 계산 (하반기 목표)
-                        const branchData = kpiData.filter((branch) => branch.type === "branch");
-                        const totalBranchTarget = branchData.reduce((sum, branch) => sum + branch.target_amount, 0);
-                        
-                        // 전체 매출과 동일한 값 사용
-                        const secondHalfSales = totalData?.current_amount || 0;
-                        // 하반기 목표는 담당자별 목표 합계 또는 전체 매출의 목표 사용
-                        const secondHalfTarget = totalBranchTarget > 0 ? totalBranchTarget : (totalData?.target_amount || 0);
-                        
-                        return (
-                          <div className="p-4 border border-gray-200 dark:border-gray-600 rounded-xl">
-                            <div className="flex items-center justify-between mb-3">
-                              <h5 className="font-medium text-gray-900 dark:text-white">
-                                하반기 매출
-                              </h5>
-                            </div>
-                            <div className="space-y-2">
-                              <div className="flex justify-between text-sm">
-                                <span className="text-gray-600 dark:text-gray-300">매출 목표</span>
-                                <span className="font-semibold text-gray-900 dark:text-white">
-                                  {secondHalfTarget.toLocaleString("ko-KR")}
-                                  원
-                                </span>
-                              </div>
-                              <div className="w-full bg-gray-200 dark:bg-gray-600 rounded-full h-2">
-                                <div
-                                  className="bg-green-500 h-2 rounded-full transition-all duration-300"
-                                  style={{
-                                    width: `${Math.min(
-                                      (secondHalfSales / secondHalfTarget) * 100,
-                                      100
-                                    )}%`,
-                                  }}
-                                ></div>
-                              </div>
-                              <div className="flex justify-between text-xs text-gray-500 dark:text-gray-400">
-                                <span>
-                                  {secondHalfSales.toLocaleString("ko-KR")}
-                                  원
-                                </span>
-                                <span>
-                                  {Math.min(
-                                    (secondHalfSales / secondHalfTarget) * 100,
-                                    100
-                                  ).toFixed(0)}
-                                  %
-                                </span>
-                              </div>
-                            </div>
-                          </div>
+                    const deadlineSource = request.deadline_end || request.deadline;
+                    if (deadlineSource) {
+                      const deadlineDate = new Date(deadlineSource);
+                      if (!Number.isNaN(deadlineDate.getTime())) {
+                        deadlineDisplay = formatDeadlineDisplay(deadlineDate);
+                        daysLeft = Math.ceil(
+                          (deadlineDate.getTime() - new Date().getTime()) /
+                          (1000 * 60 * 60 * 24)
                         );
-                      })()
-                    )}
-                  </div>
-                </div>
+                      }
+                    }
 
-                {/* 전체 진행률 요약 */}
-                <div className="p-4 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-gray-700 dark:to-gray-600 rounded-xl border border-blue-100 dark:border-gray-600">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h4 className="text-sm font-semibold text-gray-900 dark:text-white">
-                        연간 목표 달성률
-                      </h4>
-                      <p className="text-xs text-gray-600 dark:text-gray-300 mt-1">
-                        {new Date().getFullYear()}년 1월 ~{" "}
-                        {new Date().getMonth() + 1}월 누적
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <div className="text-2xl font-bold text-blue-600 dark:text-blue-400">
-                        {kpiLoading ? (
-                          <div className="animate-pulse bg-gray-200 dark:bg-gray-600 h-8 w-12 rounded"></div>
-                        ) : (
-                          `${Math.min(
-                            ((kpiData[0]?.current_amount || 0) /
-                              (kpiData[0]?.target_amount || 1)) *
-                              100,
-                            100
-                          ).toFixed(0)}%`
-                        )}
+                    let daysLeftLabel: string | null = null;
+                    let deadlineBadgeText: string | null = null;
+                    if (typeof daysLeft === "number") {
+                      if (daysLeft > 0) {
+                        daysLeftLabel = `D-${daysLeft}`;
+                        deadlineBadgeText = `${daysLeft}일 남음`;
+                      } else if (daysLeft === 0) {
+                        daysLeftLabel = "D-DAY";
+                        deadlineBadgeText = "오늘 마감";
+                      } else {
+                        daysLeftLabel = `D+${Math.abs(daysLeft)}`;
+                        deadlineBadgeText = `${Math.abs(daysLeft)}일 경과`;
+                      }
+                    }
+
+                    return (
+                      <div
+                        key={request.id}
+                        className="group cursor-pointer p-3 rounded-lg border border-gray-200 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                      >
+                        <div className="flex items-start justify-between gap-4">
+                          <div className="flex-1 min-w-0">
+                            <h4 className="text-sm font-medium text-gray-900 dark:text-white group-hover:text-blue-600 transition-colors line-clamp-2 leading-relaxed mb-2">
+                              {request.title}
+                            </h4>
+                            <div className="flex items-center flex-wrap gap-2 text-xs text-gray-500 mb-1">
+                              <span className="font-medium text-gray-700">
+                                {request.requester_name}
+                              </span>
+                              {deadlineDisplay && (
+                                <>
+                                  <span className="text-gray-400">•</span>
+                                  <span>
+                                    마감일 : {deadlineDisplay}
+                                    {daysLeftLabel ? ` (${daysLeftLabel})` : ""}
+                                  </span>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex items-center space-x-2 flex-shrink-0">
+                            {deadlineBadgeText && daysLeft !== null && daysLeft <= 3 && daysLeft > 0 && (
+                              <span
+                                className="inline-flex items-center justify-center px-2.5 py-1 rounded-md text-[0.65rem] font-semibold tracking-tight"
+                                style={{
+                                  backgroundColor: "#fff8e1",
+                                  color: "#f57c00",
+                                  border: "1px solid #ffe0b2",
+                                  minWidth: "48px"
+                                }}
+                              >
+                                {deadlineBadgeText}
+                              </span>
+                            )}
+                            <ChevronRight className="w-4 h-4 text-gray-400 group-hover:text-blue-600 transition-colors flex-shrink-0" />
+                          </div>
+                        </div>
                       </div>
-                      <div className="text-xs text-gray-500 dark:text-gray-400">
-                        연간 목표 대비 달성률
-                      </div>
+                    );
+                  })
+                ) : (
+                  <div className="text-center py-4">
+                    <div className="w-8 h-8 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-2">
+                      📋
                     </div>
+                    <p className="text-sm text-gray-500">
+                      업무협조요청이 없습니다
+                    </p>
                   </div>
-                </div>
+                )}
               </div>
+            </div>
+
+            {/* 상담게시판 요청 카드 */}
+            <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-gray-700">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+                  상담게시판 요청
+                </h3>
+                <Link
+                  href="/sales-consultations"
+                  className="text-sm text-blue-600 hover:text-blue-800 transition-colors"
+                >
+                  전체보기
+                </Link>
+              </div>
+
+              {salesConsultationLoading ? (
+                <div className="text-center py-4">
+                  <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600 mx-auto mb-2"></div>
+                  <p className="text-gray-500 text-sm">
+                    상담 요청을 불러오는 중...
+                  </p>
+                </div>
+              ) : salesConsultationRequests.length > 0 ? (
+                <div className="flex items-center space-x-3 p-4 bg-blue-50 rounded-lg border border-blue-200">
+                  <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
+                    💬
+                  </div>
+                  <div className="flex-1">
+                    <p className="text-sm font-medium text-blue-900">
+                      상담게시판에 새로운 요청이 있습니다
+                    </p>
+                    <p className="text-xs text-blue-600 mt-1">
+                      {salesConsultationRequests.length}개의 요청이 대기중입니다
+                    </p>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-blue-400" />
+                </div>
+              ) : (
+                <div className="text-center py-4">
+                  <div className="w-8 h-8 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-2">
+                    💬
+                  </div>
+                  <p className="text-sm text-gray-500">
+                    상담 요청이 없습니다
+                  </p>
+                </div>
+              )}
             </div>
 
             {/* 교육원 요청 */}
@@ -2373,7 +2278,100 @@ export default function HomePage() {
               )}
             </div>
 
-            {/* 캘린더 */}
+            {/* 회의 알림 */}
+            <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-gray-700">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+                  회의 알림
+                </h3>
+                <Link
+                  href="/meeting-rooms"
+                  className="text-sm text-blue-600 hover:text-blue-800 transition-colors"
+                >
+                  전체보기
+                </Link>
+              </div>
+
+              <div className="space-y-4">
+                {meetingReservationsLoading ? (
+                  <div className="text-center py-4">
+                    <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600 mx-auto mb-2"></div>
+                    <p className="text-gray-500 text-sm">
+                      알림을 불러오는 중...
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    {/* 회의실 예약 알림 */}
+                    {recentMeetingReservations.length > 0 ? (
+                      recentMeetingReservations.map((reservation) => {
+                        const startTime = new Date(reservation.start_time);
+                        const endTime = new Date(reservation.end_time);
+                        const timeString = `${startTime
+                          .getHours()
+                          .toString()
+                          .padStart(2, "0")}:${startTime
+                          .getMinutes()
+                          .toString()
+                          .padStart(2, "0")} - ${endTime
+                          .getHours()
+                          .toString()
+                          .padStart(2, "0")}:${endTime
+                          .getMinutes()
+                          .toString()
+                          .padStart(2, "0")}`;
+                        const dateString = `${
+                          startTime.getMonth() + 1
+                        }-${startTime
+                          .getDate()
+                          .toString()
+                          .padStart(2, "0")} ${timeString}`;
+
+                        const colorClass = getDepartmentColor(
+                          reservation.meeting_rooms.name
+                        );
+
+                        return (
+                          <div
+                            key={reservation.id}
+                            className="flex items-start space-x-3 group cursor-pointer"
+                          >
+                            <div
+                              className={`w-8 h-8 ${colorClass} rounded-full flex items-center justify-center text-white text-xs font-bold flex-shrink-0`}
+                            >
+                              📅
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm text-gray-900 dark:text-white group-hover:text-blue-600 transition-colors line-clamp-2">
+                                [회의 예약] {reservation.title} -{" "}
+                                {reservation.meeting_rooms.name}
+                              </p>
+                              <div className="flex items-center space-x-2 mt-1">
+                                <span className="text-xs text-gray-500">
+                                  {reservation.meeting_rooms.location}
+                                </span>
+                              </div>
+                              <span className="text-xs text-gray-500">
+                                {dateString}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })
+                    ) : (
+                      <div className="text-center py-4">
+                        <div className="w-8 h-8 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-2">
+                          📅
+                        </div>
+                        <p className="text-sm text-gray-500">
+                          예정된 회의실 예약이 없습니다
+                        </p>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       </div>

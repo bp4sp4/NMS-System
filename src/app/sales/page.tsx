@@ -26,6 +26,7 @@ import { logCustomerCreate, logCustomerUpdate, logCustomerDelete } from "@/lib/c
 import ExcelTable from "@/components/ExcelTable";
 import { useMaintenanceCheck } from "@/utils/maintenanceCheck";
 import styles from "./page.module.css";
+import CustomerDetailModal from "@/components/CustomerDetailModal";
 
 const teamLeaderMap: Record<string, string> = {
   "장은혜": "장은혜",
@@ -149,6 +150,8 @@ export default function CRMPage() {
   const [editRow, setEditRow] = useState<Partial<CRMData> | null>(null);
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const [selectedCustomer, setSelectedCustomer] = useState<CRMData | null>(null);
+  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const { MaintenanceGuard } = useMaintenanceCheck();
   const [registerRows, setRegisterRows] = useState<Array<Partial<CRMData>>>(() => {
     // 초기에 빈 행 10개 생성
@@ -1262,6 +1265,24 @@ useEffect(() => {
     return searchMatch && yearMatch && monthMatch && managerMatch;
   });
 
+  // 수정요청이 있는 항목을 최상단에 배치하기 위한 정렬
+  const sortedFilteredData = useMemo(() => {
+    return [...filteredData].sort((a, b) => {
+      // 수정요청이 "requested"인 항목을 최상단에 배치
+      const aHasModificationRequest = a.modification_request === "requested";
+      const bHasModificationRequest = b.modification_request === "requested";
+      
+      if (aHasModificationRequest && !bHasModificationRequest) {
+        return -1; // a를 앞으로
+      }
+      if (!aHasModificationRequest && bHasModificationRequest) {
+        return 1; // b를 앞으로
+      }
+      // 둘 다 수정요청이 있거나 없으면 기존 순서 유지 (등록일 기준 내림차순)
+      return 0;
+    });
+  }, [filteredData]);
+
   // 권한에 따른 매출 정보를 위한 상태
   const [personalSummaryData, setPersonalSummaryData] = useState({
     personalCommission: 0,
@@ -1355,30 +1376,30 @@ useEffect(() => {
 
   // 총 수당과 매출 계산 (필터링된 데이터 기준)
   const summaryData = useMemo(() => {
-    const totalCommission = filteredData.reduce(
+    const totalCommission = sortedFilteredData.reduce(
       (sum, item) => sum + (item.commission || 0),
       0
     );
-    const totalSales = filteredData.reduce(
+    const totalSales = sortedFilteredData.reduce(
       (sum, item) => sum + (item.paymentAmount || 0),
       0
     );
-    const totalCount = filteredData.length;
+    const totalCount = sortedFilteredData.length;
 
     return {
       totalCommission,
       totalSales,
       totalCount,
     };
-  }, [filteredData]);
+  }, [sortedFilteredData]);
 
   // 페이지네이션된 데이터
-  const paginatedData = filteredData.slice(
+  const paginatedData = sortedFilteredData.slice(
     (currentPage - 1) * pageSize,
     currentPage * pageSize
   );
 
-  const totalPages = Math.ceil(filteredData.length / pageSize);
+  const totalPages = Math.ceil(sortedFilteredData.length / pageSize);
 
   // 페이지네이션된 데이터 표시
   const displayData = paginatedData;
@@ -2843,7 +2864,7 @@ useEffect(() => {
                   onClick={() => {
                     // 엑셀 다운로드 로직 - 필터링된 전체 데이터 다운로드
                     const exportToExcel = () => {
-                      const dataToExport = filteredData.map((item) => ({
+                      const dataToExport = sortedFilteredData.map((item) => ({
                         소속팀장: getTeamLeader(item.manager),
                         담당자: item.manager,
                         과정분류: item.courseType || "-",
@@ -3039,7 +3060,7 @@ useEffect(() => {
 
             <div className="flex justify-between items-center mb-4 mr-2">
               <div className="text-sm text-gray-600">
-                총 {filteredData.length}건의 데이터  <span className="text-sm text-gray-500">
+                총 {sortedFilteredData.length}건의 데이터  <span className="text-sm text-gray-500">
                     (※ 데이터 색상이 노란색이면 수정요청, 빨간색이면 환불 표시입니다.)
                   </span>
               
@@ -3304,7 +3325,7 @@ useEffect(() => {
             <Pagination
               currentPage={currentPage}
               totalPages={totalPages}
-              totalCount={filteredData.length}
+              totalCount={sortedFilteredData.length}
               pageSize={pageSize}
               onPageChange={setCurrentPage}
               onPageSizeChange={setPageSize}
@@ -4060,6 +4081,22 @@ useEffect(() => {
             </div>
           </div>
         </div>
+      )}
+
+      {/* 고객 상세 모달 */}
+      {selectedCustomer && (
+        <CustomerDetailModal
+          isOpen={isDetailModalOpen}
+          onClose={() => {
+            setIsDetailModalOpen(false);
+            setSelectedCustomer(null);
+          }}
+          customerId={selectedCustomer.id}
+          customerData={selectedCustomer}
+          onModificationRequestCancel={() => {
+            fetchCRMData();
+          }}
+        />
       )}
       </ThemeWrapper>
     </MaintenanceGuard>

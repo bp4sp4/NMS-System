@@ -3,12 +3,13 @@
 import { useAuth } from "@/components/AuthContext";
 import { logger } from "@/lib/logger";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import { supabase } from "@/lib/supabase";
 import { formatPhoneNumber } from "@/lib/utils";
 import { getTeamLeader } from "@/constants/teamAffiliations";
 import * as XLSX from "xlsx";
 import Pagination from "@/components/Pagination";
+import CustomerDetailModal from "@/components/CustomerDetailModal";
 
 interface CustomerData {
   id: string;
@@ -62,6 +63,8 @@ export default function SuperAdminCustomersPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const itemsPerPage = pageSize;
+  const [selectedCustomer, setSelectedCustomer] = useState<CustomerData | null>(null);
+  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
 
   // 환불처리 함수
   const handleRefund = async (customerId: string, customerName: string) => {
@@ -139,27 +142,13 @@ export default function SuperAdminCustomersPage() {
     }
   };
 
-  // 수정요청 취소 함수
+  // 수정요청 취소 함수 (비교 UI 먼저 표시)
   const handleCancelModificationRequest = async (customerId: string, customerName: string) => {
-    if (confirm(`${customerName}님의 수정요청을 취소하시겠습니까?`)) {
-      try {
-        const { error } = await supabase
-          .from("customers")
-          .update({ modification_request: "none" })
-          .eq("id", customerId);
-
-        if (error) {
-          logger.error("수정요청 취소 오류:", error);
-          alert("수정요청 취소 중 오류가 발생했습니다.");
-          return;
-        }
-
-        alert(`${customerName}님의 수정요청이 취소되었습니다.`);
-        fetchCustomersData();
-      } catch (error) {
-        logger.error("수정요청 취소 오류:", error);
-        alert("수정요청 취소 중 오류가 발생했습니다.");
-      }
+    // 먼저 고객 데이터를 찾아서 모달 열기
+    const customer = customersData.find((item) => item.id === customerId);
+    if (customer) {
+      setSelectedCustomer(customer);
+      setIsDetailModalOpen(true);
     }
   };
 
@@ -407,19 +396,37 @@ export default function SuperAdminCustomersPage() {
     );
   });
 
+  const sortedCustomersData = useMemo(() => {
+    return [...filteredCustomersData].sort((a, b) => {
+      const aRequested = a.modification_request === "requested";
+      const bRequested = b.modification_request === "requested";
+
+      if (aRequested && !bRequested) {
+        return -1;
+      }
+      if (!aRequested && bRequested) {
+        return 1;
+      }
+
+      const dateA = new Date(a.registrationDate).getTime();
+      const dateB = new Date(b.registrationDate).getTime();
+      return dateB - dateA;
+    });
+  }, [filteredCustomersData]);
+
   // 통계 계산
-  const totalCustomers = filteredCustomersData.length;
-  const contractCustomers = filteredCustomersData.filter(
+  const totalCustomers = sortedCustomersData.length;
+  const contractCustomers = sortedCustomersData.filter(
     (item) => item.customerType === "계약고객"
   ).length;
-  const prospectCustomers = filteredCustomersData.filter(
+  const prospectCustomers = sortedCustomersData.filter(
     (item) => item.customerType === "가망고객"
   ).length;
-  const totalPaymentAmount = filteredCustomersData.reduce(
+  const totalPaymentAmount = sortedCustomersData.reduce(
     (sum, item) => sum + item.paymentAmount,
     0
   );
-  const totalCommission = filteredCustomersData.reduce(
+  const totalCommission = sortedCustomersData.reduce(
     (sum, item) => sum + item.commission,
     0
   );
@@ -429,7 +436,7 @@ export default function SuperAdminCustomersPage() {
     if (selectAll) {
       setSelectedItems([]);
     } else {
-      setSelectedItems(filteredCustomersData.map((item) => item.id));
+      setSelectedItems(sortedCustomersData.map((item) => item.id));
     }
     setSelectAll(!selectAll);
   };
@@ -444,10 +451,10 @@ export default function SuperAdminCustomersPage() {
   };
 
   // 페이지네이션
-  const totalPages = Math.ceil(filteredCustomersData.length / itemsPerPage);
+  const totalPages = Math.ceil(sortedCustomersData.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
-  const paginatedData = filteredCustomersData.slice(startIndex, endIndex);
+  const paginatedData = sortedCustomersData.slice(startIndex, endIndex);
 
   const handlePageChange = (page: number) => {
     setCurrentPage(page);
@@ -465,7 +472,7 @@ export default function SuperAdminCustomersPage() {
   // 엑셀 다운로드
   const handleExcelDownload = () => {
     try {
-      const excelData = filteredCustomersData.map((item) => {
+      const excelData = sortedCustomersData.map((item) => {
         const totalSubjects = item.subjectTheoryCount + item.subjectFaceToFaceCount + item.subjectPracticeCount;
         return {
           소속팀장: getTeamLeader(item.manager),
@@ -671,9 +678,9 @@ export default function SuperAdminCustomersPage() {
               </div>
               <button
                 onClick={handleExcelDownload}
-                disabled={filteredCustomersData.length === 0}
+                disabled={sortedCustomersData.length === 0}
                 className={`px-6 py-2 rounded-lg transition-all font-semibold shadow-sm ${
-                  filteredCustomersData.length === 0
+                  sortedCustomersData.length === 0
                     ? "bg-gray-300 text-gray-500 cursor-not-allowed"
                     : "bg-blue-500 text-white hover:bg-blue-600"
                 }`}
@@ -783,7 +790,7 @@ export default function SuperAdminCustomersPage() {
               </button>
             </div>
             <div className="mt-4 text-sm text-gray-600">
-              총 {filteredCustomersData.length}건의 데이터가 있습니다.
+              총 {sortedCustomersData.length}건의 데이터가 있습니다.
             </div>
           </div>
 
@@ -794,7 +801,7 @@ export default function SuperAdminCustomersPage() {
                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
                 <span className="ml-2 text-gray-600">로딩 중...</span>
               </div>
-            ) : filteredCustomersData.length === 0 ? (
+            ) : sortedCustomersData.length === 0 ? (
               <div className="text-center py-12">
                 <div className="text-gray-400 text-4xl mb-4">📋</div>
                 <h3 className="text-lg font-medium text-gray-900 mb-2">
@@ -953,7 +960,7 @@ export default function SuperAdminCustomersPage() {
                   <Pagination
                     currentPage={currentPage}
                     totalPages={totalPages}
-                    totalCount={filteredCustomersData.length}
+                  totalCount={sortedCustomersData.length}
                     pageSize={pageSize}
                     onPageChange={handlePageChange}
                     onPageSizeChange={handlePageSizeChange}
@@ -966,6 +973,22 @@ export default function SuperAdminCustomersPage() {
           </div>
         </div>
       </div>
+
+      {/* 고객 상세 모달 */}
+      {selectedCustomer && (
+        <CustomerDetailModal
+          isOpen={isDetailModalOpen}
+          onClose={() => {
+            setIsDetailModalOpen(false);
+            setSelectedCustomer(null);
+          }}
+          customerId={selectedCustomer.id}
+          customerData={selectedCustomer}
+          onModificationRequestCancel={() => {
+            fetchCustomersData();
+          }}
+        />
+      )}
     </div>
   );
 }

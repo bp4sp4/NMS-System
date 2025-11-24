@@ -38,6 +38,10 @@ interface CustomerData {
   refund_status?: string;
   // 수정요청 상태
   modification_request?: string;
+  // 특이사항 (셀렉트박스)
+  specialNote?: string;
+  // 기재사항 (기존 특이사항)
+  notes?: string;
 }
 
 export default function SuperAdminCustomersPage() {
@@ -312,6 +316,10 @@ export default function SuperAdminCustomersPage() {
           refund_status: item.refund_status || "none",
           // 수정요청 상태
           modification_request: item.modification_request || "none",
+          // 특이사항 (셀렉트박스)
+          specialNote: item.special_note || "-",
+          // 기재사항 (기존 특이사항)
+          notes: item.notes || "",
         })) || [];
 
       setCustomersData(mappedData);
@@ -470,6 +478,8 @@ export default function SuperAdminCustomersPage() {
           결제일: item.paymentDate || "",
           과목수: totalSubjects > 0 ? totalSubjects : 0,
           담당자: item.manager,
+          특이사항: item.specialNote || "-",
+          기재사항: item.notes || "-",
         };
       });
 
@@ -486,6 +496,8 @@ export default function SuperAdminCustomersPage() {
         { wch: 12 }, // 결제일
         { wch: 10 }, // 과목수
         { wch: 12 }, // 담당자
+        { wch: 12 }, // 특이사항
+        { wch: 20 }, // 기재사항
       ];
       ws["!cols"] = colWidths;
 
@@ -494,7 +506,16 @@ export default function SuperAdminCustomersPage() {
 
       const now = new Date();
       const dateString = now.toISOString().split("T")[0];
-      const fileName = `전체고객관리_${dateString}.xlsx`;
+      
+      // 파일명에 필터 정보 포함
+      let fileName = `전체고객관리_${dateString}`;
+      if (filters.year && filters.year !== "전체") {
+        fileName += `_${filters.year}년`;
+      }
+      if (filters.month && filters.month !== "전체") {
+        fileName += `_${filters.month}`;
+      }
+      fileName += ".xlsx";
 
       XLSX.writeFile(wb, fileName);
 
@@ -825,6 +846,9 @@ export default function SuperAdminCustomersPage() {
                         <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                           담당자
                         </th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          특이사항
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="bg-white divide-y divide-gray-200">
@@ -913,6 +937,9 @@ export default function SuperAdminCustomersPage() {
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                               {highlightSearchTerm(item.manager, searchTerm)}
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                              {item.specialNote && item.specialNote !== "-" ? item.specialNote : "-"}
                             </td>
                           </tr>
                         );

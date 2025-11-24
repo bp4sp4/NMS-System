@@ -93,7 +93,7 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
       
       if (response.ok) {
         const data = await response.json();
-        let contractData = data.contract;
+        const contractData = data.contract;
         
         // PDF 데이터 찾기 (여러 위치에서 확인)
         let pdfData = contractData.pdf_data || contractData.form_data?.pdf_data;

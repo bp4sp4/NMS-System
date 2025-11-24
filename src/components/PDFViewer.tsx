@@ -42,21 +42,38 @@ export default function PDFViewer({ file, onLoadSuccess, numPages, zoom }: PDFVi
       const context = canvas.getContext("2d");
       if (!context) return;
       
+      // 이전 렌더링 작업 취소
+      if ((page as any)._renderTask) {
+        try {
+          (page as any)._renderTask.cancel();
+        } catch (e) {
+          // 취소 실패는 무시
+        }
+      }
+      
       // 캔버스 크기 업데이트
       canvas.height = viewport.height;
       canvas.width = viewport.width;
       canvas.className = styles.pdfCanvas;
       
       // 페이지 렌더링
-      await page.render({
+      const renderTask = page.render({
         canvasContext: context,
         viewport: viewport,
-        canvas: canvas,
-      }).promise;
+      });
+      
+      // 렌더링 작업 저장 (나중에 취소할 수 있도록)
+      (page as any)._renderTask = renderTask;
+      
+      await renderTask.promise;
       
       page.cleanup(); // 메모리 정리
+      delete (page as any)._renderTask;
     } catch (error) {
-      console.error(`페이지 ${pageNum} 렌더링 오류:`, error);
+      // 렌더링 취소 오류는 무시
+      if ((error as any).name !== 'RenderingCancelledException') {
+        console.error(`페이지 ${pageNum} 렌더링 오류:`, error);
+      }
     }
   };
 

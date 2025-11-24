@@ -184,7 +184,7 @@ export async function POST(request: NextRequest) {
     }
     
     const body = await request.json();
-    const { template_id, template_name, title, form_data, rendered_content } = body;
+    const { template_id, template_name, title, form_data, rendered_content, pdf_data } = body;
 
     // template_name 또는 title 중 하나는 있어야 함
     const contractTitle = title || template_name;
@@ -224,6 +224,11 @@ export async function POST(request: NextRequest) {
     // template_id가 있으면 추가 (파일 업로드 방식의 경우 null)
     if (template_id && template_id !== "00000000-0000-0000-0000-000000000000") {
       insertData.template_id = template_id;
+    }
+
+    // PDF 데이터 추가 (파일 업로드로 만든 계약서의 경우)
+    if (pdf_data) {
+      insertData.pdf_data = pdf_data;
     }
 
     // 주민등록증 등본/초본 필드 추가

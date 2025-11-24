@@ -340,7 +340,7 @@ export default function ContractsPage() {
                 <div className={styles.contractActions}>
                   <button
                     className={styles.actionBtn}
-                    onClick={() => router.push(`/contracts/document-editor?id=${contract.id}`)}
+                    onClick={() => router.push(`/contracts/${contract.id}`)}
                     title="상세보기"
                   >
                     <ExternalLink size={16} />

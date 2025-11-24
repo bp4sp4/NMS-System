@@ -18,6 +18,59 @@ function extractVariablesFromContent(content: string): string[] {
   return variables;
 }
 
+// 개별 템플릿 조회
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    if (!supabaseAdmin) {
+      return NextResponse.json({ error: 'Supabase admin client not available' }, { status: 500 });
+    }
+
+    const { id } = await params;
+    
+    // 템플릿 조회
+    const { data: template, error } = await supabaseAdmin
+      .from('contract_templates')
+      .select('*')
+      .eq('id', id)
+      .single();
+
+    if (error) {
+      logger.error('템플릿 조회 오류:', error);
+      return NextResponse.json({ error: '템플릿을 찾을 수 없습니다.' }, { status: 404 });
+    }
+
+    // 템플릿 데이터 변환
+    let decodedContent = '';
+    let extractedVariables: string[] = [];
+    
+    if (template.file_data) {
+      try {
+        decodedContent = Buffer.from(template.file_data, 'base64').toString('utf8');
+        extractedVariables = extractVariablesFromContent(decodedContent);
+      } catch (error) {
+        console.error('템플릿 디코딩 오류:', error);
+        decodedContent = '';
+        extractedVariables = [];
+      }
+    }
+    
+    const transformedTemplate = {
+      ...template,
+      content: decodedContent,
+      template_content: decodedContent,
+      variables: extractedVariables
+    };
+
+    return NextResponse.json({ template: transformedTemplate });
+  } catch (error) {
+    logger.error('템플릿 조회 오류:', error);
+    return NextResponse.json({ error: '서버 오류가 발생했습니다.' }, { status: 500 });
+  }
+}
+
 // 개별 템플릿 수정
 export async function PUT(
   request: NextRequest,

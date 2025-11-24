@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, use } from "react";
+import { useState, useEffect, use, useRef } from "react";
 import { useAuth } from "@/components/AuthContext";
 import { useRouter } from "next/navigation";
 import Header from "@/components/Navigation";
@@ -9,7 +9,15 @@ import { supabase } from "@/lib/supabase";
 import { Download, Edit, Trash2, ArrowLeft } from "lucide-react";
 import { parseTemplate, type ParsedTemplate } from "@/lib/templateParser";
 import styles from "./page.module.css";
+import editorStyles from "../document-editor/page.module.css";
 import ComingSoon from "@/components/ComingSoon";
+import nextDynamic from "next/dynamic";
+
+// PDFViewer를 동적으로 로드
+const DynamicPDFViewer = nextDynamic(() => import("@/components/PDFViewer"), {
+  ssr: false,
+  loading: () => <p>PDF 뷰어를 불러오는 중...</p>,
+});
 
 interface Contract {
   id: string;
@@ -20,6 +28,7 @@ interface Contract {
   status: string;
   form_data: { [key: string]: string };
   rendered_content: string;
+  pdf_data?: string;
   resident_certificate_full?: string;
   resident_certificate_summary?: string;
   created_at: string;
@@ -33,6 +42,9 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [finalRenderedContent, setFinalRenderedContent] = useState<string>("");
+  const [pdfPreviewUrl, setPdfPreviewUrl] = useState<string | null>(null);
+  const [numPages, setNumPages] = useState<number>(0);
+  const pdfContainerRef = useRef<HTMLDivElement>(null);
   
   const resolvedParams = use(params);
 
@@ -81,16 +93,195 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
       
       if (response.ok) {
         const data = await response.json();
-        const contractData = data.contract;
+        let contractData = data.contract;
+        
+        // PDF 데이터 찾기 (여러 위치에서 확인)
+        let pdfData = contractData.pdf_data || contractData.form_data?.pdf_data;
+        
+        // template.content가 JSON 문자열인 경우 파싱
+        if (!pdfData && contractData.template_content && typeof contractData.template_content === 'string') {
+          try {
+            const parsedContent = JSON.parse(contractData.template_content);
+            if (parsedContent && parsedContent.type === 'uploaded_template' && parsedContent.pdf_data) {
+              pdfData = parsedContent.pdf_data;
+              // form_data에도 annotations 설정
+              if (parsedContent.annotations) {
+                contractData.form_data = {
+                  ...(contractData.form_data || {}),
+                  annotations: parsedContent.annotations,
+                  fileName: parsedContent.fileName,
+                  fileType: parsedContent.fileType
+                };
+              }
+            }
+          } catch (e) {
+            // JSON이 아니면 무시
+          }
+        }
+        
+        // rendered_content가 JSON 문자열인 경우도 확인
+        if (!pdfData && contractData.rendered_content && typeof contractData.rendered_content === 'string') {
+          // JSON 문자열인지 확인 (첫 문자가 '{'인지 확인)
+          const trimmedContent = contractData.rendered_content.trim();
+          if (trimmedContent.startsWith('{') || trimmedContent.startsWith('[')) {
+            try {
+              const parsedContent = JSON.parse(contractData.rendered_content);
+              console.log('rendered_content 파싱 성공:', {
+                type: parsedContent?.type,
+                hasPdfData: !!parsedContent?.pdf_data,
+                hasAnnotations: !!parsedContent?.annotations
+              });
+              
+              if (parsedContent && parsedContent.type === 'uploaded_template' && parsedContent.pdf_data) {
+                pdfData = parsedContent.pdf_data;
+                console.log('rendered_content에서 pdf_data 추출 성공');
+                // form_data에도 annotations 설정
+                if (parsedContent.annotations) {
+                  contractData.form_data = {
+                    ...(contractData.form_data || {}),
+                    annotations: parsedContent.annotations,
+                    fileName: parsedContent.fileName,
+                    fileType: parsedContent.fileType
+                  };
+                }
+              } else if (parsedContent && parsedContent.pdf_data) {
+                // type이 없어도 pdf_data가 있으면 사용
+                pdfData = parsedContent.pdf_data;
+                console.log('rendered_content에서 pdf_data 추출 성공 (type 없음)');
+              }
+            } catch (e) {
+              console.error('rendered_content JSON 파싱 오류:', e);
+            }
+          }
+        }
+        
+        // form_data 자체가 JSON 문자열인 경우도 확인
+        if (!pdfData && contractData.form_data && typeof contractData.form_data === 'string') {
+          try {
+            const parsedFormData = JSON.parse(contractData.form_data);
+            if (parsedFormData.pdf_data) {
+              pdfData = parsedFormData.pdf_data;
+            }
+            // parsedFormData를 form_data로 설정
+            contractData.form_data = parsedFormData;
+          } catch (e) {
+            // JSON이 아니면 무시
+          }
+        }
+        
+        // form_data가 객체인 경우 내부에서 pdf_data 확인
+        if (!pdfData && contractData.form_data && typeof contractData.form_data === 'object') {
+          // form_data 내부의 pdf_data 확인
+          if (contractData.form_data.pdf_data) {
+            pdfData = contractData.form_data.pdf_data;
+          }
+          // form_data 내부의 type이 'uploaded_template'인 경우도 확인
+          if (contractData.form_data.type === 'uploaded_template' && contractData.form_data.pdf_data) {
+            pdfData = contractData.form_data.pdf_data;
+          }
+        }
+        
+        // contractData 업데이트
         setContract(contractData);
         
+        if (pdfData) {
+          try {
+            const pdfBlob = new Blob([Uint8Array.from(atob(pdfData), c => c.charCodeAt(0))], { type: 'application/pdf' });
+            const pdfUrl = URL.createObjectURL(pdfBlob);
+            setPdfPreviewUrl(pdfUrl);
+            console.log('PDF URL 생성 완료:', pdfUrl);
+          } catch (e) {
+            console.error('PDF 데이터 변환 오류:', e);
+          }
+        } else {
+          console.log('PDF 데이터 없음:', { 
+            hasPdfData: !!contractData.pdf_data, 
+            hasFormDataPdfData: !!contractData.form_data?.pdf_data,
+            hasTemplateContent: !!contractData.template_content,
+            hasRenderedContent: !!contractData.rendered_content,
+            formDataKeys: contractData.form_data ? Object.keys(contractData.form_data) : [],
+            formDataType: typeof contractData.form_data,
+            formDataSample: contractData.form_data ? JSON.stringify(contractData.form_data).substring(0, 200) : null,
+            renderedContentSample: contractData.rendered_content && typeof contractData.rendered_content === 'string' 
+              ? contractData.rendered_content.substring(0, 200) 
+              : null
+          });
+        }
+        
+        // PDF 데이터가 있으면 템플릿 렌더링 건너뛰기 (파일 업로드로 만든 계약서)
+        let hasPdfData = !!pdfData;
+        
+        // pdf_data가 없고 form_data에 fileName과 fileType이 있으면 템플릿에서 pdf_data 가져오기 시도
+        if (!pdfData && contractData.form_data && typeof contractData.form_data === 'object') {
+          const hasFileName = contractData.form_data.fileName;
+          const hasFileType = contractData.form_data.fileType;
+          const hasAnnotations = contractData.form_data.annotations && Array.isArray(contractData.form_data.annotations);
+          
+          // 파일 업로드 템플릿의 특징: fileName, fileType, annotations가 있음
+          if (hasFileName && hasFileType && hasAnnotations && contractData.template_id) {
+            console.log('템플릿에서 pdf_data 가져오기 시도:', contractData.template_id);
+            try {
+              const templateResponse = await fetch(`/api/contract-templates/${contractData.template_id}`);
+              if (templateResponse.ok) {
+                const templateData = await templateResponse.json();
+                const template = templateData.template;
+                
+                // template.content가 JSON 문자열인 경우 파싱
+                if (template?.content && typeof template.content === 'string') {
+                  const trimmedContent = template.content.trim();
+                  if (trimmedContent.startsWith('{')) {
+                    try {
+                      const parsedTemplateContent = JSON.parse(template.content);
+                      if (parsedTemplateContent.pdf_data) {
+                        pdfData = parsedTemplateContent.pdf_data;
+                        console.log('템플릿에서 pdf_data 추출 성공');
+                        hasPdfData = true;
+                      }
+                    } catch (e) {
+                      console.error('템플릿 content JSON 파싱 오류:', e);
+                    }
+                  }
+                }
+                
+                // template에 pdf_data가 직접 있는 경우
+                if (!pdfData && (template as any).pdf_data) {
+                  pdfData = (template as any).pdf_data;
+                  console.log('템플릿에서 pdf_data 직접 추출 성공');
+                  hasPdfData = true;
+                }
+              }
+            } catch (error) {
+              console.error('템플릿 조회 오류:', error);
+            }
+          }
+        }
+        
+        // PDF URL 다시 생성 (템플릿에서 가져온 경우)
+        if (pdfData && !pdfPreviewUrl) {
+          try {
+            const pdfBlob = new Blob([Uint8Array.from(atob(pdfData), c => c.charCodeAt(0))], { type: 'application/pdf' });
+            const pdfUrl = URL.createObjectURL(pdfBlob);
+            setPdfPreviewUrl(pdfUrl);
+            console.log('템플릿에서 가져온 PDF URL 생성 완료:', pdfUrl);
+          } catch (e) {
+            console.error('PDF 데이터 변환 오류:', e);
+          }
+        }
+        
+        // rendered_content가 JSON 문자열인 경우, 이미 파싱했으므로 HTML 렌더링 건너뛰기
+        const isRenderedContentJson = contractData.rendered_content && 
+          typeof contractData.rendered_content === 'string' && 
+          contractData.rendered_content.trim().startsWith('{');
+        
         // rendered_content를 form_data로 다시 렌더링 (변수가 남아있을 수 있으므로)
-        if (contractData.form_data) {
+        // PDF 데이터가 있으면 템플릿 렌더링은 건너뛰고 PDF만 표시
+        // rendered_content가 JSON 문자열이면 HTML 렌더링 건너뛰기
+        if (contractData.form_data && !hasPdfData && !isRenderedContentJson) {
           // 템플릿 내용 가져오기 (템플릿이 있으면 사용, 없으면 rendered_content를 템플릿으로 사용)
           let templateContent = contractData.template_content || contractData.rendered_content || '';
           
-          // 템플릿이 없으면 API에서 가져오기
-          if (!contractData.template_content && contractData.template_id) {
+          // 템플릿이 없으면 API에서 가져오기 (파일 업로드 계약서가 아닌 경우만)
+          if (!contractData.template_content && contractData.template_id && contractData.template_id !== "00000000-0000-0000-0000-000000000000") {
             try {
               const templateResponse = await fetch(`/api/contract-templates/${contractData.template_id}`);
               if (templateResponse.ok) {
@@ -129,7 +320,7 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
           
           // 일반 변수 치환
           Object.keys(dataWithSignature).forEach(key => {
-            if (!['signature', 'worker_signature', 'ceo_name', 'employee_signature', 'company_signature', 'employer_signature', 'user_signature'].includes(key)) {
+            if (!['signature', 'worker_signature', 'ceo_name', 'employee_signature', 'company_signature', 'employer_signature', 'user_signature', 'annotations', 'fileName', 'fileType', 'pdf_data'].includes(key)) {
               const value = dataWithSignature[key];
               if (value !== undefined && value !== null && value !== '') {
                 const regex = new RegExp(`\\{\\{${key}\\}\\}`, 'g');
@@ -170,6 +361,9 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
           });
           
           setFinalRenderedContent(rendered);
+        } else if (hasPdfData || isRenderedContentJson) {
+          // PDF 데이터가 있거나 rendered_content가 JSON 문자열이면 rendered_content는 빈 문자열로 설정 (PDF만 표시)
+          setFinalRenderedContent('');
         } else {
           setFinalRenderedContent(contractData.rendered_content || '');
         }
@@ -198,6 +392,90 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
       setLoading(false);
     }
   };
+
+  // 어노테이션을 각 PDF 페이지에 배치
+  useEffect(() => {
+    if (!pdfPreviewUrl || !contract || !pdfContainerRef.current) return;
+    
+    const annotations = contract.form_data?.annotations;
+    if (!annotations || !Array.isArray(annotations)) return;
+    
+    const setupAnnotations = () => {
+      const pdfPages = pdfContainerRef.current?.querySelector(`.${editorStyles.pdfPages}`);
+      if (!pdfPages) {
+        setTimeout(setupAnnotations, 100);
+        return;
+      }
+      
+      const pageElements = pdfPages.querySelectorAll(`.${editorStyles.pdfPage}`);
+      if (pageElements.length === 0) {
+        setTimeout(setupAnnotations, 100);
+        return;
+      }
+      
+      pageElements.forEach((pageEl) => {
+        const existingLayer = (pageEl as HTMLElement).querySelector(`.${editorStyles.annotationLayer}`);
+        if (existingLayer) {
+          existingLayer.remove();
+        }
+      });
+      
+      pageElements.forEach((pageEl) => {
+        const pageDiv = pageEl as HTMLElement;
+        const canvas = pageDiv.querySelector('canvas');
+        if (!canvas) return;
+        
+        const canvasRect = canvas.getBoundingClientRect();
+        const pageRect = pageDiv.getBoundingClientRect();
+        
+        const annotationLayer = document.createElement('div');
+        annotationLayer.className = editorStyles.annotationLayer;
+        annotationLayer.style.cssText = `
+          position: absolute;
+          top: ${canvasRect.top - pageRect.top}px;
+          left: ${canvasRect.left - pageRect.left}px;
+          width: ${canvas.width}px;
+          height: ${canvas.height}px;
+          pointer-events: none;
+        `;
+        
+        annotations
+          .filter((ann: any) => ann.type === 'text')
+          .forEach((annotation: any) => {
+            const annotationDiv = document.createElement('div');
+            annotationDiv.style.cssText = `
+              position: absolute;
+              left: ${annotation.x}px;
+              top: ${annotation.y}px;
+              width: ${annotation.width || 200}px;
+              height: ${annotation.height || 30}px;
+              pointer-events: auto;
+            `;
+            
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.value = contract.form_data[annotation.id] || '';
+            input.className = editorStyles.textInput;
+            input.style.cssText = `
+              width: 100%;
+              height: 100%;
+              position: absolute;
+              left: 0;
+              top: 0;
+            `;
+            input.readOnly = true;
+            input.style.backgroundColor = 'rgba(255, 255, 255, 0.9)';
+            
+            annotationDiv.appendChild(input);
+            annotationLayer.appendChild(annotationDiv);
+          });
+        
+        pageDiv.appendChild(annotationLayer);
+      });
+    };
+    
+    setTimeout(setupAnnotations, 500);
+  }, [pdfPreviewUrl, contract, numPages]);
 
   const handleDownloadPDF = async () => {
     if (!contract?.rendered_content) {
@@ -684,11 +962,31 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
 
           <div className={styles.renderedSection}>
             <h3 className={styles.sectionTitle}>계약서 내용</h3>
-            <div 
-              className={styles.renderedContent}
-              dangerouslySetInnerHTML={{ __html: finalRenderedContent || contract.rendered_content }}
-            />
-            
+            {pdfPreviewUrl ? (
+              <div style={{ padding: 0, height: '800px', overflow: 'auto', position: 'relative', background: '#e5e7eb' }}>
+                <div
+                  ref={pdfContainerRef}
+                  className={editorStyles.documentContainer}
+                  style={{ transform: "scale(1)", transformOrigin: "top center" }}
+                >
+                  <div className={editorStyles.pdfPages} style={{ position: "relative" }}>
+                    <DynamicPDFViewer
+                      file={pdfPreviewUrl}
+                      onLoadSuccess={({ numPages }: { numPages: number }) => {
+                        setNumPages(numPages);
+                      }}
+                      numPages={numPages}
+                      zoom={1.0}
+                    />
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div 
+                className={styles.renderedContent}
+                dangerouslySetInnerHTML={{ __html: finalRenderedContent || contract.rendered_content }}
+              />
+            )}
           </div>
 
       

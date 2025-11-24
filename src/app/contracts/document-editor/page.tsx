@@ -48,6 +48,7 @@ interface Annotation {
   y: number;
   width?: number;
   height?: number;
+  page?: number; // 페이지 인덱스 (0부터 시작)
   content?: string;
   data?: string; // 서명 이미지 데이터
 }
@@ -121,8 +122,19 @@ export default function DocumentEditorPage() {
           height: ann.height != null ? Number(ann.height) : undefined,
           content: typeof ann.content === 'string' ? ann.content : (ann.content != null ? String(ann.content) : undefined),
           data: typeof ann.data === 'string' ? ann.data : undefined,
+          page: ann.page != null ? Number(ann.page) : undefined,
         }))
-        .filter(ann => ann.id && !isNaN(ann.x) && !isNaN(ann.y));
+        .filter(ann => {
+          // 기본 유효성 검사
+          if (!ann.id || isNaN(ann.x) || isNaN(ann.y)) return false;
+          
+          // 너무 작은 크기 필터링
+          const width = ann.width || 200;
+          const height = ann.height || 30;
+          if (width < 10 || height < 10) return false;
+          
+          return true;
+        });
     } catch (error) {
       logger.error("어노테이션 정리 오류:", error);
       return [];
@@ -219,7 +231,7 @@ export default function DocumentEditorPage() {
   const [draggedAnnotationId, setDraggedAnnotationId] = useState<string | null>(null);
   const [dragStart, setDragStart] = useState<{ x: number; y: number } | null>(null);
   const [isDrawingText, setIsDrawingText] = useState(false);
-  const [textFieldStart, setTextFieldStart] = useState<{ x: number; y: number } | null>(null);
+  const [textFieldStart, setTextFieldStart] = useState<{ x: number; y: number; page?: number } | null>(null);
   const [textFieldPreview, setTextFieldPreview] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
   const [selectedAnnotationId, setSelectedAnnotationId] = useState<string | null>(null);
   const [isResizing, setIsResizing] = useState(false);
@@ -383,6 +395,95 @@ export default function DocumentEditorPage() {
     setAnnotationsSafe((prev) => [...prev, newAnnotation]);
   };
 
+  // 문서 더블 클릭 (텍스트 필드 즉시 생성)
+  const handleDocumentDoubleClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!selectedTool || editMode !== "edit" || selectedTool !== "text") return;
+    if (!pdfContainerRef.current) return;
+
+    // PDF 페이지 내의 실제 캔버스 위치 찾기
+    const pdfPages = pdfContainerRef.current.querySelector(`.${styles.pdfPages}`);
+    if (!pdfPages) return;
+
+    const pageElements = pdfPages.querySelectorAll(`.${styles.pdfPage}`);
+    let targetPage: HTMLElement | null = null;
+    let pageOffsetX = 0;
+    let pageOffsetY = 0;
+
+    for (const pageEl of Array.from(pageElements)) {
+      const pageRect = (pageEl as HTMLElement).getBoundingClientRect();
+      if (
+        e.clientX >= pageRect.left &&
+        e.clientX <= pageRect.right &&
+        e.clientY >= pageRect.top &&
+        e.clientY <= pageRect.bottom
+      ) {
+        targetPage = pageEl as HTMLElement;
+        const canvas = pageEl.querySelector('canvas');
+        if (canvas) {
+          const canvasRect = canvas.getBoundingClientRect();
+          pageOffsetX = canvasRect.left - pageRect.left;
+          pageOffsetY = canvasRect.top - pageRect.top;
+        }
+        break;
+      }
+    }
+
+    if (!targetPage) return;
+
+    // 페이지 인덱스 가져오기
+    const pageIndex = parseInt(targetPage.getAttribute('data-page-index') || '0', 10);
+
+    const pageRect = targetPage.getBoundingClientRect();
+    const canvas = targetPage.querySelector('canvas');
+    if (!canvas) return;
+    
+    const canvasRect = canvas.getBoundingClientRect();
+    // canvas의 실제 크기와 렌더링된 크기 비교
+    const scaleX = canvasRect.width / canvas.width;
+    const scaleY = canvasRect.height / canvas.height;
+    
+    // 렌더링된 크기 기준 좌표 저장 (canvas의 실제 크기 기준으로 정규화)
+    // 줌 레벨과 관계없이 항상 canvas의 실제 크기 기준으로 저장
+    const x = (e.clientX - pageRect.left - pageOffsetX) / scaleX;
+    const y = (e.clientY - pageRect.top - pageOffsetY) / scaleY;
+
+    // 기본 크기의 텍스트 필드 생성
+    // 중복 생성 방지: 같은 위치에 이미 어노테이션이 있는지 확인
+    const existingAnnotation = Array.isArray(annotations) ? annotations.find((ann: Annotation) => {
+      if (!ann || typeof ann !== 'object') return false;
+      // 같은 페이지이고, 좌표가 거의 비슷한 경우 (10px 이내)
+      const samePage = (ann.page === undefined || ann.page === null ? 0 : ann.page) === pageIndex;
+      const similarX = Math.abs((ann.x || 0) - x) < 10;
+      const similarY = Math.abs((ann.y || 0) - y) < 10;
+      return samePage && similarX && similarY;
+    }) : null;
+    
+    if (existingAnnotation) {
+      console.warn('같은 위치에 이미 어노테이션이 있습니다. 중복 생성을 방지합니다.', existingAnnotation);
+      setSelectedAnnotationId(existingAnnotation.id);
+      return;
+    }
+    
+    const newAnnotation: Annotation = {
+      id: Date.now().toString(),
+      type: "text",
+      x,
+      y,
+      width: 150,
+      height: 30,
+      content: "",
+      page: pageIndex, // 페이지 인덱스 저장
+    };
+    
+    console.log('새 어노테이션 생성 (더블클릭):', newAnnotation);
+    setAnnotationsSafe((prev) => {
+      const newList = [...prev, newAnnotation];
+      console.log('어노테이션 목록 업데이트:', { before: prev.length, after: newList.length, newAnnotation });
+      return newList;
+    });
+    setSelectedAnnotationId(newAnnotation.id);
+  };
+
   // 문서 마우스 다운 (텍스트 필드 드래그 시작)
   const handleDocumentMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     // 드래그 중이면 무시
@@ -394,33 +495,81 @@ export default function DocumentEditorPage() {
     if (!selectedTool || editMode !== "edit") return;
     if (!pdfContainerRef.current) return;
 
-    const containerRect = pdfContainerRef.current.getBoundingClientRect();
-    const x = (e.clientX - containerRect.left) / zoom;
-    const y = (e.clientY - containerRect.top) / zoom;
+    // PDF 페이지 내의 실제 캔버스 위치 찾기
+    const pdfPages = pdfContainerRef.current.querySelector(`.${styles.pdfPages}`);
+    if (!pdfPages) return;
+
+    const pageElements = pdfPages.querySelectorAll(`.${styles.pdfPage}`);
+    let targetPage: HTMLElement | null = null;
+    let pageOffsetX = 0;
+    let pageOffsetY = 0;
+
+    for (const pageEl of Array.from(pageElements)) {
+      const pageRect = (pageEl as HTMLElement).getBoundingClientRect();
+      if (
+        e.clientX >= pageRect.left &&
+        e.clientX <= pageRect.right &&
+        e.clientY >= pageRect.top &&
+        e.clientY <= pageRect.bottom
+      ) {
+        targetPage = pageEl as HTMLElement;
+        const canvas = pageEl.querySelector('canvas');
+        if (canvas) {
+          const canvasRect = canvas.getBoundingClientRect();
+          pageOffsetX = canvasRect.left - pageRect.left;
+          pageOffsetY = canvasRect.top - pageRect.top;
+        }
+        break;
+      }
+    }
+
+    if (!targetPage) return;
+
+    // 페이지 인덱스 가져오기
+    const pageIndex = parseInt(targetPage.getAttribute('data-page-index') || '0', 10);
+
+    const pageRect = targetPage.getBoundingClientRect();
+    const canvas = targetPage.querySelector('canvas');
+    if (!canvas) return;
+    
+    const canvasRect = canvas.getBoundingClientRect();
+    // canvas의 실제 크기와 렌더링된 크기 비교
+    const scaleX = canvasRect.width / canvas.width;
+    const scaleY = canvasRect.height / canvas.height;
+    
+    // 렌더링된 크기 기준 좌표 계산
+    const x = e.clientX - pageRect.left - pageOffsetX;
+    const y = e.clientY - pageRect.top - pageOffsetY;
+    
+    // 정규화된 좌표로 저장 (canvas의 실제 크기 기준)
+    const normalizedX = x / scaleX;
+    const normalizedY = y / scaleY;
 
     if (selectedTool === "text") {
       // 텍스트 필드 드래그 시작 (양식 필드 영역 지정)
       setIsDrawingText(true);
-      setTextFieldStart({ x, y });
-      setTextFieldPreview({ x, y, width: 0, height: 0 });
+      setTextFieldStart({ x: normalizedX, y: normalizedY, page: pageIndex }); // 정규화된 좌표로 저장
+      setTextFieldPreview({ x: normalizedX, y: normalizedY, width: 0, height: 0 });
     } else if (selectedTool === "checkbox") {
       const newAnnotation: Annotation = {
         id: Date.now().toString(),
         type: "checkbox",
-        x,
-        y,
+        x: normalizedX,
+        y: normalizedY,
         width: 20,
         height: 20,
+        page: pageIndex, // 페이지 인덱스 저장
       };
       setAnnotationsSafe((prev) => [...prev, newAnnotation]);
     } else if (selectedTool === "select") {
       const newAnnotation: Annotation = {
         id: Date.now().toString(),
         type: "select",
-        x,
-        y,
+        x: normalizedX,
+        y: normalizedY,
         width: 100,
         height: 30,
+        page: pageIndex, // 페이지 인덱스 저장
       };
       setAnnotationsSafe((prev) => [...prev, newAnnotation]);
     }
@@ -430,17 +579,134 @@ export default function DocumentEditorPage() {
   const handleDocumentMouseMove = useCallback((e: MouseEvent) => {
     if (!isDrawingText || !textFieldStart || !pdfContainerRef.current) return;
 
-    const containerRect = pdfContainerRef.current.getBoundingClientRect();
-    const currentX = (e.clientX - containerRect.left) / zoom;
-    const currentY = (e.clientY - containerRect.top) / zoom;
+    // PDF 페이지 내의 실제 캔버스 위치 찾기
+    const pdfPages = pdfContainerRef.current.querySelector(`.${styles.pdfPages}`);
+    if (!pdfPages) return;
 
-    const width = Math.abs(currentX - textFieldStart.x);
-    const height = Math.abs(currentY - textFieldStart.y);
-    const x = Math.min(textFieldStart.x, currentX);
-    const y = Math.min(textFieldStart.y, currentY);
+    const pageElements = pdfPages.querySelectorAll(`.${styles.pdfPage}`);
+    let targetPage: HTMLElement | null = null;
+    let pageOffsetX = 0;
+    let pageOffsetY = 0;
 
-    setTextFieldPreview({ x, y, width, height });
-  }, [isDrawingText, textFieldStart, zoom]);
+    // textFieldStart.page를 사용하여 해당 페이지 찾기
+    const targetPageIndex = textFieldStart.page !== undefined ? textFieldStart.page : 0;
+    
+    if (pageElements[targetPageIndex]) {
+      targetPage = pageElements[targetPageIndex] as HTMLElement;
+      const canvas = targetPage.querySelector('canvas');
+      if (canvas) {
+        const canvasRect = canvas.getBoundingClientRect();
+        const pageRect = targetPage.getBoundingClientRect();
+        pageOffsetX = canvasRect.left - pageRect.left;
+        pageOffsetY = canvasRect.top - pageRect.top;
+      }
+    }
+
+    if (!targetPage) return;
+
+    const pageRect = targetPage.getBoundingClientRect();
+    const canvas = targetPage.querySelector('canvas');
+    if (!canvas) return;
+    
+    const canvasRect = canvas.getBoundingClientRect();
+    // canvas의 실제 크기와 렌더링된 크기 비교
+    const scaleX = canvasRect.width / canvas.width;
+    const scaleY = canvasRect.height / canvas.height;
+    
+    // 렌더링된 크기 기준 좌표 계산 (정규화 전)
+    const currentX = e.clientX - pageRect.left - pageOffsetX;
+    const currentY = e.clientY - pageRect.top - pageOffsetY;
+
+    // 정규화된 좌표로 계산 (canvas의 실제 크기 기준)
+    // textFieldStart는 이미 정규화된 좌표이므로 그대로 사용
+    const normalizedCurrentX = currentX / scaleX;
+    const normalizedCurrentY = currentY / scaleY;
+    const normalizedStartX = textFieldStart.x; // 이미 정규화됨
+    const normalizedStartY = textFieldStart.y; // 이미 정규화됨
+
+    const normalizedWidth = Math.abs(normalizedCurrentX - normalizedStartX);
+    const normalizedHeight = Math.abs(normalizedCurrentY - normalizedStartY);
+    const normalizedX = Math.min(normalizedStartX, normalizedCurrentX);
+    const normalizedY = Math.min(normalizedStartY, normalizedCurrentY);
+
+    // 미리보기 표시를 위한 렌더링된 크기 좌표 (정규화된 좌표를 다시 스케일)
+    const previewX = normalizedX * scaleX;
+    const previewY = normalizedY * scaleY;
+    const previewWidth = normalizedWidth * scaleX;
+    const previewHeight = normalizedHeight * scaleY;
+
+    // 상태 업데이트는 정규화된 좌표로 저장
+    setTextFieldPreview({ x: normalizedX, y: normalizedY, width: normalizedWidth, height: normalizedHeight });
+
+    // DOM을 직접 조작하여 미리보기 표시 (첫 번째 드래그부터 보이도록)
+    const annotationLayer = targetPage.querySelector(`.${styles.annotationLayer}`);
+    
+    // annotationLayer가 없으면 생성
+    let layer = annotationLayer as HTMLElement;
+    if (!layer) {
+      const canvas = targetPage.querySelector('canvas');
+      if (canvas) {
+        const canvasRect = canvas.getBoundingClientRect();
+        const pageRect = targetPage.getBoundingClientRect();
+        layer = document.createElement('div');
+        layer.className = styles.annotationLayer;
+        layer.style.cssText = `
+          position: absolute;
+          top: ${canvasRect.top - pageRect.top}px;
+          left: ${canvasRect.left - pageRect.left}px;
+          width: ${canvasRect.width}px;
+          height: ${canvasRect.height}px;
+          pointer-events: none;
+        `;
+        targetPage.appendChild(layer);
+      } else {
+        return; // canvas가 없으면 미리보기 표시 불가
+      }
+    }
+
+    // 기존 미리보기 제거
+    const existingPreview = layer.querySelector('.text-field-preview');
+    if (existingPreview) {
+      existingPreview.remove();
+    }
+
+    // 미리보기 생성 (렌더링된 크기 좌표 사용 - 화면 표시용)
+    const preview = document.createElement('div');
+    preview.className = 'text-field-preview';
+    preview.style.cssText = `
+      position: absolute;
+      left: ${previewX}px;
+      top: ${previewY}px;
+      width: ${previewWidth}px;
+      height: ${previewHeight}px;
+      border: 2px dashed #2563eb;
+      background: rgba(37, 99, 235, 0.1);
+      pointer-events: none;
+      z-index: 10000;
+      box-sizing: border-box;
+    `;
+
+    // 크기 정보 표시 (정규화된 크기로 표시)
+    if (normalizedWidth > 50 && normalizedHeight > 20) {
+      const sizeInfo = document.createElement('div');
+      sizeInfo.style.cssText = `
+        position: absolute;
+        top: -20px;
+        left: 0;
+        background: rgba(37, 99, 235, 0.9);
+        color: white;
+        font-size: 11px;
+        padding: 2px 6px;
+        border-radius: 3px;
+        white-space: nowrap;
+        font-family: monospace;
+      `;
+      sizeInfo.textContent = `${Math.round(normalizedWidth)}×${Math.round(normalizedHeight)}`;
+      preview.appendChild(sizeInfo);
+    }
+
+    layer.appendChild(preview);
+  }, [isDrawingText, textFieldStart]);
 
   // 문서 마우스 업 (텍스트 필드 생성)
   const handleDocumentMouseUp = useCallback(() => {
@@ -451,10 +717,42 @@ export default function DocumentEditorPage() {
       return;
     }
 
-    if (!isDrawingText || !textFieldPreview || !textFieldStart) return;
+    if (!isDrawingText || !textFieldPreview || !textFieldStart || !pdfContainerRef.current) return;
 
-    // 최소 크기 체크 (너무 작으면 무시)
-    if (textFieldPreview.width < 50 || textFieldPreview.height < 20) {
+    // PDF 페이지 내의 실제 캔버스 위치 찾기 (좌표 정규화를 위해)
+    const pdfPages = pdfContainerRef.current.querySelector(`.${styles.pdfPages}`);
+    if (!pdfPages) return;
+
+    const pageElements = pdfPages.querySelectorAll(`.${styles.pdfPage}`);
+    const targetPageIndex = textFieldStart.page !== undefined ? textFieldStart.page : 0;
+    const targetPage = pageElements[targetPageIndex] as HTMLElement;
+    if (!targetPage) return;
+
+    const canvas = targetPage.querySelector('canvas');
+    if (!canvas) return;
+
+    const canvasRect = canvas.getBoundingClientRect();
+    // canvas의 실제 크기와 렌더링된 크기 비교
+    const scaleX = canvasRect.width / canvas.width;
+    const scaleY = canvasRect.height / canvas.height;
+
+    // textFieldPreview는 이미 정규화된 좌표이므로 그대로 사용
+    const normalizedX = textFieldPreview.x;
+    const normalizedY = textFieldPreview.y;
+    const normalizedW = textFieldPreview.width;
+    const normalizedH = textFieldPreview.height;
+
+    // 최소 크기 체크 (너무 작으면 무시) - 작은 필드도 만들 수 있도록 완화
+    // 정규화된 크기로 체크
+    if (normalizedW < 15 || normalizedH < 15) {
+      // 텍스트 필드 드래그 미리보기 제거
+      const annotationLayer = targetPage.querySelector(`.${styles.annotationLayer}`);
+      if (annotationLayer) {
+        const existingPreview = annotationLayer.querySelector('.text-field-preview');
+        if (existingPreview) {
+          existingPreview.remove();
+        }
+      }
       setIsDrawingText(false);
       setTextFieldStart(null);
       setTextFieldPreview(null);
@@ -462,22 +760,64 @@ export default function DocumentEditorPage() {
     }
 
     // 양식 필드 생성 (입력 필드 영역 지정)
+    // 중복 생성 방지: 같은 위치에 이미 어노테이션이 있는지 확인
+    const existingAnnotation = Array.isArray(annotations) ? annotations.find((ann: Annotation) => {
+      if (!ann || typeof ann !== 'object') return false;
+      // 같은 페이지이고, 좌표가 거의 비슷한 경우 (10px 이내)
+      const samePage = (ann.page === undefined || ann.page === null ? 0 : ann.page) === targetPageIndex;
+      const similarX = Math.abs((ann.x || 0) - normalizedX) < 10;
+      const similarY = Math.abs((ann.y || 0) - normalizedY) < 10;
+      return samePage && similarX && similarY;
+    }) : null;
+    
+    if (existingAnnotation) {
+      console.warn('같은 위치에 이미 어노테이션이 있습니다. 중복 생성을 방지합니다.', existingAnnotation);
+      setIsDrawingText(false);
+      setTextFieldStart(null);
+      setTextFieldPreview(null);
+      return;
+    }
+    
     const newAnnotation: Annotation = {
       id: Date.now().toString(),
       type: "text",
-      x: textFieldPreview.x,
-      y: textFieldPreview.y,
-      width: textFieldPreview.width,
-      height: textFieldPreview.height,
+      x: normalizedX,
+      y: normalizedY,
+      width: normalizedW,
+      height: normalizedH,
       content: "", // 입력 모드에서 입력할 내용
+      page: targetPageIndex, // 페이지 인덱스 저장
     };
-    setAnnotationsSafe((prev) => [...prev, newAnnotation]);
+    
+    console.log('새 어노테이션 생성:', newAnnotation);
+    setAnnotationsSafe((prev) => {
+      const newList = [...prev, newAnnotation];
+      console.log('어노테이션 목록 업데이트:', { before: prev.length, after: newList.length, newAnnotation });
+      return newList;
+    });
     setSelectedAnnotationId(newAnnotation.id);
+
+    // 텍스트 필드 드래그 미리보기 제거
+    if (pdfContainerRef.current) {
+      const pdfPages = pdfContainerRef.current.querySelector(`.${styles.pdfPages}`);
+      if (pdfPages) {
+        const pageElements = pdfPages.querySelectorAll(`.${styles.pdfPage}`);
+        pageElements.forEach(pageEl => {
+          const annotationLayer = (pageEl as HTMLElement).querySelector(`.${styles.annotationLayer}`);
+          if (annotationLayer) {
+            const existingPreview = annotationLayer.querySelector('.text-field-preview');
+            if (existingPreview) {
+              existingPreview.remove();
+            }
+          }
+        });
+      }
+    }
 
     setIsDrawingText(false);
     setTextFieldStart(null);
     setTextFieldPreview(null);
-  }, [isDrawingText, textFieldPreview, textFieldStart, isResizing]);
+  }, [isDrawingText, textFieldPreview, textFieldStart, isResizing, annotations, pdfContainerRef]);
 
   // 문서 클릭 시 어노테이션 추가 (기존 기능 유지 - 다른 도구용)
   const handleDocumentClick = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -515,13 +855,41 @@ export default function DocumentEditorPage() {
     
     if (!pdfContainerRef.current) return;
     
-    const containerRect = pdfContainerRef.current.getBoundingClientRect();
-    if (!Array.isArray(annotations)) return;
+    // PDF 페이지 내의 실제 캔버스 위치 찾기
+    const pdfPages = pdfContainerRef.current.querySelector(`.${styles.pdfPages}`);
+    if (!pdfPages) return;
+
+    const pageElements = pdfPages.querySelectorAll(`.${styles.pdfPage}`);
+    let targetPage: HTMLElement | null = null;
+    let pageOffsetX = 0;
+    let pageOffsetY = 0;
+
+    for (const pageEl of Array.from(pageElements)) {
+      const pageRect = (pageEl as HTMLElement).getBoundingClientRect();
+      if (
+        e.clientX >= pageRect.left &&
+        e.clientX <= pageRect.right &&
+        e.clientY >= pageRect.top &&
+        e.clientY <= pageRect.bottom
+      ) {
+        targetPage = pageEl as HTMLElement;
+        const canvas = pageEl.querySelector('canvas');
+        if (canvas) {
+          const canvasRect = canvas.getBoundingClientRect();
+          pageOffsetX = canvasRect.left - pageRect.left;
+          pageOffsetY = canvasRect.top - pageRect.top;
+        }
+        break;
+      }
+    }
+
+    if (!targetPage || !Array.isArray(annotations)) return;
     const annotation = annotations.find((ann) => ann && typeof ann === 'object' && ann.id === annotationId);
     if (!annotation || !validateAnnotation(annotation)) return;
-    
-    const startX = (e.clientX - containerRect.left) / zoom - annotation.x;
-    const startY = (e.clientY - containerRect.top) / zoom - annotation.y;
+
+    const pageRect = targetPage.getBoundingClientRect();
+    const startX = e.clientX - pageRect.left - pageOffsetX - annotation.x;
+    const startY = e.clientY - pageRect.top - pageOffsetY - annotation.y;
     setDragStart({ x: startX, y: startY });
   };
 
@@ -541,8 +909,8 @@ export default function DocumentEditorPage() {
     if (!pdfContainerRef.current) return;
     
     const containerRect = pdfContainerRef.current.getBoundingClientRect();
-    const startX = (e.clientX - containerRect.left) / zoom;
-    const startY = (e.clientY - containerRect.top) / zoom;
+    const startX = e.clientX - containerRect.left;
+    const startY = e.clientY - containerRect.top;
     
     setResizeStart({
       x: startX,
@@ -557,8 +925,8 @@ export default function DocumentEditorPage() {
     if (!isResizing || !resizeHandle || !resizeStart || !selectedAnnotationId || !pdfContainerRef.current) return;
 
     const containerRect = pdfContainerRef.current.getBoundingClientRect();
-    const currentX = (e.clientX - containerRect.left) / zoom;
-    const currentY = (e.clientY - containerRect.top) / zoom;
+    const currentX = e.clientX - containerRect.left;
+    const currentY = e.clientY - containerRect.top;
 
     // 현재 annotations에서 찾기 (safeAnnotations는 의존성 문제로 직접 사용 불가)
     const currentAnnotations = Array.isArray(annotations) ? annotations : [];
@@ -573,40 +941,40 @@ export default function DocumentEditorPage() {
     const deltaX = currentX - resizeStart.x;
     const deltaY = currentY - resizeStart.y;
 
-    // 핸들 위치에 따라 크기 조절
+    // 핸들 위치에 따라 크기 조절 - 작은 필드도 만들 수 있도록 최소 크기 완화
     switch (resizeHandle) {
       case "nw": // 왼쪽 위
-        newWidth = Math.max(50, resizeStart.width - deltaX);
-        newHeight = Math.max(20, resizeStart.height - deltaY);
+        newWidth = Math.max(15, resizeStart.width - deltaX);
+        newHeight = Math.max(15, resizeStart.height - deltaY);
         newX = annotation.x + (resizeStart.width - newWidth);
         newY = annotation.y + (resizeStart.height - newHeight);
         break;
       case "n": // 위
-        newHeight = Math.max(20, resizeStart.height - deltaY);
+        newHeight = Math.max(15, resizeStart.height - deltaY);
         newY = annotation.y + (resizeStart.height - newHeight);
         break;
       case "ne": // 오른쪽 위
-        newWidth = Math.max(50, resizeStart.width + deltaX);
-        newHeight = Math.max(20, resizeStart.height - deltaY);
+        newWidth = Math.max(15, resizeStart.width + deltaX);
+        newHeight = Math.max(15, resizeStart.height - deltaY);
         newY = annotation.y + (resizeStart.height - newHeight);
         break;
       case "e": // 오른쪽
-        newWidth = Math.max(50, resizeStart.width + deltaX);
+        newWidth = Math.max(15, resizeStart.width + deltaX);
         break;
       case "se": // 오른쪽 아래
-        newWidth = Math.max(50, resizeStart.width + deltaX);
-        newHeight = Math.max(20, resizeStart.height + deltaY);
+        newWidth = Math.max(15, resizeStart.width + deltaX);
+        newHeight = Math.max(15, resizeStart.height + deltaY);
         break;
       case "s": // 아래
-        newHeight = Math.max(20, resizeStart.height + deltaY);
+        newHeight = Math.max(15, resizeStart.height + deltaY);
         break;
       case "sw": // 왼쪽 아래
-        newWidth = Math.max(50, resizeStart.width - deltaX);
-        newHeight = Math.max(20, resizeStart.height + deltaY);
+        newWidth = Math.max(15, resizeStart.width - deltaX);
+        newHeight = Math.max(15, resizeStart.height + deltaY);
         newX = annotation.x + (resizeStart.width - newWidth);
         break;
       case "w": // 왼쪽
-        newWidth = Math.max(50, resizeStart.width - deltaX);
+        newWidth = Math.max(15, resizeStart.width - deltaX);
         newX = annotation.x + (resizeStart.width - newWidth);
         break;
     }
@@ -641,32 +1009,205 @@ export default function DocumentEditorPage() {
     dragStateRef.current.dragStart = dragStart;
   }, [isDragging, draggedAnnotationId, dragStart]);
 
-  // 마우스 이동 (드래그 중)
+  // 마우스 이동 (드래그 중) - requestAnimationFrame으로 성능 최적화
   const handleMouseMove = useCallback((e: MouseEvent) => {
     const dragState = dragStateRef.current;
     if (!dragState.isDragging || !dragState.draggedAnnotationId || !dragState.dragStart || !pdfContainerRef.current) {
       return;
     }
 
-    const containerRect = pdfContainerRef.current.getBoundingClientRect();
-    const x = (e.clientX - containerRect.left) / zoom - dragState.dragStart.x;
-    const y = (e.clientY - containerRect.top) / zoom - dragState.dragStart.y;
+    // requestAnimationFrame으로 부드러운 업데이트
+    requestAnimationFrame(() => {
+      // dragState 다시 확인 (requestAnimationFrame 내부에서)
+      const currentDragState = dragStateRef.current;
+      if (!currentDragState.isDragging || !currentDragState.draggedAnnotationId || !currentDragState.dragStart || !pdfContainerRef.current) {
+        return;
+      }
 
-    setAnnotationsSafe((prev) =>
-      prev.map((ann) =>
-        ann.id === dragState.draggedAnnotationId
-          ? { ...ann, x: Math.max(0, x), y: Math.max(0, y) }
-          : ann
-      )
-    );
-  }, [zoom]);
+      // PDF 페이지 내의 실제 캔버스 위치 찾기
+      const pdfPages = pdfContainerRef.current.querySelector(`.${styles.pdfPages}`);
+      if (!pdfPages) return;
 
-  // 마우스 업 (드래그 종료)
+      const pageElements = pdfPages.querySelectorAll(`.${styles.pdfPage}`);
+      let targetPage: HTMLElement | null = null;
+      let pageOffsetX = 0;
+      let pageOffsetY = 0;
+
+      for (const pageEl of Array.from(pageElements)) {
+        const pageRect = (pageEl as HTMLElement).getBoundingClientRect();
+        if (
+          e.clientX >= pageRect.left &&
+          e.clientX <= pageRect.right &&
+          e.clientY >= pageRect.top &&
+          e.clientY <= pageRect.bottom
+        ) {
+          targetPage = pageEl as HTMLElement;
+          const canvas = pageEl.querySelector('canvas');
+          if (canvas) {
+            const canvasRect = canvas.getBoundingClientRect();
+            pageOffsetX = canvasRect.left - pageRect.left;
+            pageOffsetY = canvasRect.top - pageRect.top;
+          }
+          break;
+        }
+      }
+
+      if (!targetPage) return;
+
+      const pageRect = targetPage.getBoundingClientRect();
+      const x = e.clientX - pageRect.left - pageOffsetX - currentDragState.dragStart.x;
+      const y = e.clientY - pageRect.top - pageOffsetY - currentDragState.dragStart.y;
+
+      // 현재 어노테이션 정보 가져오기
+      const currentAnnotations = Array.isArray(annotations) ? annotations : [];
+      const draggedAnnotation = currentAnnotations.find((ann: any) => ann && typeof ann === 'object' && ann.id === currentDragState.draggedAnnotationId);
+      if (!draggedAnnotation) return;
+
+      // DOM을 직접 조작하여 위치만 업데이트 (상태 업데이트로 인한 재렌더링 방지)
+      const annotationLayer = targetPage.querySelector(`.${styles.annotationLayer}`);
+      if (annotationLayer) {
+        let annotationDiv = annotationLayer.querySelector(`[data-annotation-id="${currentDragState.draggedAnnotationId}"]`) as HTMLElement;
+        
+        // 어노테이션이 없으면 생성 (드래그 중 재생성 방지했지만 혹시 모를 경우 대비)
+        if (!annotationDiv) {
+          annotationDiv = document.createElement('div');
+          annotationDiv.setAttribute('data-annotation-id', currentDragState.draggedAnnotationId);
+          annotationDiv.className = styles.annotation;
+          annotationDiv.style.position = 'absolute';
+          
+          // 어노테이션 내용 추가
+          // placeholder 제거 - 회색 네모 박스가 나타나지 않도록 함
+          // 드래그 중에도 placeholder를 생성하지 않음
+          
+          annotationLayer.appendChild(annotationDiv);
+        }
+        
+        // 위치 및 크기 업데이트
+        const finalX = Math.max(0, x);
+        const finalY = Math.max(0, y);
+        const width = draggedAnnotation.width || 200;
+        const height = draggedAnnotation.height || 30;
+        
+        annotationDiv.style.left = `${finalX}px`;
+        annotationDiv.style.top = `${finalY}px`;
+        annotationDiv.style.width = `${width}px`;
+        annotationDiv.style.height = `${height}px`;
+        
+        // 드래그 중 시각적 피드백 유지 (매번 설정하여 재생성 시에도 유지)
+        annotationDiv.style.opacity = '1';
+        annotationDiv.style.transform = 'translateZ(0) scale(1.02)';
+        annotationDiv.style.boxShadow = '0 8px 24px rgba(37, 99, 235, 0.5), 0 0 0 2px rgba(37, 99, 235, 0.3)';
+        annotationDiv.style.zIndex = '9999';
+        annotationDiv.style.transition = 'none'; // 드래그 중에는 transition 비활성화
+        annotationDiv.style.backgroundColor = 'rgba(255, 255, 255, 0.95)';
+        annotationDiv.style.border = '2px solid #2563eb';
+        annotationDiv.style.pointerEvents = 'none'; // 드래그 중에는 다른 이벤트 방지
+        
+        // 드래그 중임을 표시하는 클래스 추가
+        annotationDiv.classList.add(styles.annotationDragging);
+        
+        // 드래그 중 위치 및 크기 정보 표시 (미리보기 박스)
+        let dragPreview = annotationLayer.querySelector('.drag-preview') as HTMLElement;
+        if (!dragPreview) {
+          dragPreview = document.createElement('div');
+          dragPreview.className = 'drag-preview';
+          annotationLayer.appendChild(dragPreview);
+        }
+        dragPreview.style.cssText = `
+          position: absolute;
+          left: ${finalX}px;
+          top: ${finalY}px;
+          width: ${width}px;
+          height: ${height}px;
+          background: rgba(37, 99, 235, 0.05);
+          border: 2px dashed #2563eb;
+          pointer-events: none;
+          z-index: 9998;
+          box-sizing: border-box;
+        `;
+        
+        // 위치 정보 텍스트 표시
+        let dragInfo = annotationLayer.querySelector('.drag-info') as HTMLElement;
+        if (!dragInfo) {
+          dragInfo = document.createElement('div');
+          dragInfo.className = 'drag-info';
+          dragInfo.style.cssText = `
+            position: absolute;
+            background: rgba(37, 99, 235, 0.9);
+            color: white;
+            pointer-events: none;
+            z-index: 10000;
+            font-size: 11px;
+            padding: 2px 6px;
+            border-radius: 3px;
+            white-space: nowrap;
+            font-family: monospace;
+          `;
+          annotationLayer.appendChild(dragInfo);
+        }
+        dragInfo.style.left = `${finalX}px`;
+        dragInfo.style.top = `${finalY - 20}px`;
+        dragInfo.textContent = `위치: (${Math.round(finalX)}, ${Math.round(finalY)}) | 크기: ${width}×${height}`;
+      }
+    });
+  }, [annotations]);
+
+  // 마우스 업 (드래그 종료) - 드래그 종료 시 상태 업데이트
   const handleMouseUp = useCallback(() => {
+    const dragState = dragStateRef.current;
+    if (dragState.isDragging && dragState.draggedAnnotationId && pdfContainerRef.current) {
+      // 드래그 종료 시 DOM에서 최종 위치를 읽어서 상태 업데이트
+      const pdfPages = pdfContainerRef.current.querySelector(`.${styles.pdfPages}`);
+      if (pdfPages) {
+        const pageElements = pdfPages.querySelectorAll(`.${styles.pdfPage}`);
+        for (const pageEl of Array.from(pageElements)) {
+          const annotationLayer = (pageEl as HTMLElement).querySelector(`.${styles.annotationLayer}`);
+          if (annotationLayer) {
+            // 드래그 미리보기 및 정보 제거
+            const dragPreview = annotationLayer.querySelector('.drag-preview');
+            if (dragPreview) {
+              dragPreview.remove();
+            }
+            const dragInfo = annotationLayer.querySelector('.drag-info');
+            if (dragInfo) {
+              dragInfo.remove();
+            }
+            
+            const annotationDiv = annotationLayer.querySelector(`[data-annotation-id="${dragState.draggedAnnotationId}"]`) as HTMLElement;
+            if (annotationDiv) {
+              const x = parseFloat(annotationDiv.style.left) || 0;
+              const y = parseFloat(annotationDiv.style.top) || 0;
+              
+              // 드래그 종료 시 시각적 피드백 제거
+              annotationDiv.style.opacity = '';
+              annotationDiv.style.transform = '';
+              annotationDiv.style.boxShadow = '';
+              annotationDiv.style.zIndex = '';
+              annotationDiv.style.transition = '';
+              annotationDiv.style.backgroundColor = '';
+              annotationDiv.style.border = '';
+              annotationDiv.style.pointerEvents = '';
+              annotationDiv.classList.remove(styles.annotationDragging);
+              
+              // 상태 업데이트 (드래그 종료 시 한 번만)
+              setAnnotationsSafe((prev) =>
+                prev.map((ann) =>
+                  ann.id === dragState.draggedAnnotationId
+                    ? { ...ann, x: Math.max(0, x), y: Math.max(0, y) }
+                    : ann
+                )
+              );
+              break;
+            }
+          }
+        }
+      }
+    }
+    
     setIsDragging(false);
     setDraggedAnnotationId(null);
     setDragStart(null);
-  }, []);
+  }, [annotations]);
 
   // 어노테이션 삭제
   const handleAnnotationDelete = (id: string) => {
@@ -1225,21 +1766,26 @@ export default function DocumentEditorPage() {
 
   // 드래그 이벤트 리스너 (어노테이션 이동용)
   useEffect(() => {
-    if (isDragging) {
-      document.addEventListener("mousemove", handleMouseMove);
-      document.addEventListener("mouseup", handleMouseUp);
+    if (isDragging && draggedAnnotationId) {
+      const handleMouseMoveWrapper = (e: MouseEvent) => {
+        handleMouseMove(e);
+      };
+      const handleMouseUpWrapper = () => {
+        handleMouseUp();
+      };
+      
+      document.addEventListener("mousemove", handleMouseMoveWrapper, { passive: true });
+      document.addEventListener("mouseup", handleMouseUpWrapper);
       // 마우스가 문서 밖으로 나가도 드래그 종료
-      document.addEventListener("mouseleave", handleMouseUp);
-    }
+      document.addEventListener("mouseleave", handleMouseUpWrapper);
 
-    return () => {
-      if (isDragging) {
-        document.removeEventListener("mousemove", handleMouseMove);
-        document.removeEventListener("mouseup", handleMouseUp);
-        document.removeEventListener("mouseleave", handleMouseUp);
-      }
-    };
-  }, [isDragging, handleMouseMove, handleMouseUp]);
+      return () => {
+        document.removeEventListener("mousemove", handleMouseMoveWrapper);
+        document.removeEventListener("mouseup", handleMouseUpWrapper);
+        document.removeEventListener("mouseleave", handleMouseUpWrapper);
+      };
+    }
+  }, [isDragging, draggedAnnotationId, handleMouseMove, handleMouseUp]);
 
   // 텍스트 필드 드래그 이벤트 리스너
   useEffect(() => {
@@ -1277,21 +1823,472 @@ export default function DocumentEditorPage() {
 
   // 문서 클릭 시 선택 해제
   useEffect(() => {
+    let clickTimeout: NodeJS.Timeout | null = null;
+    
     const handleDocumentClickOutside = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
-      if (!target.closest(`.${styles.annotation}`) && !target.closest(`.${styles.resizeHandle}`)) {
-        setSelectedAnnotationId(null);
+      // 어노테이션, 리사이즈 핸들, 삭제 버튼 클릭은 무시
+      if (
+        target.closest(`.${styles.annotation}`) || 
+        target.closest(`.${styles.resizeHandle}`) ||
+        target.closest(`.${styles.annotationDelete}`) ||
+        target.classList.contains(styles.annotationDelete) ||
+        target.closest('[data-annotation-id]') ||
+        target.closest('svg') // SVG 아이콘 클릭도 무시
+      ) {
+        // 기존 타이머 취소
+        if (clickTimeout) {
+          clearTimeout(clickTimeout);
+          clickTimeout = null;
+        }
+        return;
       }
+      // 충분한 지연을 두어 어노테이션 클릭 이벤트가 먼저 처리되도록
+      if (clickTimeout) {
+        clearTimeout(clickTimeout);
+      }
+      clickTimeout = setTimeout(() => {
+        setSelectedAnnotationId(null);
+        clickTimeout = null;
+      }, 200); // 200ms 지연으로 충분한 시간 확보
     };
 
     if (editMode === "edit") {
-      document.addEventListener("click", handleDocumentClickOutside);
-    }
+      // click 이벤트로 변경하여 어노테이션 클릭이 먼저 처리되도록
+      document.addEventListener("click", handleDocumentClickOutside, true);
 
-    return () => {
-      document.removeEventListener("click", handleDocumentClickOutside);
-    };
+      return () => {
+        if (clickTimeout) {
+          clearTimeout(clickTimeout);
+        }
+        document.removeEventListener("click", handleDocumentClickOutside, true);
+      };
+    }
   }, [editMode]);
+
+  // PDF 페이지에 어노테이션 동적으로 배치 (페이지별 필터링)
+  useEffect(() => {
+    // 드래그 중이면 어노테이션 재생성하지 않음 (성능 최적화)
+    if (isDragging || draggedAnnotationId) return;
+    
+    if (!pdfFileUrl || !numPages || !pdfContainerRef.current) return;
+    
+    const safeAnns = Array.isArray(annotations) ? sanitizeAnnotations(annotations) : [];
+    if (safeAnns.length === 0) return;
+
+    const setupAnnotations = () => {
+      const pdfPages = pdfContainerRef.current?.querySelector(`.${styles.pdfPages}`);
+      if (!pdfPages) {
+        setTimeout(setupAnnotations, 100);
+        return;
+      }
+
+      const pageElements = pdfPages.querySelectorAll(`.${styles.pdfPage}`);
+      if (pageElements.length === 0) {
+        setTimeout(setupAnnotations, 100);
+        return;
+      }
+
+      // 기존 어노테이션 레이어 제거
+      pageElements.forEach((pageEl) => {
+        const existingLayer = (pageEl as HTMLElement).querySelector(`.${styles.annotationLayer}`);
+        if (existingLayer) {
+          existingLayer.remove();
+        }
+      });
+
+      // 각 페이지에 어노테이션 배치
+      pageElements.forEach((pageEl, pageIndex) => {
+        const pageDiv = pageEl as HTMLElement;
+        const canvas = pageDiv.querySelector('canvas');
+        if (!canvas) return;
+
+        const canvasRect = canvas.getBoundingClientRect();
+        const pageRect = pageDiv.getBoundingClientRect();
+
+        // 해당 페이지의 어노테이션만 필터링
+        const pageAnnotations = safeAnns.filter((ann: Annotation) => {
+          // page 속성이 없으면 첫 번째 페이지(0)에만 표시
+          if (ann.page === undefined || ann.page === null) {
+            return pageIndex === 0;
+          }
+          // page 속성이 있으면 해당 페이지에만 표시
+          return ann.page === pageIndex;
+        });
+
+        if (pageAnnotations.length === 0) return;
+
+        const annotationLayer = document.createElement('div');
+        annotationLayer.className = styles.annotationLayer;
+        annotationLayer.style.cssText = `
+          position: absolute;
+          top: ${canvasRect.top - pageRect.top}px;
+          left: ${canvasRect.left - pageRect.left}px;
+          width: ${canvasRect.width}px;
+          height: ${canvasRect.height}px;
+          pointer-events: none;
+        `;
+
+        // canvas의 실제 크기와 렌더링된 크기 비교
+        const scaleX = canvasRect.width / canvas.width;
+        const scaleY = canvasRect.height / canvas.height;
+        
+        pageAnnotations.forEach((annotation: Annotation) => {
+          // 저장된 좌표가 canvas의 실제 크기 기준이면 렌더링된 크기로 변환
+          const scaledX = annotation.x * scaleX;
+          const scaledY = annotation.y * scaleY;
+          const scaledWidth = (annotation.width || 200) * scaleX;
+          const scaledHeight = (annotation.height || 30) * scaleY;
+          
+          const annotationDiv = document.createElement('div');
+          annotationDiv.className = styles.annotation;
+          annotationDiv.style.cssText = `
+            position: absolute;
+            left: ${scaledX}px;
+            top: ${scaledY}px;
+            width: ${scaledWidth}px;
+            height: ${scaledHeight}px;
+            pointer-events: auto;
+            cursor: ${editMode === "edit" && annotation.type !== "text" ? "move" : "default"};
+            z-index: 10;
+          `;
+          annotationDiv.setAttribute('data-annotation-id', annotation.id);
+
+          if (annotation.type === "text") {
+            // editMode에 따라 다르게 처리
+            if (editMode === "edit") {
+              // 편집 모드: 선택된 경우에는 파란색 테두리, 선택되지 않은 경우는 매우 얇은 실선
+              if (selectedAnnotationId === annotation.id || draggedAnnotationId === annotation.id) {
+                annotationDiv.style.border = '2px dashed #2563eb';
+                annotationDiv.style.backgroundColor = 'rgba(37, 99, 235, 0.1)';
+              } else {
+                // 선택되지 않은 경우: 매우 얇은 실선으로 위치 표시 (점선 아님)
+                annotationDiv.style.border = '1px solid rgba(156, 163, 175, 0.3)';
+                annotationDiv.style.backgroundColor = 'rgba(243, 244, 246, 0.1)';
+              }
+            } else {
+              // 입력 모드: 실제 input 필드 표시
+              const input = document.createElement('input');
+              input.type = 'text';
+              input.className = styles.textInput;
+              input.value = typeof annotation.content === "string" ? annotation.content : "";
+              input.style.cssText = `
+                width: 100%;
+                height: 100%;
+                position: absolute;
+                left: 0;
+                top: 0;
+                border: none !important;
+                background: transparent !important;
+                padding: 2px 4px;
+                box-sizing: border-box;
+                outline: none;
+                font-size: 0.875rem;
+                color: #1f2937;
+              `;
+              input.placeholder = "";
+              
+              // input 클릭 시 선택 상태 유지
+              input.addEventListener('mousedown', (e) => {
+                e.stopPropagation();
+                setSelectedAnnotationId(annotation.id);
+              });
+              
+              input.addEventListener('click', (e) => {
+                e.stopPropagation();
+                setSelectedAnnotationId(annotation.id);
+              });
+              
+              // input 포커스 시에도 선택 상태 유지
+              input.addEventListener('focus', () => {
+                setSelectedAnnotationId(annotation.id);
+              });
+              
+              input.addEventListener('change', (e) => {
+                const target = e.target as HTMLInputElement;
+                setAnnotationsSafe((prev) =>
+                  prev.map((ann) =>
+                    ann.id === annotation.id
+                      ? { ...ann, content: target.value }
+                      : ann
+                  )
+                );
+              });
+              
+              // input 이벤트로 실시간 업데이트
+              input.addEventListener('input', (e) => {
+                const target = e.target as HTMLInputElement;
+                setAnnotationsSafe((prev) =>
+                  prev.map((ann) =>
+                    ann.id === annotation.id
+                      ? { ...ann, content: target.value }
+                      : ann
+                  )
+                );
+              });
+              
+              annotationDiv.appendChild(input);
+            }
+          } else if (annotation.type === "signature" && annotation.data) {
+            const img = document.createElement('img');
+            img.src = annotation.data;
+            img.alt = "서명";
+            img.className = styles.signatureImage;
+            img.style.cssText = `
+              width: ${annotation.width || 200}px;
+              height: ${annotation.height || 100}px;
+            `;
+            annotationDiv.appendChild(img);
+          } else if (annotation.type === "checkbox") {
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.className = styles.checkboxAnnotation;
+            annotationDiv.appendChild(checkbox);
+          } else if (annotation.type === "select") {
+            const select = document.createElement('select');
+            select.className = styles.selectAnnotation;
+            const option = document.createElement('option');
+            option.textContent = '선택하세요';
+            select.appendChild(option);
+            annotationDiv.appendChild(select);
+          }
+
+          // 클릭 및 드래그 기능 통합 처리
+          annotationDiv.addEventListener('mousedown', (e) => {
+            if (editMode !== "edit") return;
+            const target = e.target as HTMLElement;
+            
+            // 삭제 버튼이나 리사이즈 핸들 클릭이면 무시 (드래그도 하지 않음)
+            if (
+              target.closest(`.${styles.resizeHandle}`) ||
+              target.closest(`.${styles.annotationDelete}`) ||
+              target.classList.contains(styles.annotationDelete)
+            ) {
+              return;
+            }
+            
+            e.stopPropagation();
+            
+            // 즉시 선택 상태 설정
+            setSelectedAnnotationId(annotation.id);
+            
+            // 드래그 시작 시 시각적 피드백 추가
+            annotationDiv.style.opacity = '1';
+            annotationDiv.style.transform = 'translateZ(0) scale(1.02)';
+            annotationDiv.style.boxShadow = '0 8px 24px rgba(37, 99, 235, 0.5), 0 0 0 2px rgba(37, 99, 235, 0.3)';
+            annotationDiv.style.zIndex = '9999';
+            annotationDiv.style.transition = 'none';
+            annotationDiv.style.backgroundColor = 'rgba(255, 255, 255, 0.95)';
+            annotationDiv.style.border = '2px solid #2563eb';
+            
+            // handleAnnotationMouseDown과 동일한 로직
+            setIsDragging(true);
+            setDraggedAnnotationId(annotation.id);
+            setSelectedAnnotationId(annotation.id);
+            
+            if (!pdfContainerRef.current) return;
+            
+            const pdfPages = pdfContainerRef.current.querySelector(`.${styles.pdfPages}`);
+            if (!pdfPages) return;
+            
+            const pageElements = pdfPages.querySelectorAll(`.${styles.pdfPage}`);
+            let targetPage: HTMLElement | null = null;
+            let pageOffsetX = 0;
+            let pageOffsetY = 0;
+            
+            for (const pageEl of Array.from(pageElements)) {
+              const pageRect = (pageEl as HTMLElement).getBoundingClientRect();
+              if (
+                e.clientX >= pageRect.left &&
+                e.clientX <= pageRect.right &&
+                e.clientY >= pageRect.top &&
+                e.clientY <= pageRect.bottom
+              ) {
+                targetPage = pageEl as HTMLElement;
+                const canvas = pageEl.querySelector('canvas');
+                if (canvas) {
+                  const canvasRect = canvas.getBoundingClientRect();
+                  pageOffsetX = canvasRect.left - pageRect.left;
+                  pageOffsetY = canvasRect.top - pageRect.top;
+                }
+                break;
+              }
+            }
+            
+            if (!targetPage) return;
+            const pageRect = targetPage.getBoundingClientRect();
+            const startX = e.clientX - pageRect.left - pageOffsetX - annotation.x;
+            const startY = e.clientY - pageRect.top - pageOffsetY - annotation.y;
+            setDragStart({ x: startX, y: startY });
+          });
+          
+          // 클릭 이벤트도 유지 (더블 클릭 등 대비)
+          annotationDiv.addEventListener('click', (e) => {
+            // 삭제 버튼이나 리사이즈 핸들 클릭이면 무시
+            const target = e.target as HTMLElement;
+            if (
+              target.closest(`.${styles.resizeHandle}`) ||
+              target.closest(`.${styles.annotationDelete}`) ||
+              target.classList.contains(styles.annotationDelete)
+            ) {
+              return;
+            }
+            e.stopPropagation();
+            if (editMode === "edit") {
+              setSelectedAnnotationId(annotation.id);
+            }
+          });
+
+          // 선택된 어노테이션이면 핸들과 삭제 버튼도 함께 생성 (근본 원인 해결)
+          if (selectedAnnotationId === annotation.id && editMode === "edit") {
+            // 리사이즈 핸들 (8개 방향)
+            const resizeHandles = [
+              { class: styles.resizeHandleNw, handle: 'nw', style: 'top: -4px; left: -4px; cursor: nw-resize;' },
+              { class: styles.resizeHandleN, handle: 'n', style: 'top: -4px; left: 50%; transform: translateX(-50%); cursor: n-resize;' },
+              { class: styles.resizeHandleNe, handle: 'ne', style: 'top: -4px; right: -4px; cursor: ne-resize;' },
+              { class: styles.resizeHandleE, handle: 'e', style: 'top: 50%; right: -4px; transform: translateY(-50%); cursor: e-resize;' },
+              { class: styles.resizeHandleSe, handle: 'se', style: 'bottom: -4px; right: -4px; cursor: se-resize;' },
+              { class: styles.resizeHandleS, handle: 's', style: 'bottom: -4px; left: 50%; transform: translateX(-50%); cursor: s-resize;' },
+              { class: styles.resizeHandleSw, handle: 'sw', style: 'bottom: -4px; left: -4px; cursor: sw-resize;' },
+              { class: styles.resizeHandleW, handle: 'w', style: 'top: 50%; left: -4px; transform: translateY(-50%); cursor: w-resize;' },
+            ];
+
+            resizeHandles.forEach(({ class: handleClass, handle, style }) => {
+              const handleDiv = document.createElement('div');
+              handleDiv.className = `${styles.resizeHandle} ${handleClass}`;
+              handleDiv.style.cssText = `
+                position: absolute;
+                width: 8px;
+                height: 8px;
+                background: #2563eb;
+                border: 1px solid white;
+                border-radius: 50%;
+                z-index: 30;
+                ${style}
+              `;
+              handleDiv.addEventListener('mousedown', (e) => {
+                e.stopPropagation();
+                if (editMode !== "edit") return;
+                
+                setIsResizing(true);
+                setResizeHandle(handle);
+                setSelectedAnnotationId(annotation.id);
+                
+                if (!pdfContainerRef.current) return;
+                
+                const containerRect = pdfContainerRef.current.getBoundingClientRect();
+                const startX = e.clientX - containerRect.left;
+                const startY = e.clientY - containerRect.top;
+                
+                setResizeStart({
+                  x: startX,
+                  y: startY,
+                  width: annotation.width || 200,
+                  height: annotation.height || 30,
+                });
+              });
+              annotationDiv.appendChild(handleDiv);
+            });
+
+            // 삭제 버튼
+            const deleteBtn = document.createElement('button');
+            deleteBtn.className = styles.annotationDelete;
+            deleteBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+            deleteBtn.style.cssText = `
+              position: absolute;
+              top: -8px;
+              right: -8px;
+              width: 24px;
+              height: 24px;
+              background: #ef4444;
+              color: white;
+              border: none;
+              border-radius: 50%;
+              cursor: pointer;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              z-index: 30;
+              padding: 0;
+            `;
+            
+            // mousedown과 click 모두 처리하여 확실하게 작동하도록
+            deleteBtn.addEventListener('mousedown', (e) => {
+              e.stopPropagation();
+              e.preventDefault();
+            });
+            
+            deleteBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              e.preventDefault();
+              const annotationIdToDelete = annotation.id;
+              // 즉시 삭제
+              setAnnotationsSafe((prev) => prev.filter((ann) => ann.id !== annotationIdToDelete));
+              // 삭제 후 선택 해제
+              setSelectedAnnotationId(null);
+            });
+            
+            // 마우스가 버튼 위에 있을 때 포인터 스타일 유지
+            deleteBtn.addEventListener('mouseenter', () => {
+              deleteBtn.style.cursor = 'pointer';
+            });
+            
+            annotationDiv.appendChild(deleteBtn);
+            
+            // 선택된 상태 스타일 적용
+            annotationDiv.className = `${styles.annotation} ${styles.annotationSelected}`;
+          }
+
+          annotationLayer.appendChild(annotationDiv);
+        });
+
+        pageDiv.appendChild(annotationLayer);
+      });
+    };
+
+    setTimeout(setupAnnotations, 500);
+  }, [pdfFileUrl, numPages, annotations, editMode, sanitizeAnnotations, isDragging, draggedAnnotationId, selectedAnnotationId]);
+
+  // 텍스트 필드 드래그 미리보기는 handleDocumentMouseMove에서만 처리
+  // useEffect는 제거하여 중복 렌더링 방지
+
+  // 선택 상태만 업데이트 (성능 최적화) - 드래그 중에는 업데이트하지 않음
+  useEffect(() => {
+    // 드래그 중이면 업데이트하지 않음 (성능 최적화)
+    if (isDragging || draggedAnnotationId) return;
+    
+    if (!pdfContainerRef.current) return;
+    
+    const pdfPages = pdfContainerRef.current.querySelector(`.${styles.pdfPages}`);
+    if (!pdfPages) return;
+    
+    const pageElements = pdfPages.querySelectorAll(`.${styles.pdfPage}`);
+    pageElements.forEach((pageEl) => {
+      const annotationLayer = (pageEl as HTMLElement).querySelector(`.${styles.annotationLayer}`);
+      if (!annotationLayer) return;
+      
+      const annotationDivs = annotationLayer.querySelectorAll(`[data-annotation-id]`);
+      annotationDivs.forEach((div) => {
+        const annotationId = div.getAttribute('data-annotation-id');
+        if (!annotationId) return;
+        
+        const annotationDiv = div as HTMLElement;
+        
+        // 드래그 중인 어노테이션은 스타일을 건드리지 않음
+        if (annotationId === draggedAnnotationId) return;
+        
+        // 선택 상태 업데이트
+        if (selectedAnnotationId === annotationId) {
+          annotationDiv.className = `${styles.annotation} ${styles.annotationSelected}`;
+        } else {
+          annotationDiv.className = styles.annotation;
+        }
+        
+        // 핸들과 삭제 버튼은 첫 번째 useEffect에서 생성되므로 여기서는 아무것도 하지 않음
+        // 선택 해제된 경우 핸들과 삭제 버튼 제거 (첫 번째 useEffect가 재실행되면 자동으로 제거됨)
+      });
+    });
+  }, [selectedAnnotationId, editMode, annotations, isDragging, draggedAnnotationId]);
 
   // react-pdf CSS는 자동으로 로드됨 (필요시 추가)
 
@@ -1435,12 +2432,13 @@ export default function DocumentEditorPage() {
             className={styles.documentViewer}
             onClick={handleDocumentClick}
             onMouseDown={handleDocumentMouseDown}
+            onDoubleClick={handleDocumentDoubleClick}
             style={{ cursor: selectedTool === "text" && editMode === "edit" ? "crosshair" : "default" }}
           >
             <div
               ref={pdfContainerRef}
               className={styles.documentContainer}
-              style={{ transform: `scale(${zoom})`, transformOrigin: "top center" }}
+              style={{ transform: "scale(1)", transformOrigin: "top center" }}
             >
               {fileType === "pdf" && pdfFileUrl ? (
                 <div className={styles.pdfPages} style={{ position: "relative" }}>
@@ -1450,170 +2448,7 @@ export default function DocumentEditorPage() {
                     numPages={numPages}
                     zoom={zoom}
                   />
-                  {/* 어노테이션 레이어 */}
-                  <div className={styles.annotationLayer} style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%" }}>
-                    {/* 텍스트 필드 드래그 미리보기 */}
-                    {isDrawingText && textFieldPreview && (
-                      <div
-                        style={{
-                          position: "absolute",
-                          left: `${textFieldPreview.x}px`,
-                          top: `${textFieldPreview.y}px`,
-                          width: `${textFieldPreview.width}px`,
-                          height: `${textFieldPreview.height}px`,
-                          border: "2px dashed #2563eb",
-                          backgroundColor: "rgba(37, 99, 235, 0.1)",
-                          pointerEvents: "none",
-                          zIndex: 100,
-                        }}
-                      />
-                    )}
-                    {/* 어노테이션들 */}
-                    {numPages > 0 && Array.isArray(safeAnnotations) && safeAnnotations.length > 0 && safeAnnotations.map((annotation) => {
-                    // 추가 안전 검증
-                    if (!annotation || typeof annotation !== 'object' || Array.isArray(annotation)) {
-                      return null;
-                    }
-                    if (!annotation.id || typeof annotation.id !== 'string') {
-                      return null;
-                    }
-                    if (typeof annotation.x !== 'number' || typeof annotation.y !== 'number') {
-                      return null;
-                    }
-                    return (
-                    <div
-                      key={annotation.id}
-                      className={`${styles.annotation} ${draggedAnnotationId === annotation.id ? styles.annotationDragging : ""} ${selectedAnnotationId === annotation.id ? styles.annotationSelected : ""}`}
-                      style={{
-                        position: "absolute",
-                        left: `${annotation.x}px`,
-                        top: `${annotation.y}px`,
-                        width: annotation.width ? `${annotation.width}px` : "auto",
-                        height: annotation.height ? `${annotation.height}px` : "auto",
-                        zIndex: draggedAnnotationId === annotation.id || selectedAnnotationId === annotation.id ? 20 : 10,
-                        cursor: editMode === "edit" && annotation.type !== "text" ? "move" : "default",
-                      }}
-                      onClick={(e) => handleAnnotationClick(e, annotation.id)}
-                      onMouseDown={(e) => handleAnnotationMouseDown(e, annotation.id)}
-                    >
-                      {annotation.type === "signature" && annotation.data && (
-                        <img
-                          src={annotation.data}
-                          alt="서명"
-                          className={styles.signatureImage}
-                          style={{
-                            width: annotation.width ? `${annotation.width}px` : "auto",
-                            height: annotation.height ? `${annotation.height}px` : "auto",
-                          }}
-                        />
-                      )}
-                      {annotation.type === "text" && (
-                        <>
-                          {editMode === "edit" ? (
-                            // 편집 모드: 필드 영역만 표시 (입력 불가)
-                            <div
-                              className={styles.textFieldPlaceholder}
-                              style={{
-                                width: annotation.width ? `${annotation.width}px` : "200px",
-                                height: annotation.height ? `${annotation.height}px` : "30px",
-                                position: "absolute",
-                                left: 0,
-                                top: 0,
-                              }}
-                            >
-                              <span className={styles.fieldLabel}>입력 필드</span>
-                            </div>
-                          ) : (
-                            // 입력 모드: 실제 입력 가능한 필드
-                            <input
-                              type="text"
-                              className={styles.textInput}
-                              value={typeof annotation.content === "string" ? annotation.content : ""}
-                              onChange={(e) => {
-                                setAnnotationsSafe((prev) =>
-                                  prev.map((ann) =>
-                                    ann.id === annotation.id
-                                      ? { ...ann, content: e.target.value }
-                                      : ann
-                                  )
-                                );
-                              }}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                              }}
-                              style={{
-                                width: annotation.width ? `${annotation.width}px` : "200px",
-                                height: annotation.height ? `${annotation.height}px` : "30px",
-                                position: "absolute",
-                                left: 0,
-                                top: 0,
-                              }}
-                              placeholder="여기에 입력하세요"
-                            />
-                          )}
-                          {selectedAnnotationId === annotation.id && editMode === "edit" && (
-                            <>
-                              {/* 크기 조절 핸들들 */}
-                              <div
-                                className={`${styles.resizeHandle} ${styles.resizeHandleNw}`}
-                                onMouseDown={(e) => handleResizeMouseDown(e, annotation.id, "nw")}
-                              />
-                              <div
-                                className={`${styles.resizeHandle} ${styles.resizeHandleN}`}
-                                onMouseDown={(e) => handleResizeMouseDown(e, annotation.id, "n")}
-                              />
-                              <div
-                                className={`${styles.resizeHandle} ${styles.resizeHandleNe}`}
-                                onMouseDown={(e) => handleResizeMouseDown(e, annotation.id, "ne")}
-                              />
-                              <div
-                                className={`${styles.resizeHandle} ${styles.resizeHandleE}`}
-                                onMouseDown={(e) => handleResizeMouseDown(e, annotation.id, "e")}
-                              />
-                              <div
-                                className={`${styles.resizeHandle} ${styles.resizeHandleSe}`}
-                                onMouseDown={(e) => handleResizeMouseDown(e, annotation.id, "se")}
-                              />
-                              <div
-                                className={`${styles.resizeHandle} ${styles.resizeHandleS}`}
-                                onMouseDown={(e) => handleResizeMouseDown(e, annotation.id, "s")}
-                              />
-                              <div
-                                className={`${styles.resizeHandle} ${styles.resizeHandleSw}`}
-                                onMouseDown={(e) => handleResizeMouseDown(e, annotation.id, "sw")}
-                              />
-                              <div
-                                className={`${styles.resizeHandle} ${styles.resizeHandleW}`}
-                                onMouseDown={(e) => handleResizeMouseDown(e, annotation.id, "w")}
-                              />
-                            </>
-                          )}
-                        </>
-                      )}
-                      {annotation.type === "checkbox" && (
-                        <input type="checkbox" className={styles.checkboxAnnotation} />
-                      )}
-                      {annotation.type === "select" && (
-                        <select className={styles.selectAnnotation}>
-                          <option>선택하세요</option>
-                        </select>
-                      )}
-                      {editMode === "edit" && selectedAnnotationId === annotation.id && (
-                        <button
-                          className={styles.annotationDelete}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleAnnotationDelete(annotation.id);
-                            setSelectedAnnotationId(null);
-                          }}
-                        >
-                          <X size={16} />
-                        </button>
-                      )}
-                    </div>
-                    );
-                  })}
-                  </div>
+                  {/* 어노테이션들은 useEffect로 각 페이지에 동적으로 배치됨 */}
                 </div>
               ) : fileType === "docx" && documentContent ? (
                 <div className={styles.htmlViewerContainer}>
@@ -1623,166 +2458,9 @@ export default function DocumentEditorPage() {
                   />
                   {/* DOCX 문서의 어노테이션 레이어 */}
                   <div className={styles.annotationLayer}>
-                    {/* 텍스트 필드 드래그 미리보기 */}
-                    {isDrawingText && textFieldPreview && (
-                      <div
-                        style={{
-                          position: "absolute",
-                          left: `${textFieldPreview.x}px`,
-                          top: `${textFieldPreview.y}px`,
-                          width: `${textFieldPreview.width}px`,
-                          height: `${textFieldPreview.height}px`,
-                          border: "2px dashed #2563eb",
-                          backgroundColor: "rgba(37, 99, 235, 0.1)",
-                          pointerEvents: "none",
-                          zIndex: 100,
-                        }}
-                      />
-                    )}
-                    {Array.isArray(safeAnnotations) && safeAnnotations.length > 0 && safeAnnotations.map((annotation) => {
-                      // 추가 안전 검증
-                      if (!annotation || typeof annotation !== 'object' || Array.isArray(annotation)) {
-                        return null;
-                      }
-                      if (!annotation.id || typeof annotation.id !== 'string') {
-                        return null;
-                      }
-                      if (typeof annotation.x !== 'number' || typeof annotation.y !== 'number') {
-                        return null;
-                      }
-                      return (
-                      <div
-                        key={annotation.id}
-                        className={`${styles.annotation} ${draggedAnnotationId === annotation.id ? styles.annotationDragging : ""} ${selectedAnnotationId === annotation.id ? styles.annotationSelected : ""}`}
-                        style={{
-                          position: "absolute",
-                          left: `${annotation.x}px`,
-                          top: `${annotation.y}px`,
-                          width: annotation.width ? `${annotation.width}px` : "auto",
-                          height: annotation.height ? `${annotation.height}px` : "auto",
-                          zIndex: draggedAnnotationId === annotation.id || selectedAnnotationId === annotation.id ? 20 : 10,
-                          cursor: editMode === "edit" && annotation.type !== "text" ? "move" : "default",
-                        }}
-                        onClick={(e) => handleAnnotationClick(e, annotation.id)}
-                        onMouseDown={(e) => handleAnnotationMouseDown(e, annotation.id)}
-                      >
-                        {annotation.type === "signature" && annotation.data && (
-                          <img
-                            src={annotation.data}
-                            alt="서명"
-                            className={styles.signatureImage}
-                            style={{
-                              width: annotation.width ? `${annotation.width}px` : "auto",
-                              height: annotation.height ? `${annotation.height}px` : "auto",
-                            }}
-                          />
-                        )}
-                        {annotation.type === "text" && (
-                          <>
-                            {editMode === "edit" ? (
-                              // 편집 모드: 필드 영역만 표시 (입력 불가)
-                              <div
-                                className={styles.textFieldPlaceholder}
-                                style={{
-                                  width: annotation.width ? `${annotation.width}px` : "200px",
-                                  height: annotation.height ? `${annotation.height}px` : "30px",
-                                  position: "absolute",
-                                  left: 0,
-                                  top: 0,
-                                }}
-                              >
-                                <span className={styles.fieldLabel}>입력 필드</span>
-                              </div>
-                            ) : (
-                              // 입력 모드: 실제 입력 가능한 필드
-                              <input
-                                type="text"
-                                className={styles.textInput}
-                                value={typeof annotation.content === "string" ? annotation.content : ""}
-                                onChange={(e) => {
-                                  setAnnotationsSafe((prev) =>
-                                    prev.map((ann) =>
-                                      ann.id === annotation.id
-                                        ? { ...ann, content: e.target.value }
-                                        : ann
-                                    )
-                                  );
-                                }}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                }}
-                                style={{
-                                  width: annotation.width ? `${annotation.width}px` : "200px",
-                                  height: annotation.height ? `${annotation.height}px` : "30px",
-                                  position: "absolute",
-                                  left: 0,
-                                  top: 0,
-                                }}
-                                placeholder="여기에 입력하세요"
-                              />
-                            )}
-                            {selectedAnnotationId === annotation.id && editMode === "edit" && (
-                              <>
-                                {/* 크기 조절 핸들들 */}
-                                <div
-                                  className={`${styles.resizeHandle} ${styles.resizeHandleNw}`}
-                                  onMouseDown={(e) => handleResizeMouseDown(e, annotation.id, "nw")}
-                                />
-                                <div
-                                  className={`${styles.resizeHandle} ${styles.resizeHandleN}`}
-                                  onMouseDown={(e) => handleResizeMouseDown(e, annotation.id, "n")}
-                                />
-                                <div
-                                  className={`${styles.resizeHandle} ${styles.resizeHandleNe}`}
-                                  onMouseDown={(e) => handleResizeMouseDown(e, annotation.id, "ne")}
-                                />
-                                <div
-                                  className={`${styles.resizeHandle} ${styles.resizeHandleE}`}
-                                  onMouseDown={(e) => handleResizeMouseDown(e, annotation.id, "e")}
-                                />
-                                <div
-                                  className={`${styles.resizeHandle} ${styles.resizeHandleSe}`}
-                                  onMouseDown={(e) => handleResizeMouseDown(e, annotation.id, "se")}
-                                />
-                                <div
-                                  className={`${styles.resizeHandle} ${styles.resizeHandleS}`}
-                                  onMouseDown={(e) => handleResizeMouseDown(e, annotation.id, "s")}
-                                />
-                                <div
-                                  className={`${styles.resizeHandle} ${styles.resizeHandleSw}`}
-                                  onMouseDown={(e) => handleResizeMouseDown(e, annotation.id, "sw")}
-                                />
-                                <div
-                                  className={`${styles.resizeHandle} ${styles.resizeHandleW}`}
-                                  onMouseDown={(e) => handleResizeMouseDown(e, annotation.id, "w")}
-                                />
-                              </>
-                            )}
-                          </>
-                        )}
-                        {annotation.type === "checkbox" && (
-                          <input type="checkbox" className={styles.checkboxAnnotation} />
-                        )}
-                        {annotation.type === "select" && (
-                          <select className={styles.selectAnnotation}>
-                            <option>선택하세요</option>
-                          </select>
-                        )}
-                        {editMode === "edit" && selectedAnnotationId === annotation.id && (
-                          <button
-                            className={styles.annotationDelete}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleAnnotationDelete(annotation.id);
-                              setSelectedAnnotationId(null);
-                            }}
-                          >
-                            <X size={16} />
-                          </button>
-                        )}
-                      </div>
-                      );
-                    })}
+                    {/* 텍스트 필드 드래그 미리보기는 PDF에서만 handleDocumentMouseMove로 처리 */}
+                    {/* DOCX에서는 미리보기 없음 - PDF와 동일하게 DOM 조작으로만 처리 */}
+                    {/* 어노테이션들은 useEffect로 각 페이지에 동적으로 배치됨 */}
                   </div>
                 </div>
               ) : (
@@ -1800,23 +2478,8 @@ export default function DocumentEditorPage() {
               <ChevronLeft size={20} />
               이전
             </button>
-            <button 
-              className={styles.navButton} 
-              onClick={handleSave}
-              title="PDF로 다운로드"
-            >
-              <Save size={20} />
-              다운로드
-            </button>
-            <button 
-              className={styles.navButtonPrimary} 
-              onClick={() => setShowSaveModal(true)}
-              disabled={!file}
-              title="계약서로 저장"
-            >
-              <Save size={20} />
-              계약서 저장
-            </button>
+         
+        
             {user && (user.is_admin || user.is_super_admin) && (
               <button 
                 className={styles.navButtonPrimary}
@@ -1899,23 +2562,27 @@ export default function DocumentEditorPage() {
             </div>
             <div className={styles.modalBody}>
               <div className={styles.formGroup}>
-                <label>템플릿 이름 *</label>
+                <label htmlFor="templateName" data-required="true">템플릿 이름</label>
                 <input
+                  id="templateName"
                   type="text"
                   value={templateName}
                   onChange={(e) => setTemplateName(e.target.value)}
                   placeholder="예: 근로계약서 양식"
                   className={styles.input}
+                  required
+                  autoFocus
                 />
               </div>
               <div className={styles.formGroup}>
-                <label>설명</label>
+                <label htmlFor="templateDescription">설명</label>
                 <textarea
+                  id="templateDescription"
                   value={templateDescription}
                   onChange={(e) => setTemplateDescription(e.target.value)}
                   placeholder="템플릿에 대한 설명을 입력하세요"
                   className={styles.textarea}
-                  rows={3}
+                  rows={4}
                 />
               </div>
               <div className={styles.modalFooter}>

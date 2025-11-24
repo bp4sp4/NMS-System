@@ -369,12 +369,14 @@
   height: 100%;
   border: 1px solid #d1d5db;
   border-radius: 4px;
-  padding: 0.25rem 0.5rem;
+  padding: 0.125rem 0.25rem;
   font-size: 0.875rem;
   color: #1f2937;
   background: white;
   box-sizing: border-box;
   outline: none;
+  min-width: 0;
+  min-height: 0;
 }
 
 .textInput:focus {
@@ -393,13 +395,19 @@
   align-items: center;
   justify-content: center;
   position: relative;
+  min-width: 0;
+  min-height: 0;
 }
 
 .fieldLabel {
-  font-size: 0.75rem;
+  font-size: 0.625rem;
   color: #6b7280;
   font-style: italic;
   pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
 /* 크기 조절 핸들 */
@@ -570,33 +578,61 @@
   right: 0;
   bottom: 0;
   background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 1000;
+  animation: fadeIn 0.2s ease-out;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 .modalContent {
   background: white;
-  border-radius: 12px;
-  padding: 1.5rem;
-  max-width: 600px;
-  max-height: 80vh;
-  overflow-y: auto;
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+  border-radius: 16px;
+  padding: 0;
+  max-width: 520px;
+  width: 90%;
+  max-height: 85vh;
+  overflow: hidden;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  animation: slideUp 0.3s ease-out;
+  display: flex;
+  flex-direction: column;
+}
+
+@keyframes slideUp {
+  from {
+    transform: translateY(20px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
 }
 
 .modalHeader {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 1.5rem;
+  padding: 1.5rem 1.5rem 1rem 1.5rem;
+  border-bottom: 1px solid #e5e7eb;
 }
 
 .modalHeader h2 {
   font-size: 1.25rem;
   font-weight: 600;
-  color: #1f2937;
+  color: #111827;
+  margin: 0;
 }
 
 .modalClose {
@@ -619,6 +655,9 @@
 
 .modalBody {
   color: #374151;
+  padding: 1.5rem;
+  flex: 1;
+  overflow-y: auto;
 }
 
 .modalBody h3 {
@@ -646,7 +685,11 @@
   margin-bottom: 1.5rem;
 }
 
-.label {
+.formGroup:last-of-type {
+  margin-bottom: 0;
+}
+
+.formGroup label {
   display: block;
   font-size: 0.875rem;
   font-weight: 500;
@@ -654,14 +697,26 @@
   margin-bottom: 0.5rem;
 }
 
+.formGroup label[data-required="true"]::after {
+  content: ' *';
+  color: #ef4444;
+  margin-left: 2px;
+}
+
 .input {
   width: 100%;
-  padding: 0.75rem;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
+  padding: 0.75rem 1rem;
+  border: 1.5px solid #e5e7eb;
+  border-radius: 8px;
   font-size: 0.875rem;
-  color: #1f2937;
-  transition: border-color 0.2s;
+  color: #111827;
+  transition: all 0.2s;
+  background: #ffffff;
+  box-sizing: border-box;
+}
+
+.input::placeholder {
+  color: #9ca3af;
 }
 
 .input:focus {
@@ -670,11 +725,92 @@
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
 }
 
+.textarea {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border: 1.5px solid #e5e7eb;
+  border-radius: 8px;
+  font-size: 0.875rem;
+  color: #111827;
+  transition: all 0.2s;
+  background: #ffffff;
+  font-family: inherit;
+  resize: vertical;
+  min-height: 80px;
+  box-sizing: border-box;
+}
+
+.textarea::placeholder {
+  color: #9ca3af;
+}
+
+.textarea:focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+.modalFooter {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid #e5e7eb;
+}
+
 .modalActions {
   display: flex;
   justify-content: flex-end;
   gap: 0.75rem;
   margin-top: 1.5rem;
+}
+
+.cancelButton {
+  padding: 0.625rem 1.25rem;
+  background: white;
+  border: 1.5px solid #e5e7eb;
+  border-radius: 8px;
+  color: #374151;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.cancelButton:hover:not(:disabled) {
+  background: #f9fafb;
+  border-color: #d1d5db;
+  color: #111827;
+}
+
+.cancelButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.saveButton {
+  padding: 0.625rem 1.5rem;
+  background: #2563eb;
+  border: none;
+  border-radius: 8px;
+  color: white;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+}
+
+.saveButton:hover:not(:disabled) {
+  background: #1d4ed8;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+}
+
+.saveButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background: #9ca3af;
 }
 
 .modalButton {

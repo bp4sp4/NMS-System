@@ -23,6 +23,7 @@ import { PermissionManager } from "@/lib/permission";
 import Pagination from "@/components/Pagination";
 import * as XLSX from "xlsx";
 import { logCustomerCreate, logCustomerUpdate, logCustomerDelete } from "@/lib/customerActivityLog";
+import { logCustomerEdit } from "@/lib/customerEditLog";
 import ExcelTable from "@/components/ExcelTable";
 import { useMaintenanceCheck } from "@/utils/maintenanceCheck";
 import styles from "./page.module.css";
@@ -2023,6 +2024,7 @@ useEffect(() => {
 
       // 로그 기록
       if (oldData) {
+        // 기존 activity log는 항상 기록
         await logCustomerUpdate(
           itemId,
           oldData,
@@ -2032,6 +2034,19 @@ useEffect(() => {
           user.branch,
           user.team
         );
+
+        // 수정 요청이 있는 경우에만 edit log 기록
+        if (oldData.modification_request === "requested") {
+          await logCustomerEdit(
+            itemId,
+            oldData,
+            newData,
+            user.id,
+            user.name,
+            user.branch,
+            user.team
+          );
+        }
       }
 
       alert("고객 정보가 성공적으로 수정되었습니다.");
@@ -3597,6 +3612,7 @@ useEffect(() => {
 
                       // 로그 기록
                       if (oldData) {
+                        // 기존 activity log는 항상 기록
                         await logCustomerUpdate(
                           editingItemId,
                           oldData,
@@ -3606,6 +3622,19 @@ useEffect(() => {
                           user?.branch || "",
                           user?.team || ""
                         );
+
+                        // 수정 요청이 있는 경우에만 edit log 기록
+                        if (oldData.modification_request === "requested") {
+                          await logCustomerEdit(
+                            editingItemId,
+                            oldData,
+                            updateData,
+                            user?.id || "",
+                            user?.name || "",
+                            user?.branch || "",
+                            user?.team || ""
+                          );
+                        }
                       }
 
                       alert("고객 정보가 성공적으로 수정되었습니다.");

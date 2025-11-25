@@ -590,6 +590,7 @@ export default function SuperAdminCustomersPage() {
             </div>
           </div>
 
+
           {/* 필터 및 검색 */}
           <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 mb-6">
             <div className="flex flex-wrap gap-4 items-center">

@@ -6,6 +6,7 @@ import { useRouter, usePathname } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Header from "@/components/Navigation";
+import { getCustomerEditLogs } from "@/lib/customerEditLog";
 import {
   LayoutDashboard,
   Users,
@@ -20,6 +21,7 @@ import {
   NotebookPen,
   ClipboardList,
   Settings,
+  History,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -32,6 +34,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   const router = useRouter();
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [newEditLogsCount, setNewEditLogsCount] = useState(0);
 
   // 사용자 정보가 로드된 후 권한 확인 (hooks 이전에 계산)
   // 장은혜 본부장은 어드민 접근 불가
@@ -95,6 +98,13 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
             description: "매출 목표 및 KPI 설정",
             adminOnly: false,
             icon: Target,
+          },
+          {
+            name: "최근 고객 수정 내역",
+            href: "/admin/customer-edit-logs",
+            description: "고객 정보 수정 이력 조회",
+            adminOnly: false,
+            icon: History,
           },
         ],
       },
@@ -160,6 +170,63 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
     ],
     []
   );
+
+  // 새 수정 내역 개수 확인
+  useEffect(() => {
+    if (user && hasAdminAccess) {
+      const checkNewEditLogs = async () => {
+        try {
+          const lastViewedTime = localStorage.getItem('customer-edit-logs-last-viewed');
+          const logs = await getCustomerEditLogs(undefined, 100);
+          
+          if (lastViewedTime) {
+            const newCount = logs.filter(log => {
+              if (!log.edited_at) return false;
+              const logTime = new Date(log.edited_at).getTime();
+              const lastViewed = new Date(lastViewedTime).getTime();
+              return logTime > lastViewed;
+            }).length;
+            setNewEditLogsCount(newCount);
+          } else {
+            // 첫 방문 시 최근 30분 내 항목 개수
+            const thirtyMinutesAgo = Date.now() - 30 * 60 * 1000;
+            const newCount = logs.filter(log => {
+              if (!log.edited_at) return false;
+              const logTime = new Date(log.edited_at).getTime();
+              return logTime > thirtyMinutesAgo;
+            }).length;
+            setNewEditLogsCount(newCount);
+          }
+        } catch (error) {
+          logger.error("새 수정 내역 확인 오류:", error);
+        }
+      };
+
+      checkNewEditLogs();
+      
+      // localStorage 변경 감지 (다른 탭에서 업데이트된 경우)
+      const handleStorageChange = (e: StorageEvent) => {
+        if (e.key === 'customer-edit-logs-last-viewed') {
+          checkNewEditLogs();
+        }
+      };
+      
+      window.addEventListener('storage', handleStorageChange);
+      
+      // pathname이 customer-edit-logs 페이지로 변경되면 즉시 확인
+      if (pathname === '/admin/customer-edit-logs') {
+        checkNewEditLogs();
+      }
+      
+      // 5초마다 확인 (localStorage 변경 감지용)
+      const interval = setInterval(checkNewEditLogs, 5000);
+      
+      return () => {
+        clearInterval(interval);
+        window.removeEventListener('storage', handleStorageChange);
+      };
+    }
+  }, [user, hasAdminAccess, pathname]);
 
   // 어드민 권한 체크
   useEffect(() => {
@@ -280,10 +347,15 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
                                     isActive ? "text-blue-600" : "text-gray-400"
                                   }`}
                                 />
-                                <div className="flex flex-col">
-                                  <span className="font-medium leading-5">
-                                    {item.name}
-                                  </span>
+                                <div className="flex flex-col flex-1">
+                                  <div className="flex items-center gap-2">
+                                    <span className="font-medium leading-5">
+                                      {item.name}
+                                    </span>
+                                    {item.href === "/admin/customer-edit-logs" && newEditLogsCount > 0 && (
+                                      <span className="w-2 h-2 bg-red-500 rounded-full animate-pulse"></span>
+                                    )}
+                                  </div>
                                   {item.description && (
                                     <span className="text-[11px] text-gray-400 leading-4">
                                       {item.description}

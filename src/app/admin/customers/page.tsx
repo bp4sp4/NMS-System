@@ -738,10 +738,10 @@ export default function SuperAdminCustomersPage() {
                 }
               >
                 <option value="전체">전체 상태</option>
-                <option value="정상">정상처리</option>
-                <option value="수정요청">수정요청</option>
-                <option value="환불">환불처리</option>
-                <option value="미확인">미확인처리</option>
+                <option value="정상">정상</option>
+                <option value="수정요청">수정</option>
+                <option value="환불">환불</option>
+                <option value="미확인">미확인</option>
               </select>
               <div className="flex-1 min-w-60">
                 <input
@@ -760,7 +760,7 @@ export default function SuperAdminCustomersPage() {
                 className={`px-4 py-2 rounded-lg transition-all font-semibold shadow-sm ${
                   sortedCustomersData.length === 0
                     ? "bg-gray-300 text-gray-500 cursor-not-allowed"
-                    : "bg-blue-500 text-white hover:bg-blue-600"
+                    : "bg-gray-500 text-white hover:bg-gray-700"
                 }`}
               >
                 엑셀 다운로드
@@ -774,7 +774,7 @@ export default function SuperAdminCustomersPage() {
                     : "bg-red-600 text-white hover:bg-red-700"
                 }`}
               >
-                환불처리 ({selectedItems.length})
+                환불 ({selectedItems.length})
               </button>
               <button
                 onClick={() => {
@@ -864,7 +864,7 @@ export default function SuperAdminCustomersPage() {
                     : "bg-yellow-500 text-white hover:bg-yellow-600"
                 }`}
               >
-                수정요청 ({selectedItems.length})
+                수정 ({selectedItems.length})
               </button>
               <button
                 onClick={handleToggleNormalStatus}
@@ -877,7 +877,7 @@ export default function SuperAdminCustomersPage() {
                     : "bg-blue-500 text-white border-blue-500 hover:bg-blue-600"
                 }`}
               >
-                {areAllSelectedNormal ? "정상처리 취소" : "정상처리"} ({selectedItems.length})
+                {areAllSelectedNormal ? "정상 취소" : "정상"} ({selectedItems.length})
               </button>
             </div>
             <div className="mt-4 text-sm text-gray-600">

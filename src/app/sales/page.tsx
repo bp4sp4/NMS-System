@@ -2857,30 +2857,6 @@ useEffect(() => {
             {/* 첫 번째 줄: 검색(왼쪽) + 액션 버튼들(오른쪽) */}
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center space-x-2">
-                <button
-                  onClick={() => setIsDateRangeModalOpen(true)}
-                  className="px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-sm hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors flex items-center gap-2"
-                >
-                  <svg
-                    className="w-4 h-4"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
-                    />
-                  </svg>
-                  {dateRange
-                    ? `${dateRange.start.replace(/-/g, ".")} ~ ${dateRange.end.replace(/-/g, ".")}`
-                    : "기간 선택"}
-                </button>
-                <label className="text-sm font-medium text-gray-700 dark:text-gray-300 whitespace-nowrap">
-                  검색:
-                </label>
                 <div className="relative">
                   <input
                     type="text"
@@ -3282,6 +3258,8 @@ useEffect(() => {
                           ? "bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/30"
                           : item.modification_request === "requested"
                           ? "bg-yellow-50 hover:bg-yellow-100 dark:bg-yellow-300/20 dark:hover:bg-yellow-500/30"
+                          : item.status === "정상"
+                          ? "bg-blue-50 hover:bg-blue-100 dark:bg-blue-900/20 dark:hover:bg-blue-900/30"
                           : "hover:bg-gray-50 dark:hover:bg-gray-700"
                       }`}
                     >

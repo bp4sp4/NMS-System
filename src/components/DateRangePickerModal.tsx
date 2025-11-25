@@ -219,7 +219,7 @@ export default function DateRangePickerModal({
               {/* Calendars */}
               <div className="grid grid-cols-2 gap-4">
                 {/* Start Date Calendar */}
-                <div>
+                <div className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg">
                   <div className="flex items-center justify-between mb-2">
                     <div className="flex items-center gap-2">
                       <button
@@ -292,7 +292,7 @@ export default function DateRangePickerModal({
                 </div>
 
                 {/* End Date Calendar */}
-                <div>
+                <div className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg">
                   <div className="flex items-center justify-between mb-2">
                     <div className="flex items-center gap-2">
                       <button

@@ -434,6 +434,9 @@ export default function InstitutionRequestsPage() {
           return;
         }
 
+        // 주의: Electron 앱은 주기적으로 /api/notifications를 폴링하여 알림을 받습니다
+        // 웹에서 직접 Electron 앱으로 보내는 것이 아니라, Electron 앱이 새 요청을 감지합니다
+
         alert("요청이 생성되었습니다.");
       }
 

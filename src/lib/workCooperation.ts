@@ -93,12 +93,18 @@ export async function createWorkCooperationRequest(
 
     const userMap = new Map(users?.map((user) => [user.id, user.name]) || []);
 
+    const requesterName = userMap.get(data.requester_id) || "알 수 없음";
+    const recipientName = userMap.get(data.recipient_id) || "알 수 없음";
+
+    // 주의: Electron 앱은 주기적으로 /api/notifications를 폴링하여 알림을 받습니다
+    // 웹에서 직접 Electron 앱으로 보내는 것이 아니라, Electron 앱이 새 요청을 감지합니다
+
     return {
       success: true,
       data: {
         ...data,
-        requester_name: userMap.get(data.requester_id) || "알 수 없음",
-        recipient_name: userMap.get(data.recipient_id) || "알 수 없음",
+        requester_name: requesterName,
+        recipient_name: recipientName,
       },
     };
   } catch (error) {

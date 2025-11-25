@@ -26,6 +26,7 @@ import ExcelTable from "@/components/ExcelTable";
 import { logCustomerCreate } from "@/lib/customerActivityLog";
 import { useMaintenanceCheck } from "@/utils/maintenanceCheck";
 import styles from "./page.module.css";
+import DateRangePickerModal from "@/components/DateRangePickerModal";
 
 const teamLeaderMap: Record<string, string> = {
   "장은혜": "장은혜",
@@ -114,6 +115,8 @@ export default function CRMDBPage() {
   const [selectedNotesItem, setSelectedNotesItem] = useState<CRMDBData | null>(null);
   const [isNotesModalOpen, setIsNotesModalOpen] = useState(false);
   const [userPermission, setUserPermission] = useState<string | null>(null);
+  const [isDateRangeModalOpen, setIsDateRangeModalOpen] = useState(false);
+  const [dateRange, setDateRange] = useState<{ start: string; end: string } | null>(null);
   
   // 등록 모달 상태
   const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
@@ -309,12 +312,30 @@ export default function CRMDBPage() {
     const itemYear = registrationDate.getFullYear().toString();
     const itemMonth = registrationDate.getMonth() + 1;
 
+    // 기간선택 필터링 (등록일자 기준)
+    let dateRangeMatch = true;
+    if (dateRange) {
+      const itemDate = new Date(item.registrationDate);
+      const startDate = new Date(dateRange.start);
+      const endDate = new Date(dateRange.end);
+      // 시간을 00:00:00으로 설정하여 날짜만 비교
+      startDate.setHours(0, 0, 0, 0);
+      endDate.setHours(23, 59, 59, 999);
+      itemDate.setHours(0, 0, 0, 0);
+      // 유효한 날짜인지 확인
+      if (!isNaN(itemDate.getTime())) {
+        dateRangeMatch = itemDate >= startDate && itemDate <= endDate;
+      } else {
+        dateRangeMatch = false;
+      }
+    }
+
     const yearMatch = filters.year === "" || itemYear === filters.year;
     const monthMatch =
       filters.month === "전체" ||
       (filters.month !== "전체" && itemMonth === parseInt(filters.month));
 
-    return searchMatch && yearMatch && monthMatch;
+    return searchMatch && dateRangeMatch && yearMatch && monthMatch;
   });
 
   // 총 수당과 매출 계산 (useMemo 사용)
@@ -1805,19 +1826,24 @@ export default function CRMDBPage() {
               </div>
             </div>
 
-            <div className="flex items-center mb-6">
-              <div className="flex items-center space-x-4">
+            {/* 첫 번째 줄: 검색(왼쪽) + 액션 버튼들(오른쪽) */}
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center space-x-2">
+                <label className="text-sm font-medium text-gray-700 dark:text-gray-300 whitespace-nowrap">
+                  검색:
+                </label>
                 <div className="relative">
                   <input
                     type="text"
                     placeholder="고객명, 연락처, 기관명, 담당자로 검색..."
-                    className="pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 dark:text-gray-100 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent w-80"
+                    className="pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:ring-0 focus:border-gray-300 dark:focus:ring-2 dark:focus:ring-blue-500 focus:border-transparent w-80 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-200"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                   />
+                  
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                     <svg
-                      className="h-4 w-4 text-gray-400 dark:text-gray-500"
+                      className="h-4 w-4 text-gray-400"
                       fill="none"
                       stroke="currentColor"
                       viewBox="0 0 24 24"
@@ -1830,7 +1856,33 @@ export default function CRMDBPage() {
                       />
                     </svg>
                   </div>
+                  
                 </div>
+              </div>
+              
+              <div className="flex items-center space-x-3">
+                <button
+                  onClick={() => {
+                    setFilters({ year: "", month: "전체" });
+                    setSearchTerm("");
+                    setDateRange(null);
+                  }}
+                  className="px-4 py-2 bg-gray-500 hover:bg-gray-600 text-white rounded-lg text-sm font-medium transition-colors"
+                >
+                  초기화
+                </button>
+                <button
+                  onClick={handleExcelDownload}
+                  className="!bg-blue-600 dark:!bg-blue-700 text-white px-4 py-2 rounded-lg hover:!bg-blue-700 dark:hover:!bg-blue-800 transition-all font-semibold shadow-sm"
+                >
+                  엑셀 다운로드
+                </button>
+              </div>
+            </div>
+
+            {/* 두 번째 줄: 필터들 - 왼쪽 정렬 */}
+            <div className="flex items-center mb-6">
+              <div className="flex items-center space-x-4">
                 <div className="flex items-center space-x-2">
                   <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
                     연도:
@@ -1842,7 +1894,7 @@ export default function CRMDBPage() {
                       setFilters({ ...filters, year: e.target.value })
                     }
                   >
-                    <option value="">전체</option>
+                    <option value="">연도 선택</option>
                     <option value="2020">2020</option>
                     <option value="2021">2021</option>
                     <option value="2022">2022</option>
@@ -1864,7 +1916,7 @@ export default function CRMDBPage() {
                       setFilters({ ...filters, month: e.target.value })
                     }
                   >
-                    <option value="전체">전체</option>
+                    <option value="전체">월 선택</option>
                     <option value="1월">1월</option>
                     <option value="2월">2월</option>
                     <option value="3월">3월</option>
@@ -1879,15 +1931,34 @@ export default function CRMDBPage() {
                     <option value="12월">12월</option>
                   </select>
                 </div>
-              </div>
-
-              <div className="flex items-center space-x-6 px-6">
                 <button
-                  onClick={handleExcelDownload}
-                  className="!bg-blue-600 dark:!bg-blue-700 text-white px-4 py-2 rounded-lg hover:!bg-blue-700 dark:hover:!bg-blue-800 transition-all font-semibold shadow-sm"
+                  onClick={() => setIsDateRangeModalOpen(true)}
+                  className="px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-sm hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors flex items-center gap-2"
                 >
-                  엑셀 다운로드
+                  <svg
+                    className="w-4 h-4"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+                    />
+                  </svg>
+                  {dateRange
+                    ? `${dateRange.start.replace(/-/g, ".")} ~ ${dateRange.end.replace(/-/g, ".")}`
+                    : filters.year && filters.month !== "전체"
+                    ? `${filters.year}년 ${filters.month}`
+                    : filters.year
+                    ? `${filters.year}년`
+                    : "기간 선택"}
                 </button>
+              </div>
+             
+              <div className="flex items-center space-x-6 px-6">
                 {selectedItems.length > 0 && (
                   <>
                     <button
@@ -2719,6 +2790,22 @@ export default function CRMDBPage() {
         )}
       </div>
       </ThemeWrapper>
+      <DateRangePickerModal
+        isOpen={isDateRangeModalOpen}
+        onClose={() => setIsDateRangeModalOpen(false)}
+        onConfirm={(start, end) => {
+          setDateRange({ start, end });
+          // 날짜 범위를 필터에 적용
+          const startDate = new Date(start);
+          const endDate = new Date(end);
+          setFilters({
+            year: startDate.getFullYear().toString(),
+            month: `${startDate.getMonth() + 1}월`,
+          });
+        }}
+        initialStartDate={dateRange?.start}
+        initialEndDate={dateRange?.end}
+      />
     </MaintenanceGuard>
   );
 }

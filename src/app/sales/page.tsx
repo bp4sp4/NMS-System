@@ -28,6 +28,7 @@ import ExcelTable from "@/components/ExcelTable";
 import { useMaintenanceCheck } from "@/utils/maintenanceCheck";
 import styles from "./page.module.css";
 import CustomerDetailModal from "@/components/CustomerDetailModal";
+import DateRangePickerModal from "@/components/DateRangePickerModal";
 
 const teamLeaderMap: Record<string, string> = {
   "장은혜": "장은혜",
@@ -154,6 +155,8 @@ export default function CRMPage() {
   const [selectedCustomer, setSelectedCustomer] = useState<CRMData | null>(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const { MaintenanceGuard } = useMaintenanceCheck();
+  const [isDateRangeModalOpen, setIsDateRangeModalOpen] = useState(false);
+  const [dateRange, setDateRange] = useState<{ start: string; end: string } | null>(null);
   const [registerRows, setRegisterRows] = useState<Array<Partial<CRMData>>>(() => {
     // 초기에 빈 행 10개 생성
     return Array(10).fill(null).map(() => ({
@@ -930,6 +933,7 @@ useEffect(() => {
       managers: [],
     });
     setSearchTerm("");
+    setDateRange(null);
     setHasFilterInteraction(false);
   };
 
@@ -1219,10 +1223,26 @@ useEffect(() => {
       item.manager.toLowerCase().includes(searchTerm.toLowerCase()) ||
       getTeamLeader(item.manager).toLowerCase().includes(searchTerm.toLowerCase());
 
-    // 날짜 필터링 - 결제일자 기준으로 변경
-    const paymentDate = new Date(item.paymentDate);
-    const itemYear = paymentDate.getFullYear().toString();
-    const itemMonth = paymentDate.getMonth() + 1;
+    // 날짜 필터링 - 등록일자(created_at) 기준
+    const referenceDateString = item.registrationDate || item.paymentDate;
+    const referenceDate = referenceDateString
+      ? new Date(referenceDateString)
+      : new Date();
+    const itemYear = referenceDate.getFullYear().toString();
+    const itemMonth = referenceDate.getMonth() + 1;
+
+    // 기간선택 필터링 (등록일자 기준)
+    let dateRangeMatch = true;
+    if (dateRange) {
+      const itemDate = new Date(referenceDateString || new Date());
+      const startDate = new Date(dateRange.start);
+      const endDate = new Date(dateRange.end);
+      // 시간을 00:00:00으로 설정하여 날짜만 비교
+      startDate.setHours(0, 0, 0, 0);
+      endDate.setHours(23, 59, 59, 999);
+      itemDate.setHours(0, 0, 0, 0);
+      dateRangeMatch = itemDate >= startDate && itemDate <= endDate;
+    }
 
     // 연도 필터링 (다중 선택)
     const yearMatch = filters.years.length === 0 || filters.years.includes(itemYear);
@@ -1263,7 +1283,7 @@ useEffect(() => {
       }
     }
 
-    return searchMatch && yearMatch && monthMatch && managerMatch;
+    return searchMatch && dateRangeMatch && yearMatch && monthMatch && managerMatch;
   });
 
   // 수정요청이 있는 항목을 최상단에 배치하기 위한 정렬
@@ -2837,6 +2857,27 @@ useEffect(() => {
             {/* 첫 번째 줄: 검색(왼쪽) + 액션 버튼들(오른쪽) */}
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center space-x-2">
+                <button
+                  onClick={() => setIsDateRangeModalOpen(true)}
+                  className="px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-sm hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors flex items-center gap-2"
+                >
+                  <svg
+                    className="w-4 h-4"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+                    />
+                  </svg>
+                  {dateRange
+                    ? `${dateRange.start.replace(/-/g, ".")} ~ ${dateRange.end.replace(/-/g, ".")}`
+                    : "기간 선택"}
+                </button>
                 <label className="text-sm font-medium text-gray-700 dark:text-gray-300 whitespace-nowrap">
                   검색:
                 </label>
@@ -3014,7 +3055,27 @@ useEffect(() => {
                   onToggle={toggleManagerDropdown}
                   placeholder="담당자 선택"
                 />
-                
+                <button
+                  onClick={() => setIsDateRangeModalOpen(true)}
+                  className="px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-sm hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors flex items-center gap-2"
+                >
+                  <svg
+                    className="w-4 h-4"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+                    />
+                  </svg>
+                  {dateRange
+                    ? `${dateRange.start.replace(/-/g, ".")} ~ ${dateRange.end.replace(/-/g, ".")}`
+                    : "기간 선택"}
+                </button>
               </div>
              
               <div className="flex items-center space-x-6 px-6">
@@ -4128,6 +4189,16 @@ useEffect(() => {
         />
       )}
       </ThemeWrapper>
+      <DateRangePickerModal
+        isOpen={isDateRangeModalOpen}
+        onClose={() => setIsDateRangeModalOpen(false)}
+        onConfirm={(start, end) => {
+          setDateRange({ start, end });
+          // 날짜 범위를 필터에 적용할 수 있음
+        }}
+        initialStartDate={dateRange?.start}
+        initialEndDate={dateRange?.end}
+      />
     </MaintenanceGuard>
   );
 }

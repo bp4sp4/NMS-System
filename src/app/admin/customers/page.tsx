@@ -54,6 +54,7 @@ export default function SuperAdminCustomersPage() {
     team: "전체",
     manager: "전체",
     institution: "전체",
+    status: "전체",
   });
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
   const [selectAll, setSelectAll] = useState(false);
@@ -61,8 +62,7 @@ export default function SuperAdminCustomersPage() {
   const [customersData, setCustomersData] = useState<CustomerData[]>([]);
   const [isLoadingData, setIsLoadingData] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-  const itemsPerPage = pageSize;
+  const ITEMS_PER_PAGE = 10;
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerData | null>(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
 
@@ -290,7 +290,7 @@ export default function SuperAdminCustomersPage() {
           contact: item.contact || "",
           education: item.education || "",
           region: item.region || "",
-          status: item.status || "",
+          status: item.status || "미확인",
           registrationDate: item.created_at?.split("T")[0] || "",
           paymentDate: item.payment_date || "",
           paymentAmount: item.payment_amount || 0,
@@ -386,13 +386,32 @@ export default function SuperAdminCustomersPage() {
       filters.institution === "전체" ||
       item.institution === filters.institution;
 
+    let matchesStatus = true;
+    switch (filters.status) {
+      case "정상":
+        matchesStatus = item.status === "정상";
+        break;
+      case "미확인":
+        matchesStatus = item.status !== "정상";
+        break;
+      case "수정요청":
+        matchesStatus = item.modification_request === "requested";
+        break;
+      case "환불":
+        matchesStatus = item.refund_status === "completed";
+        break;
+      default:
+        matchesStatus = true;
+    }
+
     return (
       matchesSearch &&
       matchesYear &&
       matchesMonth &&
       matchesTeam &&
       matchesManager &&
-      matchesInstitution
+      matchesInstitution &&
+      matchesStatus
     );
   });
 
@@ -413,6 +432,16 @@ export default function SuperAdminCustomersPage() {
       return dateB - dateA;
     });
   }, [filteredCustomersData]);
+
+  const selectedCustomerEntities = useMemo(() => {
+    if (selectedItems.length === 0) return [];
+    const selectedSet = new Set(selectedItems);
+    return customersData.filter((item) => selectedSet.has(item.id));
+  }, [selectedItems, customersData]);
+
+  const areAllSelectedNormal =
+    selectedCustomerEntities.length > 0 &&
+    selectedCustomerEntities.every((item) => item.status === "정상");
 
   // 통계 계산
   const totalCustomers = sortedCustomersData.length;
@@ -436,7 +465,7 @@ export default function SuperAdminCustomersPage() {
     if (selectAll) {
       setSelectedItems([]);
     } else {
-      setSelectedItems(sortedCustomersData.map((item) => item.id));
+      setSelectedItems(paginatedData.map((item) => item.id));
     }
     setSelectAll(!selectAll);
   };
@@ -451,9 +480,9 @@ export default function SuperAdminCustomersPage() {
   };
 
   // 페이지네이션
-  const totalPages = Math.ceil(sortedCustomersData.length / itemsPerPage);
-  const startIndex = (currentPage - 1) * itemsPerPage;
-  const endIndex = startIndex + itemsPerPage;
+  const totalPages = Math.ceil(sortedCustomersData.length / ITEMS_PER_PAGE);
+  const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+  const endIndex = startIndex + ITEMS_PER_PAGE;
   const paginatedData = sortedCustomersData.slice(startIndex, endIndex);
 
   const handlePageChange = (page: number) => {
@@ -462,11 +491,44 @@ export default function SuperAdminCustomersPage() {
     setSelectAll(false);
   };
 
-  const handlePageSizeChange = (newPageSize: number) => {
-    setPageSize(newPageSize);
-    setCurrentPage(1); // 페이지 크기 변경 시 첫 페이지로 이동
-    setSelectedItems([]);
-    setSelectAll(false);
+  const handleToggleNormalStatus = async () => {
+    if (selectedItems.length === 0) {
+      alert("정상 처리할 고객을 선택해주세요.");
+      return;
+    }
+
+    const targetStatus = areAllSelectedNormal ? "미확인" : "정상";
+    const confirmMessage = areAllSelectedNormal
+      ? `선택된 ${selectedItems.length}명의 고객 정상처리를 취소하시겠습니까?`
+      : `선택된 ${selectedItems.length}명의 고객을 정상처리하시겠습니까?`;
+    const successMessage = areAllSelectedNormal
+      ? `${selectedItems.length}명의 고객 정상처리가 취소되었습니다.`
+      : `${selectedItems.length}명의 고객이 정상처리 되었습니다.`;
+
+    if (!confirm(confirmMessage)) {
+      return;
+    }
+
+    try {
+      const { error } = await supabase
+        .from("customers")
+        .update({ status: targetStatus })
+        .in("id", selectedItems);
+
+      if (error) {
+        logger.error("정상 처리 토글 오류:", error);
+        alert("정상 처리 중 오류가 발생했습니다.");
+        return;
+      }
+
+      alert(successMessage);
+      fetchCustomersData();
+      setSelectedItems([]);
+      setSelectAll(false);
+    } catch (error) {
+      logger.error("정상 처리 토글 오류:", error);
+      alert("정상 처리 중 오류가 발생했습니다.");
+    }
   };
 
   // 엑셀 다운로드
@@ -668,6 +730,19 @@ export default function SuperAdminCustomersPage() {
                   </option>
                 ))}
               </select>
+              <select
+                className="bg-white border-0 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-sm"
+                value={filters.status}
+                onChange={(e) =>
+                  setFilters({ ...filters, status: e.target.value })
+                }
+              >
+                <option value="전체">전체 상태</option>
+                <option value="정상">정상처리</option>
+                <option value="수정요청">수정요청</option>
+                <option value="환불">환불처리</option>
+                <option value="미확인">미확인처리</option>
+              </select>
               <div className="flex-1 min-w-60">
                 <input
                   type="text"
@@ -677,10 +752,12 @@ export default function SuperAdminCustomersPage() {
                   onChange={(e) => setSearchTerm(e.target.value)}
                 />
               </div>
+            </div>
+            <div className="flex flex-wrap gap-3 items-center mt-4">
               <button
                 onClick={handleExcelDownload}
                 disabled={sortedCustomersData.length === 0}
-                className={`px-6 py-2 rounded-lg transition-all font-semibold shadow-sm ${
+                className={`px-4 py-2 rounded-lg transition-all font-semibold shadow-sm ${
                   sortedCustomersData.length === 0
                     ? "bg-gray-300 text-gray-500 cursor-not-allowed"
                     : "bg-blue-500 text-white hover:bg-blue-600"
@@ -691,7 +768,7 @@ export default function SuperAdminCustomersPage() {
               <button
                 onClick={handleBulkRefund}
                 disabled={selectedItems.length === 0}
-                className={`px-6 py-2 rounded-lg transition-all font-semibold shadow-sm ${
+                className={`px-4 py-2 rounded-lg transition-all font-semibold shadow-sm ${
                   selectedItems.length === 0
                     ? "bg-gray-300 text-gray-500 cursor-not-allowed"
                     : "bg-red-600 text-white hover:bg-red-700"
@@ -781,7 +858,7 @@ export default function SuperAdminCustomersPage() {
                   }
                 }}
                 disabled={selectedItems.length === 0}
-                className={`px-6 py-2 rounded-lg transition-all font-semibold shadow-sm ${
+                className={`px-4 py-2 rounded-lg transition-all font-semibold shadow-sm ${
                   selectedItems.length === 0
                     ? "bg-gray-300 text-gray-500 cursor-not-allowed"
                     : "bg-yellow-500 text-white hover:bg-yellow-600"
@@ -789,9 +866,22 @@ export default function SuperAdminCustomersPage() {
               >
                 수정요청 ({selectedItems.length})
               </button>
+              <button
+                onClick={handleToggleNormalStatus}
+                disabled={selectedItems.length === 0}
+                className={`px-4 py-2 rounded-lg transition-all font-semibold shadow-sm border ${
+                  selectedItems.length === 0
+                    ? "bg-gray-200 text-gray-400 border-gray-200 cursor-not-allowed"
+                    : areAllSelectedNormal
+                    ? "bg-blue-100 text-blue-800 border-blue-200 hover:bg-blue-200"
+                    : "bg-blue-500 text-white border-blue-500 hover:bg-blue-600"
+                }`}
+              >
+                {areAllSelectedNormal ? "정상처리 취소" : "정상처리"} ({selectedItems.length})
+              </button>
             </div>
             <div className="mt-4 text-sm text-gray-600">
-              총 {sortedCustomersData.length}건의 데이터가 있습니다.
+              페이지당 {ITEMS_PER_PAGE}건씩 표시됩니다.
             </div>
           </div>
 
@@ -870,6 +960,8 @@ export default function SuperAdminCustomersPage() {
                                 ? "bg-red-50 hover:bg-red-100"
                                 : item.modification_request === "requested"
                                 ? "bg-yellow-50 hover:bg-yellow-100"
+                                : item.status === "정상"
+                                ? "bg-blue-50 hover:bg-blue-100"
                                 : "hover:bg-gray-50"
                             }`}
                           >
@@ -961,12 +1053,10 @@ export default function SuperAdminCustomersPage() {
                   <Pagination
                     currentPage={currentPage}
                     totalPages={totalPages}
-                  totalCount={sortedCustomersData.length}
-                    pageSize={pageSize}
+                    totalCount={sortedCustomersData.length}
+                    pageSize={ITEMS_PER_PAGE}
                     onPageChange={handlePageChange}
-                    onPageSizeChange={handlePageSizeChange}
-                    pageSizeOptions={[10, 20, 50, 100]}
-                    showPageSizeSelector={true}
+                    showPageSizeSelector={false}
                   />
                 </div>
               </>

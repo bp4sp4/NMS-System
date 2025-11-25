@@ -7,6 +7,7 @@ import { useEffect, useState, useMemo } from "react";
 import { getCustomerEditLogs, CustomerEditLog } from "@/lib/customerEditLog";
 import { formatPhoneNumber } from "@/lib/utils";
 import Pagination from "@/components/Pagination";
+import { supabase } from "@/lib/supabase";
 
 // 필드명 매핑
 const fieldLabels: Record<string, string> = {
@@ -97,6 +98,33 @@ export default function CustomerEditLogsPage() {
       logger.error("수정 내역 조회 오류:", error);
     } finally {
       setIsLoadingLogs(false);
+    }
+  };
+
+  // 수정 요청 해제 함수
+  const handleCancelModificationRequest = async (customerId: string, e: React.MouseEvent) => {
+    e.stopPropagation(); // 로그 항목 클릭 이벤트 방지
+    
+    if (confirm("수정 요청을 해제하시겠습니까?")) {
+      try {
+        const { error } = await supabase
+          .from("customers")
+          .update({ modification_request: "none" })
+          .eq("id", customerId);
+
+        if (error) {
+          logger.error("수정요청 해제 오류:", error);
+          alert("수정요청 해제 중 오류가 발생했습니다.");
+          return;
+        }
+
+        alert("수정 요청이 해제되었습니다.");
+        // 목록 새로고침
+        fetchEditLogs();
+      } catch (error) {
+        logger.error("수정요청 해제 오류:", error);
+        alert("수정요청 해제 중 오류가 발생했습니다.");
+      }
     }
   };
 
@@ -258,7 +286,17 @@ export default function CustomerEditLogsPage() {
                               )}
                             </div>
                           </div>
-                      
+                          
+                          {/* 수정 요청 해제 버튼 */}
+                          <div className="flex-shrink-0">
+                            <button
+                              onClick={(e) => handleCancelModificationRequest(log.customer_id, e)}
+                              className="px-4 py-2 bg-yellow-500 text-white text-sm font-medium rounded-lg hover:bg-yellow-600 transition-colors whitespace-nowrap"
+                              title="수정 요청 해제"
+                            >
+                              수정 요청 해제
+                            </button>
+                          </div>
                         </div>
                       </div>
                     );

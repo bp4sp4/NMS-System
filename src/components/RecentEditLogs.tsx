@@ -117,7 +117,7 @@ export default function RecentEditLogs({ limit = 10 }: RecentEditLogsProps) {
       </h3>
       <div className="space-y-4 max-h-96 overflow-y-auto">
         {editLogs.map((log) => {
-          const changedFields = log.changed_fields || {};
+          const changedFields = log.edited_fields || {};
           const changedFieldsCount = Object.keys(changedFields).length;
 
           return (

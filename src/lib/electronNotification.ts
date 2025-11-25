@@ -11,6 +11,7 @@ export interface ElectronNotificationData {
   body: string;
   icon?: string;
   silent?: boolean;
+  priority?: 'low' | 'normal' | 'high';
 }
 
 /**

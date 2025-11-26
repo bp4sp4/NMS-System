@@ -540,10 +540,9 @@ export async function GET(request: NextRequest) {
         });
 
         const oneHourLater = new Date(now.getTime() + 60 * 60 * 1000); // 1시간 후
-        const oneDayLater = new Date(now.getTime() + 24 * 60 * 60 * 1000); // 24시간 후
 
         // 1) 새로 예약된 회의 (최근 생성)
-        let newMeetingQuery = client
+        const newMeetingQuery = client
           .from('meeting_reservations')
           .select(`
             *,
@@ -648,7 +647,6 @@ export async function GET(request: NextRequest) {
                 return;
               }
               
-              const startTime = new Date(meeting.start_time);
               notifications.push({
                 id: `meeting_new_${meeting.id}`,
                 type: 'meeting',
@@ -676,7 +674,7 @@ export async function GET(request: NextRequest) {
         }
 
         // 2) 다가오는 회의 알림 (1시간 이내 시작 예정)
-        let upcomingMeetingQuery = client
+        const upcomingMeetingQuery = client
           .from('meeting_reservations')
           .select(`
             *,
@@ -863,7 +861,7 @@ export async function GET(request: NextRequest) {
 }
 
 // OPTIONS: CORS preflight 요청 처리 (Electron용)
-export async function OPTIONS(request: NextRequest) {
+export async function OPTIONS(_request: NextRequest) {
   return new NextResponse(null, {
     status: 200,
     headers: {

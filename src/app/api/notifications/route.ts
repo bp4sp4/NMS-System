@@ -209,13 +209,19 @@ export async function GET(request: NextRequest) {
             return;
           }
           
-          // 수정 요청이 해제된 고객(modification_request === 'none')은 알림 제외
+          // 수정 요청이 해제된 고객은 알림 제외
+          // modification_request가 'none', null, 또는 undefined인 경우 제외
           const customer = customersData[log.customer_id];
-          if (customer && customer.modification_request === 'none') {
+          const modificationRequest = customer?.modification_request || 'none';
+          
+          // 수정 요청이 'none'이거나 null/undefined인 경우 알림 제외
+          // 'requested' 상태일 때만 알림 표시
+          if (modificationRequest !== 'requested') {
             logger.log('수정 요청이 해제된 고객 - 알림 제외:', {
               customer_id: log.customer_id,
               log_id: log.id,
-              modification_request: customer.modification_request,
+              modification_request: modificationRequest,
+              has_customer_data: !!customer,
             });
             return;
           }

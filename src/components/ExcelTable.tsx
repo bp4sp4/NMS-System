@@ -47,6 +47,7 @@ const ExcelTable: React.FC<ExcelTableProps> = ({ rows, setRows, user, onDeleteRo
     '올패스',
     '라인원격',
     '케이스터디',
+    '케이스원격',
     '에이스',
     '뉴엠경찰',
     '뉴엠소방',

@@ -577,7 +577,8 @@ export default function HomePage() {
 
       try {
         setSalesConsultationLoading(true);
-        const requests = await getSalesConsultationRequests(user.id);
+        const isSuperAdmin = user.is_super_admin === true;
+        const requests = await getSalesConsultationRequests(user.id, isSuperAdmin);
         setSalesConsultationRequests(requests);
 
         // 로컬 스토리지에서 알림 상태 확인

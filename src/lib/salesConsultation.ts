@@ -24,12 +24,12 @@ export interface SalesConsultationRequest {
   };
 }
 
-// 담당자에게 할당된 상담게시판 요청 조회
-export const getSalesConsultationRequests = async (userId: string): Promise<SalesConsultationRequest[]> => {
+// 담당자에게 할당된 상담게시판 요청 조회 (마스터 어드민은 모든 요청 조회)
+export const getSalesConsultationRequests = async (userId: string, isSuperAdmin: boolean = false): Promise<SalesConsultationRequest[]> => {
   try {
     
     
-    const { data: consultations, error } = await supabase
+    let query = supabase
       .from('sales_consultations')
       .select(`
         id,
@@ -45,12 +45,18 @@ export const getSalesConsultationRequests = async (userId: string): Promise<Sale
           id, name, email, branch, team
         )
       `)
-      .eq('assigned_to', userId)
       .in('status', ['pending', 'in_progress'])
       .neq('status', 'completed')
       .neq('status', 'closed')
       .order('created_at', { ascending: false })
       .limit(5);
+    
+    // 마스터 어드민이 아니면 자신에게 할당된 요청만 조회
+    if (!isSuperAdmin) {
+      query = query.eq('assigned_to', userId);
+    }
+    
+    const { data: consultations, error } = await query;
 
     
 

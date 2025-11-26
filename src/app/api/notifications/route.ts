@@ -30,13 +30,16 @@ export async function GET(request: NextRequest) {
       types: notificationTypes,
     });
 
-    // email이 제공되었지만 user_id가 없으면 이메일로 사용자 ID 조회
+    // 사용자 정보 조회 (userId 또는 email로)
+    let isSuperAdmin = false;
+    let userName = '';
+    
     if (!userId && email) {
       try {
         logger.log('이메일로 사용자 ID 조회:', { email });
         const { data: userData, error: userError } = await client
           .from('users')
-          .select('id')
+          .select('id, name, is_super_admin')
           .eq('email', email)
           .single();
 
@@ -44,15 +47,36 @@ export async function GET(request: NextRequest) {
           logger.error('이메일로 사용자 조회 실패:', { email, error: userError });
         } else {
           userId = userData.id;
-          logger.log('사용자 ID 조회 성공:', { email, userId });
+          isSuperAdmin = !!userData.is_super_admin;
+          userName = userData.name || '';
+          logger.log('사용자 ID 조회 성공:', { email, userId, isSuperAdmin });
         }
       } catch (error) {
         logger.error('이메일로 사용자 ID 조회 중 예외:', error);
+      }
+    } else if (userId) {
+      // userId가 있는 경우 사용자 정보 조회
+      try {
+        const { data: userData } = await client
+          .from('users')
+          .select('id, name, is_super_admin')
+          .eq('id', userId)
+          .single();
+        
+        if (userData) {
+          isSuperAdmin = !!userData.is_super_admin;
+          userName = userData.name || '';
+        }
+      } catch (error) {
+        logger.error('사용자 정보 조회 오류:', error);
       }
     }
 
     const notifications: any[] = [];
     const now = new Date();
+    // 오늘 날짜의 시작 시간 (00:00:00) - 오늘 이전 알림 제외용
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    
     // lastChecked가 없거나 너무 오래된 경우, 최근 24시간 내의 요청을 조회
     let lastCheckedDate: Date;
     if (lastChecked) {
@@ -73,31 +97,175 @@ export async function GET(request: NextRequest) {
       lastCheckedDate = new Date(now.getTime() - 24 * 60 * 60 * 1000); // 기본 24시간 전
     }
 
-    // 1. 고객 수정 내역 알림 (관리자용)
-    if (notificationTypes.includes('all') || notificationTypes.includes('customer_edit')) {
+    // 1. 고객 수정 내역 알림 (마스터 어드민은 모든 알림, 일반 사용자는 자신이 수정한 것만)
+    if (userId && (notificationTypes.includes('all') || notificationTypes.includes('customer_edit'))) {
       try {
         const editLogs = await getCustomerEditLogs(undefined, 50);
         const newEditLogs = editLogs.filter(log => {
           const editedAt = log.edited_at ? new Date(log.edited_at) : null;
-          return editedAt && editedAt > lastCheckedDate;
+          if (!editedAt || editedAt <= lastCheckedDate) {
+            return false;
+          }
+
+          // 마스터 어드민은 모든 수정 내역, 일반 사용자는 자신이 수정한 것만
+          if (isSuperAdmin) {
+            return true;
+          }
+          return log.edited_by === userId;
         });
+
+        // 고객 정보를 한 번에 조회 (modification_request 상태 및 고객명 확인용)
+        const customerIds = [...new Set(newEditLogs.map(log => log.customer_id))];
+        let customersData: Record<string, { modification_request?: string; customer_name?: string }> = {};
+        
+        if (customerIds.length > 0) {
+          try {
+            const { data: customers, error: customersError } = await client
+              .from('customers')
+              .select('id, modification_request, customer_name')
+              .in('id', customerIds);
+            
+            if (!customersError && customers) {
+              customersData = customers.reduce((acc: Record<string, any>, customer: any) => {
+                acc[customer.id] = {
+                  modification_request: customer.modification_request || 'none',
+                  customer_name: customer.customer_name || '고객',
+                };
+                return acc;
+              }, {});
+            }
+          } catch (error) {
+            logger.error('고객 정보 조회 오류:', error);
+          }
+        }
+
+        // 필드명 한글 매핑
+        const fieldLabels: Record<string, string> = {
+          customer_name: "고객명",
+          contact: "연락처",
+          institution: "등록기관",
+          course_type: "과정유형",
+          detail_course: "과정",
+          education: "학력",
+          region: "지역",
+          sub_region: "세부지역",
+          payment_date: "결제일",
+          payment_amount: "결제금액",
+          class_start_date: "개강일",
+          student_id: "학생ID",
+          subject_theory_count: "이론과목수",
+          subject_face_to_face_count: "대면과목수",
+          subject_practice_count: "실습과목수",
+          inflow_path: "유입경로",
+          notes: "기재사항",
+          special_note: "특이사항",
+          manager: "담당자",
+          team: "팀",
+          branch: "지점",
+          status: "상태",
+        };
+
+        // 값 포맷팅 함수
+        const formatValue = (value: any, fieldName: string): string => {
+          if (value === null || value === undefined || value === "") {
+            return "-";
+          }
+          
+          // 날짜 필드
+          if (fieldName.includes("date") || fieldName.includes("Date")) {
+            if (typeof value === "string") {
+              return value.split("T")[0];
+            }
+            return String(value);
+          }
+          
+          // 금액 필드
+          if (fieldName.includes("amount") || fieldName.includes("Amount")) {
+            return new Intl.NumberFormat("ko-KR").format(Number(value)) + "원";
+          }
+          
+          // 숫자 필드
+          if (typeof value === "number") {
+            return String(value);
+          }
+          
+          return String(value);
+        };
 
         newEditLogs.forEach(log => {
           const editedFields = log.edited_fields || {};
           const fieldCount = Object.keys(editedFields).length;
+          const editTimestamp = log.edited_at || log.created_at;
+          
+          // timestamp가 없으면 건너뛰기
+          if (!editTimestamp) {
+            return;
+          }
+          
+          const editDate = new Date(editTimestamp);
+          
+          // 오늘 날짜가 지난 알림은 제외 (오늘 날짜 이후만 알림)
+          if (editDate < todayStart) {
+            return;
+          }
+          
+          // 수정 요청이 해제된 고객(modification_request === 'none')은 알림 제외
+          const customer = customersData[log.customer_id];
+          if (customer && customer.modification_request === 'none') {
+            logger.log('수정 요청이 해제된 고객 - 알림 제외:', {
+              customer_id: log.customer_id,
+              log_id: log.id,
+              modification_request: customer.modification_request,
+            });
+            return;
+          }
+          
+          const customerName = customer?.customer_name || '고객';
+          
+          // 변경된 필드 상세 정보 생성
+          const editedFieldsDetails: string[] = [];
+          const fieldKeys = Object.keys(editedFields);
+          
+          // 최대 3개 필드만 상세 표시, 나머지는 요약
+          const maxFieldsToShow = 3;
+          const fieldsToShow = fieldKeys.slice(0, maxFieldsToShow);
+          
+          fieldsToShow.forEach(fieldKey => {
+            const fieldLabel = fieldLabels[fieldKey] || fieldKey;
+            const fieldData = editedFields[fieldKey];
+            const oldValue = formatValue(fieldData?.old, fieldKey);
+            const newValue = formatValue(fieldData?.new, fieldKey);
+            editedFieldsDetails.push(`${fieldLabel}: ${oldValue} → ${newValue}`);
+          });
+          
+          // 알림 메시지 생성
+          let message = '';
+          if (fieldCount === 1 && editedFieldsDetails.length === 1) {
+            // 필드가 1개인 경우 상세 정보 표시
+            message = `${log.edited_by_name}님이 ${customerName}님의 ${editedFieldsDetails[0]}`;
+          } else if (fieldCount <= maxFieldsToShow) {
+            // 필드가 3개 이하인 경우 모든 필드 표시
+            message = `${log.edited_by_name}님이 ${customerName}님의 정보를 수정했습니다:\n${editedFieldsDetails.join('\n')}`;
+          } else {
+            // 필드가 많은 경우 요약 + 주요 필드만 표시
+            message = `${log.edited_by_name}님이 ${customerName}님의 정보를 수정했습니다 (${fieldCount}개 필드 변경):\n${editedFieldsDetails.join('\n')}\n... 외 ${fieldCount - maxFieldsToShow}개 필드`;
+          }
           
           notifications.push({
             id: `customer_edit_${log.id}`,
             type: 'customer_edit',
             title: '고객 정보 수정',
-            message: `${log.edited_by_name}님이 고객 정보를 수정했습니다 (${fieldCount}개 필드 변경)`,
+            message: message,
             data: {
               customer_id: log.customer_id,
+              customer_name: customerName,
               edited_by: log.edited_by_name,
+              edited_by_id: log.edited_by,
               edited_fields: Object.keys(editedFields),
+              edited_fields_details: editedFields, // 전체 상세 정보
               edited_at: log.edited_at,
             },
-            timestamp: log.edited_at || log.created_at,
+            timestamp: editTimestamp,
             priority: 'normal',
           });
         });
@@ -106,45 +274,27 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // 2. 업무협조 요청 알림
+    // 2. 업무협조 요청 알림 (마스터 어드민은 모든 요청, 일반 사용자는 자신이 받은 요청만)
     if (userId && (notificationTypes.includes('all') || notificationTypes.includes('work_cooperation'))) {
       try {
         logger.log('업무협조 요청 알림 조회 시작:', {
           userId,
+          isSuperAdmin,
           lastCheckedDate: lastCheckedDate.toISOString(),
         });
 
-        // 디버깅: 실제 DB에 있는 요청 확인 (조건 없이)
-        const { data: allRequests, error: debugError } = await client
-          .from('work_cooperation_requests')
-          .select('id, recipient_id, status, created_at, title')
-          .eq('recipient_id', userId)
-          .limit(10);
-        
-        logger.log('업무협조 요청 디버깅 - 모든 요청 (조건 없이):', {
-          userId,
-          totalCount: allRequests?.length || 0,
-          requests: allRequests?.map((r: any) => ({
-            id: r.id,
-            title: r.title,
-            recipient_id: r.recipient_id,
-            status: r.status,
-            created_at: r.created_at,
-            isPending: r.status === 'pending',
-            isAfterLastChecked: new Date(r.created_at) > lastCheckedDate,
-          })),
-        });
-
-        // 업무협조 요청 조회: pending 상태이고 recipient_id가 일치하는 요청
-        // lastChecked가 없거나 너무 오래된 경우, 최근 24시간 내의 모든 pending 요청 조회
-        // lastChecked가 있는 경우, 해당 시간 이후의 요청만 조회
+        // 업무협조 요청 조회
         let workQuery = client
           .from('work_cooperation_requests')
           .select('*, requester:users!work_cooperation_requests_requester_id_fkey(name)')
-          .eq('recipient_id', userId)
           .eq('status', 'pending')
           .order('created_at', { ascending: false })
           .limit(20);
+        
+        // 마스터 어드민이 아니면 자신이 받은 요청만
+        if (!isSuperAdmin) {
+          workQuery = workQuery.eq('recipient_id', userId);
+        }
         
         // lastChecked가 있고 24시간 이내면 해당 시간 이후만 조회
         if (lastChecked) {
@@ -186,6 +336,13 @@ export async function GET(request: NextRequest) {
               userId,
             });
             workRequests.forEach((req: any) => {
+              const requestDate = new Date(req.created_at);
+              
+              // 오늘 날짜가 지난 알림은 제외 (오늘 날짜 이후만 알림)
+              if (requestDate < todayStart) {
+                return;
+              }
+              
               notifications.push({
                 id: `work_cooperation_${req.id}`,
                 type: 'work_cooperation',
@@ -218,36 +375,89 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // 3. 상담 요청 알림
+    // 3. 상담 요청 알림 (마스터 어드민은 모든 요청, 일반 사용자는 자신과 관련된 것만)
+    // 상담 알림은 오늘 날짜 필터링에서 제외 (제외 요청)
     if (userId && (notificationTypes.includes('all') || notificationTypes.includes('sales_consultation'))) {
       try {
-        const { data: consultations, error: consultError } = await client
+        logger.log('상담 요청 알림 조회 시작:', {
+          userId,
+          isSuperAdmin,
+          lastCheckedDate: lastCheckedDate.toISOString(),
+        });
+
+        let consultQuery = client
           .from('sales_consultations')
-          .select('*, customer:customers(customer_name)')
+          .select(`
+            *,
+            author:users!sales_consultations_author_id_fkey(id, name, email),
+            assigned_user:users!sales_consultations_assigned_to_fkey(id, name, email)
+          `)
           .eq('status', 'pending')
           .gte('created_at', lastCheckedDate.toISOString())
           .order('created_at', { ascending: false })
           .limit(20);
+        
+        // 마스터 어드민이 아니면 자신이 작성자이거나 할당받은 상담 요청만
+        if (!isSuperAdmin) {
+          consultQuery = consultQuery.or(`author_id.eq.${userId},assigned_to.eq.${userId}`);
+        }
+        
+        const { data: consultations, error: consultError } = await consultQuery;
 
-        if (!consultError && consultations) {
-          consultations.forEach((consult: any) => {
-            notifications.push({
-              id: `sales_consultation_${consult.id}`,
-              type: 'sales_consultation',
-              title: '새 상담 요청',
-              message: `${consult.customer?.customer_name || '고객'}님의 상담 요청이 등록되었습니다`,
-              data: {
-                consultation_id: consult.id,
-                customer_name: consult.customer?.customer_name,
-                inquiry_type: consult.inquiry_type,
-              },
-              timestamp: consult.created_at,
-              priority: 'normal',
-            });
+        if (consultError) {
+          logger.error('상담 요청 조회 오류:', {
+            error: consultError,
+            userId,
+            message: consultError.message,
+            code: consultError.code,
           });
+        } else {
+          logger.log('상담 요청 조회 결과:', {
+            userId,
+            count: consultations?.length || 0,
+            consultations: consultations?.map((c: any) => ({
+              id: c.id,
+              title: c.title,
+              author_id: c.author_id,
+              assigned_to: c.assigned_to,
+              created_at: c.created_at,
+            })),
+          });
+
+          if (consultations && consultations.length > 0) {
+            consultations.forEach((consult: any) => {
+              const authorName = consult.author?.name || '알 수 없는 사용자';
+              
+              notifications.push({
+                id: `sales_consultation_${consult.id}`,
+                type: 'sales_consultation',
+                title: '새 상담 요청',
+                message: `${authorName}님이 상담 요청을 등록했습니다: ${consult.title || '제목 없음'}`,
+                data: {
+                  consultation_id: consult.id,
+                  title: consult.title,
+                  author_name: authorName,
+                  author_id: consult.author_id,
+                  assigned_to: consult.assigned_to,
+                },
+                timestamp: consult.created_at,
+                priority: consult.priority === 'urgent' || consult.priority === 'high' ? 'high' : 'normal',
+              });
+            });
+          } else {
+            logger.log('상담 요청 알림 없음:', {
+              userId,
+              reason: consultations?.length === 0 ? '조회된 요청 없음' : 'consultations가 null',
+              lastCheckedDate: lastCheckedDate.toISOString(),
+            });
+          }
         }
       } catch (error) {
-        logger.error('상담 요청 조회 오류:', error);
+        logger.error('상담 요청 조회 중 예외 발생:', {
+          error,
+          userId,
+          message: error instanceof Error ? error.message : 'Unknown error',
+        });
       }
     }
 
@@ -314,14 +524,20 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // 5. 회의 알림 (다가오는 회의 및 새 예약)
+    // 5. 회의 알림 (마스터 어드민은 모든 회의, 일반 사용자는 자신이 참석하는 회의만)
     if (userId && (notificationTypes.includes('all') || notificationTypes.includes('meeting'))) {
       try {
+        logger.log('회의 알림 조회 시작:', {
+          userId,
+          isSuperAdmin,
+          lastCheckedDate: lastCheckedDate.toISOString(),
+        });
+
         const oneHourLater = new Date(now.getTime() + 60 * 60 * 1000); // 1시간 후
         const oneDayLater = new Date(now.getTime() + 24 * 60 * 60 * 1000); // 24시간 후
 
-        // 1) 새로 예약된 회의 (최근 30분 이내 생성)
-        const { data: newMeetings, error: newMeetingError } = await client
+        // 1) 새로 예약된 회의 (최근 생성)
+        let newMeetingQuery = client
           .from('meeting_reservations')
           .select(`
             *,
@@ -336,13 +552,96 @@ export async function GET(request: NextRequest) {
           .order('created_at', { ascending: false })
           .limit(20);
 
-        if (!newMeetingError && newMeetings) {
-          newMeetings.forEach((meeting: any) => {
-            // 참석자 확인 (attendees 필드에 사용자 이름이 포함되어 있는지)
-            const attendees = meeting.attendees || '';
-            const isAttendee = attendees.includes(userId) || meeting.user_id === userId;
+        const { data: newMeetings, error: newMeetingError } = await newMeetingQuery;
 
-            if (isAttendee) {
+        if (newMeetingError) {
+          logger.error('새 회의 조회 오류:', {
+            error: newMeetingError,
+            userId,
+            message: newMeetingError.message,
+            code: newMeetingError.code,
+          });
+        } else {
+          logger.log('새 회의 조회 결과:', {
+            userId,
+            count: newMeetings?.length || 0,
+            meetings: newMeetings?.map((m: any) => ({
+              id: m.id,
+              title: m.title,
+              user_id: m.user_id,
+              attendees: m.attendees,
+              created_at: m.created_at,
+              start_time: m.start_time,
+            })),
+          });
+
+          if (newMeetings && newMeetings.length > 0) {
+            newMeetings.forEach((meeting: any) => {
+              // 참석자 확인 함수 (문자열, 배열, JSON 모두 처리)
+              const isUserAttendee = (attendeesValue: any, creatorUserId: string, checkUserId: string): boolean => {
+                // 생성자인 경우
+                if (creatorUserId === checkUserId) {
+                  return true;
+                }
+                
+                if (!attendeesValue) return false;
+                
+                // 문자열인 경우
+                if (typeof attendeesValue === 'string') {
+                  try {
+                    // JSON 문자열인지 시도
+                    const parsed = JSON.parse(attendeesValue);
+                    if (Array.isArray(parsed)) {
+                      return parsed.includes(checkUserId) || parsed.some((a: any) => 
+                        (typeof a === 'string' && a === checkUserId) ||
+                        (typeof a === 'object' && a.id === checkUserId)
+                      );
+                    }
+                  } catch {
+                    // JSON이 아니면 일반 문자열로 처리 (콤마 구분 또는 단일 값)
+                    const attendeeList = attendeesValue.split(',').map((s: string) => s.trim());
+                    return attendeeList.includes(checkUserId);
+                  }
+                }
+                
+                // 배열인 경우
+                if (Array.isArray(attendeesValue)) {
+                  return attendeesValue.includes(checkUserId) || attendeesValue.some((a: any) => 
+                    (typeof a === 'string' && a === checkUserId) ||
+                    (typeof a === 'object' && a.id === checkUserId)
+                  );
+                }
+                
+                return false;
+              };
+
+              // 마스터 어드민이 아니면 참석자 확인
+              if (!isSuperAdmin) {
+                const isAttendee = isUserAttendee(meeting.attendees, meeting.user_id, userId);
+                if (!isAttendee) {
+                  logger.log('회의 참석자가 아님 - 제외:', {
+                    meetingId: meeting.id,
+                    userId,
+                    user_id: meeting.user_id,
+                    attendees: meeting.attendees,
+                  });
+                  return; // 참석자가 아니면 건너뛰기
+                }
+              }
+
+              // 마스터 어드민이거나 참석자인 경우 알림 추가
+              const meetingDate = new Date(meeting.created_at);
+              
+              // 오늘 날짜가 지난 알림은 제외 (오늘 날짜 이후만 알림)
+              if (meetingDate < todayStart) {
+                logger.log('오늘 이전 회의 - 제외:', {
+                  meetingId: meeting.id,
+                  created_at: meeting.created_at,
+                  todayStart: todayStart.toISOString(),
+                });
+                return;
+              }
+              
               const startTime = new Date(meeting.start_time);
               notifications.push({
                 id: `meeting_new_${meeting.id}`,
@@ -360,12 +659,18 @@ export async function GET(request: NextRequest) {
                 timestamp: meeting.created_at,
                 priority: 'normal',
               });
-            }
-          });
+            });
+          } else {
+            logger.log('새 회의 알림 없음:', {
+              userId,
+              reason: newMeetings?.length === 0 ? '조회된 회의 없음' : 'newMeetings가 null',
+              lastCheckedDate: lastCheckedDate.toISOString(),
+            });
+          }
         }
 
         // 2) 다가오는 회의 알림 (1시간 이내 시작 예정)
-        const { data: upcomingMeetings, error: upcomingError } = await client
+        let upcomingMeetingQuery = client
           .from('meeting_reservations')
           .select(`
             *,
@@ -380,13 +685,84 @@ export async function GET(request: NextRequest) {
           .order('start_time', { ascending: true })
           .limit(10);
 
-        if (!upcomingError && upcomingMeetings) {
-          upcomingMeetings.forEach((meeting: any) => {
-            // 참석자 확인
-            const attendees = meeting.attendees || '';
-            const isAttendee = attendees.includes(userId) || meeting.user_id === userId;
+        const { data: upcomingMeetings, error: upcomingError } = await upcomingMeetingQuery;
 
-            if (isAttendee) {
+        if (upcomingError) {
+          logger.error('다가오는 회의 조회 오류:', {
+            error: upcomingError,
+            userId,
+            message: upcomingError.message,
+            code: upcomingError.code,
+          });
+        } else {
+          logger.log('다가오는 회의 조회 결과:', {
+            userId,
+            count: upcomingMeetings?.length || 0,
+            meetings: upcomingMeetings?.map((m: any) => ({
+              id: m.id,
+              title: m.title,
+              user_id: m.user_id,
+              attendees: m.attendees,
+              start_time: m.start_time,
+              created_at: m.created_at,
+            })),
+          });
+
+          if (upcomingMeetings && upcomingMeetings.length > 0) {
+            upcomingMeetings.forEach((meeting: any) => {
+              // 참석자 확인 함수
+              const isUserAttendee = (attendeesValue: any, creatorUserId: string, checkUserId: string): boolean => {
+                // 생성자인 경우
+                if (creatorUserId === checkUserId) {
+                  return true;
+                }
+                
+                if (!attendeesValue) return false;
+                
+                // 문자열인 경우
+                if (typeof attendeesValue === 'string') {
+                  try {
+                    // JSON 문자열인지 시도
+                    const parsed = JSON.parse(attendeesValue);
+                    if (Array.isArray(parsed)) {
+                      return parsed.includes(checkUserId) || parsed.some((a: any) => 
+                        (typeof a === 'string' && a === checkUserId) ||
+                        (typeof a === 'object' && a.id === checkUserId)
+                      );
+                    }
+                  } catch {
+                    // JSON이 아니면 일반 문자열로 처리 (콤마 구분 또는 단일 값)
+                    const attendeeList = attendeesValue.split(',').map((s: string) => s.trim());
+                    return attendeeList.includes(checkUserId);
+                  }
+                }
+                
+                // 배열인 경우
+                if (Array.isArray(attendeesValue)) {
+                  return attendeesValue.includes(checkUserId) || attendeesValue.some((a: any) => 
+                    (typeof a === 'string' && a === checkUserId) ||
+                    (typeof a === 'object' && a.id === checkUserId)
+                  );
+                }
+                
+                return false;
+              };
+
+              // 마스터 어드민이 아니면 참석자 확인
+              if (!isSuperAdmin) {
+                const isAttendee = isUserAttendee(meeting.attendees, meeting.user_id, userId);
+                if (!isAttendee) {
+                  logger.log('회의 참석자가 아님 - 제외:', {
+                    meetingId: meeting.id,
+                    userId,
+                    user_id: meeting.user_id,
+                    attendees: meeting.attendees,
+                  });
+                  return; // 참석자가 아니면 건너뛰기
+                }
+              }
+
+              // 마스터 어드민이거나 참석자인 경우 알림 추가
               const startTime = new Date(meeting.start_time);
               const minutesUntilStart = Math.floor((startTime.getTime() - now.getTime()) / (60 * 1000));
               
@@ -394,6 +770,21 @@ export async function GET(request: NextRequest) {
               const meetingCreatedAt = new Date(meeting.created_at);
               if (meetingCreatedAt > lastCheckedDate) {
                 // 새로 생성된 회의는 위에서 이미 처리됨
+                logger.log('새로 생성된 회의 - 제외 (이미 처리됨):', {
+                  meetingId: meeting.id,
+                  created_at: meeting.created_at,
+                });
+                return;
+              }
+
+              // 오늘 날짜가 지난 알림은 제외 (오늘 날짜 이후만 알림)
+              const meetingStartDate = new Date(meeting.start_time);
+              if (meetingStartDate < todayStart) {
+                logger.log('오늘 이전 회의 - 제외:', {
+                  meetingId: meeting.id,
+                  start_time: meeting.start_time,
+                  todayStart: todayStart.toISOString(),
+                });
                 return;
               }
 
@@ -414,8 +805,13 @@ export async function GET(request: NextRequest) {
                 timestamp: meeting.start_time,
                 priority: minutesUntilStart <= 15 ? 'high' : 'normal',
               });
-            }
-          });
+            });
+          } else {
+            logger.log('다가오는 회의 알림 없음:', {
+              userId,
+              reason: upcomingMeetings?.length === 0 ? '조회된 회의 없음' : 'upcomingMeetings가 null',
+            });
+          }
         }
       } catch (error) {
         logger.error('회의 알림 조회 오류:', error);
@@ -432,6 +828,7 @@ export async function GET(request: NextRequest) {
     logger.log('알림 조회 완료:', {
       userId,
       email,
+      isSuperAdmin,
       notificationCount: notifications.length,
       types: notificationTypes,
       hasUserId: !!userId,
@@ -443,6 +840,12 @@ export async function GET(request: NextRequest) {
       notifications,
       count: notifications.length,
       last_checked: now.toISOString(),
+      user: {
+        id: userId || null,
+        email: email || null,
+        is_super_admin: isSuperAdmin,
+        name: userName || null,
+      },
     });
   } catch (error) {
     logger.error('알림 조회 중 예외 발생:', error);

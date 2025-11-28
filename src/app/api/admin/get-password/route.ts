@@ -5,6 +5,13 @@ import { decryptPassword } from "@/lib/auth";
 
 export async function GET(request: NextRequest) {
   try {
+    if (!supabaseAdmin) {
+      return NextResponse.json(
+        { error: "서버 설정 오류가 발생했습니다." },
+        { status: 500 }
+      );
+    }
+
     const searchParams = request.nextUrl.searchParams;
     const userId = searchParams.get("userId");
 

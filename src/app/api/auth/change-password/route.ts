@@ -5,6 +5,13 @@ import crypto from "crypto";
 
 export async function POST(request: NextRequest) {
   try {
+    if (!supabaseAdmin) {
+      return NextResponse.json(
+        { error: "서버 설정 오류가 발생했습니다." },
+        { status: 500 }
+      );
+    }
+
     const body = await request.json();
     const { userId, currentPassword, newPassword } = body;
 

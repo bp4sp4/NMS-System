@@ -2,15 +2,10 @@ const XLSX = require('xlsx');
 const { createClient } = require('@supabase/supabase-js');
 const fs = require('fs');
 const path = require('path');
-require('dotenv').config({ path: path.join(__dirname, '../.env.local') });
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-if (!supabaseUrl || !supabaseKey) {
-  console.error('Supabase credentials not found in environment variables');
-  process.exit(1);
-}
+// Supabase 연결 정보
+const supabaseUrl = 'https://fajlqvzdsvxouszknkxv.supabase.co';
+const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZhamxxdnpkc3Z4b3Vzemtua3h2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTY5NDcxMzEsImV4cCI6MjA3MjUyMzEzMX0.r-vAixBY1Xsn525vnlIYy5fLjNvlGFiNgeL8hdc7wLQ';
 
 const supabase = createClient(supabaseUrl, supabaseKey);
 

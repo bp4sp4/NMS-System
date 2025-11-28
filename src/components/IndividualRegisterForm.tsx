@@ -652,7 +652,7 @@ export default function IndividualRegisterForm({
         region: data.region?.trim() || "미지정",
         sub_region: data.subRegion?.trim() || null,
         practice_scheduled_date: data.practiceScheduledDate?.trim() || null,
-        status: allowStatusSelection ? selectedStatus : status, // Sales에서는 선택값, CRM에서는 고정값
+        ...((allowStatusSelection ? selectedStatus : status) !== "학생관리" && { status: allowStatusSelection ? selectedStatus : status }), // student_management 테이블에는 status 필드 없음
         payment_date: adjustedPaymentDate,
         class_start_date: data.classStartDate || null,
         payment_amount: paymentAmountNum,
@@ -671,19 +671,57 @@ export default function IndividualRegisterForm({
         insertData.created_at = adjustedCreatedAt;
       }
 
-      const { data: insertedData, error: insertError } = await supabase
-        .from("customers")
-        .insert(insertData)
-        .select("*");
+      // CRM에서는 student_management 테이블만, sales에서는 customers와 student_management 둘 다 저장
+      const finalStatusValue = allowStatusSelection ? selectedStatus : status;
+      
+      let insertedData: any[] = [];
+      
+      if (finalStatusValue === "학생관리") {
+        // CRM: student_management만 저장
+        const { data, error: insertError } = await supabase
+          .from("student_management")
+          .insert(insertData)
+          .select("*");
 
-      if (insertError) {
-        logger.error("데이터 저장 오류:", insertError);
-        alert(`등록 실패: ${insertError.message}`);
-        return;
+        if (insertError) {
+          logger.error("데이터 저장 오류:", insertError);
+          alert(`등록 실패: ${insertError.message}`);
+          return;
+        }
+        insertedData = data || [];
+      } else {
+        // Sales: customers와 student_management 둘 다 저장
+        // customers에 저장
+        const { data: customersData, error: customersError } = await supabase
+          .from("customers")
+          .insert(insertData)
+          .select("*");
+
+        if (customersError) {
+          logger.error("customers 저장 오류:", customersError);
+          alert(`등록 실패: ${customersError.message}`);
+          return;
+        }
+        insertedData = customersData || [];
+        
+        // student_management에도 저장 (status 필드 제거)
+        const studentManagementData = { ...insertData };
+        delete studentManagementData.status;
+        
+        const { error: studentManagementError } = await supabase
+          .from("student_management")
+          .insert(studentManagementData);
+
+        if (studentManagementError) {
+          logger.error("student_management 저장 오류:", studentManagementError);
+          // student_management 저장 실패해도 customers는 저장되었으므로 경고만 표시
+          console.warn("CRM 동기화 실패:", studentManagementError.message);
+        }
       }
 
-      // 활동 로그 기록 (일괄등록과 동일한 방식)
-      if (insertedData && insertedData.length > 0 && user) {
+      // 활동 로그 기록 (customers 테이블에 저장된 경우에만 기록)
+      // student_management 테이블에 저장된 데이터는 customers_activity_logs 외래키 제약조건 때문에 활동 로그 기록하지 않음
+      if (finalStatusValue !== "학생관리" && insertedData && insertedData.length > 0 && user) {
         try {
           await logCustomerCreate(
             insertedData[0].id,

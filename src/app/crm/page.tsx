@@ -408,10 +408,9 @@ export default function CRMDBPage() {
       while (hasMore) {
         batchCount++;
         const { data, error } = await supabase
-          .from("customers")
+          .from("student_management") // 학생관리 전용 테이블 사용
           .select("*")
           .eq("customer_type", "계약고객") // 계약고객만 표시
-          .eq("status", "학생관리") // CRM 페이지에서는 학생관리(status="학생관리")만 표시
           .order("created_at", { ascending: false })
           .range(from, from + batchSize - 1);
 
@@ -639,7 +638,7 @@ export default function CRMDBPage() {
         return;
       }
 
-      const { data, error } = await supabase.from("customers").insert([
+      const { data, error } = await supabase.from("student_management").insert([
         {
           branch: user.branch || "",
           team: user.team || "",
@@ -663,7 +662,6 @@ export default function CRMDBPage() {
           subject_practice_count: formData.subjectPracticeCount,
           inflow_path: formData.inflowPath?.trim() || "기타",
           notes: formData.notes?.trim() || null,
-          status: "학생관리", // CRM에서 등록한 데이터는 학생관리로 구분
         },
       ]).select();
 
@@ -731,9 +729,9 @@ export default function CRMDBPage() {
         return;
       }
 
-      // CRM에서 수정할 때는 status를 "학생관리"로 유지 (변경 불가)
+      // student_management 테이블 업데이트
       const { error } = await supabase
-        .from("customers")
+        .from("student_management")
         .update({
           course_type: formData.courseType?.trim() || "학점은행제",
           detail_course: formData.course?.trim() || "미지정",
@@ -753,7 +751,6 @@ export default function CRMDBPage() {
           subject_practice_count: formData.subjectPracticeCount,
           inflow_path: formData.inflowPath?.trim() || "기타",
           notes: formData.notes?.trim() || null,
-          status: "학생관리", // CRM에서 수정할 때도 status를 "학생관리"로 유지
         })
         .eq("id", itemId);
 
@@ -823,7 +820,7 @@ export default function CRMDBPage() {
         }
 
         const { error } = await supabase
-          .from("customers")
+          .from("student_management")
           .delete()
           .in("id", batch);
 
@@ -2405,7 +2402,7 @@ export default function CRMDBPage() {
                   onClick={async () => {
                     try {
                       const { error } = await supabase
-                        .from("customers")
+                        .from("student_management")
                         .update({ notes: selectedNotesItem.notes })
                         .eq("id", selectedNotesItem.id);
 
@@ -2712,10 +2709,9 @@ export default function CRMDBPage() {
                           inflow_path: "기타",
                           special_note: row.specialNote || "-",
                           notes: row.notes?.trim() || null,
-                          status: "학생관리", // CRM에서 등록한 데이터는 학생관리로 구분
                         }));
 
-                        const { data: insertedData, error } = await supabase.from("customers").insert(insertData).select("*");
+                        const { data: insertedData, error } = await supabase.from("student_management").insert(insertData).select("*");
 
                         if (error) {
                           logger.error("등록 오류:", error);

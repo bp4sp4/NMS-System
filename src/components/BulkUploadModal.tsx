@@ -1121,7 +1121,7 @@ export default function BulkUploadModal({
             region: data.region?.trim() || "미지정",
             sub_region: data.subRegion?.trim() || null,
             practice_scheduled_date: data.practiceScheduledDate?.trim() || null,
-            status: finalStatus, // CRM에서는 "학생관리", sales에서는 "등록완료" (명시적으로 설정)
+            ...(finalStatus !== "학생관리" && { status: finalStatus }), // student_management 테이블에는 status 필드 없음
             payment_date: adjustedPaymentDate,
             class_start_date: data.classStartDate || null,
             payment_amount: paymentAmount,
@@ -1140,27 +1140,66 @@ export default function BulkUploadModal({
             insertData.created_at = adjustedCreatedAt;
           }
 
-          const { data: insertedData, error } = await supabase.from("customers").insert(insertData).select("*");
-
-          if (error) {
-            failedCount++;
-            errors.push(`${data.customerName}: ${error.message}`);
+          // CRM에서는 student_management 테이블만, sales에서는 customers와 student_management 둘 다 저장
+          let insertedData: any[] = [];
+          
+          if (finalStatus === "학생관리") {
+            // CRM: student_management만 저장
+            const { data: insertedStudentData, error } = await supabase.from("student_management").insert(insertData).select("*");
+            
+            if (error) {
+              failedCount++;
+              errors.push(`${data.customerName}: ${error.message}`);
+            } else {
+              successCount++;
+              insertedData = insertedStudentData || [];
+              // student_management 테이블에 저장된 데이터는 customers_activity_logs 외래키 제약조건 때문에 활동 로그 기록하지 않음
+            }
           } else {
-            successCount++;
-            // 활동 로그 기록
-            if (insertedData && insertedData.length > 0 && user) {
-              try {
-                await logCustomerCreate(
-                  insertedData[0].id,
-                  insertedData[0],
-                  user.id,
-                  user.name,
-                  user.branch || undefined,
-                  user.team || undefined
-                );
-              } catch (logError) {
-                logger.error("활동 로그 기록 오류:", logError);
-                // 로그 기록 실패해도 등록은 성공으로 처리
+            // Sales: customers와 student_management 둘 다 저장
+            // customers에 저장
+            const { data: customersData, error: customersError } = await supabase
+              .from("customers")
+              .insert(insertData)
+              .select("*");
+
+            if (customersError) {
+              failedCount++;
+              errors.push(`${data.customerName}: ${customersError.message}`);
+            } else {
+              successCount++;
+              insertedData = customersData || [];
+              
+              // student_management에도 저장 (status 필드 제거)
+              if (insertedData && insertedData.length > 0) {
+                const studentManagementData = { ...insertedData[0] };
+                delete studentManagementData.status;
+                
+                const { error: studentManagementError } = await supabase
+                  .from("student_management")
+                  .insert(studentManagementData);
+
+                if (studentManagementError) {
+                  logger.error("student_management 저장 오류:", studentManagementError);
+                  // student_management 저장 실패해도 customers는 저장되었으므로 경고만 표시
+                  console.warn(`CRM 동기화 실패 (${data.customerName}):`, studentManagementError.message);
+                }
+              }
+              
+              // 활동 로그 기록
+              if (insertedData && insertedData.length > 0 && user) {
+                try {
+                  await logCustomerCreate(
+                    insertedData[0].id,
+                    insertedData[0],
+                    user.id,
+                    user.name,
+                    user.branch || undefined,
+                    user.team || undefined
+                  );
+                } catch (logError) {
+                  logger.error("활동 로그 기록 오류:", logError);
+                }
               }
             }
           }

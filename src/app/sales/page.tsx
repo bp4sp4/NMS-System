@@ -4124,12 +4124,32 @@ useEffect(() => {
                         status: "등록완료", // 매출등록 데이터는 등록완료로 구분
                       }));
 
+                      // Sales: customers와 student_management 둘 다 저장
+                      // customers에 저장
                       const { data: insertedData, error } = await supabase.from("customers").insert(insertData).select("*");
 
                       if (error) {
                         logger.error("등록 오류:", error);
                         alert(`등록 중 오류가 발생했습니다: ${error.message}`);
                         return;
+                      }
+
+                      // student_management에도 저장 (status 필드 제거)
+                      if (insertedData && insertedData.length > 0) {
+                        const studentManagementData = insertedData.map(item => {
+                          const { status, ...rest } = item;
+                          return rest;
+                        });
+                        
+                        const { error: studentManagementError } = await supabase
+                          .from("student_management")
+                          .insert(studentManagementData);
+
+                        if (studentManagementError) {
+                          logger.error("student_management 저장 오류:", studentManagementError);
+                          // student_management 저장 실패해도 customers는 저장되었으므로 경고만 표시
+                          console.warn("CRM 동기화 실패:", studentManagementError.message);
+                        }
                       }
 
                       // 활동 로그 기록

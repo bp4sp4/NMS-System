@@ -159,6 +159,13 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
             icon: Settings,
           },
           {
+            name: "전월처리 설정",
+            href: "/admin/previous-month-settings",
+            description: "전월처리 기능 설정",
+            adminOnly: true,
+            icon: Settings,
+          },
+          {
             name: "활동 로그",
             href: "/admin/activity-logs",
             description: "고객 데이터 변경 이력",

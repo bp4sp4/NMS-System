@@ -11,6 +11,7 @@ import {
   getAllInstitutions,
 } from "@/lib/commission";
 import { logCustomerCreate } from "@/lib/customerActivityLog";
+import { getActivePreviousMonth } from "@/lib/previousMonthSettings";
 import styles from "./BulkUploadModal.module.css";
 
 interface BulkUploadData {
@@ -52,6 +53,7 @@ interface BulkUploadModalProps {
     branch: string;
     team: string;
   };
+  isPreviousMonth?: boolean;
 }
 
 // 유효한 옵션들 정의 (현재 폼에 맞게 업데이트)
@@ -413,6 +415,7 @@ export default function BulkUploadModal({
   onClose,
   onSuccess,
   user,
+  isPreviousMonth = false,
 }: BulkUploadModalProps) {
   const [step, setStep] = useState<
     "upload" | "validating" | "preview" | "processing" | "result"
@@ -1077,6 +1080,24 @@ export default function BulkUploadModal({
             continue;
           }
 
+          // 전월처리 로직: payment_date를 설정된 달로 조정
+          let adjustedPaymentDate = data.paymentDate || null;
+          if (isPreviousMonth) {
+            const targetMonth = await getActivePreviousMonth();
+            if (targetMonth !== null) {
+              // payment_date가 있으면 그 연도를 사용, 없으면 현재 연도 사용
+              const currentYear = data.paymentDate 
+                ? new Date(data.paymentDate).getFullYear()
+                : new Date().getFullYear();
+              // 설정된 달의 마지막 날짜로 설정
+              // JavaScript Date는 month가 0-based이므로, targetMonth(1-12)를 사용하려면 targetMonth를 그대로 사용
+              // 예: targetMonth가 9이면 new Date(2025, 9, 0)는 2025년 9월 1일의 전날 = 8월 31일
+              // 따라서 9월의 마지막 날을 구하려면 new Date(2025, 10, 0)를 사용해야 함 (10월 1일의 전날 = 9월 30일)
+              const lastDayOfMonth = new Date(currentYear, targetMonth, 0).getDate();
+              adjustedPaymentDate = `${currentYear}-${String(targetMonth).padStart(2, '0')}-${String(lastDayOfMonth).padStart(2, '0')}`;
+            }
+          }
+
           const { data: insertedData, error } = await supabase.from("customers").insert({
             branch: user.branch || "",
             team: user.team || "",
@@ -1092,7 +1113,7 @@ export default function BulkUploadModal({
             sub_region: data.subRegion?.trim() || null,
             practice_scheduled_date: data.practiceScheduledDate?.trim() || null,
             status: "등록완료",
-            payment_date: data.paymentDate || null,
+            payment_date: adjustedPaymentDate,
             class_start_date: data.classStartDate || null,
             payment_amount: paymentAmount,
             commission: commission,

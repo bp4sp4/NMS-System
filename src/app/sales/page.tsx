@@ -29,6 +29,7 @@ import { useMaintenanceCheck } from "@/utils/maintenanceCheck";
 import styles from "./page.module.css";
 import CustomerDetailModal from "@/components/CustomerDetailModal";
 import DateRangePickerModal from "@/components/DateRangePickerModal";
+import PreviousMonthModal from "@/components/PreviousMonthModal";
 
 const teamLeaderMap: Record<string, string> = {
   "장은혜": "장은혜",
@@ -139,6 +140,7 @@ export default function CRMPage() {
   const [editingItem, setEditingItem] = useState<string | null>(null);
   const [isBulkUploadOpen, setIsBulkUploadOpen] = useState(false);
   const [isIndividualRegisterOpen, setIsIndividualRegisterOpen] = useState(false);
+  const [isPreviousMonthModalOpen, setIsPreviousMonthModalOpen] = useState(false);
   const [selectedNotesItem, setSelectedNotesItem] = useState<CRMData | null>(null);
   const [isNotesModalOpen, setIsNotesModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -1202,6 +1204,39 @@ useEffect(() => {
       }
     }
     
+    // 필터가 없을 때 권한에 따라 데이터 반환
+    // 경영지원본부 본부장은 필터가 없어도 전체 데이터 볼 수 있어야 함
+    if (userPermission === 'master_admin') {
+      return allCrmData;
+    } else if (userPermission === 'branch_manager' && user.branch === SPECIAL_MASTER_BRANCH) {
+      return allCrmData;
+    } else if (userPermission === 'branch_manager' && user.branch) {
+      // 본부장의 경우 자신의 지점 데이터 + 자신이 등록한 매출 포함
+      const branchData = allCrmData.filter(item => item.branch === user.branch);
+      const personalData = allCrmData.filter(item => item.manager === user.name);
+      const combinedIds = new Set([...branchData.map(d => d.id), ...personalData.map(d => d.id)]);
+      return allCrmData.filter(item => combinedIds.has(item.id));
+    } else if (userPermission === 'team_leader' && user.team) {
+      // 팀장의 경우 팀 내 데이터 + 자신이 등록한 매출 포함
+      const normalizeTeam = (team: string) => {
+        if (!team) return "";
+        const match = team.match(/^(\d+)[-]?\d*팀$/);
+        if (match) {
+          return `${match[1]}팀`;
+        }
+        return team.trim();
+      };
+      
+      const userTeamNormalized = normalizeTeam(user.team);
+      const teamData = allCrmData.filter(item => {
+        const itemTeamNormalized = normalizeTeam(item.team);
+        return itemTeamNormalized === userTeamNormalized && item.branch === user.branch;
+      });
+      const personalData = allCrmData.filter(item => item.manager === user.name);
+      const combinedIds = new Set([...teamData.map(d => d.id), ...personalData.map(d => d.id)]);
+      return allCrmData.filter(item => combinedIds.has(item.id));
+    }
+    
     // 필터가 없으면 기본 데이터 사용 (자신의 매출만)
     return crmData;
   };
@@ -1251,37 +1286,26 @@ useEffect(() => {
     const monthMatch = filters.months.length === 0 || filters.months.includes(itemMonth.toString());
 
     // 담당자 필터링 (다중 선택)
+    // getFilteredDataSource()에서 이미 권한에 따라 데이터를 필터링했으므로,
+    // 여기서는 담당자 필터가 선택된 경우에만 추가 필터링
     let managerMatch = true;
-    if (
-      userPermission === 'master_admin' ||
-      (userPermission === 'branch_manager' && user?.branch === SPECIAL_MASTER_BRANCH)
-    ) {
-      managerMatch =
-        filters.managers.length === 0 || filters.managers.includes(item.manager);
-    } else {
-      const accessibleSet =
-        accessibleManagerNames.length > 0
-          ? new Set(accessibleManagerNames)
-          : new Set(user?.name ? [user.name] : []);
-      const defaultManagerSet =
-        userPermission === 'master_admin' ||
-        (userPermission === 'branch_manager' && user?.branch === SPECIAL_MASTER_BRANCH) ||
-        userPermission === 'team_leader' ||
-        userPermission === 'sub_team_leader'
-          ? new Set(accessibleSet)
-          : user?.name
-          ? new Set([user.name])
-          : new Set<string>();
+    if (filters.managers.length > 0) {
       // 담당자 필터가 선택된 경우, 선택된 담당자만 표시
-      // 필터가 없는 경우, 자신의 매출만 표시
-      if (filters.managers.length > 0) {
+      if (
+        userPermission === 'master_admin' ||
+        (userPermission === 'branch_manager' && user?.branch === SPECIAL_MASTER_BRANCH)
+      ) {
+        managerMatch = filters.managers.includes(item.manager);
+      } else {
+        const accessibleSet =
+          accessibleManagerNames.length > 0
+            ? new Set(accessibleManagerNames)
+            : new Set(user?.name ? [user.name] : []);
         const selectedManagers = filters.managers.filter(manager => accessibleSet.has(manager));
         managerMatch = selectedManagers.length > 0 && selectedManagers.includes(item.manager);
-      } else {
-        // 필터가 없으면 자신의 매출만 표시
-        managerMatch = item.manager === user?.name;
       }
     }
+    // 필터가 없는 경우, getFilteredDataSource()에서 이미 필터링된 데이터를 그대로 사용
 
     return searchMatch && dateRangeMatch && yearMatch && monthMatch && managerMatch;
   });
@@ -1750,20 +1774,39 @@ useEffect(() => {
 
     try {
       // 모든 CRM 데이터를 먼저 가져온 후 권한에 따라 필터링
-      const { data, error } = await supabase
-        .from("customers")
-        .select("*")
-        .eq("customer_type", "계약고객") // CRM에서는 계약고객만 표시
-        .order("created_at", { ascending: false });
+      // Supabase는 기본적으로 1000개로 제한되므로 반복 쿼리로 모든 데이터 가져오기
+      let allData: any[] = [];
+      let from = 0;
+      const batchSize = 1000;
+      let hasMore = true;
 
-      if (error) {
-        logger.error("CRM 데이터 가져오기 오류:", error);
-        return;
+      while (hasMore) {
+        const { data, error } = await supabase
+          .from("customers")
+          .select("*")
+          .eq("customer_type", "계약고객") // CRM에서는 계약고객만 표시
+          .order("created_at", { ascending: false })
+          .range(from, from + batchSize - 1);
+
+        if (error) {
+          logger.error("CRM 데이터 가져오기 오류:", error);
+          break;
+        }
+
+        if (data && data.length > 0) {
+          allData = [...allData, ...data];
+          from += batchSize;
+          hasMore = data.length === batchSize; // 정확히 batchSize만큼 가져왔다면 더 있을 수 있음
+        } else {
+          hasMore = false;
+        }
       }
+
+      logger.log(`데이터베이스에서 가져온 총 데이터 개수: ${allData.length}건`);
 
       // 데이터베이스 형식을 프론트엔드 형식으로 변환
       const convertedData: CRMData[] =
-        data?.map((item) => ({
+        allData.map((item) => ({
           id: item.id,
           branch: item.branch,
           team: item.team,
@@ -1882,11 +1925,35 @@ useEffect(() => {
                 defaultData = convertedData.filter(item => item.manager === user.name);
               }
             } else if (permission === 'team_leader' || permission === 'sub_team_leader') {
-              // 기본적으로는 자신이 등록한 매출만 표시
-              defaultData = convertedData.filter(item => item.manager === user.name);
+              // 팀장의 경우 팀 내 데이터 + 자신이 등록한 매출 포함
+              if (user.team) {
+                const normalizeTeam = (team: string) => {
+                  if (!team) return "";
+                  // "1-1팀" -> "1팀", "1-2팀" -> "1팀" 등으로 정규화
+                  const match = team.match(/^(\d+)[-]?\d*팀$/);
+                  if (match) {
+                    return `${match[1]}팀`;
+                  }
+                  return team.trim();
+                };
+                
+                const userTeamNormalized = normalizeTeam(user.team);
+                const teamData = convertedData.filter(item => {
+                  const itemTeamNormalized = normalizeTeam(item.team);
+                  return itemTeamNormalized === userTeamNormalized && item.branch === user.branch;
+                });
+                const personalData = convertedData.filter(item => item.manager === user.name);
+                // 중복 제거를 위해 Set 사용
+                const combinedIds = new Set([...teamData.map(d => d.id), ...personalData.map(d => d.id)]);
+                defaultData = convertedData.filter(item => combinedIds.has(item.id));
+              } else {
+                // 팀 정보가 없으면 자신의 매출만 표시
+                defaultData = convertedData.filter(item => item.manager === user.name);
+              }
               logger.log("팀장 매출관리 필터링 결과:", {
                 userName: user.name,
                 permission: permission,
+                userTeam: user.team,
                 assignedUserIds: assignedUserIds,
                 assignedManagerNames: assignedManagerNames,
                 totalData: convertedData.length,
@@ -2838,6 +2905,14 @@ useEffect(() => {
               <div className="flex space-x-3">
                 <button
                   onClick={() => {
+                    setIsPreviousMonthModalOpen(true);
+                  }}
+                  className="!bg-orange-600 dark:!bg-orange-700 text-white px-6 py-2 rounded-lg hover:!bg-orange-700 dark:hover:!bg-orange-800 transition-all font-semibold shadow-sm"
+                >
+                  전월처리
+                </button>
+                <button
+                  onClick={() => {
                     setIsIndividualRegisterOpen(true);
                   }}
                   className="!bg-blue-600 dark:!bg-blue-700 text-white px-6 py-2 rounded-lg hover:!bg-blue-700 dark:hover:!bg-blue-800 transition-all font-semibold shadow-sm"
@@ -3403,6 +3478,12 @@ useEffect(() => {
       <IndividualRegisterForm
         isOpen={isIndividualRegisterOpen}
         onClose={() => setIsIndividualRegisterOpen(false)}
+        onSuccess={fetchCRMData}
+        user={user!}
+      />
+      <PreviousMonthModal
+        isOpen={isPreviousMonthModalOpen}
+        onClose={() => setIsPreviousMonthModalOpen(false)}
         onSuccess={fetchCRMData}
         user={user!}
       />

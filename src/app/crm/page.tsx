@@ -7,6 +7,7 @@ import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import Header from "@/components/Navigation";
 import BulkUploadModal from "@/components/BulkUploadModal";
 import IndividualRegisterForm from "@/components/IndividualRegisterForm";
+import PreviousMonthModal from "@/components/PreviousMonthModal";
 import { supabase } from "@/lib/supabase";
 import {
   getInstitutionAbbreviation,
@@ -112,6 +113,7 @@ export default function CRMDBPage() {
   const [editingItem, setEditingItem] = useState<string | null>(null);
   const [isBulkUploadOpen, setIsBulkUploadOpen] = useState(false);
   const [isIndividualRegisterOpen, setIsIndividualRegisterOpen] = useState(false);
+  const [isPreviousMonthModalOpen, setIsPreviousMonthModalOpen] = useState(false);
   const [selectedNotesItem, setSelectedNotesItem] = useState<CRMDBData | null>(null);
   const [isNotesModalOpen, setIsNotesModalOpen] = useState(false);
   const [userPermission, setUserPermission] = useState<string | null>(null);
@@ -390,22 +392,39 @@ export default function CRMDBPage() {
 
     try {
       // 모든 데이터 조회 (필터링은 프론트엔드에서 처리)
-      const query = supabase
-        .from("customers")
-        .select("*")
-        .eq("customer_type", "계약고객") // CRM에서는 계약고객만 표시
-        .order("created_at", { ascending: false });
+      // Supabase는 기본적으로 1000개로 제한되므로 반복 쿼리로 모든 데이터 가져오기
+      let allData: any[] = [];
+      let from = 0;
+      const batchSize = 1000;
+      let hasMore = true;
 
-      const { data, error } = await query;
+      while (hasMore) {
+        const { data, error } = await supabase
+          .from("customers")
+          .select("*")
+          .eq("customer_type", "계약고객") // CRM에서는 계약고객만 표시
+          .order("created_at", { ascending: false })
+          .range(from, from + batchSize - 1);
 
-      if (error) {
-        logger.error("CRM 데이터 가져오기 오류:", error);
-        return;
+        if (error) {
+          logger.error("CRM 데이터 가져오기 오류:", error);
+          break;
+        }
+
+        if (data && data.length > 0) {
+          allData = [...allData, ...data];
+          from += batchSize;
+          hasMore = data.length === batchSize; // 정확히 batchSize만큼 가져왔다면 더 있을 수 있음
+        } else {
+          hasMore = false;
+        }
       }
+
+      logger.log(`데이터베이스에서 가져온 총 데이터 개수: ${allData.length}건`);
 
       // 데이터베이스 형식을 프론트엔드 형식으로 변환
       const convertedData: CRMDBData[] =
-        data?.map((item) => ({
+        allData.map((item) => ({
           id: item.id,
           branch: item.branch,
           team: item.team,
@@ -1807,6 +1826,14 @@ export default function CRMDBPage() {
               <div className="flex space-x-3">
                 <button
                   onClick={() => {
+                    setIsPreviousMonthModalOpen(true);
+                  }}
+                  className="!bg-orange-600 dark:!bg-orange-700 text-white px-6 py-2 rounded-lg hover:!bg-orange-700 dark:hover:!bg-orange-800 transition-all font-semibold shadow-sm"
+                >
+                  전월처리
+                </button>
+                <button
+                  onClick={() => {
                     setIsIndividualRegisterOpen(true);
                   }}
                   className="!bg-blue-600 dark:!bg-blue-700 text-white px-6 py-2 rounded-lg hover:!bg-blue-700 dark:hover:!bg-blue-800 transition-all font-semibold shadow-sm"
@@ -2242,6 +2269,12 @@ export default function CRMDBPage() {
         <IndividualRegisterForm
           isOpen={isIndividualRegisterOpen}
           onClose={() => setIsIndividualRegisterOpen(false)}
+          onSuccess={fetchCRMData}
+          user={user!}
+        />
+        <PreviousMonthModal
+          isOpen={isPreviousMonthModalOpen}
+          onClose={() => setIsPreviousMonthModalOpen(false)}
           onSuccess={fetchCRMData}
           user={user!}
         />

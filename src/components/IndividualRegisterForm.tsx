@@ -27,6 +27,8 @@ interface IndividualRegisterFormProps {
     team?: string;
   };
   isPreviousMonth?: boolean;
+  status?: string; // CRM에서는 "학생관리", sales에서는 "등록완료" 또는 선택 가능
+  allowStatusSelection?: boolean; // Sales 페이지에서 status 선택 가능 여부
 }
 
 interface RegisterFormData {
@@ -178,6 +180,8 @@ export default function IndividualRegisterForm({
   onSuccess,
   user,
   isPreviousMonth = false,
+  status = "등록완료", // 기본값은 "등록완료" (sales용)
+  allowStatusSelection = false, // 기본값은 false (CRM에서는 선택 불가)
 }: IndividualRegisterFormProps) {
   const {
     register,
@@ -217,6 +221,7 @@ export default function IndividualRegisterForm({
   const [autocompleteStates, setAutocompleteStates] = useState<
     Record<string, { show: boolean; filtered: string[]; selectedIndex: number }>
   >({});
+  const [selectedStatus, setSelectedStatus] = useState<string>(status); // status 선택 state
 
   const formRef = useRef<HTMLFormElement>(null);
   const practiceDatePrevValueRef = useRef<string>("");
@@ -647,7 +652,7 @@ export default function IndividualRegisterForm({
         region: data.region?.trim() || "미지정",
         sub_region: data.subRegion?.trim() || null,
         practice_scheduled_date: data.practiceScheduledDate?.trim() || null,
-        status: "등록완료",
+        status: allowStatusSelection ? selectedStatus : status, // Sales에서는 선택값, CRM에서는 고정값
         payment_date: adjustedPaymentDate,
         class_start_date: data.classStartDate || null,
         payment_amount: paymentAmountNum,
@@ -1352,6 +1357,27 @@ export default function IndividualRegisterForm({
                   )}
                 </div>
               </div>
+
+              {/* 등록 유형 선택 (Sales 페이지에서만 표시) */}
+              {allowStatusSelection && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    등록 유형 <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    value={selectedStatus}
+                    onChange={(e) => setSelectedStatus(e.target.value)}
+                    style={{ backgroundColor: '#fafafa', color: '#000000' }}
+                    className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg"
+                  >
+                    <option value="등록완료">매출등록</option>
+                    <option value="학생관리">학생관리</option>
+                  </select>
+                  <p className="mt-1 text-xs text-gray-500">
+                    매출등록: 랭킹에 포함됨 | 학생관리: 랭킹에 포함되지 않음
+                  </p>
+                </div>
+              )}
 
               {/* 특이사항 */}
               <div>

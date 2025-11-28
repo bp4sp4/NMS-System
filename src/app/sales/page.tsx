@@ -1792,7 +1792,8 @@ useEffect(() => {
         const { data, error } = await supabase
           .from("customers")
           .select("*")
-          .eq("customer_type", "계약고객") // CRM에서는 계약고객만 표시
+          .eq("customer_type", "계약고객") // 계약고객만 표시
+          .eq("status", "등록완료") // Sales 페이지에서는 매출등록(status="등록완료")만 표시
           .order("created_at", { ascending: false })
           .range(from, from + batchSize - 1);
 
@@ -3517,6 +3518,7 @@ useEffect(() => {
         onClose={() => setIsIndividualRegisterOpen(false)}
         onSuccess={fetchCRMData}
         user={user!}
+        allowStatusSelection={true} // Sales 페이지에서는 status 선택 가능
       />
       <PreviousMonthModal
         isOpen={isPreviousMonthModalOpen}
@@ -4119,6 +4121,7 @@ useEffect(() => {
                         inflow_path: "기타",
                         special_note: row.specialNote || "-",
                         notes: row.notes?.trim() || null,
+                        status: "등록완료", // 매출등록 데이터는 등록완료로 구분
                       }));
 
                       const { data: insertedData, error } = await supabase.from("customers").insert(insertData).select("*");

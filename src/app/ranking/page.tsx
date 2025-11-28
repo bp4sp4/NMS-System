@@ -721,6 +721,7 @@ export default function RankingPage() {
               .from("customers")
               .select("payment_amount")
               .eq("manager", managerName)
+              .eq("status", "등록완료") // 매출등록 기준으로만 랭킹 계산 (학생관리 제외)
               .gte("created_at", startDate.toISOString())
               .lte("created_at", endDate.toISOString());
 
@@ -819,6 +820,7 @@ export default function RankingPage() {
       const { data, error } = await supabase
         .from("customers")
         .select("*")
+        .eq("status", "등록완료") // 매출등록 기준으로만 랭킹 계산 (학생관리 제외)
         .gte("created_at", startDate.toISOString())
         .lte("created_at", endDate.toISOString())
         .order("created_at", { ascending: false });
@@ -828,7 +830,11 @@ export default function RankingPage() {
         return;
       }
 
-      logger.log("필터링된 데이터 개수:", data?.length || 0);
+      // 매출등록 데이터만 필터링 (status가 "등록완료"인 것만, 학생관리 제외)
+      // CRM에서 등록한 데이터는 status가 "학생관리"로 설정되므로 자동으로 제외됨
+      const filteredData = data?.filter((item) => item.status === "등록완료") || [];
+      
+      logger.log("필터링된 데이터 개수:", filteredData.length, "(전체:", data?.length || 0, ")");
 
       // 담당자별로 데이터 그룹화
       const managerStats = new Map<
@@ -853,7 +859,7 @@ export default function RankingPage() {
         }
       >();
 
-      data?.forEach((item) => {
+      filteredData.forEach((item) => {
         // 담당자별 통계
         const managerKey = item.manager;
         if (!managerStats.has(managerKey)) {
@@ -1449,9 +1455,36 @@ export default function RankingPage() {
         <div className={styles.mainContent}>
           {/* 헤더 */}
           <div className={styles.header}>
-            <h1 className={styles.title}>
-              랭킹 {individualFilters.month || ""}월 기준
-            </h1>
+            <div className={styles.headerTop}>
+              <h1 className={styles.title}>
+                랭킹 {individualFilters.month || ""}월 기준
+              </h1>
+              <button
+                className={`${styles.refreshButton} ${isUpdating ? styles.updating : ""}`}
+                onClick={() => fetchRankingData()}
+                disabled={isUpdating}
+              >
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                  style={{
+                    animation: isUpdating ? "spin 1s linear infinite" : "none",
+                  }}
+                >
+                  <path
+                    d="M8 2V6M8 2L6 4M8 2L10 4M8 14V10M8 14L6 12M8 14L10 12M2 8H6M2 8L4 6M2 8L4 10M14 8H10M14 8L12 6M14 8L12 10"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                {isUpdating ? "업데이트 중..." : "새로고침"}
+              </button>
+            </div>
             <p className={styles.subtitle}>
               실시간 순위 변동을 확인하세요
               <br />

@@ -135,7 +135,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-left: 3rem;
+  margin-bottom: 0.5rem;
 }
 
 .title {
@@ -173,6 +173,15 @@
 
 .refreshButton.updating {
   background-color: #10b981;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .subtitle {

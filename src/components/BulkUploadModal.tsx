@@ -54,6 +54,7 @@ interface BulkUploadModalProps {
     team: string;
   };
   isPreviousMonth?: boolean;
+  status?: string; // CRM에서는 "학생관리", sales에서는 "등록완료"
 }
 
 // 유효한 옵션들 정의 (현재 폼에 맞게 업데이트)
@@ -416,6 +417,7 @@ export default function BulkUploadModal({
   onSuccess,
   user,
   isPreviousMonth = false,
+  status = "등록완료", // 기본값은 "등록완료" (sales용)
 }: BulkUploadModalProps) {
   const [step, setStep] = useState<
     "upload" | "validating" | "preview" | "processing" | "result"
@@ -1102,6 +1104,9 @@ export default function BulkUploadModal({
             }
           }
 
+          // status가 명시적으로 전달되지 않았을 경우를 대비해 기본값 처리
+          const finalStatus = status || "등록완료"; // prop이 없으면 기본값 사용
+          
           const insertData: any = {
             branch: user.branch || "",
             team: user.team || "",
@@ -1116,7 +1121,7 @@ export default function BulkUploadModal({
             region: data.region?.trim() || "미지정",
             sub_region: data.subRegion?.trim() || null,
             practice_scheduled_date: data.practiceScheduledDate?.trim() || null,
-            status: "등록완료",
+            status: finalStatus, // CRM에서는 "학생관리", sales에서는 "등록완료" (명시적으로 설정)
             payment_date: adjustedPaymentDate,
             class_start_date: data.classStartDate || null,
             payment_amount: paymentAmount,

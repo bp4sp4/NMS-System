@@ -410,7 +410,8 @@ export default function CRMDBPage() {
         const { data, error } = await supabase
           .from("customers")
           .select("*")
-          .eq("customer_type", "계약고객") // CRM에서는 계약고객만 표시
+          .eq("customer_type", "계약고객") // 계약고객만 표시
+          .eq("status", "학생관리") // CRM 페이지에서는 학생관리(status="학생관리")만 표시
           .order("created_at", { ascending: false })
           .range(from, from + batchSize - 1);
 
@@ -662,6 +663,7 @@ export default function CRMDBPage() {
           subject_practice_count: formData.subjectPracticeCount,
           inflow_path: formData.inflowPath?.trim() || "기타",
           notes: formData.notes?.trim() || null,
+          status: "학생관리", // CRM에서 등록한 데이터는 학생관리로 구분
         },
       ]).select();
 
@@ -729,6 +731,7 @@ export default function CRMDBPage() {
         return;
       }
 
+      // CRM에서 수정할 때는 status를 "학생관리"로 유지 (변경 불가)
       const { error } = await supabase
         .from("customers")
         .update({
@@ -750,6 +753,7 @@ export default function CRMDBPage() {
           subject_practice_count: formData.subjectPracticeCount,
           inflow_path: formData.inflowPath?.trim() || "기타",
           notes: formData.notes?.trim() || null,
+          status: "학생관리", // CRM에서 수정할 때도 status를 "학생관리"로 유지
         })
         .eq("id", itemId);
 
@@ -2308,6 +2312,7 @@ export default function CRMDBPage() {
           onClose={() => setIsIndividualRegisterOpen(false)}
           onSuccess={fetchCRMData}
           user={user!}
+          status="학생관리" // CRM에서는 학생관리만 등록 가능
         />
         <PreviousMonthModal
           isOpen={isPreviousMonthModalOpen}
@@ -2323,6 +2328,7 @@ export default function CRMDBPage() {
             onClose={() => setIsBulkUploadOpen(false)}
             onSuccess={fetchCRMData}
             user={user!}
+            status="학생관리" // CRM에서 등록 시 status를 '학생관리'로 설정
           />
         )}
 
@@ -2706,6 +2712,7 @@ export default function CRMDBPage() {
                           inflow_path: "기타",
                           special_note: row.specialNote || "-",
                           notes: row.notes?.trim() || null,
+                          status: "학생관리", // CRM에서 등록한 데이터는 학생관리로 구분
                         }));
 
                         const { data: insertedData, error } = await supabase.from("customers").insert(insertData).select("*");

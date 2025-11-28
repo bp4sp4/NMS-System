@@ -610,8 +610,9 @@ export default function IndividualRegisterForm({
         data.specialNote
       );
 
-      // 전월처리 로직: payment_date를 설정된 달로 조정
+      // 전월처리 로직: payment_date와 created_at을 설정된 달로 조정
       let adjustedPaymentDate = data.paymentDate || null;
+      let adjustedCreatedAt: string | undefined = undefined;
       if (isPreviousMonth) {
         const targetMonth = await getActivePreviousMonth();
         if (targetMonth !== null) {
@@ -620,44 +621,54 @@ export default function IndividualRegisterForm({
             ? new Date(data.paymentDate).getFullYear()
             : new Date().getFullYear();
           // 설정된 달의 마지막 날짜로 설정
-          // JavaScript Date는 month가 0-based이므로, targetMonth(1-12)를 사용하려면 targetMonth를 그대로 사용
-          // 예: targetMonth가 9이면 new Date(2025, 9, 0)는 2025년 9월 1일의 전날 = 8월 31일
-          // 따라서 9월의 마지막 날을 구하려면 new Date(2025, 10, 0)를 사용해야 함 (10월 1일의 전날 = 9월 30일)
+          // JavaScript Date는 month가 0-based이므로, targetMonth(1-12)를 그대로 사용하면 됩니다
+          // 예: targetMonth가 10이면 new Date(2025, 10, 0)는 2025년 11월 1일의 전날 = 2025년 10월 31일
+          // 따라서 targetMonth의 마지막 날을 구하려면 new Date(year, targetMonth, 0)를 사용합니다
           const lastDayOfMonth = new Date(currentYear, targetMonth, 0).getDate();
-          adjustedPaymentDate = `${currentYear}-${String(targetMonth).padStart(2, '0')}-${String(lastDayOfMonth).padStart(2, '0')}`;
+          const targetDate = `${currentYear}-${String(targetMonth).padStart(2, '0')}-${String(lastDayOfMonth).padStart(2, '0')}`;
+          adjustedPaymentDate = targetDate;
+          // created_at도 설정된 월의 마지막 날짜로 설정 (시간은 23:59:59로 설정)
+          adjustedCreatedAt = `${targetDate}T23:59:59.000Z`;
         }
       }
 
       // 데이터베이스에 저장 (일괄등록과 동일한 로직)
+      const insertData: any = {
+        branch: user.branch || "",
+        team: user.team || "",
+        manager: user.name,
+        customer_type: "계약고객",
+        course_type: data.courseType?.trim() || "학점은행제",
+        detail_course: data.course?.trim() || "미지정",
+        institution: data.institution?.trim() || "미지정",
+        customer_name: data.customerName?.trim() || "미지정",
+        contact: data.contact || "",
+        education: data.education?.trim() || "미지정",
+        region: data.region?.trim() || "미지정",
+        sub_region: data.subRegion?.trim() || null,
+        practice_scheduled_date: data.practiceScheduledDate?.trim() || null,
+        status: "등록완료",
+        payment_date: adjustedPaymentDate,
+        class_start_date: data.classStartDate || null,
+        payment_amount: paymentAmountNum,
+        commission: commissionResult.commission || 0,
+        subject_theory_count: subjectCountNum,
+        subject_face_to_face_count: 0,
+        subject_practice_count: 0,
+        inflow_path: "기타",
+        student_id: data.studentId?.trim() || null,
+        special_note: data.specialNote || "-",
+        notes: data.notes?.trim() || null,
+      };
+
+      // 전월처리 시 created_at 명시적으로 설정
+      if (adjustedCreatedAt) {
+        insertData.created_at = adjustedCreatedAt;
+      }
+
       const { data: insertedData, error: insertError } = await supabase
         .from("customers")
-        .insert({
-          branch: user.branch || "",
-          team: user.team || "",
-          manager: user.name,
-          customer_type: "계약고객",
-          course_type: data.courseType?.trim() || "학점은행제",
-          detail_course: data.course?.trim() || "미지정",
-          institution: data.institution?.trim() || "미지정",
-          customer_name: data.customerName?.trim() || "미지정",
-          contact: data.contact || "",
-          education: data.education?.trim() || "미지정",
-          region: data.region?.trim() || "미지정",
-          sub_region: data.subRegion?.trim() || null,
-          practice_scheduled_date: data.practiceScheduledDate?.trim() || null,
-          status: "등록완료",
-          payment_date: adjustedPaymentDate,
-          class_start_date: data.classStartDate || null,
-          payment_amount: paymentAmountNum,
-          commission: commissionResult.commission || 0,
-          subject_theory_count: subjectCountNum,
-          subject_face_to_face_count: 0,
-          subject_practice_count: 0,
-          inflow_path: "기타",
-          student_id: data.studentId?.trim() || null,
-          special_note: data.specialNote || "-",
-          notes: data.notes?.trim() || null,
-        })
+        .insert(insertData)
         .select("*");
 
       if (insertError) {

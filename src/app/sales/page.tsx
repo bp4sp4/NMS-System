@@ -30,6 +30,7 @@ import styles from "./page.module.css";
 import CustomerDetailModal from "@/components/CustomerDetailModal";
 import DateRangePickerModal from "@/components/DateRangePickerModal";
 import PreviousMonthModal from "@/components/PreviousMonthModal";
+import { getPreviousMonthSetting } from "@/lib/previousMonthSettings";
 
 const teamLeaderMap: Record<string, string> = {
   "장은혜": "장은혜",
@@ -141,6 +142,7 @@ export default function CRMPage() {
   const [isBulkUploadOpen, setIsBulkUploadOpen] = useState(false);
   const [isIndividualRegisterOpen, setIsIndividualRegisterOpen] = useState(false);
   const [isPreviousMonthModalOpen, setIsPreviousMonthModalOpen] = useState(false);
+  const [isPreviousMonthEnabled, setIsPreviousMonthEnabled] = useState(false);
   const [selectedNotesItem, setSelectedNotesItem] = useState<CRMData | null>(null);
   const [isNotesModalOpen, setIsNotesModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -1775,12 +1777,18 @@ useEffect(() => {
     try {
       // 모든 CRM 데이터를 먼저 가져온 후 권한에 따라 필터링
       // Supabase는 기본적으로 1000개로 제한되므로 반복 쿼리로 모든 데이터 가져오기
+      // PostgREST의 max-rows 설정에 따라 한 번에 가져올 수 있는 최대 개수가 결정됩니다
+      // 기본값은 1000개이지만, Supabase 프로젝트 설정에서 변경 가능합니다
       let allData: any[] = [];
       let from = 0;
-      const batchSize = 1000;
+      const batchSize = 1000; // Supabase 기본 제한값
       let hasMore = true;
+      let batchCount = 0;
+
+      logger.log("데이터 로딩 시작...");
 
       while (hasMore) {
+        batchCount++;
         const { data, error } = await supabase
           .from("customers")
           .select("*")
@@ -1797,12 +1805,17 @@ useEffect(() => {
           allData = [...allData, ...data];
           from += batchSize;
           hasMore = data.length === batchSize; // 정확히 batchSize만큼 가져왔다면 더 있을 수 있음
+          
+          // 진행 상황 로그 (매 5배치마다)
+          if (batchCount % 5 === 0 || !hasMore) {
+            logger.log(`데이터 로딩 중... ${allData.length}건 로드됨 (${batchCount}번째 배치)`);
+          }
         } else {
           hasMore = false;
         }
       }
 
-      logger.log(`데이터베이스에서 가져온 총 데이터 개수: ${allData.length}건`);
+      logger.log(`데이터베이스에서 가져온 총 데이터 개수: ${allData.length}건 (${batchCount}번의 배치 쿼리)`);
 
       // 데이터베이스 형식을 프론트엔드 형식으로 변환
       const convertedData: CRMData[] =
@@ -2366,6 +2379,28 @@ useEffect(() => {
     }
   }, [fetchCRMData]);
 
+  // 전월처리 설정 확인
+  useEffect(() => {
+    const checkPreviousMonthSetting = async () => {
+      try {
+        const result = await getPreviousMonthSetting();
+        if (result.success && result.data && result.data.is_active) {
+          setIsPreviousMonthEnabled(true);
+        } else {
+          setIsPreviousMonthEnabled(false);
+        }
+      } catch (error) {
+        logger.error("전월처리 설정 확인 오류:", error);
+        setIsPreviousMonthEnabled(false);
+      }
+    };
+
+    checkPreviousMonthSetting();
+    // 주기적으로 설정 확인 (30초마다)
+    const interval = setInterval(checkPreviousMonthSetting, 30000);
+    return () => clearInterval(interval);
+  }, []);
+
   // 기관 목록 로드
   useEffect(() => {
     loadInstitutions();
@@ -2903,14 +2938,16 @@ useEffect(() => {
             <div className="flex justify-between items-center mb-6">
               <h2 className="text-2xl font-bold text-gray-900 dark:text-white">매출등록</h2>
               <div className="flex space-x-3">
-                <button
-                  onClick={() => {
-                    setIsPreviousMonthModalOpen(true);
-                  }}
-                  className="!bg-orange-600 dark:!bg-orange-700 text-white px-6 py-2 rounded-lg hover:!bg-orange-700 dark:hover:!bg-orange-800 transition-all font-semibold shadow-sm"
-                >
-                  전월처리
-                </button>
+                {isPreviousMonthEnabled && (
+                  <button
+                    onClick={() => {
+                      setIsPreviousMonthModalOpen(true);
+                    }}
+                    className="!bg-orange-600 dark:!bg-orange-700 text-white px-6 py-2 rounded-lg hover:!bg-orange-700 dark:hover:!bg-orange-800 transition-all font-semibold shadow-sm"
+                  >
+                    전월처리
+                  </button>
+                )}
                 <button
                   onClick={() => {
                     setIsIndividualRegisterOpen(true);

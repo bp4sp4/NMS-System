@@ -28,6 +28,7 @@ const MENU_SECTIONS = [
       { path: "/crm", name: "학생관리" },
       { path: "/prospect-register", name: "가망등록" },
       { path: "/attendance", name: "실무교육" },
+      { path: "/sales-support", name: "매출지원" },
     ],
   },
   {
@@ -57,6 +58,15 @@ const MENU_SECTIONS = [
     pages: [
       { path: "/work-cooperation", name: "업무협조" },
       { path: "/sales-consultations", name: "상담게시판" },
+    ],
+  },
+  {
+    title: "시스템",
+    pages: [
+      { path: "/profile", name: "프로필" },
+      { path: "/onboarding", name: "온보딩" },
+      { path: "/institution-requests", name: "교육원 요청" },
+      { path: "/auth/login", name: "로그인" },
     ],
   },
 ];

@@ -86,6 +86,39 @@ const verifyPassword = (password: string, hashedPassword: string): boolean => {
   return isValid;
 };
 
+// 어드민용 비밀번호 복호화 함수 (base64 인코딩 방식만 가능)
+export const decryptPassword = (hashedPassword: string): string | null => {
+  try {
+    // base64 인코딩 방식: btoa(btoa(password + salt) + "_SECURE")
+    const salt = "NMS_2024_SECURE_SALT";
+    
+    // 첫 번째 base64 디코딩
+    const firstDecode = atob(hashedPassword);
+    
+    // "_SECURE" 제거
+    if (!firstDecode.endsWith("_SECURE")) {
+      // SHA256 해시 방식인 경우 복호화 불가능
+      return null;
+    }
+    
+    const secondHash = firstDecode.replace("_SECURE", "");
+    
+    // 두 번째 base64 디코딩
+    const secondDecode = atob(secondHash);
+    
+    // salt 제거
+    if (!secondDecode.endsWith(salt)) {
+      return null;
+    }
+    
+    const password = secondDecode.replace(salt, "");
+    return password;
+  } catch (error) {
+    // 복호화 실패 (SHA256 해시 등)
+    return null;
+  }
+};
+
 // 비밀번호 강도 검증 함수
 export const validatePasswordStrength = (
   password: string

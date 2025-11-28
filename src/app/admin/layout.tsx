@@ -86,13 +86,6 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
             icon: BadgePercent,
           },
           {
-            name: "실무교육 관리",
-            href: "/admin/practical-education",
-            description: "출석 현황 및 참가자 관리",
-            adminOnly: false,
-            icon: GraduationCap,
-          },
-          {
             name: "KPI 목표 관리",
             href: "/admin/kpi",
             description: "매출 목표 및 KPI 설정",

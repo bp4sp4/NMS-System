@@ -4,6 +4,7 @@ import { useAuth } from "@/components/AuthContext";
 import { logger } from "@/lib/logger";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { checkOnboardingStatus } from "@/lib/onboarding";
 import Header from "@/components/Navigation";
 import ProfileAvatar from "@/components/ProfileAvatar";
 import DeadlineAlert from "@/components/DeadlineAlert";
@@ -238,6 +239,31 @@ export default function HomePage() {
     return `${year} - ${month} - ${day}`;
   };
 
+
+  // 온보딩 체크 비활성화
+  // useEffect(() => {
+  //   const checkOnboarding = async () => {
+  //     if (isLoading || !user) {
+  //       return;
+  //     }
+
+  //     // 마스터 어드민은 온보딩 체크 건너뛰기
+  //     if (user.is_super_admin) {
+  //       return;
+  //     }
+
+  //     try {
+  //       const status = await checkOnboardingStatus(user.id);
+  //       if (status && !status.completed) {
+  //         router.push("/onboarding");
+  //       }
+  //     } catch (error) {
+  //       logger.error("온보딩 체크 오류:", error);
+  //     }
+  //   };
+
+  //   checkOnboarding();
+  // }, [user, isLoading, router]);
 
   useEffect(() => {
     if (isLoading) {

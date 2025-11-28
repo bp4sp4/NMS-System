@@ -4,6 +4,7 @@ import { useAuth } from "@/components/AuthContext";
 import { logger } from "@/lib/logger";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
+import { checkOnboardingStatus } from "@/lib/onboarding";
 import Header from "@/components/Navigation";
 import BulkUploadModal from "@/components/BulkUploadModal";
 import IndividualRegisterForm from "@/components/IndividualRegisterForm";
@@ -130,6 +131,31 @@ interface CRMData {
 export default function CRMPage() {
   const { user, isLoading } = useAuth();
   const router = useRouter();
+
+  // 온보딩 체크 비활성화
+  // useEffect(() => {
+  //   const checkOnboarding = async () => {
+  //     if (isLoading || !user) {
+  //       return;
+  //     }
+
+  //     // 마스터 어드민은 온보딩 체크 건너뛰기
+  //     if (user.is_super_admin) {
+  //       return;
+  //     }
+
+  //     try {
+  //       const status = await checkOnboardingStatus(user.id);
+  //       if (status && !status.completed) {
+  //         router.push("/onboarding");
+  //       }
+  //     } catch (error) {
+  //       logger.error("온보딩 체크 오류:", error);
+  //     }
+  //   };
+
+  //   checkOnboarding();
+  // }, [user, isLoading, router]);
   const [filters, setFilters] = useState({
     years: [] as string[], // 다중 연도 선택
     months: [] as string[], // 다중 월 선택

@@ -1459,31 +1459,6 @@ export default function RankingPage() {
               <h1 className={styles.title}>
                 랭킹 {individualFilters.month || ""}월 기준
               </h1>
-              <button
-                className={`${styles.refreshButton} ${isUpdating ? styles.updating : ""}`}
-                onClick={() => fetchRankingData()}
-                disabled={isUpdating}
-              >
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                  style={{
-                    animation: isUpdating ? "spin 1s linear infinite" : "none",
-                  }}
-                >
-                  <path
-                    d="M8 2V6M8 2L6 4M8 2L10 4M8 14V10M8 14L6 12M8 14L10 12M2 8H6M2 8L4 6M2 8L4 10M14 8H10M14 8L12 6M14 8L12 10"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-                {isUpdating ? "업데이트 중..." : "새로고침"}
-              </button>
             </div>
             <p className={styles.subtitle}>
               실시간 순위 변동을 확인하세요

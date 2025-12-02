@@ -760,10 +760,10 @@ export default function SuperAdminCustomersPage() {
                 className={`px-4 py-2 rounded-lg transition-all font-semibold shadow-sm ${
                   sortedCustomersData.length === 0
                     ? "bg-gray-300 text-gray-500 cursor-not-allowed"
-                    : "bg-gray-500 text-white hover:bg-gray-700"
+                    : "bg-blue-600 text-white hover:bg-blue-700"
                 }`}
               >
-                엑셀 다운로드
+                전체 다운로드 ({sortedCustomersData.length}건)
               </button>
               <button
                 onClick={handleBulkRefund}

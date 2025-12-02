@@ -118,6 +118,10 @@ export default function CRMDBPage() {
   const [isPreviousMonthEnabled, setIsPreviousMonthEnabled] = useState(false);
   const [selectedNotesItem, setSelectedNotesItem] = useState<CRMDBData | null>(null);
   const [isNotesModalOpen, setIsNotesModalOpen] = useState(false);
+  const [selectedSpecialNoteItem, setSelectedSpecialNoteItem] = useState<CRMDBData | null>(null);
+  const [isSpecialNoteModalOpen, setIsSpecialNoteModalOpen] = useState(false);
+  const [isBulkSpecialNoteModalOpen, setIsBulkSpecialNoteModalOpen] = useState(false);
+  const [bulkSpecialNoteValue, setBulkSpecialNoteValue] = useState<string>("-");
   const [userPermission, setUserPermission] = useState<string | null>(null);
   const [isDateRangeModalOpen, setIsDateRangeModalOpen] = useState(false);
   const [dateRange, setDateRange] = useState<{ start: string; end: string } | null>(null);
@@ -2069,6 +2073,25 @@ export default function CRMDBPage() {
                     >
                       삭제 ({getEditableItems().length})
                     </button>
+                    <button
+                      onClick={() => {
+                        const editableItems = getEditableItems();
+                        if (editableItems.length === 0) {
+                          alert("수정 권한이 없는 항목이 포함되어 있습니다. 현재 년월의 본인 데이터만 수정 가능합니다.");
+                          return;
+                        }
+                        setIsBulkSpecialNoteModalOpen(true);
+                        setBulkSpecialNoteValue("-");
+                      }}
+                      className={`px-4 py-2 rounded-lg transition-all font-semibold shadow-sm ${
+                        getEditableItems().length > 0
+                          ? "!bg-blue-600 dark:!bg-blue-700 text-white hover:!bg-blue-700 dark:hover:!bg-blue-800"
+                          : "bg-gray-300 text-gray-500 cursor-not-allowed"
+                      }`}
+                      disabled={getEditableItems().length === 0}
+                    >
+                      특이사항 수정 ({getEditableItems().length})
+                    </button>
                   </>
                 )}
               </div>
@@ -2273,7 +2296,13 @@ export default function CRMDBPage() {
                           return totalSubjects > 0 ? totalSubjects : "-";
                         })()}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 text-center">
+                      <td 
+                        className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 text-center cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors"
+                        onClick={() => {
+                          setSelectedSpecialNoteItem(item);
+                          setIsSpecialNoteModalOpen(true);
+                        }}
+                      >
                         {item.specialNote || "-"}
                       </td>
                       <td 
@@ -2327,6 +2356,224 @@ export default function CRMDBPage() {
             user={user!}
             status="학생관리" // CRM에서 등록 시 status를 '학생관리'로 설정
           />
+        )}
+
+        {/* 특이사항 일괄 수정 모달 */}
+        {isBulkSpecialNoteModalOpen && (
+          <div className="fixed inset-0 bg-[#00000070] bg-opacity-50 flex items-center justify-center z-50">
+            <div className="bg-white rounded-2xl p-6 w-full max-w-2xl mx-4">
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100">
+                  특이사항 일괄 수정
+                </h3>
+                <button
+                  onClick={() => {
+                    setIsBulkSpecialNoteModalOpen(false);
+                    setBulkSpecialNoteValue("-");
+                  }}
+                  className="text-gray-400 hover:text-gray-600"
+                >
+                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+              
+              <div className="mb-4">
+                <p className="text-sm text-gray-600 dark:text-gray-400">
+                  선택된 항목 중 수정 권한이 있는 <span className="font-semibold text-blue-600">{getEditableItems().length}건</span>의 데이터에 대해 특이사항을 일괄 수정합니다.
+                </p>
+              </div>
+
+              <div className="mb-6">
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  특이사항
+                </label>
+                <select
+                  value={bulkSpecialNoteValue}
+                  onChange={(e) => {
+                    setBulkSpecialNoteValue(e.target.value);
+                  }}
+                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                >
+                  <option value="-">-</option>
+                  <option value="단체건">단체건</option>
+                  <option value="누락">누락</option>
+                  <option value="국가유공자">국가유공자</option>
+                  <option value="인수인계">인수인계</option>
+                </select>
+                <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                  단체건 선택 시 기관 상관없이 1과목당 6만원으로 계산됩니다.
+                </p>
+              </div>
+
+              <div className="flex justify-end space-x-3">
+                <button
+                  onClick={() => {
+                    setIsBulkSpecialNoteModalOpen(false);
+                    setBulkSpecialNoteValue("-");
+                  }}
+                  className="px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+                >
+                  취소
+                </button>
+                <button
+                  onClick={async () => {
+                    const editableItems = getEditableItems();
+                    if (editableItems.length === 0) {
+                      alert("수정 권한이 있는 항목이 없습니다.");
+                      return;
+                    }
+
+                    try {
+                      let successCount = 0;
+                      let failCount = 0;
+
+                      for (const itemId of editableItems) {
+                        const { error } = await supabase
+                          .from("student_management")
+                          .update({ special_note: bulkSpecialNoteValue })
+                          .eq("id", itemId);
+
+                        if (error) {
+                          logger.error(`특이사항 업데이트 오류 (${itemId}):`, error);
+                          failCount++;
+                        } else {
+                          successCount++;
+                        }
+                      }
+
+                      if (failCount > 0) {
+                        alert(`${successCount}건 성공, ${failCount}건 실패했습니다.`);
+                      } else {
+                        alert(`${successCount}건의 특이사항이 성공적으로 수정되었습니다.`);
+                      }
+
+                      setIsBulkSpecialNoteModalOpen(false);
+                      setBulkSpecialNoteValue("-");
+                      setSelectedItems([]);
+                      fetchCRMData();
+                    } catch (error) {
+                      logger.error("특이사항 일괄 수정 오류:", error);
+                      alert("특이사항 일괄 수정 중 오류가 발생했습니다.");
+                    }
+                  }}
+                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                >
+                  일괄 수정
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 특이사항 모달 */}
+        {isSpecialNoteModalOpen && selectedSpecialNoteItem && (
+          <div className="fixed inset-0 bg-[#00000070] bg-opacity-50 flex items-center justify-center z-50">
+            <div className="bg-white rounded-2xl p-6 w-full max-w-2xl mx-4">
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100">
+                  특이사항
+                </h3>
+                <button
+                  onClick={() => {
+                    setIsSpecialNoteModalOpen(false);
+                    setSelectedSpecialNoteItem(null);
+                  }}
+                  className="text-gray-400 hover:text-gray-600"
+                >
+                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+              
+              <div className="mb-4">
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <span className="font-medium text-gray-600">고객명:</span>
+                    <span className="ml-2 text-gray-900 dark:text-gray-100">{selectedSpecialNoteItem.customerName}</span>
+                  </div>
+                  <div>
+                    <span className="font-medium text-gray-600">연락처:</span>
+                    <span className="ml-2 text-gray-900 dark:text-gray-100">{selectedSpecialNoteItem.contact}</span>
+                  </div>
+                  <div>
+                    <span className="font-medium text-gray-600">기관:</span>
+                    <span className="ml-2 text-gray-900 dark:text-gray-100">{selectedSpecialNoteItem.institution}</span>
+                  </div>
+                  <div>
+                    <span className="font-medium text-gray-600">과정:</span>
+                    <span className="ml-2 text-gray-900 dark:text-gray-100">{selectedSpecialNoteItem.course}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mb-6">
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  특이사항
+                </label>
+                <select
+                  value={selectedSpecialNoteItem.specialNote || "-"}
+                  onChange={(e) => {
+                    setSelectedSpecialNoteItem({
+                      ...selectedSpecialNoteItem,
+                      specialNote: e.target.value
+                    });
+                  }}
+                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                >
+                  <option value="-">-</option>
+                  <option value="단체건">단체건</option>
+                  <option value="누락">누락</option>
+                  <option value="국가유공자">국가유공자</option>
+                  <option value="인수인계">인수인계</option>
+                </select>
+                <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                  단체건 선택 시 기관 상관없이 1과목당 6만원으로 계산됩니다.
+                </p>
+              </div>
+
+              <div className="flex justify-end space-x-3">
+                <button
+                  onClick={() => {
+                    setIsSpecialNoteModalOpen(false);
+                    setSelectedSpecialNoteItem(null);
+                  }}
+                  className="px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+                >
+                  취소
+                </button>
+                <button
+                  onClick={async () => {
+                    try {
+                      const { error } = await supabase
+                        .from("student_management")
+                        .update({ special_note: selectedSpecialNoteItem.specialNote || "-" })
+                        .eq("id", selectedSpecialNoteItem.id);
+
+                      if (error) {
+                        logger.error("특이사항 업데이트 오류:", error);
+                        alert("특이사항 저장 중 오류가 발생했습니다.");
+                        return;
+                      }
+
+                      alert("특이사항이 성공적으로 저장되었습니다.");
+                      setIsSpecialNoteModalOpen(false);
+                      setSelectedSpecialNoteItem(null);
+                      fetchCRMData();
+                    } catch (error) {
+                      logger.error("특이사항 저장 오류:", error);
+                      alert("특이사항 저장 중 오류가 발생했습니다.");
+                    }
+                  }}
+                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                >
+                  저장
+                </button>
+              </div>
+            </div>
+          </div>
         )}
 
         {/* 기재사항 모달 */}

@@ -8,6 +8,7 @@
 .layout {
   display: flex;
   height: 100vh;
+  
 }
 
 /* 왼쪽 지점별 매출 패널 */

@@ -6,7 +6,6 @@ import { useRouter, useParams } from "next/navigation";
 import { logger } from "@/lib/logger";
 import Header from "@/components/Navigation";
 import ApprovalFormRenderer from "@/components/ApprovalFormRenderer";
-import ComingSoon from "@/components/ComingSoon";
 import {
   getApprovalDocument,
   processApproval,
@@ -299,9 +298,6 @@ function ApprovalDetailContent() {
     return document.applicant_id === user.id && document.status === "draft";
   };
 
-  // 관리자 체크: master_admin 또는 is_super_admin인 경우만 접근 허용
-  const isAdmin = user?.is_super_admin || (user as any)?.permission_type === 'master_admin';
-
   if (isLoading || loading) {
     return (
       <div className={styles.container}>
@@ -309,16 +305,6 @@ function ApprovalDetailContent() {
         <div className={styles.loadingContainer}>
           <div className={styles.loading}>문서를 불러오는 중...</div>
         </div>
-      </div>
-    );
-  }
-
-  // 관리자가 아니면 Coming Soon 표시
-  if (!isAdmin) {
-    return (
-      <div className={styles.container}>
-        <Header />
-        <ComingSoon />
       </div>
     );
   }

@@ -11,7 +11,7 @@ import {
   completeOnboardingStep,
   type OnboardingStatus,
 } from "@/lib/onboarding";
-import { CheckCircle, Download, Bell, Lock, User, Search, FileText } from "lucide-react";
+import { CheckCircle, Download, Bell, Lock, User, Search, FileText, ChevronLeft, ChevronRight, ArrowRight, Image as ImageIcon, Upload } from "lucide-react";
 import { ThemeWrapper } from "@/components/ThemeWrapper";
 
 interface ProfileFormData {
@@ -30,7 +30,7 @@ export default function OnboardingPage() {
   const router = useRouter();
   const [onboardingStatus, setOnboardingStatus] = useState<OnboardingStatus | null>(null);
   const [isChecking, setIsChecking] = useState(true);
-  const [activeTab, setActiveTab] = useState<"basic" | "password" | "program" | "notification">("basic");
+  const [activeTab, setActiveTab] = useState<"basic" | "password" | "avatar" | "program" | "notification">("basic");
   const [formData, setFormData] = useState<ProfileFormData>({
     hireDate: "",
     bank: "",
@@ -49,6 +49,10 @@ export default function OnboardingPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [isSearchingAddress, setIsSearchingAddress] = useState(false);
   const [isResidentNumberFocused, setIsResidentNumberFocused] = useState(false);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const [selectedAvatarFile, setSelectedAvatarFile] = useState<File | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
 
   // 은행 목록
   const banks = [
@@ -162,10 +166,33 @@ export default function OnboardingPage() {
     }
   }, [user, isLoading, router]);
 
+  // 입력값 초기화 함수
+  const resetFormData = () => {
+    setFormData({
+      hireDate: "",
+      bank: "",
+      bankAccount: "",
+      contact: "",
+      address: "",
+      detailAddress: "",
+      residentNumber: "",
+      emergencyContact: "",
+    });
+    setPasswordData({
+      currentPassword: "",
+      newPassword: "",
+      confirmPassword: "",
+    });
+    setAvatarUrl(null);
+    setSelectedAvatarFile(null);
+    setAvatarPreview(null);
+  };
+
   useEffect(() => {
     if (user) {
+      // 페이지 진입 시 입력값 초기화
+      resetFormData();
       loadOnboardingStatus();
-      loadProfileData();
     }
   }, [user]);
 
@@ -176,19 +203,28 @@ export default function OnboardingPage() {
       const status = await checkOnboardingStatus(user.id);
       setOnboardingStatus(status);
 
-      // 완료되지 않은 단계 확인
-      if (status) {
-        if (!status.basic_info) {
-          setActiveTab("basic");
-        } else if (!status.password_changed) {
-          setActiveTab("password");
-        } else if (!status.program_downloaded) {
-          setActiveTab("program");
-        } else if (!status.notification_received) {
-          setActiveTab("notification");
+      // 초기 로드 시에만 완료되지 않은 단계로 이동
+      // (저장 후에는 각 핸들러에서 직접 탭을 변경하므로 여기서는 변경하지 않음)
+      // 단, 상태가 없거나 첫 로드인 경우에만 단계 설정
+      if (!onboardingStatus) {
+        if (status) {
+          if (!status.basic_info) {
+            setActiveTab("basic");
+          } else if (!status.password_changed) {
+            setActiveTab("password");
+          } else if (status.avatar_set !== undefined && !status.avatar_set) {
+            setActiveTab("avatar");
+          } else if (!status.program_downloaded) {
+            setActiveTab("program");
+          } else if (!status.notification_received) {
+            setActiveTab("notification");
+          } else {
+            // 모든 단계 완료 - 1단계로 시작 (수정 가능하도록)
+            setActiveTab("basic");
+          }
         } else {
-          // 모든 단계 완료
-          router.push("/");
+          // 상태가 없으면 1단계부터 시작
+          setActiveTab("basic");
         }
       }
     } catch (error) {
@@ -198,37 +234,6 @@ export default function OnboardingPage() {
     }
   };
 
-  const loadProfileData = async () => {
-    if (!user) return;
-
-    try {
-      const { data: profileData, error } = await supabase
-        .from("user_profiles")
-        .select("*")
-        .eq("user_id", user.id)
-        .single();
-
-      if (error && error.code !== "PGRST116") {
-        logger.error("프로필 데이터 로드 오류:", error);
-        return;
-      }
-
-      if (profileData) {
-        setFormData({
-          hireDate: profileData.hire_date || "",
-          bank: profileData.bank || "",
-          bankAccount: profileData.bank_account || "",
-          contact: profileData.contact || "",
-          address: profileData.address || "",
-          detailAddress: profileData.detail_address || "",
-          residentNumber: profileData.resident_number || "",
-          emergencyContact: profileData.emergency_contact || "",
-        });
-      }
-    } catch (error) {
-      logger.error("프로필 데이터 로드 중 예외 발생:", error);
-    }
-  };
 
   const handleSaveBasicInfo = async () => {
     if (!user) return;
@@ -315,7 +320,10 @@ export default function OnboardingPage() {
         await completeOnboardingStep(user.id, "basic_info");
         await loadOnboardingStatus();
         alert("기본정보가 저장되었습니다.");
+        // 비밀번호 변경 단계로 이동
         setActiveTab("password");
+        // 입력값 초기화
+        resetFormData();
       } else {
         // 어떤 필드가 비어있는지 확인
         const missingFields: string[] = [];
@@ -389,13 +397,133 @@ export default function OnboardingPage() {
         confirmPassword: "",
       });
       
-      // 프로그램 다운로드 단계로 이동
-      setActiveTab("program");
+      // 아바타 설정 단계로 이동
+      setActiveTab("avatar");
     } catch (error) {
       logger.error("비밀번호 변경 중 예외 발생:", error);
       alert("비밀번호 변경 중 오류가 발생했습니다.");
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleAvatarFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 5 * 1024 * 1024) {
+      alert("파일 크기는 5MB 이하여야 합니다.");
+      return;
+    }
+
+    const allowedTypes = ["image/jpeg", "image/png", "image/gif", "image/webp"];
+    let normalizedMimeType = file.type;
+    if (file.type === "image/jpg") {
+      normalizedMimeType = "image/jpeg";
+    }
+
+    if (!allowedTypes.includes(normalizedMimeType)) {
+      alert("지원하지 않는 파일 형식입니다. JPEG, PNG, GIF, WebP만 업로드 가능합니다.");
+      return;
+    }
+
+    // 파일 선택 및 미리보기 생성
+    setSelectedAvatarFile(file);
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setAvatarPreview(reader.result as string);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleAvatarUpload = async () => {
+    if (!selectedAvatarFile || !user) {
+      alert("이미지를 선택해주세요.");
+      return;
+    }
+
+    setIsUploadingAvatar(true);
+
+    try {
+      const fileExt = selectedAvatarFile.name.split(".").pop();
+      const fileName = `${user.id}-${Date.now()}.${fileExt}`;
+
+      let normalizedMimeType = selectedAvatarFile.type;
+      if (selectedAvatarFile.type === "image/jpg") {
+        normalizedMimeType = "image/jpeg";
+      }
+
+      const arrayBuffer = await selectedAvatarFile.arrayBuffer();
+      const fileToUpload = new Blob([arrayBuffer], {
+        type: normalizedMimeType,
+      });
+
+      const { data, error } = await supabase.storage
+        .from("avatars")
+        .upload(fileName, fileToUpload, {
+          contentType: normalizedMimeType,
+          cacheControl: "3600",
+          upsert: true,
+        });
+
+      if (error) {
+        logger.error("Storage 업로드 오류:", error);
+        alert(`파일 업로드 실패: ${error.message}`);
+        setIsUploadingAvatar(false);
+        return;
+      }
+
+      const {
+        data: { publicUrl },
+      } = supabase.storage.from("avatars").getPublicUrl(fileName);
+
+      const { error: updateError } = await supabase
+        .from("user_profiles")
+        .upsert(
+          {
+            user_id: user.id,
+            avatar: publicUrl,
+          },
+          {
+            onConflict: "user_id",
+          }
+        );
+
+      if (updateError) {
+        logger.error("데이터베이스 업데이트 오류:", updateError);
+        alert(`프로필 업데이트 실패: ${updateError.message}`);
+        setIsUploadingAvatar(false);
+        return;
+      }
+
+      setAvatarUrl(`${publicUrl}?t=${Date.now()}`);
+      setSelectedAvatarFile(null);
+      setAvatarPreview(null);
+      alert("프로필 이미지가 업로드되었습니다.");
+    } catch (error) {
+      logger.error("Avatar upload error:", error);
+      alert("프로필 사진 업로드에 실패했습니다.");
+    } finally {
+      setIsUploadingAvatar(false);
+    }
+  };
+
+  const handleSetAvatar = async () => {
+    if (!user) return;
+
+    if (!avatarUrl) {
+      alert("프로필 이미지를 업로드해주세요.");
+      return;
+    }
+
+    try {
+      await completeOnboardingStep(user.id, "avatar_set");
+      await loadOnboardingStatus();
+      
+      // 프로그램 다운로드 단계로 이동
+      setActiveTab("program");
+    } catch (error) {
+      logger.error("아바타 설정 완료 처리 중 예외 발생:", error);
     }
   };
 
@@ -458,19 +586,22 @@ export default function OnboardingPage() {
     if (!onboardingStatus) return 1;
     if (!onboardingStatus.basic_info) return 1;
     if (!onboardingStatus.password_changed) return 2;
-    if (!onboardingStatus.program_downloaded) return 3;
-    if (!onboardingStatus.notification_received) return 4;
-    return 5;
+    // avatar_set 컬럼이 없을 수 있으므로 undefined 체크
+    if (onboardingStatus.avatar_set !== undefined && !onboardingStatus.avatar_set) return 3;
+    if (!onboardingStatus.program_downloaded) return onboardingStatus.avatar_set === undefined ? 3 : 4;
+    if (!onboardingStatus.notification_received) return onboardingStatus.avatar_set === undefined ? 4 : 5;
+    return onboardingStatus.avatar_set === undefined ? 5 : 6;
   };
 
   const currentStep = getCurrentStep();
-  const totalSteps = 4;
+  const totalSteps = 5;
 
   const steps = [
     { id: 1, title: "기본정보 수정", icon: User, completed: onboardingStatus?.basic_info || false },
     { id: 2, title: "비밀번호 변경", icon: Lock, completed: onboardingStatus?.password_changed || false },
-    { id: 3, title: "프로그램 다운로드", icon: Download, completed: onboardingStatus?.program_downloaded || false },
-    { id: 4, title: "알람 수신", icon: Bell, completed: onboardingStatus?.notification_received || false },
+    { id: 3, title: "프로필 이미지", icon: ImageIcon, completed: onboardingStatus?.avatar_set !== undefined ? onboardingStatus.avatar_set : false },
+    { id: 4, title: "프로그램 다운로드", icon: Download, completed: onboardingStatus?.program_downloaded || false },
+    { id: 5, title: "알람 수신", icon: Bell, completed: onboardingStatus?.notification_received || false },
   ];
 
   return (
@@ -484,18 +615,33 @@ export default function OnboardingPage() {
                 const Icon = step.icon;
                 const isActive = currentStep === step.id;
                 const isCompleted = step.completed;
-                const isAccessible = step.id === 1 || steps[step.id - 2].completed;
+                // avatar_set 단계는 컬럼이 없을 수 있으므로 항상 접근 가능하도록 처리
+                const isAccessible = step.id === 1 || 
+                  (step.id === 3 && onboardingStatus?.avatar_set === undefined) || 
+                  steps[step.id - 2].completed;
 
                 return (
                   <div key={step.id} className="flex items-center">
                     <div className="flex flex-col items-center">
-                      <div
+                      <button
+                        onClick={() => {
+                          if (isAccessible || isCompleted) {
+                            if (step.id === 1) setActiveTab("basic");
+                            else if (step.id === 2) setActiveTab("password");
+                            else if (step.id === 3) setActiveTab("avatar");
+                            else if (step.id === 4) setActiveTab("program");
+                            else if (step.id === 5) setActiveTab("notification");
+                          }
+                        }}
+                        disabled={!isAccessible && !isCompleted}
                         className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${
                           isCompleted
-                            ? "bg-black text-white"
+                            ? "bg-black text-white cursor-pointer hover:bg-gray-800"
                             : isActive
                             ? "bg-black text-white"
-                            : "bg-gray-200 text-gray-400"
+                            : isAccessible
+                            ? "bg-gray-200 text-gray-400 cursor-pointer hover:bg-gray-300"
+                            : "bg-gray-200 text-gray-400 cursor-not-allowed"
                         }`}
                       >
                         {isCompleted ? (
@@ -503,7 +649,7 @@ export default function OnboardingPage() {
                         ) : (
                           <Icon className="w-5 h-5" />
                         )}
-                      </div>
+                      </button>
                       <span
                         className={`text-xs mt-2 font-medium ${
                           isActive || isCompleted
@@ -533,12 +679,14 @@ export default function OnboardingPage() {
               <h1 className="text-2xl font-bold text-black mb-3">
                 {activeTab === "basic" && "기본정보 입력"}
                 {activeTab === "password" && "비밀번호 변경"}
+                {activeTab === "avatar" && "프로필 이미지 설정"}
                 {activeTab === "program" && "프로그램 다운로드"}
                 {activeTab === "notification" && "알람 수신"}
               </h1>
               <p className="text-gray-500 text-base">
                 {activeTab === "basic" && "필수 정보를 입력해주세요"}
                 {activeTab === "password" && "보안을 위해 비밀번호를 변경해주세요"}
+                {activeTab === "avatar" && "프로필에 사용할 이미지를 업로드해주세요"}
                 {activeTab === "program" && "NMS 프로그램을 다운로드해주세요"}
                 {activeTab === "notification" && "알람을 수신하여 최신 소식을 받아보세요"}
               </p>
@@ -701,15 +849,18 @@ export default function OnboardingPage() {
                     <button
                       onClick={handleSaveBasicInfo}
                       disabled={isSaving}
-                      className="w-full bg-black hover:bg-gray-800 text-white font-semibold py-4 px-8 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2"
+                      className="w-full bg-black hover:bg-gray-800 text-white font-medium py-4 px-6 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
                     >
                       {isSaving ? (
                         <>
-                          <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
+                          <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
                           저장 중...
                         </>
                       ) : (
-                        "저장하고 다음 단계로"
+                        <>
+                          다음 단계
+                          <ArrowRight className="w-4 h-4" />
+                        </>
                       )}
                     </button>
                   </div>
@@ -718,7 +869,7 @@ export default function OnboardingPage() {
 
               {activeTab === "password" && (
                 <div>
-                  <div className="max-w-md mx-auto space-y-6">
+                  <div className="mx-auto space-y-6">
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">
                         현재 비밀번호
@@ -758,20 +909,114 @@ export default function OnboardingPage() {
                         className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl bg-white text-black focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all"
                       />
                     </div>
-                    <div className="mt-10">
+                    <div className="mt-10 flex gap-3">
+                      <button
+                        onClick={() => setActiveTab("basic")}
+                        className="flex-1 bg-white border border-gray-300 hover:border-gray-400 text-gray-700 font-medium py-4 px-6 rounded-lg transition-colors flex items-center justify-center gap-2"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                        이전
+                      </button>
                       <button
                         onClick={handleChangePassword}
                         disabled={isSaving}
-                        className="w-full bg-black hover:bg-gray-800 text-white font-semibold py-4 px-8 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                        className="flex-1 bg-black hover:bg-gray-800 text-white font-medium py-4 px-6 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
                       >
                         {isSaving ? (
-                          <span className="flex items-center justify-center gap-2">
-                            <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
+                          <>
+                            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
                             변경 중...
-                          </span>
+                          </>
                         ) : (
-                          "비밀번호 변경하고 다음 단계로"
+                          <>
+                            저장
+                            <ChevronRight className="w-4 h-4" />
+                          </>
                         )}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {activeTab === "avatar" && (
+                <div>
+                  <div className="max-w-md mx-auto space-y-6">
+                    <div className="flex flex-col items-center">
+                      <div className="relative mb-6">
+                        {avatarPreview ? (
+                          <img
+                            src={avatarPreview}
+                            alt="프로필 이미지 미리보기"
+                            className="w-32 h-32 rounded-full object-cover border-4 border-gray-200"
+                          />
+                        ) : avatarUrl ? (
+                          <img
+                            src={avatarUrl}
+                            alt="프로필 이미지"
+                            className="w-32 h-32 rounded-full object-cover border-4 border-gray-200"
+                          />
+                        ) : (
+                          <div className="w-32 h-32 rounded-full bg-gray-200 flex items-center justify-center border-4 border-gray-200">
+                            <ImageIcon className="w-12 h-12 text-gray-400" />
+                          </div>
+                        )}
+                      </div>
+                      
+                      <label className="cursor-pointer mb-3">
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/gif,image/webp"
+                          onChange={handleAvatarFileSelect}
+                          className="hidden"
+                          disabled={isUploadingAvatar}
+                        />
+                        <div className="px-6 py-3 bg-white border border-gray-300 hover:border-gray-400 text-gray-700 font-medium rounded-lg transition-colors flex items-center justify-center gap-2">
+                          <Upload className="w-4 h-4" />
+                          이미지 선택
+                        </div>
+                      </label>
+                      
+                      {selectedAvatarFile && (
+                        <button
+                          onClick={handleAvatarUpload}
+                          disabled={isUploadingAvatar}
+                          className="px-6 py-3 bg-black hover:bg-gray-800 text-white font-medium rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2 mb-3"
+                        >
+                          {isUploadingAvatar ? (
+                            <>
+                              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                              업로드 중...
+                            </>
+                          ) : (
+                            <>
+                              <Upload className="w-4 h-4" />
+                              업로드
+                            </>
+                          )}
+                        </button>
+                      )}
+                      
+                      <p className="text-xs text-gray-500 mt-2 text-center">
+                        JPEG, PNG, GIF, WebP 형식만 가능합니다. (최대 5MB)
+                      </p>
+                    </div>
+                    
+                    <div className="mt-10 flex gap-3">
+                      <button
+                        onClick={() => setActiveTab("password")}
+                        className="flex-1 bg-white border border-gray-300 hover:border-gray-400 text-gray-700 font-medium py-4 px-6 rounded-lg transition-colors flex items-center justify-center gap-2"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                        이전
+                      </button>
+                      <button
+                        onClick={handleSetAvatar}
+                        disabled={!avatarUrl || isUploadingAvatar}
+                        className="flex-1 bg-black hover:bg-gray-800 text-white font-medium py-4 px-6 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
+                      >
+                        다음 단계
+                        <ChevronRight className="w-4 h-4" />
                       </button>
                     </div>
                   </div>
@@ -788,13 +1033,23 @@ export default function OnboardingPage() {
                       업무에 필요한 프로그램을 다운로드해주세요
                     </p>
                   </div>
-                  <button
-                    onClick={handleDownloadProgram}
-                    className="w-full bg-black hover:bg-gray-800 text-white font-semibold py-4 px-8 rounded-lg transition-all flex items-center justify-center gap-2"
-                  >
-                    <Download className="w-5 h-5" />
-                    프로그램 다운로드하고 다음 단계로
-                  </button>
+                  <div className="flex gap-3">
+                    <button
+                      onClick={() => setActiveTab("avatar")}
+                      className="flex-1 bg-white border border-gray-300 hover:border-gray-400 text-gray-700 font-medium py-4 px-6 rounded-lg transition-colors flex items-center justify-center gap-2"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                      이전
+                    </button>
+                    <button
+                      onClick={handleDownloadProgram}
+                      className="flex-1 bg-black hover:bg-gray-800 text-white font-medium py-4 px-6 rounded-lg transition-colors flex items-center justify-center gap-2"
+                    >
+                      <Download className="w-4 h-4" />
+                      프로그램 다운로드하고 다음 단계로
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -808,12 +1063,23 @@ export default function OnboardingPage() {
                       최신 소식과 중요한 알림을 받아보세요
                     </p>
                   </div>
-                  <button
-                    onClick={handleReceiveNotification}
-                    className="w-full bg-black hover:bg-gray-800 text-white font-semibold py-4 px-8 rounded-lg transition-all"
-                  >
-                    알람 수신하고 완료하기
-                  </button>
+                  <div className="flex gap-3">
+                    <button
+                      onClick={() => setActiveTab("program")}
+                      className="flex-1 bg-white border border-gray-300 hover:border-gray-400 text-gray-700 font-medium py-4 px-6 rounded-lg transition-colors flex items-center justify-center gap-2"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                      이전
+                    </button>
+                    <button
+                      onClick={handleReceiveNotification}
+                      className="flex-1 bg-black hover:bg-gray-800 text-white font-medium py-4 px-6 rounded-lg transition-colors flex items-center justify-center gap-2"
+                    >
+                      <Bell className="w-4 h-4" />
+                      알람 수신하고 완료하기
+                      <CheckCircle className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               )}
             </div>

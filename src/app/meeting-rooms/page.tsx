@@ -67,6 +67,7 @@ export default function MeetingRoomsPage() {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [viewMode, setViewMode] = useState<"week" | "month">("week");
   const [selectedRoom, setSelectedRoom] = useState<string | null>(null);
+  const [selectedBranch, setSelectedBranch] = useState<string | null>(null);
   const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
   const [bookingData, setBookingData] = useState<{
     roomId?: string;
@@ -208,7 +209,13 @@ export default function MeetingRoomsPage() {
 
     return reservations.filter((reservation) => {
       // 회의실 필터링
-      if (selectedRoom && reservation.room_id !== selectedRoom) {
+      if (selectedBranch === "본사") {
+        // 본사 선택 시, 본사에 속한 모든 회의실 표시
+        const reservationRoom = meetingRooms.find(room => room.id === reservation.room_id);
+        if (!reservationRoom || normalizeBranch(reservationRoom.branch) !== "본사") {
+          return false;
+        }
+      } else if (selectedRoom && reservation.room_id !== selectedRoom) {
         return false;
       }
 
@@ -310,6 +317,16 @@ export default function MeetingRoomsPage() {
     setSelectedDate(new Date());
   };
 
+  // branch를 "본사"로 통합하는 함수
+  const normalizeBranch = (branch: string | null | undefined): string => {
+    if (!branch) return "기타";
+    // "경영지원본부" 또는 "브랜드마케팅본부"를 "본사"로 통합
+    if (branch === "경영지원본부" || branch === "브랜드마케팅본부") {
+      return "본사";
+    }
+    return branch;
+  };
+
   if (isLoading) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
@@ -340,7 +357,7 @@ export default function MeetingRoomsPage() {
               <div>
                 <h2 className="text-xl font-bold text-gray-900">회의 예약</h2>
                 <p className="text-sm text-gray-600 mt-1">
-                  {user?.branch} 사업단
+                  {normalizeBranch(user?.branch)} 사업단
                 </p>
               </div>
               <button
@@ -376,9 +393,12 @@ export default function MeetingRoomsPage() {
               <h3 className="font-semibold text-gray-900 mb-3">회의실 필터</h3>
               <div className="space-y-2">
                 <button
-                  onClick={() => setSelectedRoom(null)}
+                  onClick={() => {
+                    setSelectedRoom(null);
+                    setSelectedBranch(null);
+                  }}
                   className={`w-full text-left p-3 rounded-lg border-2 transition-colors ${
-                    selectedRoom === null
+                    selectedRoom === null && selectedBranch === null
                       ? "border-blue-500 bg-blue-50 text-blue-700"
                       : "border-transparent hover:border-gray-200 hover:bg-gray-50"
                   }`}
@@ -392,50 +412,116 @@ export default function MeetingRoomsPage() {
                 {/* 사업단별로 그룹화하여 표시 */}
                 {Object.entries(
                   meetingRooms.reduce((acc, room) => {
-                    const branch = room.branch || "기타";
+                    const branch = normalizeBranch(room.branch);
                     if (!acc[branch]) acc[branch] = [];
                     acc[branch].push(room);
                     return acc;
                   }, {} as Record<string, typeof meetingRooms>)
-                ).map(([branch, rooms]) => (
-                  <div key={branch} className="space-y-1">
-                    <div className="text-xs font-medium text-gray-500 px-3 py-1 bg-gray-50 rounded">
-                      {branch}
-                    </div>
-                    {rooms.map((room) => {
-                      const roomReservations = reservations.filter(
-                        (r) => r.room_id === room.id
-                      );
-                      return (
+                ).map(([branch, rooms]) => {
+                  // 본사인 경우, 경영지원본부와 브랜드마케팅본부 이름의 회의실을 필터링
+                  const filteredRooms = branch === "본사" 
+                    ? rooms.filter(room => 
+                        room.name !== "경영지원본부" && room.name !== "브랜드마케팅본부"
+                      )
+                    : rooms;
+                  
+                  // 본사가 아닌 경우, 필터링된 회의실이 없으면 표시하지 않음
+                  if (branch !== "본사" && filteredRooms.length === 0) return null;
+                  
+                  // 본사인 경우, 본사 자체를 하나의 필터 옵션으로 표시
+                  if (branch === "본사") {
+                    const totalReservations = rooms.reduce((sum, room) => {
+                      return sum + reservations.filter(r => r.room_id === room.id).length;
+                    }, 0);
+                    
+                    const isHeadOfficeSelected = selectedBranch === "본사";
+                    
+                    return (
+                      <div key={branch} className="space-y-1">
+                        <div className="text-xs font-medium text-gray-500 px-3 py-1 bg-gray-50 rounded">
+                          {branch}
+                        </div>
                         <button
-                          key={room.id}
-                          onClick={() => setSelectedRoom(room.id)}
+                          onClick={() => {
+                            // 본사 전체를 선택하거나 해제
+                            if (isHeadOfficeSelected) {
+                              setSelectedBranch(null);
+                              setSelectedRoom(null);
+                            } else {
+                              // 본사 필터를 선택
+                              setSelectedBranch("본사");
+                              setSelectedRoom(null);
+                            }
+                          }}
                           className={`w-full text-left p-3 rounded-lg border-2 transition-colors ${
-                            selectedRoom === room.id
+                            isHeadOfficeSelected
                               ? "border-blue-500 bg-blue-50 text-blue-700"
                               : "border-transparent hover:border-gray-200 hover:bg-gray-50"
                           }`}
-                          title={room.location}
                         >
                           <div className="flex items-center justify-between">
                             <div className="flex items-center space-x-3">
                               <div className="w-3 h-3 bg-blue-500 rounded-full"></div>
                               <div>
                                 <div className="font-medium text-sm">
-                                  {room.name}
+                                  본사
                                 </div>
                                 <div className="text-xs text-gray-500">
-                                  {roomReservations.length}건
+                                  {totalReservations}건
                                 </div>
                               </div>
                             </div>
                             <ChevronRight className="w-4 h-4 text-gray-400" />
                           </div>
                         </button>
-                      );
-                    })}
-                  </div>
-                ))}
+                      </div>
+                    );
+                  }
+                  
+                  // 본사가 아닌 경우, 개별 회의실들을 표시
+                  return (
+                    <div key={branch} className="space-y-1">
+                      <div className="text-xs font-medium text-gray-500 px-3 py-1 bg-gray-50 rounded">
+                        {branch}
+                      </div>
+                      {filteredRooms.map((room) => {
+                        const roomReservations = reservations.filter(
+                          (r) => r.room_id === room.id
+                        );
+                        return (
+                          <button
+                            key={room.id}
+                            onClick={() => {
+                              setSelectedRoom(room.id);
+                              setSelectedBranch(null);
+                            }}
+                            className={`w-full text-left p-3 rounded-lg border-2 transition-colors ${
+                              selectedRoom === room.id
+                                ? "border-blue-500 bg-blue-50 text-blue-700"
+                                : "border-transparent hover:border-gray-200 hover:bg-gray-50"
+                            }`}
+                            title={room.location}
+                          >
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center space-x-3">
+                                <div className="w-3 h-3 bg-blue-500 rounded-full"></div>
+                                <div>
+                                  <div className="font-medium text-sm">
+                                    {room.name === "한평생실습지원" ? "한평생교육" : room.name}
+                                  </div>
+                                  <div className="text-xs text-gray-500">
+                                    {roomReservations.length}건
+                                  </div>
+                                </div>
+                              </div>
+                              <ChevronRight className="w-4 h-4 text-gray-400" />
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
@@ -577,7 +663,14 @@ export default function MeetingRoomsPage() {
                       const meetingCount = getMeetingCountForDate(date);
                       const dayReservations = reservations.filter(
                         (reservation) => {
-                          if (
+                          // 회의실 필터링
+                          if (selectedBranch === "본사") {
+                            // 본사 선택 시, 본사에 속한 모든 회의실 표시
+                            const reservationRoom = meetingRooms.find(room => room.id === reservation.room_id);
+                            if (!reservationRoom || normalizeBranch(reservationRoom.branch) !== "본사") {
+                              return false;
+                            }
+                          } else if (
                             selectedRoom &&
                             reservation.room_id !== selectedRoom
                           ) {
@@ -723,7 +816,13 @@ export default function MeetingRoomsPage() {
                           const allReservations = reservations
                             .filter((reservation) => {
                               // 회의실 필터링
-                              if (
+                              if (selectedBranch === "본사") {
+                                // 본사 선택 시, 본사에 속한 모든 회의실 표시
+                                const reservationRoom = meetingRooms.find(room => room.id === reservation.room_id);
+                                if (!reservationRoom || normalizeBranch(reservationRoom.branch) !== "본사") {
+                                  return false;
+                                }
+                              } else if (
                                 selectedRoom &&
                                 reservation.room_id !== selectedRoom
                               ) {
@@ -754,6 +853,14 @@ export default function MeetingRoomsPage() {
                               onClick={() => {
                                 if (selectedRoom) {
                                   handleDateClick(selectedRoom, date, timeSlot);
+                                } else if (selectedBranch === "본사") {
+                                  // 본사 선택 시, 본사에 속한 첫 번째 회의실을 사용
+                                  const headOfficeRooms = meetingRooms.filter(room => 
+                                    normalizeBranch(room.branch) === "본사"
+                                  );
+                                  if (headOfficeRooms.length > 0) {
+                                    handleDateClick(headOfficeRooms[0].id, date, timeSlot);
+                                  }
                                 }
                               }}
                             >

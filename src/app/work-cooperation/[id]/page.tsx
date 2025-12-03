@@ -14,32 +14,106 @@ import styles from "../page.module.css";
 // 서비스 데이터 (메인 페이지와 동일)
 const services = [
   // 신입 영업사원이 많이 찾아요
+
+ 
   {
-    id: "design-logo",
-    title: "로고 디자인",
-    description: "브랜드 로고, 아이콘 디자인 작업 요청",
-    detailDescription: "로고 디자인 서비스는 브랜드의 아이덴티티를 효과적으로 전달할 수 있는 전문적인 로고와 아이콘을 디자인해드립니다. 브랜드의 핵심 가치를 시각적으로 표현하는 고품질의 로고를 제작합니다.",
+    id: "practical-business-card-online",
+    title: "명함(온라인)",
+    description: "온라인 명함 제작 및 온라인 명함 디자인 요청",
+    detailDescription: "온라인 명함 제작 서비스는 디지털 환경에 최적화된 온라인 명함을 제작해드립니다. 링크 공유 등 디지털 기능을 활용한 현대적인 명함을 제공합니다.",
     whenNeeded: [
-      "새로운 브랜드 로고가 필요할 때",
-      "기존 로고 리뉴얼이 필요할 때",
-      "전문적인 로고 디자인이 필요한 경우",
-      "디자인 리소스가 부족한 경우",
+      "디지털 명함이 필요할 때",
+      "온라인에서 명함을 공유하고 싶을 때",
+      "전문적인 온라인 명함 제작이 필요한 경우",
     ],
-  },
-  {
-    id: "design-business-card",
-    title: "명함 디자인",
-    description: "영업용 명함 디자인 작업 요청",
-    detailDescription: "명함 디자인 서비스는 영업 활동에 필요한 전문적인 명함을 디자인해드립니다. 브랜드 아이덴티티를 반영한 고품질의 명함으로 비즈니스 신뢰도를 높입니다.",
-    whenNeeded: [
-      "새로운 명함이 필요할 때",
-      "영업 활동을 위한 명함이 필요할 때",
-      "전문적인 명함 디자인이 필요한 경우",
-      "명함 디자인 리소스가 부족한 경우",
+    expectedEffects: [
+      {
+        image: "/images/work-cop/money.png",
+        title: "비용 절감",
+        description: "인쇄 비용 없이 디지털 명함으로 비용 절감",
+      },
+      {
+        image: "/images/work-cop/leaf.png",
+        title: "환경 친화적",
+        description: "종이 사용 없이 친환경적인 명함 제공",
+      },
+     
+      {
+        image: "/images/work-cop/camera.png",
+        title: "다양한 미디어",
+        description: "영상, 이미지 등 다양한 콘텐츠 포함 가능",
+      },
+      {
+        image: "/images/work-cop/user.png",
+        title: "접근성 향상",
+        description: "언제 어디서나 접근 가능한 명함",
+      },
+      {
+        image: "/images/work-cop/brand.png",
+        title: "브랜드 강화",
+        description: "전문적인 디지털 이미지로 브랜드 강화",
+      },
+   
+      {
+        image: "/images/work-cop/export.png",
+        title: "무제한 배포",
+        description: "제한 없이 무제한으로 배포 가능",
+      },
     ],
+    features: [
+      {
+        image: "/images/work-cop/hand.png",
+        title: "맞춤형 결과물 제공",
+        subtitle: "영업 효율을 높이는 맞춤형 결과물을 제공합니다.",
+      },
+      {
+        image: "/images/work-cop/gift.png",
+        title: "무료 서비스",
+        subtitle: "영업단을 위한 무료 디자인 서비스예요.",
+      },
+    ],
+    featuresMainText: "간편하게 시작해요",
+    requiredInputs: [
+      {
+        icon: "/images/work-cop/name.png",
+        label: "이름",
+      },
+      {
+        icon: "/images/work-cop/phone.png",
+        label: "연락처",
+      },
+      {
+        icon: "/images/work-cop/email.png",
+        label: "이메일",
+      },
+    ],
+    detailedContents: {
+      description: "온라인 명함 제작 시 필요한 정보를 정확히 입력해주시면 전문 디자이너가 브랜드 아이덴티티에 맞는 디지털 명함을 제작해드립니다. 디지털 환경에 최적화된 현대적인 명함으로 비즈니스 신뢰도를 높일 수 있습니다.",
+      conditions: [
+        "제작 기간: 1일 소요",
+        "제공 형식: 디지털 파일 (PNG, PDF)",
+        "추가 옵션: 로고 포함",
+      ],
+    },
   },
   {
     id: "design-landing-page",
+    title: "랜딩페이지 제작",
+    description: "랜딩페이지 디자인 및 제작 작업 요청",
+    detailDescription: "랜딩페이지 제작 서비스는 효과적인 마케팅과 고객 유도를 위한 전문적인 랜딩페이지를 디자인하고 제작해드립니다. 사용자 경험을 고려한 반응형 디자인으로 전환율을 높이는 랜딩페이지를 제공합니다.",
+    landingPageUrls: [
+      "https://korhrd-landing.vercel.app/",
+      "https://landingkorhrd.vercel.app/"
+    ],
+    whenNeeded: [
+      "신규 서비스나 제품을 홍보할 때",
+      "마케팅 캠페인을 위한 랜딩페이지가 필요할 때",
+      "온라인 고객 유도가 필요할 때",
+      "전문적인 랜딩페이지 제작이 필요한 경우",
+    ],
+  },
+  {
+    id: "practical-landing-page",
     title: "랜딩페이지 제작",
     description: "랜딩페이지 디자인 및 제작 작업 요청",
     detailDescription: "랜딩페이지 제작 서비스는 효과적인 마케팅과 고객 유도를 위한 전문적인 랜딩페이지를 디자인하고 제작해드립니다. 사용자 경험을 고려한 반응형 디자인으로 전환율을 높이는 랜딩페이지를 제공합니다.",
@@ -446,7 +520,7 @@ export default function ServiceDetailPage() {
           <div className={styles.serviceDetailPage}>
             <div className={styles.serviceDetailContent}>
               <div className={styles.serviceDetailLeft}>
-                {serviceId === "design-landing-page" || serviceId === "design-pr-landing-page" || serviceId === "practical-recruitment-landing" ? (
+                {serviceId === "design-landing-page" || serviceId === "practical-landing-page" || serviceId === "design-pr-landing-page" || serviceId === "practical-recruitment-landing" ? (
                   <>
                     {/* 랜딩페이지 전용 레이아웃 */}
                     <div className={styles.landingPagePreview}>
@@ -570,25 +644,67 @@ export default function ServiceDetailPage() {
             {serviceId !== "practical-seo-blog" && 
              serviceId !== "practical-recruitment-landing" && 
              serviceId !== "design-landing-page" && 
+             serviceId !== "practical-landing-page" && 
              serviceId !== "design-pr-landing-page" && (
               <div className={styles.serviceDetailDescriptionSection}>
                 ※ 위사진은 작업 예시입니다.
               </div>
             )}
-            <div className={`${styles.serviceDetailTitleSection} ${
-              serviceId === "practical-seo-blog" || 
-              serviceId === "practical-recruitment-landing" ||
-              serviceId === "design-landing-page" ||
-              serviceId === "design-pr-landing-page"
-                ? styles.serviceDetailTitleSectionNoNotice
-                : ""
-            }`}>
-              <h2 className={styles.serviceDetailTitle}>
-                {selectedService.title}
-              </h2>
-              <p className={styles.serviceDetailDescription}>
-                {selectedService.detailDescription}
-              </p>
+            {serviceId !== "practical-business-card-online" && (
+              <div className={`${styles.serviceDetailTitleSection} ${
+                serviceId === "practical-seo-blog" || 
+                serviceId === "practical-recruitment-landing" ||
+                serviceId === "design-landing-page" ||
+                serviceId === "practical-landing-page" ||
+                serviceId === "design-pr-landing-page"
+                  ? styles.serviceDetailTitleSectionNoNotice
+                  : ""
+              }`}>
+                <h2 className={styles.serviceDetailTitle}>
+                  {selectedService.title}
+                </h2>
+              </div>
+            )}
+
+            {/* 상세 내용 섹션 */}
+            {selectedService.detailedContents && (
+              <div className={styles.serviceDetailInfoSection}>
+                <div className={styles.serviceDetailInfo}>
+                  <h3 className={styles.serviceDetailInfoTitle}>상세 내용</h3>
+                  {selectedService.detailedContents.conditions && selectedService.detailedContents.conditions.length > 0 && (
+                    <ul className={styles.serviceDetailList}>
+                      {selectedService.detailedContents.conditions.map((condition, index) => (
+                        <li key={index}>{condition}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* 필수 입력 섹션 */}
+            {selectedService.requiredInputs && selectedService.requiredInputs.length > 0 && (
+              <div className={styles.requiredInputsSection}>
+                <h3 className={styles.requiredInputsTitle}>필수 입력</h3>
+                <div className={styles.requiredInputsGrid}>
+                  {selectedService.requiredInputs.map((input, index) => (
+                    <button key={index} className={styles.requiredInputButton}>
+                      {input.icon && (
+                        <img 
+                          src={input.icon} 
+                          alt={input.label}
+                          className={styles.requiredInputIcon}
+                        />
+                      )}
+                      <span className={styles.requiredInputLabel}>{input.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* 이 서비스는 언제 필요한가요? 섹션 */}
+            <div className={styles.serviceDetailInfoSection}>
               <div className={styles.serviceDetailInfo}>
                 <h3 className={styles.serviceDetailInfoTitle}>
                   이 서비스는 언제 필요한가요?
@@ -600,6 +716,68 @@ export default function ServiceDetailPage() {
                 </ul>
               </div>
             </div>
+
+            {/* 기대효과 섹션 */}
+            {selectedService.expectedEffects && selectedService.expectedEffects.length > 0 && (
+              <div className={styles.expectedEffectsSection}>
+                <h2 className={styles.expectedEffectsTitle}>기대효과</h2>
+                <div className={styles.expectedEffectsGrid}>
+                  {selectedService.expectedEffects.map((effect, index) => (
+                    <div key={index} className={styles.expectedEffectCard}>
+                      <div className={styles.expectedEffectIcon}>
+                        {effect.image && (
+                          <img 
+                            src={effect.image} 
+                            alt={effect.title}
+                            className={styles.expectedEffectImage}
+                          />
+                        )}
+                        {(effect as any).icon && !effect.image && (
+                          <span style={{ fontSize: '3rem' }}>{(effect as any).icon}</span>
+                        )}
+                      </div>
+                      <h3 className={styles.expectedEffectTitle}>{effect.title}</h3>
+                      <p className={styles.expectedEffectDescription}>{effect.description}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* 특징 섹션 */}
+            {selectedService.features && selectedService.features.length > 0 && (
+              <div className={styles.featuresSection}>
+                <div className={styles.featuresContent}>
+                  <div className={styles.featuresCards}>
+                    {selectedService.features.map((feature, index) => (
+                      <div key={index} className={styles.featureCard}>
+                        <div className={styles.featureIcon}>
+                          {feature.image && (
+                            <img 
+                              src={feature.image} 
+                              alt={feature.title}
+                              className={styles.featureImage}
+                            />
+                          )}
+                          {(feature as any).icon && !feature.image && (
+                            <span style={{ fontSize: '2rem' }}>{(feature as any).icon}</span>
+                          )}
+                        </div>
+                        <div className={styles.featureContent}>
+                          <h3 className={styles.featureTitle}>{feature.title}</h3>
+                          <p className={styles.featureSubtitle}>{feature.subtitle}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  {selectedService.featuresMainText && (
+                    <div className={styles.featuresMainText}>
+                      {selectedService.featuresMainText}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         </div>
 

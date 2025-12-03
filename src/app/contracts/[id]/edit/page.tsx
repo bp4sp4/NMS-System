@@ -10,7 +10,6 @@ import { Download, Save, ArrowLeft, FileText } from "lucide-react";
 import SignaturePad from "@/components/SignaturePad";
 import { supabase } from "@/lib/supabase";
 import styles from "./page.module.css";
-import ComingSoon from "@/components/ComingSoon";
 
 interface Contract {
   id: string;
@@ -416,14 +415,6 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
     );
   }
 
-  if (!user || (!user.is_admin && !user.is_super_admin)) {
-    return (
-      <div className={styles.container}>
-        <Header />
-        <ComingSoon message="전자계약 서비스 준비중입니다" />
-      </div>
-    );
-  }
 
   if (error) {
     return (

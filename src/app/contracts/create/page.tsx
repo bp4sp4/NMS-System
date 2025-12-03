@@ -11,7 +11,6 @@ import SignaturePad from "@/components/SignaturePad";
 import { supabase } from "@/lib/supabase";
 import styles from "./page.module.css";
 import editorStyles from "../document-editor/page.module.css";
-import ComingSoon from "@/components/ComingSoon";
 import nextDynamic from "next/dynamic";
 
 // PDFViewer를 동적으로 로드
@@ -882,14 +881,6 @@ export default function CreateContractNewPage() {
     }
   };
 
-  if (!user || (!user.is_admin && !user.is_super_admin)) {
-    return (
-      <div className={styles.container}>
-        <Header />
-        <ComingSoon message="전자계약 서비스 준비중입니다" />
-      </div>
-    );
-  }
 
   if (isLoading && (!templates || templates.length === 0)) {
     return (

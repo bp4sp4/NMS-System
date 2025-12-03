@@ -6,7 +6,6 @@ import { useAuth } from "@/components/AuthContext";
 import { useRouter, useSearchParams } from "next/navigation";
 import Header from "@/components/Navigation";
 import ApprovalFormRenderer from "@/components/ApprovalFormRenderer";
-import ComingSoon from "@/components/ComingSoon";
 import {
   getFormTemplate,
   createApprovalDocument,
@@ -146,9 +145,6 @@ function CreateApprovalContent() {
     }
   };
 
-  // 관리자 체크: master_admin 또는 is_super_admin인 경우만 접근 허용
-  const isAdmin = user?.is_super_admin || (user as any)?.permission_type === 'master_admin';
-
   if (isLoading || !user) {
     return (
       <div className={styles.container}>
@@ -156,16 +152,6 @@ function CreateApprovalContent() {
         <div className={styles.loadingContainer}>
           <div className={styles.loading}>로딩 중...</div>
         </div>
-      </div>
-    );
-  }
-
-  // 관리자가 아니면 Coming Soon 표시
-  if (!isAdmin) {
-    return (
-      <div className={styles.container}>
-        <Header />
-        <ComingSoon />
       </div>
     );
   }

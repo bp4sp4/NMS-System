@@ -10,7 +10,6 @@ import { supabase } from "@/lib/supabase";
 import { FileText, Plus, Eye, Download, Trash2, Edit, ExternalLink, Upload } from "lucide-react";
 import styles from "./page.module.css";
 import Pagination from "@/components/Pagination";
-import ComingSoon from "@/components/ComingSoon";
 
 interface Contract {
   id: string;
@@ -213,15 +212,6 @@ export default function ContractsPage() {
       <div className={styles.loading}>
         <div className={styles.loadingSpinner}></div>
         <p>로딩 중...</p>
-      </div>
-    );
-  }
-
-  if (!user || (!user.is_admin && !user.is_super_admin)) {
-    return (
-      <div className={styles.container}>
-        <Header />
-        <ComingSoon message="전자계약 서비스 준비중입니다" />
       </div>
     );
   }

@@ -10,7 +10,6 @@ import { Download, Edit, Trash2, ArrowLeft } from "lucide-react";
 import { parseTemplate, type ParsedTemplate } from "@/lib/templateParser";
 import styles from "./page.module.css";
 import editorStyles from "../document-editor/page.module.css";
-import ComingSoon from "@/components/ComingSoon";
 import nextDynamic from "next/dynamic";
 
 // PDFViewer를 동적으로 로드
@@ -754,9 +753,6 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
     );
   }
 
-  if (!user || (!user.is_admin && !user.is_super_admin)) {
-    return <ComingSoon message="전자계약 서비스 준비중입니다" />;
-  }
 
   if (error) {
     return (

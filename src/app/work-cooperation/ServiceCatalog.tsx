@@ -184,8 +184,8 @@ export default function ServiceCatalog({ sections }: ServiceCatalogProps) {
 
               {/* 오른쪽: 서비스 4개만 표시 */}
               <ul className={styles.servicesRight}>
-                {displayServices.map((service) => (
-                  <li key={service.id} className={styles.serviceListItem}>
+                {displayServices.map((service, serviceIndex) => (
+                  <li key={`${section.id}-${service.id}-${serviceIndex}`} className={styles.serviceListItem}>
                     <Link
                       href={`/work-cooperation/${service.id}`}
                       className={styles.serviceCard}

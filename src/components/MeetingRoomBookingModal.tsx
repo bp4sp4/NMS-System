@@ -456,7 +456,7 @@ export default function MeetingRoomBookingModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-[#00000090] flex items-center justify-center z-50 p-4">
+    <div className="fixed inset-0 bg-[#00000070] bg-opacity-50 flex items-center justify-center z-50" style={{ padding: '1rem' }}>
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[90vh] flex flex-col">
         {/* 헤더 */}
         <div className="flex items-center justify-between p-6 border-b border-gray-200">
@@ -495,13 +495,42 @@ export default function MeetingRoomBookingModal({
                 className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               >
                 <option value="">회의실을 선택하세요</option>
-                {meetingRooms && meetingRooms.length > 0 ? (
-                  meetingRooms.map((room) => (
-                    <option key={room.id} value={room.id}>
-                      {room.name}
+                {meetingRooms && meetingRooms.length > 0 ? (() => {
+                  // 경영지원본부와 브랜드마케팅본부를 찾아서 본사로 통합
+                  const headOfficeRooms = meetingRooms.filter(
+                    room => room.name === "경영지원본부" || room.name === "브랜드마케팅본부"
+                  );
+                  const otherRooms = meetingRooms.filter(
+                    room => room.name !== "경영지원본부" && room.name !== "브랜드마케팅본부"
+                  );
+                  
+                  // 본사 회의실이 있으면 하나의 "본사" 옵션으로 표시 (첫 번째 회의실 ID 사용)
+                  const headOfficeOption = headOfficeRooms.length > 0 ? (
+                    <option key="head-office" value={headOfficeRooms[0].id}>
+                      본사
                     </option>
-                  ))
-                ) : (
+                  ) : null;
+                  
+                  return (
+                    <>
+                      {headOfficeOption}
+                      {otherRooms.map((room) => {
+                        // 회의실 이름 변환
+                        let displayName = room.name;
+                        if (room.name === "한평생실습지원") {
+                          displayName = "한평생교육";
+                        } else if (room.name === "한평생") {
+                          displayName = "에듀바이저스";
+                        }
+                        return (
+                          <option key={room.id} value={room.id}>
+                            {displayName}
+                          </option>
+                        );
+                      })}
+                    </>
+                  );
+                })() : (
                   <option value="" disabled>
                     회의실 데이터를 불러오는 중...
                   </option>

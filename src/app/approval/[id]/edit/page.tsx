@@ -6,7 +6,6 @@ import { useAuth } from "@/components/AuthContext";
 import { useRouter, useParams } from "next/navigation";
 import Header from "@/components/Navigation";
 import ApprovalFormRenderer from "@/components/ApprovalFormRenderer";
-import ComingSoon from "@/components/ComingSoon";
 import { getApprovalDocument, updateApprovalDocument } from "@/lib/approval";
 import type { ApprovalDocument } from "@/types/approval";
 import { ArrowLeft } from "lucide-react";
@@ -116,9 +115,6 @@ function EditApprovalContent() {
     }
   };
 
-  // 관리자 체크: master_admin 또는 is_super_admin인 경우만 접근 허용
-  const isAdmin = user?.is_super_admin || (user as any)?.permission_type === 'master_admin';
-
   if (isLoading || loading) {
     return (
       <div className={styles.container}>
@@ -126,16 +122,6 @@ function EditApprovalContent() {
         <div className={styles.loadingContainer}>
           <div className={styles.loading}>문서를 불러오는 중...</div>
         </div>
-      </div>
-    );
-  }
-
-  // 관리자가 아니면 Coming Soon 표시
-  if (!isAdmin) {
-    return (
-      <div className={styles.container}>
-        <Header />
-        <ComingSoon />
       </div>
     );
   }

@@ -120,6 +120,15 @@ const normalizeInstitutionName = (value: string): string => {
   return INSTITUTION_ALIAS_MAP[trimmedValue] || trimmedValue;
 };
 
+// 회의실 이름을 표시용으로 변환하는 함수 (경영지원본부, 브랜드마케팅본부 -> 본사)
+const normalizeRoomName = (name: string | null | undefined): string => {
+  if (!name) return "";
+  if (name === "경영지원본부" || name === "브랜드마케팅본부") {
+    return "본사";
+  }
+  return name;
+};
+
 export default function HomePage() {
   const { user, isLoading } = useAuth();
   const router = useRouter();
@@ -2371,7 +2380,7 @@ export default function HomePage() {
                             <div className="flex-1 min-w-0">
                               <p className="text-sm text-gray-900 dark:text-white group-hover:text-blue-600 transition-colors line-clamp-2">
                                 [회의 예약] {reservation.title} -{" "}
-                                {reservation.meeting_rooms.name}
+                                {normalizeRoomName(reservation.meeting_rooms.name)}
                               </p>
                               <div className="flex items-center space-x-2 mt-1">
                                 <span className="text-xs text-gray-500">

@@ -379,8 +379,21 @@ export default function ServiceDetailPage() {
   const [showBranchDropdown, setShowBranchDropdown] = useState(false);
   const [branchSearch, setBranchSearch] = useState("");
   const [selectedBranch, setSelectedBranch] = useState<string | null>(null);
+  const [showFloatingButton, setShowFloatingButton] = useState(false);
 
   const selectedService = services.find((s) => s.id === serviceId);
+
+  // 스크롤 감지하여 floating 버튼 표시/숨김
+  useEffect(() => {
+    const handleScroll = () => {
+      const scrollY = window.scrollY || window.pageYOffset;
+      // 300px 이상 스크롤하면 버튼 표시
+      setShowFloatingButton(scrollY > 300);
+    };
+
+    window.addEventListener('scroll', handleScroll);
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
 
   useEffect(() => {
     if (user) {
@@ -854,6 +867,18 @@ export default function ServiceDetailPage() {
 
           </div>
         </div>
+
+        {/* Floating 신청하기 버튼 - 스크롤 시 따라다님 */}
+        {showFloatingButton && (
+          <div className={styles.floatingApplyButton}>
+            <button
+              onClick={handleApply}
+              className={styles.floatingPurchaseButton}
+            >
+              신청하기
+            </button>
+          </div>
+        )}
 
         {/* 새 요청 생성 모달 */}
         {showCreateModal && (

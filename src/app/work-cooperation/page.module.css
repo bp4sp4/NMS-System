@@ -1827,6 +1827,57 @@
     box-shadow: 0 4px 12px rgba(49, 130, 246, 0.35);
 }
 
+/* Floating 신청하기 버튼 */
+.floatingApplyButton {
+    position: fixed;
+    bottom: 2rem;
+    right: 2rem;
+    z-index: 1000;
+    animation: slideUp 0.3s ease-out;
+}
+
+@keyframes slideUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@media (max-width: 768px) {
+    .floatingApplyButton {
+        bottom: 1.5rem;
+        right: 1.5rem;
+    }
+}
+
+.floatingPurchaseButton {
+    padding: 1rem 2rem;
+    font-size: 1rem;
+    font-weight: 600;
+    background-color: #3182f6;
+    color: white;
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    box-shadow: 0 4px 16px rgba(49, 130, 246, 0.4);
+    min-width: 120px;
+}
+
+.floatingPurchaseButton:hover {
+    background-color: #1b64da;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(49, 130, 246, 0.5);
+}
+
+.floatingPurchaseButton:active {
+    transform: translateY(0);
+}
+
 /* 카드 푸터 */
 .cardFooter {
     padding: 1rem 1.5rem;

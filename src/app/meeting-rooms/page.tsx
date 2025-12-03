@@ -327,6 +327,15 @@ export default function MeetingRoomsPage() {
     return branch;
   };
 
+  // 회의실 이름을 표시용으로 변환하는 함수 (경영지원본부, 브랜드마케팅본부 -> 본사)
+  const normalizeRoomName = (name: string | null | undefined): string => {
+    if (!name) return "";
+    if (name === "경영지원본부" || name === "브랜드마케팅본부") {
+      return "본사";
+    }
+    return name;
+  };
+
   if (isLoading) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
@@ -703,14 +712,14 @@ export default function MeetingRoomsPage() {
                                 {dayReservations
                                   .slice(0, 3)
                                   .map((reservation) => {
-                                    const colorClass = getDepartmentColor(
-                                      reservation.meeting_rooms?.name || ""
-                                    );
+                                    const roomName = reservation.meeting_rooms?.name || "";
+                                    const colorClass = getDepartmentColor(roomName);
+                                    const hoverColorClass = colorClass ? colorClass.replace("bg-", "hover:bg-") : "hover:bg-blue-600";
                                     return (
                                       <div
                                         key={reservation.id}
-                                        className={`${colorClass} text-white p-1 rounded text-xs cursor-pointer hover:opacity-80 transition-opacity relative group`}
-                                        title={`${reservation.title} - ${reservation.meeting_rooms?.name}`}
+                                        className={`bg-blue-500 text-white p-1 rounded text-xs cursor-pointer hover:bg-blue-50 hover:text-gray-900 transition-all relative group`}
+                                        title={`${reservation.title} - ${normalizeRoomName(reservation.meeting_rooms?.name)}`}
                                         onClick={(e) => {
                                           e.stopPropagation();
                                           handleReservationClick(reservation);
@@ -872,16 +881,15 @@ export default function MeetingRoomsPage() {
                                       {allReservations
                                         .slice(0, 1)
                                         .map((reservation, index) => {
-                                          const colorClass = getDepartmentColor(
-                                            reservation.meeting_rooms?.name ||
-                                              ""
-                                          );
+                                          const roomName = reservation.meeting_rooms?.name || "";
+                                          const colorClass = getDepartmentColor(roomName);
+                                          const hoverColorClass = colorClass ? colorClass.replace("bg-", "hover:bg-") : "hover:bg-blue-600";
 
                                           return (
                                             <div
                                               key={reservation.id}
-                                              className={`${colorClass} text-white p-1 rounded text-xs cursor-pointer hover:opacity-80 transition-opacity shadow-sm relative group`}
-                                              title={`${reservation.title} - ${reservation.meeting_rooms?.name} (${reservation.meeting_rooms?.location})`}
+                                              className={`bg-blue-500 text-white p-1 rounded text-xs cursor-pointer hover:bg-blue-400 hover:text-gray-900 transition-all shadow-sm relative`}
+                                              title={`${reservation.title} - ${normalizeRoomName(reservation.meeting_rooms?.name)} (${reservation.meeting_rooms?.location})`}
                                               onClick={(e) => {
                                                 e.stopPropagation();
                                                 handleReservationClick(
@@ -958,16 +966,15 @@ export default function MeetingRoomsPage() {
                                     <div className="space-y-0.5">
                                       {allReservations.map(
                                         (reservation, index) => {
-                                          const colorClass = getDepartmentColor(
-                                            reservation.meeting_rooms?.name ||
-                                              ""
-                                          );
+                                          const roomName = reservation.meeting_rooms?.name || "";
+                                          const colorClass = getDepartmentColor(roomName);
+                                          const hoverColorClass = colorClass ? colorClass.replace("bg-", "hover:bg-") : "hover:bg-blue-600";
 
                                           return (
                                             <div
                                               key={reservation.id}
-                                              className={`${colorClass} text-white p-1 rounded text-xs cursor-pointer hover:opacity-80 transition-opacity shadow-sm relative group`}
-                                              title={`${reservation.title} - ${reservation.meeting_rooms?.name} (${reservation.meeting_rooms?.location})`}
+                                              className={`bg-blue-500 text-white p-1 rounded text-xs cursor-pointer hover:bg-blue-200 hover:text-gray-900 transition-all shadow-sm relative`}
+                                              title={`${reservation.title} - ${normalizeRoomName(reservation.meeting_rooms?.name)} (${reservation.meeting_rooms?.location})`}
                                               onClick={(e) => {
                                                 e.stopPropagation();
                                                 handleReservationClick(
@@ -979,8 +986,11 @@ export default function MeetingRoomsPage() {
                                                 {reservation.title}
                                               </div>
                                               <div className="text-xs opacity-90 truncate">
-                                                {reservation.meeting_rooms
-                                                  ?.name || ""}
+                                                {normalizeRoomName(reservation.meeting_rooms?.name) === "본사" ? (
+                                                  <span className="font-bold">{normalizeRoomName(reservation.meeting_rooms?.name)}</span>
+                                                ) : (
+                                                  normalizeRoomName(reservation.meeting_rooms?.name)
+                                                )}
                                               </div>
                                               {canEditReservation(
                                                 reservation
@@ -1158,7 +1168,11 @@ export default function MeetingRoomsPage() {
                   회의실
                 </label>
                 <p className="text-gray-900">
-                  {selectedReservation.meeting_rooms?.name}
+                  {normalizeRoomName(selectedReservation.meeting_rooms?.name) === "본사" ? (
+                    <span className="font-bold">{normalizeRoomName(selectedReservation.meeting_rooms?.name)}</span>
+                  ) : (
+                    normalizeRoomName(selectedReservation.meeting_rooms?.name)
+                  )}
                 </p>
                 <p className="text-sm text-gray-500">
                   {selectedReservation.meeting_rooms?.location}
@@ -1268,7 +1282,11 @@ export default function MeetingRoomsPage() {
                           <div className="space-y-2">
                             <div className="text-sm text-gray-700">
                               <span className="font-medium">위치:</span>{" "}
-                              {reservation.meeting_rooms?.name}
+                              {normalizeRoomName(reservation.meeting_rooms?.name) === "본사" ? (
+                                <span className="font-bold">{normalizeRoomName(reservation.meeting_rooms?.name)}</span>
+                              ) : (
+                                normalizeRoomName(reservation.meeting_rooms?.name)
+                              )}
                             </div>
                             <div className="text-xs text-gray-500">
                               {reservation.meeting_rooms?.location}

@@ -60,7 +60,7 @@ export const getDepartmentColor = (roomName: string): string => {
     "위드업 사업단": "bg-orange-600",
     한평생실습지원: "bg-red-600",
   };
-  return colorMap[roomName] || "bg-gray-600";
+  return colorMap[roomName] || "bg-blue-600";
 };
 
 /**

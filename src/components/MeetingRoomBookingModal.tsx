@@ -611,11 +611,11 @@ export default function MeetingRoomBookingModal({
                             !day.isPast && handleDateSelect(day.dateString)
                           }
                           disabled={day.isPast}
-                          className={`p-2 text-sm hover:bg-blue-50 transition-colors ${
+                          className={`p-2 text-sm transition-colors ${
                             day.isPast
                               ? "text-gray-300 cursor-not-allowed"
                               : day.isCurrentMonth
-                              ? "text-gray-900 hover:text-blue-600"
+                              ? "text-gray-900"
                               : "text-gray-400"
                           } ${
                             day.isToday
@@ -623,8 +623,8 @@ export default function MeetingRoomBookingModal({
                               : ""
                           } ${
                             formData.date === day.dateString
-                              ? "bg-blue-600 text-white font-semibold"
-                              : ""
+                              ? "bg-blue-600 text-white font-semibold hover:bg-blue-600"
+                              : "hover:bg-blue-50 hover:text-blue-600"
                           }`}
                         >
                           {day.date.getDate()}

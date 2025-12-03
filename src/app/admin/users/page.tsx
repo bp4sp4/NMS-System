@@ -9,6 +9,7 @@ import * as XLSX from "xlsx";
 import Pagination from "@/components/Pagination";
 import styles from "./page.module.css";
 import { getUserAffiliation, getTeamLeader, buildAffiliationOptions } from "@/constants/teamAffiliations";
+import { Download } from "lucide-react";
 
 interface UserData {
   id: string;
@@ -30,6 +31,8 @@ interface UserData {
   detail_address?: string;
   resident_number?: string;
   resident_number_raw?: string; // 마스터 어드민용 실제 주민번호
+  resident_certificate?: string; // 주민등록등본 파일 경로
+  bank_statement?: string; // 통장사본 파일 경로
 }
 
 export default function SuperAdminUsersPage() {
@@ -162,7 +165,7 @@ export default function SuperAdminUsersPage() {
             const { data: profileData, error: profileError } = await supabase
               .from("user_profiles")
               .select(
-                "hire_date, bank, bank_account, contact, address, detail_address, resident_number, resident_number_raw"
+                "hire_date, bank, bank_account, contact, address, detail_address, resident_number, resident_number_raw, resident_certificate, bank_statement"
               )
               .eq("user_id", user.id)
               .single();
@@ -196,6 +199,8 @@ export default function SuperAdminUsersPage() {
               detail_address: profileData?.detail_address || "",
               resident_number: profileData?.resident_number || "",
               resident_number_raw: profileData?.resident_number_raw || "",
+              resident_certificate: profileData?.resident_certificate || "",
+              bank_statement: profileData?.bank_statement || "",
             };
           } catch (error) {
             logger.error(`사용자 ${user.name}의 프로필 처리 오류:`, error);
@@ -966,6 +971,46 @@ export default function SuperAdminUsersPage() {
                         <p className="text-xs text-gray-400 mt-1">
                           (표시용: {selectedUserProfile.resident_number})
                         </p>
+                      )}
+                    </div>
+                    {/* 등본 다운로드 */}
+                    <div className="col-span-2">
+                      <label className="text-sm font-medium text-gray-500">주민등록등본</label>
+                      {selectedUserProfile.resident_certificate ? (
+                        <div className="mt-2">
+                          <a
+                            href={selectedUserProfile.resident_certificate}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            download
+                            className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors"
+                          >
+                            <Download className="w-4 h-4" />
+                            등본 다운로드
+                          </a>
+                        </div>
+                      ) : (
+                        <p className="text-gray-400 text-sm mt-1">등록된 등본이 없습니다.</p>
+                      )}
+                    </div>
+                    {/* 통장사본 다운로드 */}
+                    <div className="col-span-2">
+                      <label className="text-sm font-medium text-gray-500">통장사본</label>
+                      {selectedUserProfile.bank_statement ? (
+                        <div className="mt-2">
+                          <a
+                            href={selectedUserProfile.bank_statement}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            download
+                            className="inline-flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors"
+                          >
+                            <Download className="w-4 h-4" />
+                            통장사본 다운로드
+                          </a>
+                        </div>
+                      ) : (
+                        <p className="text-gray-400 text-sm mt-1">등록된 통장사본이 없습니다.</p>
                       )}
                     </div>
                   </div>

@@ -1684,6 +1684,7 @@
 }
 
 .serviceDetailInfoSection {
+    padding: 2.5rem 0;
     background-color: rgb(255, 255, 255);
 }
 
@@ -1696,6 +1697,7 @@
     font-weight: 700;
     color: #191f28;
     margin: 0 0 1.5rem 0;
+
 }
 
 .serviceDetailDescription {
@@ -2420,11 +2422,7 @@
     border-bottom: none;
 }
 
-/* 기대효과 섹션 */
-.expectedEffectsSection {
-    margin-top: 3rem;
-    padding: 2.5rem 0;
-}
+
 
 .expectedEffectsTitle {
     font-size: 1.75rem;
@@ -2514,7 +2512,7 @@
     margin: 0 auto;
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 5rem;
+    gap: 7rem;
     align-items: center;
 }
 

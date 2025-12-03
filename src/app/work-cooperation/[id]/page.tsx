@@ -15,16 +15,18 @@ import styles from "../page.module.css";
 const services = [
   // 신입 영업사원이 많이 찾아요
 
- 
+
   {
     id: "practical-business-card-online",
     title: "명함(온라인)",
     description: "온라인 명함 제작 및 온라인 명함 디자인 요청",
     detailDescription: "온라인 명함 제작 서비스는 디지털 환경에 최적화된 온라인 명함을 제작해드립니다. 링크 공유 등 디지털 기능을 활용한 현대적인 명함을 제공합니다.",
     whenNeeded: [
-      "디지털 명함이 필요할 때",
-      "온라인에서 명함을 공유하고 싶을 때",
-      "전문적인 온라인 명함 제작이 필요한 경우",
+      "디지털 명함이 필요하고 이메일 서명이나 SNS 프로필에 사용하고 싶을 때",
+      "온라인에서 명함을 쉽게 공유하고 싶고 링크나 이메일로 연락처를 전달하고 싶을 때",
+      "전문적인 온라인 명함 제작이 필요하고 브랜드 이미지를 일관되게 유지하고 싶을 때",
+      "인쇄 비용 없이 환경 친화적인 디지털 명함을 원할 때",
+      "다양한 디지털 플랫폼에서 활용할 수 있는 고품질 명함이 필요할 때",
     ],
     expectedEffects: [
       {
@@ -88,13 +90,45 @@ const services = [
       },
     ],
     detailedContents: {
-      description: "온라인 명함 제작 시 필요한 정보를 정확히 입력해주시면 전문 디자이너가 브랜드 아이덴티티에 맞는 디지털 명함을 제작해드립니다. 디지털 환경에 최적화된 현대적인 명함으로 비즈니스 신뢰도를 높일 수 있습니다.",
+      description: "온라인 명함 제작 서비스는 디지털 환경에 최적화된 전문적인 명함을 제공합니다.<br/>필수 정보를 입력해주시면 브랜드 아이덴티티에 맞는 맞춤형 디지털 명함을 제작해드립니다.<br/> 회사 로고와 브랜드 컬러를 반영하여 일관된 브랜드 이미지를 유지할 수 있으며<br/> 이메일, SNS, 웹사이트 등 다양한 디지털 플랫폼에서 활용 가능한 고품질 명함을 제공합니다.",
       conditions: [
-        "제작 기간: 1일 소요",
-        "제공 형식: 디지털 파일 (PNG, PDF)",
-        "추가 옵션: 로고 포함",
+        "제작 기간: 1일 소요 (평일 기준, 급한 경우 협의 가능)",
+        "제공 형식: 디지털 파일 (PNG 300DPI, PDF 벡터, JPG 고해상도)",
+        "사용 범위: 이메일, SNS, 웹사이트, 프레젠테이션 등 자유롭게 활용 가능",
+        "해상도: 인쇄 품질 보장 (300 DPI 이상)",
       ],
     },
+    fileFormats: [
+      {
+        format: "PNG",
+        resolution: "300 DPI",
+        description: "고해상도 이미지 파일, 인쇄 및 온라인 사용 가능",
+      },
+      {
+        format: "PDF",
+        resolution: "벡터 기반",
+        description: "확대/축소 시 품질 손실 없는 벡터 파일",
+      },
+      {
+        format: "JPG",
+        resolution: "300 DPI",
+        description: "일반적인 이미지 형식, 용량 최적화",
+      },
+    ],
+    faq: [
+      {
+        question: "온라인 명함은 어떻게 사용하나요?",
+        answer: "제공된 디지털 파일을 이메일, 메신저, SNS 등을 통해 공유하거나, 웹사이트나 앱에 업로드하여 사용할 수 있습니다.",
+      },
+      {
+        question: "인쇄용으로도 사용 가능한가요?",
+        answer: "네, 300 DPI 고해상도로 제공되므로 인쇄용으로도 사용 가능합니다. 다만 인쇄 전 색상 확인을 권장합니다.",
+      },
+      {
+        question: "제작 기간이 얼마나 걸리나요?",
+        answer: "일반적으로 1일 내에 완료되며, 급한 경우 담당자와 협의하여 우선 처리할 수 있습니다.",
+      },
+    ],
   },
   {
     id: "design-landing-page",
@@ -666,44 +700,7 @@ export default function ServiceDetailPage() {
               </div>
             )}
 
-            {/* 상세 내용 섹션 */}
-            {selectedService.detailedContents && (
-              <div className={styles.serviceDetailInfoSection}>
-                <div className={styles.serviceDetailInfo}>
-                  <h3 className={styles.serviceDetailInfoTitle}>상세 내용</h3>
-                  {selectedService.detailedContents.conditions && selectedService.detailedContents.conditions.length > 0 && (
-                    <ul className={styles.serviceDetailList}>
-                      {selectedService.detailedContents.conditions.map((condition, index) => (
-                        <li key={index}>{condition}</li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* 필수 입력 섹션 */}
-            {selectedService.requiredInputs && selectedService.requiredInputs.length > 0 && (
-              <div className={styles.requiredInputsSection}>
-                <h3 className={styles.requiredInputsTitle}>필수 입력</h3>
-                <div className={styles.requiredInputsGrid}>
-                  {selectedService.requiredInputs.map((input, index) => (
-                    <button key={index} className={styles.requiredInputButton}>
-                      {input.icon && (
-                        <img 
-                          src={input.icon} 
-                          alt={input.label}
-                          className={styles.requiredInputIcon}
-                        />
-                      )}
-                      <span className={styles.requiredInputLabel}>{input.label}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* 이 서비스는 언제 필요한가요? 섹션 */}
+            {/* 1. 이 서비스는 언제 필요한가요? 섹션 */}
             <div className={styles.serviceDetailInfoSection}>
               <div className={styles.serviceDetailInfo}>
                 <h3 className={styles.serviceDetailInfoTitle}>
@@ -717,7 +714,7 @@ export default function ServiceDetailPage() {
               </div>
             </div>
 
-            {/* 기대효과 섹션 */}
+            {/* 2. 기대효과 섹션 */}
             {selectedService.expectedEffects && selectedService.expectedEffects.length > 0 && (
               <div className={styles.expectedEffectsSection}>
                 <h2 className={styles.expectedEffectsTitle}>기대효과</h2>
@@ -744,7 +741,7 @@ export default function ServiceDetailPage() {
               </div>
             )}
 
-            {/* 특징 섹션 */}
+            {/* 3. 특징 섹션 */}
             {selectedService.features && selectedService.features.length > 0 && (
               <div className={styles.featuresSection}>
                 <div className={styles.featuresContent}>
@@ -778,6 +775,83 @@ export default function ServiceDetailPage() {
                 </div>
               </div>
             )}
+
+            {/* 4. 상세 내용 섹션 */}
+            {selectedService.detailedContents && (
+              <div className={styles.serviceDetailInfoSection}>
+                <div className={styles.serviceDetailInfo}>
+                  <h3 className={styles.serviceDetailInfoTitle}>상세 내용</h3>
+                  {selectedService.detailedContents.description && (
+                    <p 
+                      className={styles.serviceDetailDescription}
+                      dangerouslySetInnerHTML={{ __html: selectedService.detailedContents.description }}
+                    />
+                  )}
+                  {selectedService.detailedContents.conditions && selectedService.detailedContents.conditions.length > 0 && (
+                    <ul className={styles.serviceDetailList}>
+                      {selectedService.detailedContents.conditions.map((condition, index) => (
+                        <li key={index}>{condition}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* 5. 제공 파일 형식 섹션 - practical-business-card-online 전용 */}
+            {serviceId === "practical-business-card-online" && (selectedService as any).fileFormats && (
+              <div className={styles.fileFormatsSection}>
+                <h2 className={styles.fileFormatsTitle}>제공 파일 형식</h2>
+                <div className={styles.fileFormatsGrid}>
+                  {(selectedService as any).fileFormats.map((format: any, index: number) => (
+                    <div key={index} className={styles.fileFormatCard}>
+                      <div className={styles.fileFormatHeader}>
+                        <span className={styles.fileFormatType}>{format.format}</span>
+                        <span className={styles.fileFormatResolution}>{format.resolution}</span>
+                      </div>
+                      <p className={styles.fileFormatDescription}>{format.description}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* 6. 필수 입력 섹션 */}
+            {selectedService.requiredInputs && selectedService.requiredInputs.length > 0 && (
+              <div className={styles.requiredInputsSection}>
+                <h3 className={styles.requiredInputsTitle}>필수 입력</h3>
+                <div className={styles.requiredInputsGrid}>
+                  {selectedService.requiredInputs.map((input, index) => (
+                    <button key={index} className={styles.requiredInputButton}>
+                      {input.icon && (
+                        <img 
+                          src={input.icon} 
+                          alt={input.label}
+                          className={styles.requiredInputIcon}
+                        />
+                      )}
+                      <span className={styles.requiredInputLabel}>{input.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* 7. FAQ 섹션 - practical-business-card-online 전용 */}
+            {serviceId === "practical-business-card-online" && (selectedService as any).faq && (
+              <div className={styles.faqSection}>
+                <h2 className={styles.faqTitle}>자주 묻는 질문</h2>
+                <div className={styles.faqList}>
+                  {(selectedService as any).faq.map((item: any, index: number) => (
+                    <div key={index} className={styles.faqItem}>
+                      <h3 className={styles.faqQuestion}>{item.question}</h3>
+                      <p className={styles.faqAnswer}>{item.answer}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
           </div>
         </div>
 

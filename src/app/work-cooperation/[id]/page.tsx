@@ -13,8 +13,6 @@ import styles from "../page.module.css";
 
 // 서비스 데이터 (메인 페이지와 동일)
 const services = [
-  // 신입 영업사원이 많이 찾아요
-
 
   {
     id: "practical-business-card-online",
@@ -564,7 +562,7 @@ export default function ServiceDetailPage() {
         <Header />
 
         <div className={styles.contentWrapper}>
-          <div className={styles.serviceDetailPage}>
+          <div className={`${styles.serviceDetailPage} ${serviceId === "practical-business-card-online" ? styles.businessCardOnlinePage : ""}`}>
             <div className={styles.serviceDetailContent}>
               <div className={styles.serviceDetailLeft}>
                 {serviceId === "design-landing-page" || serviceId === "practical-landing-page" || serviceId === "design-pr-landing-page" || serviceId === "practical-recruitment-landing" ? (
@@ -716,14 +714,22 @@ export default function ServiceDetailPage() {
             {/* 1. 이 서비스는 언제 필요한가요? 섹션 */}
             <div className={styles.serviceDetailInfoSection}>
               <div className={styles.serviceDetailInfo}>
-                <h3 className={styles.serviceDetailInfoTitle}>
+                {/* <h3 className={styles.serviceDetailInfoTitle}>
                   이 서비스는 언제 필요한가요?
-                </h3>
-                <ul className={styles.serviceDetailList}>
+                </h3> */}
+                {/* 고민 이미지 */}
+                <div className={styles.whenNeededImageContainer}>
+                  <img 
+                    src="/images/work-cop/whyservice.png" 
+                    alt="이런 고민을 가지고 있나요?"
+                    className={styles.whenNeededImage}
+                  />
+                </div>
+                {/* <ul className={styles.serviceDetailList}>
                   {selectedService.whenNeeded.map((item, index) => (
                     <li key={index}>{item}</li>
                   ))}
-                </ul>
+                </ul> */}
               </div>
             </div>
 

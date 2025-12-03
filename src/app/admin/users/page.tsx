@@ -978,16 +978,51 @@ export default function SuperAdminUsersPage() {
                       <label className="text-sm font-medium text-gray-500">주민등록등본</label>
                       {selectedUserProfile.resident_certificate ? (
                         <div className="mt-2">
-                          <a
-                            href={selectedUserProfile.resident_certificate}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            download
-                            className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors"
+                          <button
+                            onClick={async () => {
+                              if (!selectedUserProfile.resident_certificate) return;
+                              
+                              try {
+                                // URL에서 파일 경로 추출
+                                const url = new URL(selectedUserProfile.resident_certificate);
+                                const pathMatch = url.pathname.match(/\/storage\/v1\/object\/public\/user-documents\/(.+)/);
+                                const filePath = pathMatch ? pathMatch[1] : selectedUserProfile.resident_certificate.split('/').pop() || '';
+                                
+                                if (!filePath) {
+                                  throw new Error('파일 경로를 찾을 수 없습니다.');
+                                }
+                                
+                                // 파일명 추출
+                                const fileName = filePath.split('/').pop() || '등본.pdf';
+                                
+                                // 다운로드 API 호출
+                                const response = await fetch(
+                                  `/api/user-documents/download?path=${encodeURIComponent(filePath)}&name=${encodeURIComponent(fileName)}`
+                                );
+                                
+                                if (!response.ok) {
+                                  throw new Error('다운로드 실패');
+                                }
+                                
+                                const blob = await response.blob();
+                                const downloadUrl = window.URL.createObjectURL(blob);
+                                const link = document.createElement('a');
+                                link.href = downloadUrl;
+                                link.download = fileName;
+                                document.body.appendChild(link);
+                                link.click();
+                                document.body.removeChild(link);
+                                window.URL.revokeObjectURL(downloadUrl);
+                              } catch (error) {
+                                logger.error("등본 다운로드 오류:", error);
+                                alert("등본 다운로드 중 오류가 발생했습니다.");
+                              }
+                            }}
+                            className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors cursor-pointer"
                           >
                             <Download className="w-4 h-4" />
                             등본 다운로드
-                          </a>
+                          </button>
                         </div>
                       ) : (
                         <p className="text-gray-400 text-sm mt-1">등록된 등본이 없습니다.</p>
@@ -998,16 +1033,51 @@ export default function SuperAdminUsersPage() {
                       <label className="text-sm font-medium text-gray-500">통장사본</label>
                       {selectedUserProfile.bank_statement ? (
                         <div className="mt-2">
-                          <a
-                            href={selectedUserProfile.bank_statement}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            download
-                            className="inline-flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors"
+                          <button
+                            onClick={async () => {
+                              if (!selectedUserProfile.bank_statement) return;
+                              
+                              try {
+                                // URL에서 파일 경로 추출
+                                const url = new URL(selectedUserProfile.bank_statement);
+                                const pathMatch = url.pathname.match(/\/storage\/v1\/object\/public\/user-documents\/(.+)/);
+                                const filePath = pathMatch ? pathMatch[1] : selectedUserProfile.bank_statement.split('/').pop() || '';
+                                
+                                if (!filePath) {
+                                  throw new Error('파일 경로를 찾을 수 없습니다.');
+                                }
+                                
+                                // 파일명 추출
+                                const fileName = filePath.split('/').pop() || '통장사본.pdf';
+                                
+                                // 다운로드 API 호출
+                                const response = await fetch(
+                                  `/api/user-documents/download?path=${encodeURIComponent(filePath)}&name=${encodeURIComponent(fileName)}`
+                                );
+                                
+                                if (!response.ok) {
+                                  throw new Error('다운로드 실패');
+                                }
+                                
+                                const blob = await response.blob();
+                                const downloadUrl = window.URL.createObjectURL(blob);
+                                const link = document.createElement('a');
+                                link.href = downloadUrl;
+                                link.download = fileName;
+                                document.body.appendChild(link);
+                                link.click();
+                                document.body.removeChild(link);
+                                window.URL.revokeObjectURL(downloadUrl);
+                              } catch (error) {
+                                logger.error("통장사본 다운로드 오류:", error);
+                                alert("통장사본 다운로드 중 오류가 발생했습니다.");
+                              }
+                            }}
+                            className="inline-flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors cursor-pointer"
                           >
                             <Download className="w-4 h-4" />
                             통장사본 다운로드
-                          </a>
+                          </button>
                         </div>
                       ) : (
                         <p className="text-gray-400 text-sm mt-1">등록된 통장사본이 없습니다.</p>

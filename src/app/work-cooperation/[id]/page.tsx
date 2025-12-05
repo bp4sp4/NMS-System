@@ -39,7 +39,7 @@ const services = [
       },
      
       {
-        image: "/images/work-cop/camera.png",
+        image: "/images/work-cop/camera.png", 
         title: "다양한 미디어",
         description: "영상, 이미지 등 다양한 콘텐츠 포함 가능",
       },
@@ -645,7 +645,7 @@ export default function ServiceDetailPage() {
                       {selectedService.title}
                     </h3>
                     <p className={styles.serviceInfoDescription}>
-                      영업단을 위한 무료 서비스입니다. 업무협조 요청을 통해 디자이너의 도움을 받으세요.
+                      영업단을 위한 무료 서비스입니다. 업무협조 요청을 통해 도움을 받으세요.
                     </p>  
                   </div>
 
@@ -654,10 +654,6 @@ export default function ServiceDetailPage() {
                     <div className={styles.specItem}>
                       <span className={styles.specLabel}>작업일</span>
                       <span className={styles.specValue}>1일</span>
-                    </div>
-                    <div className={styles.specItem}>
-                      <span className={styles.specLabel}>수정 횟수</span>
-                      <span className={styles.specValue}>3회</span>
                     </div>
                     <div className={styles.specItem}>
                       <span className={styles.specLabel}>시안개수</span>
@@ -714,22 +710,15 @@ export default function ServiceDetailPage() {
             {/* 1. 이 서비스는 언제 필요한가요? 섹션 */}
             <div className={styles.serviceDetailInfoSection}>
               <div className={styles.serviceDetailInfo}>
-                {/* <h3 className={styles.serviceDetailInfoTitle}>
+                <h3 className={styles.serviceDetailInfoTitle}>
                   이 서비스는 언제 필요한가요?
-                </h3> */}
-                {/* 고민 이미지 */}
-                <div className={styles.whenNeededImageContainer}>
-                  <img 
-                    src="/images/work-cop/whyservice.png" 
-                    alt="이런 고민을 가지고 있나요?"
-                    className={styles.whenNeededImage}
-                  />
-                </div>
-                {/* <ul className={styles.serviceDetailList}>
+                </h3>
+         
+                <ul className={styles.serviceDetailList}>
                   {selectedService.whenNeeded.map((item, index) => (
                     <li key={index}>{item}</li>
                   ))}
-                </ul> */}
+                </ul>
               </div>
             </div>
 

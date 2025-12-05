@@ -3573,7 +3573,6 @@ useEffect(() => {
         onClose={() => setIsIndividualRegisterOpen(false)}
         onSuccess={fetchCRMData}
         user={user!}
-        allowStatusSelection={true} // Sales 페이지에서는 status 선택 가능
       />
       <PreviousMonthModal
         isOpen={isPreviousMonthModalOpen}

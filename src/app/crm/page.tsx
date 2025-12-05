@@ -1874,25 +1874,6 @@ export default function CRMDBPage() {
                     전월처리
                   </button>
                 )}
-                <button
-                  onClick={() => {
-                    setIsIndividualRegisterOpen(true);
-                  }}
-                  className="!bg-blue-600 dark:!bg-blue-700 text-white px-6 py-2 rounded-lg hover:!bg-blue-700 dark:hover:!bg-blue-800 transition-all font-semibold shadow-sm"
-                >
-                  개별등록
-                </button>
-                {/* 한평생교육지점 사용자는 일괄등록 버튼 숨김 */}
-                {user?.branch !== "한평생교육지점" && (
-                  <button
-                    onClick={() => {
-                      setIsBulkUploadOpen(true);
-                    }}
-                    className="!bg-blue-600 dark:!bg-blue-700 text-white px-6 py-2 rounded-lg hover:!bg-blue-700 dark:hover:!bg-blue-800 transition-all font-semibold shadow-sm"
-                  >
-                    일괄등록
-                  </button>
-                )}
               </div>
             </div>
 
@@ -2332,31 +2313,12 @@ export default function CRMDBPage() {
           </div>
         </div>
 
-        {/* 개별등록 폼 */}
-        <IndividualRegisterForm
-          isOpen={isIndividualRegisterOpen}
-          onClose={() => setIsIndividualRegisterOpen(false)}
-          onSuccess={fetchCRMData}
-          user={user!}
-          status="학생관리" // CRM에서는 학생관리만 등록 가능
-        />
         <PreviousMonthModal
           isOpen={isPreviousMonthModalOpen}
           onClose={() => setIsPreviousMonthModalOpen(false)}
           onSuccess={fetchCRMData}
           user={user!}
         />
-
-        {/* 일괄 업로드 모달 - 한평생교육지점 사용자는 숨김 */}
-        {user?.branch !== "한평생교육지점" && (
-          <BulkUploadModal
-            isOpen={isBulkUploadOpen}
-            onClose={() => setIsBulkUploadOpen(false)}
-            onSuccess={fetchCRMData}
-            user={user!}
-            status="학생관리" // CRM에서 등록 시 status를 '학생관리'로 설정
-          />
-        )}
 
         {/* 특이사항 일괄 수정 모달 */}
         {isBulkSpecialNoteModalOpen && (

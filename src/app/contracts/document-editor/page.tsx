@@ -23,7 +23,6 @@ import {
 } from "lucide-react";
 import SignaturePad from "@/components/SignaturePad";
 import html2canvas from "html2canvas";
-import { jsPDF } from "jspdf";
 import mammoth from "mammoth";
 import nextDynamic from "next/dynamic";
 import styles from "./page.module.css";
@@ -245,6 +244,7 @@ export default function DocumentEditorPage() {
   const [templateName, setTemplateName] = useState("");
   const [templateDescription, setTemplateDescription] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const [draggingFieldType, setDraggingFieldType] = useState<'text' | 'signature' | null>(null);
   
   // Refs
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -575,6 +575,30 @@ export default function DocumentEditorPage() {
     }
   };
 
+  // 화면 픽셀 좌표를 정규화된 PDF 좌표로 변환하는 헬퍼 함수
+  const screenToNormalized = useCallback((
+    clientX: number,
+    clientY: number,
+    pageRect: DOMRect,
+    canvasRect: DOMRect,
+    scaleX: number,
+    scaleY: number
+  ) => {
+    // canvas의 pageDiv 내부에서의 상대적 위치
+    const pageOffsetX = canvasRect.left - pageRect.left;
+    const pageOffsetY = canvasRect.top - pageRect.top;
+    
+    // 클라이언트 좌표 - 페이지 시작 오프셋 - canvas 오프셋
+    const x = clientX - pageRect.left - pageOffsetX;
+    const y = clientY - pageRect.top - pageOffsetY;
+    
+    // PDF 뷰어의 렌더링 스케일을 역으로 적용하여 정규화된 좌표 획득
+    const normalizedX = x / scaleX;
+    const normalizedY = y / scaleY;
+    
+    return { x: normalizedX, y: normalizedY };
+  }, []);
+
   // 문서 마우스 이동 (텍스트 필드 드래그 중)
   const handleDocumentMouseMove = useCallback((e: MouseEvent) => {
     if (!isDrawingText || !textFieldStart || !pdfContainerRef.current) return;
@@ -584,24 +608,11 @@ export default function DocumentEditorPage() {
     if (!pdfPages) return;
 
     const pageElements = pdfPages.querySelectorAll(`.${styles.pdfPage}`);
-    let targetPage: HTMLElement | null = null;
-    let pageOffsetX = 0;
-    let pageOffsetY = 0;
-
+    
     // textFieldStart.page를 사용하여 해당 페이지 찾기
     const targetPageIndex = textFieldStart.page !== undefined ? textFieldStart.page : 0;
+    const targetPage = pageElements[targetPageIndex] as HTMLElement | null;
     
-    if (pageElements[targetPageIndex]) {
-      targetPage = pageElements[targetPageIndex] as HTMLElement;
-      const canvas = targetPage.querySelector('canvas');
-      if (canvas) {
-        const canvasRect = canvas.getBoundingClientRect();
-        const pageRect = targetPage.getBoundingClientRect();
-        pageOffsetX = canvasRect.left - pageRect.left;
-        pageOffsetY = canvasRect.top - pageRect.top;
-      }
-    }
-
     if (!targetPage) return;
 
     const pageRect = targetPage.getBoundingClientRect();
@@ -613,30 +624,37 @@ export default function DocumentEditorPage() {
     const scaleX = canvasRect.width / canvas.width;
     const scaleY = canvasRect.height / canvas.height;
     
-    // 렌더링된 크기 기준 좌표 계산 (정규화 전)
-    const currentX = e.clientX - pageRect.left - pageOffsetX;
-    const currentY = e.clientY - pageRect.top - pageOffsetY;
+    // 현재 마우스 위치를 정규화된 좌표로 변환
+    const { x: currentNormalizedX, y: currentNormalizedY } = screenToNormalized(
+      e.clientX,
+      e.clientY,
+      pageRect,
+      canvasRect,
+      scaleX,
+      scaleY
+    );
 
-    // 정규화된 좌표로 계산 (canvas의 실제 크기 기준)
-    // textFieldStart는 이미 정규화된 좌표이므로 그대로 사용
-    const normalizedCurrentX = currentX / scaleX;
-    const normalizedCurrentY = currentY / scaleY;
-    const normalizedStartX = textFieldStart.x; // 이미 정규화됨
-    const normalizedStartY = textFieldStart.y; // 이미 정규화됨
+    // 시작점과 현재 마우스 위치를 기준으로 너비와 높이 계산 (정규화된 좌표 기준)
+    const startX = textFieldStart.x; // 이미 정규화됨
+    const startY = textFieldStart.y; // 이미 정규화됨
+    const width = Math.abs(currentNormalizedX - startX);
+    const height = Math.abs(currentNormalizedY - startY);
+    const left = Math.min(startX, currentNormalizedX);
+    const top = Math.min(startY, currentNormalizedY);
 
-    const normalizedWidth = Math.abs(normalizedCurrentX - normalizedStartX);
-    const normalizedHeight = Math.abs(normalizedCurrentY - normalizedStartY);
-    const normalizedX = Math.min(normalizedStartX, normalizedCurrentX);
-    const normalizedY = Math.min(normalizedStartY, normalizedCurrentY);
+    // 미리보기 업데이트 (정규화된 좌표 기준)
+    setTextFieldPreview({ 
+      x: left, 
+      y: top, 
+      width, 
+      height 
+    });
 
     // 미리보기 표시를 위한 렌더링된 크기 좌표 (정규화된 좌표를 다시 스케일)
-    const previewX = normalizedX * scaleX;
-    const previewY = normalizedY * scaleY;
-    const previewWidth = normalizedWidth * scaleX;
-    const previewHeight = normalizedHeight * scaleY;
-
-    // 상태 업데이트는 정규화된 좌표로 저장
-    setTextFieldPreview({ x: normalizedX, y: normalizedY, width: normalizedWidth, height: normalizedHeight });
+    const previewX = left * scaleX;
+    const previewY = top * scaleY;
+    const previewWidth = width * scaleX;
+    const previewHeight = height * scaleY;
 
     // DOM을 직접 조작하여 미리보기 표시 (첫 번째 드래그부터 보이도록)
     const annotationLayer = targetPage.querySelector(`.${styles.annotationLayer}`);
@@ -687,7 +705,7 @@ export default function DocumentEditorPage() {
     `;
 
     // 크기 정보 표시 (정규화된 크기로 표시)
-    if (normalizedWidth > 50 && normalizedHeight > 20) {
+    if (width > 50 && height > 20) {
       const sizeInfo = document.createElement('div');
       sizeInfo.style.cssText = `
         position: absolute;
@@ -701,12 +719,12 @@ export default function DocumentEditorPage() {
         white-space: nowrap;
         font-family: monospace;
       `;
-      sizeInfo.textContent = `${Math.round(normalizedWidth)}×${Math.round(normalizedHeight)}`;
+      sizeInfo.textContent = `${Math.round(width)}×${Math.round(height)}`;
       preview.appendChild(sizeInfo);
     }
 
     layer.appendChild(preview);
-  }, [isDrawingText, textFieldStart]);
+  }, [isDrawingText, textFieldStart, screenToNormalized]);
 
   // 문서 마우스 업 (텍스트 필드 생성)
   const handleDocumentMouseUp = useCallback(() => {
@@ -818,6 +836,97 @@ export default function DocumentEditorPage() {
     setTextFieldStart(null);
     setTextFieldPreview(null);
   }, [isDrawingText, textFieldPreview, textFieldStart, isResizing, annotations, pdfContainerRef]);
+
+  // 드래그 시작 (사이드바에서 필드 드래그)
+  const handleDragStart = (e: React.DragEvent<HTMLDivElement>, fieldType: 'text' | 'signature') => {
+    setDraggingFieldType(fieldType);
+    e.dataTransfer.setData('field/type', fieldType);
+    e.dataTransfer.effectAllowed = 'move';
+  };
+
+  // 드롭 영역 위에서 드래그 중일 때
+  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+  };
+
+  // 드롭 시 필드 추가
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    if (!pdfContainerRef.current || !draggingFieldType) return;
+
+    // PDF 페이지 컨테이너 찾기
+    const pdfPages = pdfContainerRef.current.querySelector(`.${styles.pdfPages}`);
+    if (!pdfPages) return;
+
+    const pageElements = pdfPages.querySelectorAll(`.${styles.pdfPage}`);
+    if (pageElements.length === 0) return;
+
+    // 드롭된 위치가 어느 페이지인지 찾기
+    let targetPage: HTMLElement | null = null;
+    let targetPageIndex = 0;
+    let pageOffsetX = 0;
+    let pageOffsetY = 0;
+
+    for (let i = 0; i < pageElements.length; i++) {
+      const pageEl = pageElements[i] as HTMLElement;
+      const pageRect = pageEl.getBoundingClientRect();
+      if (
+        e.clientX >= pageRect.left &&
+        e.clientX <= pageRect.right &&
+        e.clientY >= pageRect.top &&
+        e.clientY <= pageRect.bottom
+      ) {
+        targetPage = pageEl;
+        targetPageIndex = i;
+        const canvas = pageEl.querySelector('canvas');
+        if (canvas) {
+          const canvasRect = canvas.getBoundingClientRect();
+          pageOffsetX = canvasRect.left - pageRect.left;
+          pageOffsetY = canvasRect.top - pageRect.top;
+        }
+        break;
+      }
+    }
+
+    if (!targetPage) return;
+
+    const pageRect = targetPage.getBoundingClientRect();
+    const dropX = e.clientX - pageRect.left - pageOffsetX;
+    const dropY = e.clientY - pageRect.top - pageOffsetY;
+
+    // 필드 크기 (기본값)
+    const fieldWidth = draggingFieldType === 'text' ? 200 : 250;
+    const fieldHeight = draggingFieldType === 'text' ? 30 : 100;
+
+    // canvas의 실제 크기와 렌더링된 크기 비교
+    const canvas = targetPage.querySelector('canvas');
+    if (!canvas) return;
+
+    const canvasRect = canvas.getBoundingClientRect();
+    const scaleX = canvasRect.width / canvas.width;
+    const scaleY = canvasRect.height / canvas.height;
+
+    // 드롭 좌표를 canvas 좌표로 변환
+    const normalizedX = dropX / scaleX - fieldWidth / 2 / scaleX;
+    const normalizedY = dropY / scaleY - fieldHeight / 2 / scaleY;
+
+    // 새 어노테이션 생성
+    const newAnnotation: Annotation = {
+      id: Date.now().toString(),
+      type: draggingFieldType,
+      x: Math.max(0, normalizedX),
+      y: Math.max(0, normalizedY),
+      width: fieldWidth,
+      height: fieldHeight,
+      content: "",
+      page: targetPageIndex,
+    };
+
+    setAnnotationsSafe((prev) => [...prev, newAnnotation]);
+    setSelectedAnnotationId(newAnnotation.id);
+    setDraggingFieldType(null);
+  };
 
   // 문서 클릭 시 어노테이션 추가 (기존 기능 유지 - 다른 도구용)
   const handleDocumentClick = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -1214,112 +1323,10 @@ export default function DocumentEditorPage() {
     setAnnotationsSafe((prev) => prev.filter((ann) => ann.id !== id));
   };
 
-  // PDF 생성 (공통 함수)
-  const generatePDF = async (): Promise<jsPDF> => {
-    if (!pdfContainerRef.current && !documentContent) {
-      throw new Error("저장할 문서가 없습니다.");
-    }
-
-    if (fileType === "pdf" && pdfFileUrl && numPages > 0) {
-      // PDF의 경우: react-pdf로 렌더링된 페이지와 어노테이션을 함께 캡처
-      const pdf = new jsPDF("p", "mm", "a4");
-      const pdfWidth = 210; // A4 width in mm
-
-      // PDF 페이지 컨테이너 찾기
-      const pdfPagesContainer = pdfContainerRef.current?.querySelector(`.${styles.pdfPages}`);
-      if (!pdfPagesContainer) {
-        throw new Error("PDF 페이지를 찾을 수 없습니다.");
-      }
-
-      // 각 PDF 페이지 요소 가져오기
-      const pageElements = pdfPagesContainer.querySelectorAll(`.${styles.pdfPage}`);
-      
-      for (let i = 0; i < pageElements.length; i++) {
-        if (i > 0) {
-          pdf.addPage();
-        }
-
-        const pageElement = pageElements[i] as HTMLElement;
-        if (!pageElement) continue;
-
-        // 페이지 요소와 어노테이션을 함께 캡처
-        const pageCanvas = await html2canvas(pageElement, {
-          scale: 2,
-          useCORS: true,
-          logging: false,
-          backgroundColor: "#ffffff",
-          windowWidth: pageElement.offsetWidth,
-          windowHeight: pageElement.offsetHeight,
-        });
-
-        const imgWidth = pdfWidth;
-        const imgHeight = (pageCanvas.height * imgWidth) / pageCanvas.width;
-
-        // 페이지 이미지 추가
-        pdf.addImage(
-          pageCanvas.toDataURL("image/png"),
-          "PNG",
-          0,
-          0,
-          imgWidth,
-          imgHeight
-        );
-      }
-
-      return pdf;
-    } else if (fileType === "docx" && documentContent) {
-      // DOCX의 경우: html2canvas로 문서 캡처
-      if (!pdfContainerRef.current) {
-        throw new Error("문서를 불러올 수 없습니다.");
-      }
-
-      const canvas = await html2canvas(pdfContainerRef.current, {
-        scale: 2,
-        useCORS: true,
-        logging: false,
-        backgroundColor: "#ffffff",
-      });
-
-      // jsPDF로 PDF 생성
-      const pdf = new jsPDF("p", "mm", "a4");
-      const imgWidth = 210; // A4 width in mm
-      const imgHeight = (canvas.height * imgWidth) / canvas.width;
-      const pageHeight = 297; // A4 height in mm
-      let heightLeft = imgHeight;
-      let position = 0;
-
-      pdf.addImage(canvas.toDataURL("image/png"), "PNG", 0, position, imgWidth, imgHeight);
-      heightLeft -= pageHeight;
-
-      while (heightLeft > 0) {
-        position = heightLeft - imgHeight;
-        pdf.addPage();
-        pdf.addImage(canvas.toDataURL("image/png"), "PNG", 0, position, imgWidth, imgHeight);
-        heightLeft -= pageHeight;
-      }
-
-      return pdf;
-    } else {
-      throw new Error("저장할 문서가 없습니다.");
-    }
-  };
-
-  // 문서 저장 (PDF로 다운로드)
+  // PDF 생성 함수 제거됨 - 다시 구현 필요
+  // 문서 저장 (PDF로 다운로드) - 제거됨
   const handleSave = async () => {
-    try {
-      const pdf = await generatePDF();
-      
-      // 파일명 생성
-      const fileName = file
-        ? `${file.name.replace(/\.[^/.]+$/, "")}_edited.pdf`
-        : `document_${new Date().toISOString().split("T")[0]}.pdf`;
-
-      pdf.save(fileName);
-      alert("문서가 저장되었습니다.");
-    } catch (error) {
-      logger.error("문서 저장 오류:", error);
-      alert(error instanceof Error ? error.message : "문서 저장 중 오류가 발생했습니다.");
-    }
+    alert("PDF 생성 기능이 제거되었습니다. 다시 구현이 필요합니다.");
   };
 
   // 계약서 서버에 저장
@@ -1336,22 +1343,9 @@ export default function DocumentEditorPage() {
 
     setIsSaving(true);
     try {
-      // PDF 생성
-      const pdf = await generatePDF();
-      const pdfBlob = pdf.output("blob");
-      
-      // PDF를 base64로 변환
-      const reader = new FileReader();
-      const pdfBase64 = await new Promise<string>((resolve, reject) => {
-        reader.onload = () => {
-          const result = reader.result as string;
-          // data:application/pdf;base64, 제거
-          const base64 = result.split(",")[1];
-          resolve(base64);
-        };
-        reader.onerror = reject;
-        reader.readAsDataURL(pdfBlob);
-      });
+      // PDF 생성 제거됨 - 다시 구현 필요
+      // 임시로 빈 base64 사용 (나중에 PDF 생성 로직 추가 필요)
+      const pdfBase64 = "";
 
       // 렌더링된 HTML 콘텐츠 생성 (어노테이션 포함)
       // 실제 문서 내용을 HTML로 변환하여 저장
@@ -1508,21 +1502,44 @@ export default function DocumentEditorPage() {
 
     setIsSaving(true);
     try {
-      // PDF 생성
-      const pdf = await generatePDF();
-      const pdfBlob = pdf.output("blob");
+      // 원본 PDF 파일을 base64로 변환
+      let pdfBase64 = "";
       
-      // PDF를 base64로 변환
-      const reader = new FileReader();
-      const pdfBase64 = await new Promise<string>((resolve, reject) => {
-        reader.onload = () => {
-          const result = reader.result as string;
-          const base64 = result.split(",")[1];
-          resolve(base64);
-        };
-        reader.onerror = reject;
-        reader.readAsDataURL(pdfBlob);
-      });
+      if (file && fileType === "pdf") {
+        try {
+          // File을 ArrayBuffer로 읽기
+          const arrayBuffer = await file.arrayBuffer();
+          // ArrayBuffer를 base64로 변환
+          const bytes = new Uint8Array(arrayBuffer);
+          const binaryString = Array.from(bytes, byte => String.fromCharCode(byte)).join('');
+          pdfBase64 = btoa(binaryString);
+          logger.log('원본 PDF 파일을 base64로 변환 완료, 길이:', pdfBase64.length);
+        } catch (error) {
+          logger.error('PDF 파일 변환 오류:', error);
+          alert('PDF 파일을 변환하는 중 오류가 발생했습니다.');
+          setIsSaving(false);
+          return;
+        }
+      } else if (fileType === "docx" && pdfFileUrl) {
+        // DOCX의 경우 PDF URL이 있으면 사용 (이미 변환된 경우)
+        try {
+          const response = await fetch(pdfFileUrl);
+          const blob = await response.blob();
+          const arrayBuffer = await blob.arrayBuffer();
+          const bytes = new Uint8Array(arrayBuffer);
+          const binaryString = Array.from(bytes, byte => String.fromCharCode(byte)).join('');
+          pdfBase64 = btoa(binaryString);
+          logger.log('DOCX에서 PDF를 base64로 변환 완료, 길이:', pdfBase64.length);
+        } catch (error) {
+          logger.error('PDF 변환 오류:', error);
+        }
+      }
+
+      if (!pdfBase64 || pdfBase64.length === 0) {
+        alert('PDF 데이터를 준비할 수 없습니다. PDF 파일이 업로드되었는지 확인해주세요.');
+        setIsSaving(false);
+        return;
+      }
 
       // 안전한 어노테이션 배열 사용
       const safeAnnsForSave = Array.isArray(annotations) ? sanitizeAnnotations(annotations) : [];
@@ -2343,6 +2360,49 @@ export default function DocumentEditorPage() {
             </div>
           </div>
 
+          {/* 드래그 앤 드롭 필드 */}
+          <div className={styles.toolbox} style={{ marginTop: '1rem' }}>
+            <div className={styles.toolboxHeader}>필드 드래그</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+              <div
+                draggable
+                onDragStart={(e) => handleDragStart(e, 'text')}
+                style={{
+                  padding: '10px',
+                  border: '1px solid rgba(255, 255, 255, 0.3)',
+                  borderRadius: '8px',
+                  cursor: 'grab',
+                  backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                  color: 'white',
+                  textAlign: 'center',
+                  userSelect: 'none',
+                }}
+                onMouseDown={(e) => e.stopPropagation()}
+              >
+                <Type size={20} style={{ marginBottom: '4px' }} />
+                <div style={{ fontSize: '0.75rem' }}>텍스트 필드</div>
+              </div>
+              <div
+                draggable
+                onDragStart={(e) => handleDragStart(e, 'signature')}
+                style={{
+                  padding: '10px',
+                  border: '1px solid rgba(255, 255, 255, 0.3)',
+                  borderRadius: '8px',
+                  cursor: 'grab',
+                  backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                  color: 'white',
+                  textAlign: 'center',
+                  userSelect: 'none',
+                }}
+                onMouseDown={(e) => e.stopPropagation()}
+              >
+                <Pen size={20} style={{ marginBottom: '4px' }} />
+                <div style={{ fontSize: '0.75rem' }}>서명 필드</div>
+              </div>
+            </div>
+          </div>
+
           {/* 모드 선택 */}
           <div className={styles.modeSelection}>
             <button
@@ -2433,6 +2493,8 @@ export default function DocumentEditorPage() {
             onClick={handleDocumentClick}
             onMouseDown={handleDocumentMouseDown}
             onDoubleClick={handleDocumentDoubleClick}
+            onDragOver={handleDragOver}
+            onDrop={handleDrop}
             style={{ cursor: selectedTool === "text" && editMode === "edit" ? "crosshair" : "default" }}
           >
             <div

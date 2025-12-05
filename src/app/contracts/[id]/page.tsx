@@ -28,6 +28,7 @@ interface Contract {
   form_data: { [key: string]: string };
   rendered_content: string;
   pdf_data?: string;
+  pdf_url?: string;
   resident_certificate_full?: string;
   resident_certificate_summary?: string;
   created_at: string;
@@ -94,7 +95,9 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
         const data = await response.json();
         const contractData = data.contract;
         
-        // PDF 데이터 찾기 (여러 위치에서 확인)
+        // PDF URL 또는 데이터 찾기 (여러 위치에서 확인)
+        // 먼저 pdf_url 확인 (Storage에 업로드된 경우)
+        let pdfUrl: string | null = contractData.pdf_url || contractData.form_data?.pdf_url || null;
         let pdfData = contractData.pdf_data || contractData.form_data?.pdf_data;
         
         // template.content가 JSON 문자열인 경우 파싱
@@ -183,19 +186,26 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
         // contractData 업데이트
         setContract(contractData);
         
-        if (pdfData) {
+        // PDF URL이 있으면 직접 사용 (Storage에 업로드된 경우)
+        if (pdfUrl) {
+          setPdfPreviewUrl(pdfUrl);
+          console.log('PDF URL 사용:', pdfUrl);
+        } else if (pdfData) {
+          // PDF URL이 없고 base64 데이터가 있으면 Blob으로 변환
           try {
             const pdfBlob = new Blob([Uint8Array.from(atob(pdfData), c => c.charCodeAt(0))], { type: 'application/pdf' });
-            const pdfUrl = URL.createObjectURL(pdfBlob);
-            setPdfPreviewUrl(pdfUrl);
-            console.log('PDF URL 생성 완료:', pdfUrl);
+            const blobUrl = URL.createObjectURL(pdfBlob);
+            setPdfPreviewUrl(blobUrl);
+            console.log('PDF URL 생성 완료 (base64에서 변환):', blobUrl);
           } catch (e) {
             console.error('PDF 데이터 변환 오류:', e);
           }
         } else {
           console.log('PDF 데이터 없음:', { 
+            hasPdfUrl: !!pdfUrl,
             hasPdfData: !!contractData.pdf_data, 
             hasFormDataPdfData: !!contractData.form_data?.pdf_data,
+            hasFormDataPdfUrl: !!contractData.form_data?.pdf_url,
             hasTemplateContent: !!contractData.template_content,
             hasRenderedContent: !!contractData.rendered_content,
             formDataKeys: contractData.form_data ? Object.keys(contractData.form_data) : [],
@@ -207,18 +217,18 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
           });
         }
         
-        // PDF 데이터가 있으면 템플릿 렌더링 건너뛰기 (파일 업로드로 만든 계약서)
-        let hasPdfData = !!pdfData;
+        // PDF URL 또는 데이터가 있으면 템플릿 렌더링 건너뛰기 (파일 업로드로 만든 계약서)
+        let hasPdfData = !!pdfData || !!pdfUrl;
         
-        // pdf_data가 없고 form_data에 fileName과 fileType이 있으면 템플릿에서 pdf_data 가져오기 시도
-        if (!pdfData && contractData.form_data && typeof contractData.form_data === 'object') {
+        // pdf_url과 pdf_data가 없고 form_data에 fileName과 fileType이 있으면 템플릿에서 가져오기 시도
+        if (!pdfUrl && !pdfData && contractData.form_data && typeof contractData.form_data === 'object') {
           const hasFileName = contractData.form_data.fileName;
           const hasFileType = contractData.form_data.fileType;
           const hasAnnotations = contractData.form_data.annotations && Array.isArray(contractData.form_data.annotations);
           
           // 파일 업로드 템플릿의 특징: fileName, fileType, annotations가 있음
           if (hasFileName && hasFileType && hasAnnotations && contractData.template_id) {
-            console.log('템플릿에서 pdf_data 가져오기 시도:', contractData.template_id);
+            console.log('템플릿에서 PDF 정보 가져오기 시도:', contractData.template_id);
             try {
               const templateResponse = await fetch(`/api/contract-templates/${contractData.template_id}`);
               if (templateResponse.ok) {
@@ -231,7 +241,13 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
                   if (trimmedContent.startsWith('{')) {
                     try {
                       const parsedTemplateContent = JSON.parse(template.content);
-                      if (parsedTemplateContent.pdf_data) {
+                      // pdf_url 우선 확인
+                      if (parsedTemplateContent.pdf_url) {
+                        pdfUrl = parsedTemplateContent.pdf_url;
+                        console.log('템플릿에서 pdf_url 추출 성공');
+                        hasPdfData = true;
+                        setPdfPreviewUrl(pdfUrl);
+                      } else if (parsedTemplateContent.pdf_data) {
                         pdfData = parsedTemplateContent.pdf_data;
                         console.log('템플릿에서 pdf_data 추출 성공');
                         hasPdfData = true;
@@ -242,8 +258,14 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
                   }
                 }
                 
-                // template에 pdf_data가 직접 있는 경우
-                if (!pdfData && (template as any).pdf_data) {
+                // template에 pdf_url이 직접 있는 경우 (우선)
+                if (!pdfUrl && !pdfData && (template as any).pdf_url) {
+                  pdfUrl = (template as any).pdf_url;
+                  console.log('템플릿에서 pdf_url 직접 추출 성공');
+                  hasPdfData = true;
+                  setPdfPreviewUrl(pdfUrl);
+                } else if (!pdfUrl && !pdfData && (template as any).pdf_data) {
+                  // pdf_data가 직접 있는 경우
                   pdfData = (template as any).pdf_data;
                   console.log('템플릿에서 pdf_data 직접 추출 성공');
                   hasPdfData = true;
@@ -255,13 +277,13 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
           }
         }
         
-        // PDF URL 다시 생성 (템플릿에서 가져온 경우)
-        if (pdfData && !pdfPreviewUrl) {
+        // PDF URL 다시 생성 (템플릿에서 base64 데이터를 가져온 경우만)
+        if (pdfData && !pdfUrl && !pdfPreviewUrl) {
           try {
             const pdfBlob = new Blob([Uint8Array.from(atob(pdfData), c => c.charCodeAt(0))], { type: 'application/pdf' });
-            const pdfUrl = URL.createObjectURL(pdfBlob);
-            setPdfPreviewUrl(pdfUrl);
-            console.log('템플릿에서 가져온 PDF URL 생성 완료:', pdfUrl);
+            const blobUrl = URL.createObjectURL(pdfBlob);
+            setPdfPreviewUrl(blobUrl);
+            console.log('템플릿에서 가져온 PDF URL 생성 완료 (base64에서 변환):', blobUrl);
           } catch (e) {
             console.error('PDF 데이터 변환 오류:', e);
           }

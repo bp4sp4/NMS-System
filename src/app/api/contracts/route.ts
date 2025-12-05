@@ -209,13 +209,56 @@ export async function POST(request: NextRequest) {
     const randomNum = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
     const contractNumber = `${dateStr}-${randomNum}`;
 
+    // PDF 데이터가 있으면 Storage에 업로드하고 URL만 저장
+    let pdfUrl: string | null = null;
+    if (pdf_data && typeof pdf_data === 'string' && pdf_data.length > 0) {
+      try {
+        // Base64를 Buffer로 변환
+        const pdfBuffer = Buffer.from(pdf_data, 'base64');
+        
+        // 파일명 생성
+        const timestamp = Date.now();
+        const fileName = `contracts/${timestamp}_contract.pdf`;
+
+        // Supabase Storage에 업로드
+        const { data: uploadData, error: uploadError } = await supabaseAdmin.storage
+          .from('post-attachments')
+          .upload(fileName, pdfBuffer, {
+            contentType: 'application/pdf',
+            upsert: false,
+          });
+
+        if (uploadError) {
+          logger.error('PDF 업로드 오류:', uploadError);
+          // 업로드 실패해도 계약서 저장은 계속 진행 (pdf_data를 form_data에 포함)
+        } else {
+          // 공개 URL 가져오기
+          const { data: urlData } = supabaseAdmin.storage
+            .from('post-attachments')
+            .getPublicUrl(fileName);
+          
+          pdfUrl = urlData.publicUrl;
+          logger.log('PDF 업로드 완료:', pdfUrl);
+        }
+      } catch (error) {
+        logger.error('PDF 업로드 중 오류:', error);
+        // 업로드 실패해도 계약서 저장은 계속 진행
+      }
+    }
+
+    // form_data에 pdf_url만 포함 (base64 데이터는 저장하지 않음)
+    const finalFormData = { ...(form_data || {}) };
+    if (pdfUrl) {
+      finalFormData.pdf_url = pdfUrl;
+    }
+
     // contracts 테이블에 맞는 필드만 사용
     const insertData: any = {
       title: contractTitle,
       contract_number: contractNumber,
       contract_type: 'general', // 기본 계약서 타입
       amount: 0, // 기본 금액
-      form_data: form_data || {},
+      form_data: finalFormData,
       rendered_content,
       status: 'draft',
       applicant_id: user.id // 생성자 ID 추가 (created_by 대신 applicant_id 사용)
@@ -224,11 +267,6 @@ export async function POST(request: NextRequest) {
     // template_id가 있으면 추가 (파일 업로드 방식의 경우 null)
     if (template_id && template_id !== "00000000-0000-0000-0000-000000000000") {
       insertData.template_id = template_id;
-    }
-
-    // PDF 데이터 추가 (파일 업로드로 만든 계약서의 경우)
-    if (pdf_data) {
-      insertData.pdf_data = pdf_data;
     }
 
     // 주민등록증 등본/초본 필드 추가

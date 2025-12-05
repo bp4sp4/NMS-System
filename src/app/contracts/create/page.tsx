@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useAuth } from "@/components/AuthContext";
 import { useRouter } from "next/navigation";
 import Header from "@/components/Navigation";
@@ -9,15 +9,27 @@ import { parseTemplate, renderTemplate, type ParsedTemplate } from "@/lib/templa
 import { FileText, Download, Save, Upload } from "lucide-react";
 import SignaturePad from "@/components/SignaturePad";
 import { supabase } from "@/lib/supabase";
-import styles from "./page.module.css";
-import editorStyles from "../document-editor/page.module.css";
 import nextDynamic from "next/dynamic";
+import styles from "./page.module.css";
+import documentEditorStyles from "../document-editor/page.module.css";
 
-// PDFViewer를 동적으로 로드
+// PDFViewer를 동적으로 로드 (SSR 완전 비활성화)
 const DynamicPDFViewer = nextDynamic(() => import("@/components/PDFViewer"), {
   ssr: false,
   loading: () => <p>PDF 뷰어를 불러오는 중...</p>,
 });
+
+interface Annotation {
+  id: string;
+  type: "signature" | "text" | "checkbox" | "select" | null;
+  x: number;
+  y: number;
+  width?: number;
+  height?: number;
+  page?: number;
+  content?: string;
+  data?: string;
+}
 
 interface Template {
   id: string;
@@ -44,311 +56,13 @@ export default function CreateContractNewPage() {
   const [signatureData, setSignatureData] = useState<string>("");
   const [hasSignatureVariables, setHasSignatureVariables] = useState<boolean>(false);
   const [pdfPreviewUrl, setPdfPreviewUrl] = useState<string | null>(null);
+  const [pdfFileUrl, setPdfFileUrl] = useState<string | null>(null);
   const [numPages, setNumPages] = useState<number>(0);
-  const [zoom] = useState(1.5); // document-editor와 동일한 줌 레벨 사용
+  const [zoom, setZoom] = useState(1.5);
+  const [annotations, setAnnotations] = useState<Annotation[]>([]);
   const pdfContainerRef = useRef<HTMLDivElement>(null);
-  
-  // 어노테이션을 각 PDF 페이지에 배치
-  useEffect(() => {
-    if (!pdfPreviewUrl || !selectedTemplate || !pdfContainerRef.current) return;
-    
-    // form_data 파싱
-    let formDataParsed = selectedTemplate?.form_data;
-    if (selectedTemplate?.form_data && typeof selectedTemplate.form_data === 'string') {
-      try {
-        formDataParsed = JSON.parse(selectedTemplate.form_data);
-      } catch (e) {
-        console.error('form_data 파싱 오류:', e);
-        return;
-      }
-    }
-    
-    const annotations = formDataParsed?.annotations || selectedTemplate?.form_data?.annotations;
-    if (!annotations || !Array.isArray(annotations)) {
-      console.log('어노테이션 없음:', { formDataParsed, selectedTemplate });
-      return;
-    }
-    
-    console.log('어노테이션 로드:', { count: annotations.length, annotations });
-    console.log('어노테이션 상세 정보:', annotations.map((ann: any) => ({
-      id: ann.id,
-      type: ann.type,
-      x: ann.x,
-      y: ann.y,
-      width: ann.width,
-      height: ann.height,
-      page: ann.page,
-      content: ann.content
-    })));
-    
-    // PDF 페이지들이 렌더링될 때까지 대기 (더 긴 대기 시간)
-    const setupAnnotations = () => {
-      const pdfPages = pdfContainerRef.current?.querySelector(`.${editorStyles.pdfPages}`);
-      if (!pdfPages) {
-        setTimeout(setupAnnotations, 200);
-        return;
-      }
-      
-      const pageElements = pdfPages.querySelectorAll(`.${editorStyles.pdfPage}`);
-      if (pageElements.length === 0) {
-        setTimeout(setupAnnotations, 200);
-        return;
-      }
-      
-      // 모든 canvas가 렌더링되었는지 확인
-      let allCanvasesReady = true;
-      pageElements.forEach((pageEl) => {
-        const canvas = pageEl.querySelector('canvas');
-        if (!canvas || canvas.width === 0 || canvas.height === 0) {
-          allCanvasesReady = false;
-        }
-      });
-      
-      if (!allCanvasesReady) {
-        setTimeout(setupAnnotations, 200);
-        return;
-      }
-      
-      // 기존 어노테이션 레이어 제거 (중복 방지)
-      pageElements.forEach((pageEl) => {
-        const existingLayer = (pageEl as HTMLElement).querySelector(`.${editorStyles.annotationLayer}`);
-        if (existingLayer) {
-          existingLayer.remove();
-        }
-        // 기존 어노테이션 div도 모두 제거
-        const existingAnnotations = (pageEl as HTMLElement).querySelectorAll('[data-annotation-id]');
-        existingAnnotations.forEach((ann) => ann.remove());
-      });
-      
-      // 각 페이지에 어노테이션 레이어 추가
-      pageElements.forEach((pageEl, pageIndex) => {
-        const pageDiv = pageEl as HTMLElement;
-        const canvas = pageDiv.querySelector('canvas');
-        if (!canvas) return;
-        
-        const canvasRect = canvas.getBoundingClientRect();
-        const pageRect = pageDiv.getBoundingClientRect();
-        
-        // canvas의 실제 크기와 렌더링된 크기 비교
-        const scaleX = canvasRect.width / canvas.width;
-        const scaleY = canvasRect.height / canvas.height;
-        
-        console.log(`페이지 ${pageIndex} 크기 정보:`, {
-          canvasWidth: canvas.width,
-          canvasHeight: canvas.height,
-          canvasRectWidth: canvasRect.width,
-          canvasRectHeight: canvasRect.height,
-          scaleX,
-          scaleY,
-          zoom
-        });
-        
-        // 어노테이션 레이어 생성 (렌더링된 크기 사용 - document-editor와 동일)
-        const annotationLayer = document.createElement('div');
-        annotationLayer.className = editorStyles.annotationLayer;
-        annotationLayer.style.cssText = `
-          position: absolute;
-          top: ${canvasRect.top - pageRect.top}px;
-          left: ${canvasRect.left - pageRect.left}px;
-          width: ${canvasRect.width}px;
-          height: ${canvasRect.height}px;
-          pointer-events: none;
-          z-index: 10;
-        `;
-        
-        // 텍스트 필드만 필터링하여 추가
-        // 페이지별로 필터링만 수행 (불필요한 필터링 제거)
-        const pageAnnotations = annotations.filter((ann: any) => {
-          if (!ann || typeof ann !== 'object') return false;
-          if (ann.type !== 'text') return false;
-          
-          // page 속성이 없거나 null이면 첫 번째 페이지(0)에만 표시
-          if (ann.page === undefined || ann.page === null) {
-            if (pageIndex !== 0) return false;
-          } else {
-            // page 속성이 있으면 해당 페이지에만 표시
-            if (ann.page !== pageIndex) return false;
-          }
-          
-          // 좌표 유효성 검사
-          if (typeof ann.x !== 'number' || typeof ann.y !== 'number') return false;
-          if (isNaN(ann.x) || isNaN(ann.y)) return false;
-          
-          // 너무 작은 크기나 잘못된 크기 필터링
-          const width = ann.width || 200;
-          const height = ann.height || 30;
-          if (width < 10 || height < 10) return false;
-          if (width > canvasRect.width * 2 || height > canvasRect.height * 2) return false;
-          
-          // 좌표가 캔버스 범위를 벗어나는 경우 필터링 (약간의 여유 공간 허용)
-          if (ann.x < -100 || ann.y < -100) return false;
-          if (ann.x > canvas.width + 100 || ann.y > canvas.height + 100) return false;
-          
-          return true;
-        });
-        
-        console.log(`페이지 ${pageIndex} 어노테이션:`, { 
-          total: annotations.length, 
-          filtered: pageAnnotations.length,
-          annotations: pageAnnotations 
-        });
-        
-        // canvas의 실제 크기와 렌더링된 크기 비교 (한 번만 계산)
-        const scaleXForRender = canvasRect.width / canvas.width;
-        const scaleYForRender = canvasRect.height / canvas.height;
-        
-        pageAnnotations.forEach((annotation: any) => {
-            // 좌표 유효성 검사
-            if (typeof annotation.x !== 'number' || typeof annotation.y !== 'number') {
-              console.warn('Invalid annotation coordinates:', annotation);
-              return;
-            }
-            
-            // 중복 체크: 이미 같은 ID의 어노테이션이 있는지 확인
-            const existingAnnotation = annotationLayer.querySelector(`[data-annotation-id="${annotation.id}"]`);
-            if (existingAnnotation) {
-              console.warn('중복 어노테이션 제거:', annotation.id);
-              return;
-            }
-            
-            // 저장된 좌표가 canvas의 실제 크기 기준이면 렌더링된 크기로 변환
-            const scaledX = annotation.x * scaleXForRender;
-            const scaledY = annotation.y * scaleYForRender;
-            const scaledWidth = (annotation.width || 200) * scaleXForRender;
-            const scaledHeight = (annotation.height || 30) * scaleYForRender;
-            
-            const annotationDiv = document.createElement('div');
-            annotationDiv.style.cssText = `
-              position: absolute;
-              left: ${scaledX}px;
-              top: ${scaledY}px;
-              width: ${scaledWidth}px;
-              height: ${scaledHeight}px;
-              pointer-events: auto;
-              z-index: 20;
-              border: none;
-              background: transparent;
-              box-shadow: none;
-            `;
-            
-            const input = document.createElement('input');
-            input.type = 'text';
-            input.value = formData[annotation.id] || '';
-            input.className = editorStyles.textInput;
-            input.style.cssText = `
-              width: 100%;
-              height: 100%;
-              position: absolute;
-              left: 0;
-              top: 0;
-              border: none !important;
-              border-radius: 0;
-              background: transparent !important;
-              padding: 2px 4px;
-              box-sizing: border-box;
-              outline: none;
-              font-size: 0.875rem;
-              color: #1f2937;
-            `;
-            input.placeholder = '입력하세요';
-            
-            // 포커스 시에만 미세한 테두리 표시
-            input.addEventListener('focus', () => {
-              input.style.outline = '1.5px solid #2563eb';
-              input.style.outlineOffset = '-1.5px';
-              input.style.borderRadius = '2px';
-            });
-            
-            input.addEventListener('blur', () => {
-              input.style.outline = 'none';
-              input.style.borderRadius = '0';
-            });
-            input.setAttribute('data-annotation-id', annotation.id);
-            input.addEventListener('change', (e) => {
-              const target = e.target as HTMLInputElement;
-              setFormData(prev => ({ ...prev, [annotation.id]: target.value }));
-            });
-            
-            annotationDiv.appendChild(input);
-            annotationLayer.appendChild(annotationDiv);
-            
-            console.log(`어노테이션 추가됨:`, {
-              id: annotation.id,
-              originalX: annotation.x,
-              originalY: annotation.y,
-              scaledX: scaledX,
-              scaledY: scaledY,
-              width: annotation.width,
-              height: annotation.height,
-              page: annotation.page,
-              pageIndex,
-              canvasWidth: canvasRect.width,
-              canvasHeight: canvasRect.height,
-              scaleX: scaleXForRender,
-              scaleY: scaleYForRender,
-              finalPositionLeft: scaledX,
-              finalPositionTop: scaledY,
-              filterCheck: {
-                xLessThan180: scaledX < 180,
-                yLessThan165: scaledY <= 165,
-                shouldFilter: pageIndex === 0 && (scaledX >= 180 || scaledY > 165),
-                passedFilter: pageIndex === 0 ? (scaledX < 180 && scaledY <= 165) : true
-              }
-            });
-          });
-        
-        console.log(`페이지 ${pageIndex} annotationLayer 생성:`, {
-          top: canvasRect.top - pageRect.top,
-          left: canvasRect.left - pageRect.left,
-          width: canvasRect.width,
-          height: canvasRect.height,
-          annotationCount: pageAnnotations.length
-        });
-        
-        pageDiv.appendChild(annotationLayer);
-      });
-    };
-    
-    // PDF 렌더링 후 어노테이션 배치 (한 번만 실행)
-    let timeoutId: NodeJS.Timeout;
-    const runSetup = () => {
-      clearTimeout(timeoutId);
-      timeoutId = setTimeout(setupAnnotations, 500);
-    };
-    runSetup();
-    
-    return () => {
-      clearTimeout(timeoutId);
-    };
-  }, [pdfPreviewUrl, selectedTemplate, numPages]);
-  
-  // formData 변경 시 input 값만 업데이트 (어노테이션 재생성하지 않음)
-  useEffect(() => {
-    if (!pdfContainerRef.current) return;
-    
-    const updateInputValues = () => {
-      const pdfPages = pdfContainerRef.current?.querySelector(`.${editorStyles.pdfPages}`);
-      if (!pdfPages) return;
-      
-      const pageElements = pdfPages.querySelectorAll(`.${editorStyles.pdfPage}`);
-      pageElements.forEach((pageEl) => {
-        const annotationLayer = (pageEl as HTMLElement).querySelector(`.${editorStyles.annotationLayer}`);
-        if (!annotationLayer) return;
-        
-        const inputs = annotationLayer.querySelectorAll('input');
-        inputs.forEach((input) => {
-          const annotationId = input.getAttribute('data-annotation-id');
-          if (annotationId && formData[annotationId] !== undefined) {
-            input.value = formData[annotationId];
-          }
-        });
-      });
-    };
-    
-    const timeoutId = setTimeout(updateInputValues, 100);
-    return () => clearTimeout(timeoutId);
-  }, [formData]);
-  
+  const formDataRef = useRef<{ [key: string]: string }>({});
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [residentCertFull, setResidentCertFull] = useState<File | null>(null);
@@ -362,6 +76,243 @@ export default function CreateContractNewPage() {
   useEffect(() => {
     loadTemplates();
   }, []);
+
+  // 어노테이션 ID 목록을 추적하여 변경 감지
+  const annotationsIdsRef = useRef<string>('');
+  const isSettingUpRef = useRef<boolean>(false);
+
+  // PDF 페이지가 렌더링된 후 어노테이션 입력 필드 추가 (한 번만 생성)
+  useEffect(() => {
+    if (!pdfFileUrl || !pdfContainerRef.current || annotations.length === 0) {
+      annotationsIdsRef.current = '';
+      return;
+    }
+
+    // 이미 설정 중이면 스킵
+    if (isSettingUpRef.current) {
+      return;
+    }
+
+    // 어노테이션 ID 목록 생성
+    const currentIds = annotations.map(a => a.id).sort().join(',');
+    
+    // 어노테이션이 변경되지 않았고 레이어가 이미 있으면 스킵 (절대 재생성하지 않음)
+    if (annotationsIdsRef.current === currentIds) {
+      const existingLayer = pdfContainerRef.current.querySelector(`.${documentEditorStyles.annotationLayer}`);
+      if (existingLayer) {
+        // 입력 필드가 포커스되어 있는지 확인
+        const hasFocusedInput = document.activeElement?.tagName === 'INPUT' && 
+                                document.activeElement?.closest(`.${documentEditorStyles.annotationLayer}`);
+        
+        // 포커스가 없을 때만 값 업데이트
+        if (!hasFocusedInput) {
+          const inputs = existingLayer.querySelectorAll('input[data-annotation-id]');
+          inputs.forEach((inputEl) => {
+            const input = inputEl as HTMLInputElement;
+            const annotationId = input.getAttribute('data-annotation-id');
+            if (annotationId) {
+              const currentValue = formDataRef.current[annotationId] || '';
+              // 값이 다를 때만 업데이트 (입력 중이 아닐 때)
+              if (input.value !== currentValue) {
+                input.value = currentValue;
+              }
+            }
+          });
+        }
+        return;
+      }
+    }
+    
+    annotationsIdsRef.current = currentIds;
+    isSettingUpRef.current = true;
+
+    const setupAnnotations = () => {
+      const pdfPages = pdfContainerRef.current?.querySelector(`.${documentEditorStyles.pdfPages}`);
+      if (!pdfPages) {
+        // PDF가 아직 로드되지 않았으면 재시도
+        setTimeout(setupAnnotations, 200);
+        return;
+      }
+
+      const pageElements = pdfPages.querySelectorAll(`.${documentEditorStyles.pdfPage}`);
+      if (pageElements.length === 0) {
+        setTimeout(setupAnnotations, 200);
+        return;
+      }
+
+      // 각 페이지에 어노테이션 레이어 추가
+      pageElements.forEach((pageEl, pageIndex) => {
+        const pageDiv = pageEl as HTMLElement;
+        const canvas = pageDiv.querySelector('canvas');
+        if (!canvas) return;
+
+        const canvasRect = canvas.getBoundingClientRect();
+        const pageRect = pageDiv.getBoundingClientRect();
+
+        // 기존 어노테이션 레이어 확인
+        const existingLayer = pageDiv.querySelector(`.${documentEditorStyles.annotationLayer}`);
+        
+        // 기존 레이어가 있고, 입력 필드가 포커스되어 있으면 절대 제거하지 않음
+        if (existingLayer) {
+          const hasFocusedInput = existingLayer.querySelector('input:focus');
+          if (hasFocusedInput) {
+            // 입력 중이면 절대 제거하지 않음
+            logger.log('입력 필드가 포커스되어 있어 레이어를 유지합니다.');
+            return;
+          }
+          // 포커스가 없을 때만 제거
+          existingLayer.remove();
+        }
+
+        // 해당 페이지의 어노테이션만 필터링
+        const pageAnnotations = annotations.filter(
+          (ann) => (ann.page || 0) === pageIndex && ann.type === 'text'
+        );
+
+        if (pageAnnotations.length === 0) return;
+
+        // 새 어노테이션 레이어 생성 (canvas 위치에 맞춤)
+        const annotationLayer = document.createElement('div');
+        annotationLayer.className = documentEditorStyles.annotationLayer;
+        annotationLayer.style.cssText = `
+          position: absolute;
+          top: ${canvasRect.top - pageRect.top}px;
+          left: ${canvasRect.left - pageRect.left}px;
+          width: ${canvasRect.width}px;
+          height: ${canvasRect.height}px;
+          pointer-events: none;
+          z-index: 10;
+        `;
+
+        // canvas의 실제 크기와 렌더링된 크기 비교
+        const scaleX = canvasRect.width / canvas.width;
+        const scaleY = canvasRect.height / canvas.height;
+
+        pageAnnotations.forEach((annotation) => {
+          // 저장된 좌표가 canvas의 실제 크기 기준이면 렌더링된 크기로 변환
+          const scaledX = annotation.x * scaleX;
+          const scaledY = annotation.y * scaleY;
+          const scaledWidth = (annotation.width || 200) * scaleX;
+          const scaledHeight = (annotation.height || 30) * scaleY;
+
+          const annotationDiv = document.createElement('div');
+          annotationDiv.setAttribute('data-annotation-id', annotation.id);
+          annotationDiv.style.cssText = `
+            position: absolute;
+            left: ${scaledX}px;
+            top: ${scaledY}px;
+            width: ${scaledWidth}px;
+            height: ${scaledHeight}px;
+            pointer-events: auto;
+            z-index: 11;
+            border: none;
+            background: transparent;
+            padding: 0;
+            margin: 0;
+          `;
+
+          const input = document.createElement('input');
+          input.type = 'text';
+          input.setAttribute('data-annotation-id', annotation.id);
+          input.value = formDataRef.current[annotation.id] || '';
+          input.placeholder = '입력하세요';
+          input.style.cssText = `
+            width: 100%;
+            height: 100%;
+            border: 2px solid #3b82f6;
+            border-radius: 4px;
+            padding: 4px 8px;
+            font-size: 14px;
+            background-color: rgba(255, 255, 255, 0.95);
+            box-sizing: border-box;
+            outline: none;
+            position: absolute;
+            left: 0;
+            top: 0;
+          `;
+
+          // 입력 이벤트 핸들러 - ref만 업데이트하고 상태는 절대 업데이트하지 않음
+          input.addEventListener('input', (e) => {
+            const target = e.target as HTMLInputElement;
+            // ref만 즉시 업데이트 (입력 중 값 유지, 상태는 업데이트하지 않음)
+            formDataRef.current[annotation.id] = target.value;
+            // 상태는 절대 업데이트하지 않아서 useEffect가 트리거되지 않도록 함
+          });
+          
+          input.addEventListener('blur', () => {
+            const target = input;
+            // ref만 업데이트 (상태는 절대 업데이트하지 않음)
+            formDataRef.current[annotation.id] = target.value;
+            // 상태 업데이트를 완전히 제거하여 재생성 방지
+            // 저장 시에 formDataRef에서 값을 가져와서 사용
+          });
+
+          annotationDiv.appendChild(input);
+          annotationLayer.appendChild(annotationDiv);
+        });
+
+        pageDiv.style.position = 'relative';
+        pageDiv.appendChild(annotationLayer);
+      });
+      
+      // 설정 완료
+      isSettingUpRef.current = false;
+    };
+
+    // PDF가 로드될 때까지 대기
+    const timeoutId = setTimeout(() => {
+      setupAnnotations();
+      isSettingUpRef.current = false;
+    }, 500);
+    
+    return () => {
+      clearTimeout(timeoutId);
+      isSettingUpRef.current = false;
+    };
+  }, [pdfFileUrl, numPages]); // annotations를 의존성에서 완전히 제거
+
+  // annotations가 변경될 때만 ID 목록 업데이트 (입력 필드는 절대 재생성하지 않음)
+  useEffect(() => {
+    if (annotations.length === 0) {
+      annotationsIdsRef.current = '';
+      return;
+    }
+    
+    const currentIds = annotations.map(a => a.id).sort().join(',');
+    
+    // ID가 변경되지 않았으면 아무것도 하지 않음
+    if (annotationsIdsRef.current === currentIds) {
+      return;
+    }
+    
+    // ID가 변경되었지만, 입력 필드가 포커스되어 있으면 재생성하지 않음
+    const hasFocusedInput = document.activeElement?.tagName === 'INPUT' && 
+                            document.activeElement?.closest(`.${documentEditorStyles.annotationLayer}`);
+    
+    if (hasFocusedInput) {
+      // 입력 중이면 ID만 업데이트하고 재생성하지 않음
+      annotationsIdsRef.current = currentIds;
+      logger.log('입력 필드가 포커스되어 있어 재생성을 건너뜁니다.');
+      return;
+    }
+    
+    // 기존 레이어가 없을 때만 재생성
+    if (pdfFileUrl && pdfContainerRef.current) {
+      const hasExistingLayer = pdfContainerRef.current.querySelector(`.${documentEditorStyles.annotationLayer}`);
+      if (!hasExistingLayer) {
+        // 레이어가 없으면 ID를 초기화하여 재생성 트리거
+        annotationsIdsRef.current = '';
+        // 하지만 useEffect는 annotations 의존성이 없으므로 수동으로 트리거하지 않음
+        // 대신 ID만 업데이트
+        annotationsIdsRef.current = currentIds;
+      } else {
+        // 레이어가 있으면 ID만 업데이트 (재생성하지 않음)
+        annotationsIdsRef.current = currentIds;
+      }
+    } else {
+      annotationsIdsRef.current = currentIds;
+    }
+  }, [annotations, pdfFileUrl]);
 
   // 템플릿 목록 로드
   const loadTemplates = async () => {
@@ -386,46 +337,53 @@ export default function CreateContractNewPage() {
     
     // template.content가 JSON 문자열인지 확인 (uploaded_template 타입)
     let isUploadedTemplateFromContent = false;
+    let parsedContentFromCheck: any = null;
+    
     if (template.content && typeof template.content === 'string') {
       try {
-        const parsedContent = JSON.parse(template.content);
-        if (parsedContent && parsedContent.type === 'uploaded_template') {
-          isUploadedTemplateFromContent = true;
-          // template 객체에 pdf_data와 form_data 설정
-          if (parsedContent.pdf_data) {
-            (template as any).pdf_data = parsedContent.pdf_data;
-          }
-          if (parsedContent.annotations) {
-            template.form_data = { 
-              ...(template.form_data || {}),
-              annotations: parsedContent.annotations 
-            };
-          }
-          if (parsedContent.fileName) {
-            template.form_data = { 
-              ...(template.form_data || {}), 
-              fileName: parsedContent.fileName,
-              fileType: parsedContent.fileType 
-            };
+        const trimmedContent = template.content.trim();
+        // JSON 문자열인지 확인
+        if (trimmedContent.startsWith('{') || trimmedContent.startsWith('[')) {
+          parsedContentFromCheck = JSON.parse(template.content);
+          if (parsedContentFromCheck && parsedContentFromCheck.type === 'uploaded_template') {
+            isUploadedTemplateFromContent = true;
+            // template 객체에 pdf_data와 form_data 설정
+            if (parsedContentFromCheck.pdf_data) {
+              (template as any).pdf_data = parsedContentFromCheck.pdf_data;
+            }
+            if (parsedContentFromCheck.annotations) {
+              template.form_data = { 
+                ...(template.form_data || {}),
+                annotations: parsedContentFromCheck.annotations 
+              };
+            }
+            if (parsedContentFromCheck.fileName) {
+              template.form_data = { 
+                ...(template.form_data || {}), 
+                fileName: parsedContentFromCheck.fileName,
+                fileType: parsedContentFromCheck.fileType 
+              };
+            }
           }
         }
       } catch (e) {
         // JSON이 아니면 무시
+        logger.log('템플릿 content JSON 파싱 실패 (일반 템플릿일 수 있음):', e);
       }
     }
     
-    // 파일 업로드로 만든 템플릿인 경우 PDF 미리보기 설정
+    // 파일 업로드로 만든 템플릿인 경우 처리
     const isUploadedTemplate = (template as any).isUploadedTemplate || isUploadedTemplateFromContent;
-    if (isUploadedTemplate && (template as any).pdf_data) {
+    
+    // PDF 데이터가 있는지 확인 (isUploadedTemplate이 아니어도 PDF 데이터가 있으면 처리)
+    const hasPdfData = (template as any).pdf_data || parsedContentFromCheck?.pdf_data;
+    
+    if (isUploadedTemplate || hasPdfData) {
       // isUploadedTemplate 플래그 설정
       (template as any).isUploadedTemplate = true;
-      const pdfData = (template as any).pdf_data;
-      const pdfBlob = new Blob([Uint8Array.from(atob(pdfData), c => c.charCodeAt(0))], { type: 'application/pdf' });
-      const pdfUrl = URL.createObjectURL(pdfBlob);
-      setPdfPreviewUrl(pdfUrl);
+      setPdfPreviewUrl("uploaded"); // PDF 미리보기 URL 대신 플래그만 설정
       setParsedTemplate(null);
       setRenderedContent(""); // 명시적으로 빈 문자열로 설정
-      setNumPages(0); // 페이지 수 초기화
       
       // 입력 필드 초기화 (annotations에서 text 타입만)
       const initialData: { [key: string]: string } = {};
@@ -440,14 +398,164 @@ export default function CreateContractNewPage() {
         }
       }
       
-      // annotations가 form_data 안에 있는 경우
-      if (formDataParsed?.annotations && Array.isArray(formDataParsed.annotations)) {
-        formDataParsed.annotations
-          .filter((ann: any) => ann.type === 'text')
-          .forEach((annotation: any) => {
-            initialData[annotation.id] = '';
-          });
+      // content에서 annotations 파싱 (템플릿 저장 시 content에 JSON으로 저장됨)
+      // 이미 위에서 파싱했으면 재사용
+      let parsedContent: any = parsedContentFromCheck;
+      
+      // 아직 파싱하지 않았으면 다시 시도
+      if (!parsedContent && template.content && typeof template.content === 'string') {
+        try {
+          const trimmedContent = template.content.trim();
+          if (trimmedContent.startsWith('{') || trimmedContent.startsWith('[')) {
+            parsedContent = JSON.parse(template.content);
+            logger.log('템플릿 content JSON 파싱 성공:', { 
+              hasPdfData: !!parsedContent?.pdf_data,
+              pdfDataLength: parsedContent?.pdf_data?.length || 0 
+            });
+          }
+        } catch (e) {
+          logger.log('템플릿 content가 JSON이 아닙니다:', e);
+        }
       }
+      
+      // PDF 데이터 추출 (여러 소스에서 시도)
+      let pdfBase64: string | null = null;
+      let pdfSource = '';
+      
+      // 1. parsedContent에서 pdf_data 추출 (document-editor에서 contract_templates에 저장한 경우)
+      if (parsedContent?.pdf_data) {
+        if (typeof parsedContent.pdf_data === 'string' && parsedContent.pdf_data.length > 0) {
+          pdfBase64 = parsedContent.pdf_data;
+          pdfSource = 'parsedContent.pdf_data';
+          logger.log('PDF 데이터를 parsedContent에서 찾음, 길이:', parsedContent.pdf_data.length);
+        } else {
+          logger.warn('parsedContent.pdf_data가 존재하지만 비어있거나 유효하지 않습니다:', {
+            type: typeof parsedContent.pdf_data,
+            length: typeof parsedContent.pdf_data === 'string' ? parsedContent.pdf_data.length : 'N/A'
+          });
+        }
+      }
+      // 2. template 객체에서 직접 추출 (API에서 contracts 테이블에서 직접 반환한 경우)
+      else if ((template as any).pdf_data && typeof (template as any).pdf_data === 'string' && (template as any).pdf_data.length > 0) {
+        pdfBase64 = (template as any).pdf_data;
+        pdfSource = 'template.pdf_data';
+        logger.log('PDF 데이터를 template에서 직접 찾음, 길이:', (template as any).pdf_data.length);
+      }
+      // 3. form_data에서 추출 (혹시 모를 경우)
+      else if (formDataParsed?.pdf_data && typeof formDataParsed.pdf_data === 'string' && formDataParsed.pdf_data.length > 0) {
+        pdfBase64 = formDataParsed.pdf_data;
+        pdfSource = 'formDataParsed.pdf_data';
+        logger.log('PDF 데이터를 formDataParsed에서 찾음, 길이:', formDataParsed.pdf_data.length);
+      }
+      
+      // 디버깅: 템플릿 데이터 구조 확인
+      logger.log('템플릿 데이터 구조:', {
+        templateId: template.id,
+        templateName: template.name,
+        isUploadedTemplate: isUploadedTemplate,
+        isUploadedTemplateFromContent: isUploadedTemplateFromContent,
+        hasContent: !!template.content,
+        contentLength: template.content?.length || 0,
+        contentPreview: template.content?.substring(0, 100),
+        hasPdfData: !!(template as any).pdf_data,
+        pdfDataLength: (template as any).pdf_data?.length || 0,
+        hasFormData: !!template.form_data,
+        hasParsedContent: !!parsedContent,
+        parsedContentType: parsedContent?.type,
+        parsedContentKeys: parsedContent ? Object.keys(parsedContent) : [],
+        pdfSource,
+        pdfBase64Length: pdfBase64 ? pdfBase64.length : 0
+      });
+      
+      // PDF 데이터를 blob URL로 변환
+      if (pdfBase64 && pdfBase64.length > 0) {
+        try {
+          const binaryString = atob(pdfBase64);
+          const bytes = new Uint8Array(binaryString.length);
+          for (let i = 0; i < binaryString.length; i++) {
+            bytes[i] = binaryString.charCodeAt(i);
+          }
+          const blob = new Blob([bytes], { type: 'application/pdf' });
+          const url = URL.createObjectURL(blob);
+          setPdfFileUrl(url);
+          logger.log('PDF 데이터 변환 성공, URL 생성:', url, '소스:', pdfSource);
+        } catch (error) {
+          logger.error('PDF 데이터 변환 오류:', error);
+          alert('PDF 데이터를 불러오는 중 오류가 발생했습니다.');
+          return;
+        }
+      } else {
+        // PDF 데이터가 없는 경우 상세한 디버깅 정보
+        const debugInfo = {
+          templateId: template.id,
+          templateName: template.name,
+          isUploadedTemplate: isUploadedTemplate,
+          isUploadedTemplateFromContent: isUploadedTemplateFromContent,
+          hasContent: !!template.content,
+          contentLength: template.content?.length || 0,
+          contentIsJson: template.content?.trim().startsWith('{') || template.content?.trim().startsWith('['),
+          hasPdfDataInTemplate: !!(template as any).pdf_data,
+          pdfDataLengthInTemplate: (template as any).pdf_data?.length || 0,
+          hasParsedContent: !!parsedContent,
+          parsedContentType: parsedContent?.type,
+          parsedContentHasPdfData: !!parsedContent?.pdf_data,
+          parsedContentPdfDataLength: parsedContent?.pdf_data?.length || 0,
+          hasFormData: !!template.form_data,
+          formDataHasPdfData: !!formDataParsed?.pdf_data
+        };
+        
+        logger.error('PDF 데이터가 없거나 비어있습니다.', debugInfo);
+        console.error('템플릿 디버깅 정보:', debugInfo);
+        
+        // 사용자에게 더 자세한 메시지 표시
+        const errorMsg = `이 템플릿에는 PDF 데이터가 저장되어 있지 않습니다.\n\n템플릿: "${template.name}"\n\n이 템플릿은 PDF 파일 기반 템플릿이지만, PDF 데이터가 저장되지 않았습니다.\n\n해결 방법:\n1. 어드민 > 템플릿 관리 페이지로 이동하세요.\n2. 문서 편집기에서 원본 PDF 파일을 다시 업로드하세요.\n3. 어노테이션을 다시 그린 후 템플릿으로 저장하세요.\n\n또는 다른 템플릿을 선택해주세요.`;
+        
+        alert(errorMsg);
+        
+        // 템플릿 선택 취소
+        setSelectedTemplate(null);
+        setPdfPreviewUrl(null);
+        setPdfFileUrl(null);
+        setAnnotations([]);
+        return;
+      }
+      
+      // annotations 추출 및 설정
+      let annotationsList: Annotation[] = [];
+      if (parsedContent?.annotations && Array.isArray(parsedContent.annotations)) {
+        annotationsList = parsedContent.annotations.map((ann: any) => ({
+          id: ann.id || String(Date.now() + Math.random()),
+          type: ann.type || 'text',
+          x: ann.x || 0,
+          y: ann.y || 0,
+          width: ann.width || 200,
+          height: ann.height || 30,
+          page: ann.page || 0,
+          content: ann.content || '',
+          data: ann.data || undefined,
+        }));
+      } else if (formDataParsed?.annotations && Array.isArray(formDataParsed.annotations)) {
+        annotationsList = formDataParsed.annotations.map((ann: any) => ({
+          id: ann.id || String(Date.now() + Math.random()),
+          type: ann.type || 'text',
+          x: ann.x || 0,
+          y: ann.y || 0,
+          width: ann.width || 200,
+          height: ann.height || 30,
+          page: ann.page || 0,
+          content: ann.content || '',
+          data: ann.data || undefined,
+        }));
+      }
+      
+      setAnnotations(annotationsList);
+      
+      // annotations에서 text 타입만 formData 초기화
+      annotationsList
+        .filter((ann) => ann.type === 'text')
+        .forEach((annotation) => {
+          initialData[annotation.id] = annotation.content || '';
+        });
       
       setFormData(initialData);
       return;
@@ -481,6 +589,11 @@ export default function CreateContractNewPage() {
     // 초기 렌더링
     updateRenderedContent(initialData, parsed);
   };
+
+  // formData 변경 시 ref도 업데이트
+  useEffect(() => {
+    formDataRef.current = formData;
+  }, [formData]);
 
   // 폼 데이터 변경
   const handleFormDataChange = (variableName: string, value: string) => {
@@ -706,10 +819,13 @@ export default function CreateContractNewPage() {
         return;
       }
 
+    // formDataRef에서 최신 값을 가져와서 검증
+    const latestFormData = { ...formData, ...formDataRef.current };
+    
     // 필수 필드 검증 (일반 템플릿인 경우만)
     if (parsedTemplate) {
       const requiredFields = parsedTemplate.variables.filter(v => v.required);
-      const missingFields = requiredFields.filter(v => !formData[v.name]?.trim());
+      const missingFields = requiredFields.filter(v => !latestFormData[v.name]?.trim());
       
       if (missingFields.length > 0) {
         alert(`다음 필수 필드를 입력해주세요:\n${missingFields.map(f => f.label).join(', ')}`);
@@ -736,14 +852,17 @@ export default function CreateContractNewPage() {
       
       const signatureMapping = getSignatureMapping();
       
+      // formDataRef에서 최신 값을 가져와서 formData와 병합
+      const latestFormData = { ...formData, ...formDataRef.current };
+      
       // 파일 업로드 템플릿인 경우 form_data에 annotations 정보 포함
-      let formDataToSave: any = { ...formData, ...signatureMapping };
+      let formDataToSave: any = { ...latestFormData, ...signatureMapping };
       const isUploadedTemplate = (selectedTemplate as any).isUploadedTemplate;
       if (isUploadedTemplate && selectedTemplate.form_data?.annotations) {
-        // annotations를 업데이트하여 입력된 값 반영
+        // annotations를 업데이트하여 입력된 값 반영 (formDataRef에서 가져옴)
         const updatedAnnotations = selectedTemplate.form_data.annotations.map((ann: any) => {
-          if (ann.type === 'text' && formData[ann.id]) {
-            return { ...ann, content: formData[ann.id] };
+          if (ann.type === 'text' && latestFormData[ann.id]) {
+            return { ...ann, content: latestFormData[ann.id] };
           }
           return ann;
         });
@@ -785,9 +904,49 @@ export default function CreateContractNewPage() {
         resident_certificate_summary: summaryCertUrl
       };
       
-      // 파일 업로드 템플릿인 경우 pdf_data도 저장
+      // 파일 업로드 템플릿인 경우 PDF를 Storage에 업로드하고 URL만 저장
       if (isUploadedTemplate && (selectedTemplate as any).pdf_data) {
-        contractData.pdf_data = (selectedTemplate as any).pdf_data;
+        try {
+          // Base64를 Blob으로 변환
+          const base64Data = (selectedTemplate as any).pdf_data;
+          const byteCharacters = atob(base64Data);
+          const byteNumbers = new Array(byteCharacters.length);
+          for (let i = 0; i < byteCharacters.length; i++) {
+            byteNumbers[i] = byteCharacters.charCodeAt(i);
+          }
+          const byteArray = new Uint8Array(byteNumbers);
+          const blob = new Blob([byteArray], { type: 'application/pdf' });
+
+          // 파일명 생성
+          const timestamp = Date.now();
+          const fileName = `contracts/${timestamp}_${selectedTemplate.name || 'contract'}.pdf`;
+
+          // Supabase Storage에 업로드
+          const { data: uploadData, error: uploadError } = await supabase.storage
+            .from('post-attachments')
+            .upload(fileName, blob, {
+              contentType: 'application/pdf',
+              upsert: false,
+            });
+
+          if (uploadError) {
+            logger.error('PDF 업로드 오류:', uploadError);
+            throw new Error(`PDF 업로드 실패: ${uploadError.message}`);
+          }
+
+          // 공개 URL 가져오기
+          const { data: urlData } = supabase.storage
+            .from('post-attachments')
+            .getPublicUrl(fileName);
+
+          // URL만 저장 (base64 데이터는 저장하지 않음)
+          contractData.pdf_url = urlData.publicUrl;
+          logger.log('PDF 업로드 완료:', urlData.publicUrl);
+        } catch (error) {
+          logger.error('PDF 업로드 중 오류:', error);
+          alert(`PDF 업로드 중 오류가 발생했습니다: ${error instanceof Error ? error.message : '알 수 없는 오류'}`);
+          return;
+        }
       }
 
       // Supabase 클라이언트에서 토큰 가져오기
@@ -1422,25 +1581,26 @@ export default function CreateContractNewPage() {
                 {/* 오른쪽: 실시간 미리보기 (파일 업로드 템플릿일 때는 전체 너비) */}
                 <div className={styles.previewSection}>
                   <h3 className={styles.previewTitle}>실시간 미리보기</h3>
-                  {pdfPreviewUrl ? (
-                    <div className={styles.previewContent} style={{ padding: 0, height: '600px', overflow: 'auto', position: 'relative', background: '#e5e7eb' }}>
-                      <div
-                        ref={pdfContainerRef}
-                        className={editorStyles.documentContainer}
-                        style={{ transform: "scale(1)", transformOrigin: "top center" }}
-                      >
-                        <div className={editorStyles.pdfPages} style={{ position: "relative" }}>
-                          <DynamicPDFViewer
-                            file={pdfPreviewUrl}
-                            onLoadSuccess={({ numPages }: { numPages: number }) => {
-                              setNumPages(numPages);
-                            }}
-                            numPages={numPages}
-                            zoom={zoom}
-                          />
-                          {/* 어노테이션은 useEffect로 각 PDF 페이지에 배치 */}
-                        </div>
-                      </div>
+                  {pdfPreviewUrl && pdfFileUrl ? (
+                    <div 
+                      ref={pdfContainerRef}
+                      className={styles.previewContent}
+                      style={{ 
+                        position: 'relative',
+                        minHeight: '400px',
+                        background: '#f3f4f6',
+                        borderRadius: '0.5rem',
+                        overflow: 'auto',
+                        padding: '1rem'
+                      }}
+                    >
+                      {/* PDF 뷰어 */}
+                      <DynamicPDFViewer
+                        file={pdfFileUrl}
+                        onLoadSuccess={(info) => setNumPages(info.numPages)}
+                        numPages={numPages}
+                        zoom={zoom}
+                      />
                     </div>
                   ) : renderedContent ? (
                     <div 
@@ -1473,6 +1633,12 @@ export default function CreateContractNewPage() {
                   setParsedTemplate(null);
                   setFormData({});
                   setRenderedContent("");
+                  setPdfPreviewUrl(null);
+                  setPdfFileUrl(null);
+                  setAnnotations([]);
+                  if (pdfFileUrl) {
+                    URL.revokeObjectURL(pdfFileUrl);
+                  }
                 }}
               >
                 다른 템플릿 선택

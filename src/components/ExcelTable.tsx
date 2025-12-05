@@ -8,9 +8,10 @@ interface ExcelTableProps {
   user: any;
   onDeleteRows?: (rowIndices: number[]) => void;
   showCheckboxes?: boolean;
+  teamLeaderMap?: Record<string, string>;
 }
 
-const ExcelTable: React.FC<ExcelTableProps> = ({ rows, setRows, user, onDeleteRows, showCheckboxes = false }) => {
+const ExcelTable: React.FC<ExcelTableProps> = ({ rows, setRows, user, onDeleteRows, showCheckboxes = false, teamLeaderMap = {} }) => {
   const [selectedCell, setSelectedCell] = useState<{row: number; col: number} | null>(null);
   const [selectedRange, setSelectedRange] = useState<{
     startRow: number;
@@ -150,8 +151,15 @@ const ExcelTable: React.FC<ExcelTableProps> = ({ rows, setRows, user, onDeleteRo
   // 특이사항 옵션 목록
   const specialNoteOptions = ['-', '단체건', '누락', '국가유공자', '인수인계'];
 
+  // teamLeaderMap이 제공되면 manager와 teamLeader 컬럼 추가
+  const hasTeamLeaderMap = Object.keys(teamLeaderMap).length > 0;
+  
   // 컬럼 정의
   const columns = [
+    ...(hasTeamLeaderMap ? [
+      { key: 'manager', label: '담당자', type: 'text', width: 120 },
+      { key: 'teamLeader', label: '소속팀장', type: 'text', width: 120 },
+    ] : []),
     { key: 'courseType', label: '과정분류', type: 'text', width: 120 },
     { key: 'course', label: '세부과정', type: 'text', width: 120 },
     { key: 'institution', label: '기관명', type: 'text', width: 150 },
@@ -170,6 +178,12 @@ const ExcelTable: React.FC<ExcelTableProps> = ({ rows, setRows, user, onDeleteRo
     { key: 'notes', label: '기재사항', type: 'text', width: 150 },
   ];
 
+  // teamLeader 가져오기 함수
+  const getTeamLeader = (manager: string): string => {
+    if (!manager) return "-";
+    return teamLeaderMap[manager.trim()] ?? "-";
+  };
+
   // 셀 값 가져오기
   const getCellValue = (row: Partial<any>, colKey: string): string => {
     if (colKey === 'subjectCount') {
@@ -180,6 +194,10 @@ const ExcelTable: React.FC<ExcelTableProps> = ({ rows, setRows, user, onDeleteRo
     }
     if (colKey === 'specialNote') {
       return (row.specialNote as string) || '-';
+    }
+    if (colKey === 'teamLeader') {
+      // teamLeader는 manager에서 자동 계산
+      return getTeamLeader(row.manager as string);
     }
     return (row[colKey] as string) || '';
   };
@@ -251,6 +269,14 @@ const ExcelTable: React.FC<ExcelTableProps> = ({ rows, setRows, user, onDeleteRo
     } else if (colKey === 'specialNote') {
       // 특이사항은 셀렉트박스 값 그대로 저장
       (row as any)[colKey] = trimmedValue || '-';
+    } else if (colKey === 'manager') {
+      // 담당자 입력 시 소속팀장 자동 설정
+      (row as any)[colKey] = trimmedValue;
+      // teamLeader 자동 계산 (읽기 전용이지만 값은 저장)
+      (row as any).teamLeader = getTeamLeader(trimmedValue);
+    } else if (colKey === 'teamLeader') {
+      // teamLeader는 읽기 전용이므로 변경 불가
+      // 아무것도 하지 않음
     } else {
       // 일반 필드는 빈 값도 빈 문자열로 저장
       (row as any)[colKey] = trimmedValue;
@@ -313,6 +339,7 @@ const ExcelTable: React.FC<ExcelTableProps> = ({ rows, setRows, user, onDeleteRo
   // 셀 선택 - 클릭하면 바로 편집 시작
   const handleCellClick = (rowIndex: number, colIndex: number, e?: React.MouseEvent) => {
     if (columns[colIndex].key === 'save') return;
+    if (columns[colIndex].key === 'teamLeader') return; // teamLeader는 편집 불가
     
     // 다른 셀을 클릭할 때 현재 편집 중인 셀의 값을 먼저 저장
     if (editingCell && (editingCell.row !== rowIndex || editingCell.col !== colIndex)) {
@@ -443,6 +470,7 @@ const ExcelTable: React.FC<ExcelTableProps> = ({ rows, setRows, user, onDeleteRo
   // 편집 시작
   const startEditing = (rowIndex: number, colIndex: number) => {
     if (columns[colIndex].key === 'save') return;
+    if (columns[colIndex].key === 'teamLeader') return; // teamLeader는 편집 불가
     setEditingCell({ row: rowIndex, col: colIndex });
     const colKey = columns[colIndex].key;
     const cellValue = getCellValue(rows[rowIndex], colKey);
@@ -1179,6 +1207,8 @@ const ExcelTable: React.FC<ExcelTableProps> = ({ rows, setRows, user, onDeleteRo
                     <input
                       ref={isEditing ? inputRef : null}
                       type="text"
+                      readOnly={col.key === 'teamLeader'}
+                      disabled={col.key === 'teamLeader'}
                       placeholder={
                         isActiveCell
                           ? (
@@ -1197,12 +1227,15 @@ const ExcelTable: React.FC<ExcelTableProps> = ({ rows, setRows, user, onDeleteRo
                             col.key === 'paymentAmount' ? '금액 입력' :
                             col.key === 'subjectCount' ? '0' :
                             col.key === 'notes' ? '기재사항 입력' :
+                            col.key === 'manager' ? '담당자 이름 입력' :
+                            col.key === 'teamLeader' ? '자동 입력' :
                             ''
                           )
                           : ''
                       }
                       style={{
                         scrollMargin: 0,
+                        ...(col.key === 'teamLeader' ? { backgroundColor: '#f3f4f6', cursor: 'not-allowed' } : {})
                       }}
                       value={
                         isEditing ? (
@@ -1366,9 +1399,27 @@ const ExcelTable: React.FC<ExcelTableProps> = ({ rows, setRows, user, onDeleteRo
                         if (isEditing) {
                           setEditValue(value);
                           // 편집 중일 때도 실시간으로 값을 저장 (다른 곳 클릭해도 값 유지)
-                          setCellValue(rowIndex, col.key, value);
+                          // manager가 변경되면 teamLeader도 함께 업데이트
+                          if (col.key === 'manager') {
+                            const updatedRows = [...rows];
+                            const row = { ...updatedRows[rowIndex] };
+                            (row as any).manager = value.trim();
+                            (row as any).teamLeader = getTeamLeader(value.trim());
+                            setRows(updatedRows);
+                          } else {
+                            setCellValue(rowIndex, col.key, value);
+                          }
                         } else {
-                          setCellValue(rowIndex, col.key, value);
+                          // manager가 변경되면 teamLeader도 함께 업데이트
+                          if (col.key === 'manager') {
+                            const updatedRows = [...rows];
+                            const row = { ...updatedRows[rowIndex] };
+                            (row as any).manager = value.trim();
+                            (row as any).teamLeader = getTeamLeader(value.trim());
+                            setRows(updatedRows);
+                          } else {
+                            setCellValue(rowIndex, col.key, value);
+                          }
                         }
                       }}
                       onFocus={(e) => {

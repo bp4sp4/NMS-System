@@ -58,8 +58,8 @@ const teamLeaderMap: Record<string, string> = {
 };
 
 const getTeamLeader = (manager: string) => {
-  if (!manager) return "-";
-  return teamLeaderMap[manager.trim()] ?? "-";
+  if (!manager) return "장은혜";
+  return teamLeaderMap[manager.trim()] ?? "장은혜";
 };
 
 interface CRMDBData {
@@ -3074,6 +3074,7 @@ export default function CRMDBPage() {
                   setRows={setRegisterRows}
                   user={user}
                   showCheckboxes={true}
+                  teamLeaderMap={teamLeaderMap}
                   onDeleteRows={(rowIndices) => {
                     // 선택된 행 삭제
                     const newRows = registerRows.filter((_, index) => !rowIndices.includes(index));

@@ -345,20 +345,30 @@ export default function CRMDBPage() {
 
     return searchMatch && dateRangeMatch && yearMatch && monthMatch;
   }).sort((a, b) => {
-    // 등록일자 기준 최신순 정렬 (내림차순)
-    const dateA = new Date(a.registrationDate).getTime();
-    const dateB = new Date(b.registrationDate).getTime();
-    // 유효하지 않은 날짜는 맨 뒤로
-    if (isNaN(dateA) && isNaN(dateB)) {
+    // 결제일자 기준 최신순 정렬 (내림차순)
+    const dateA = a.paymentDate ? new Date(a.paymentDate).getTime() : 0;
+    const dateB = b.paymentDate ? new Date(b.paymentDate).getTime() : 0;
+    // 결제일자가 모두 있으면 결제일자 기준 정렬
+    if (dateA > 0 && dateB > 0) {
+      if (dateB !== dateA) {
+        return dateB - dateA; // 최신순 (내림차순)
+      }
+      // 결제일자가 같으면 id로 정렬 (동시 입력 대비)
+      return (b.id || "").localeCompare(a.id || "");
+    }
+    // 결제일자가 없는 경우는 등록일자 기준으로 정렬
+    const regDateA = new Date(a.registrationDate).getTime();
+    const regDateB = new Date(b.registrationDate).getTime();
+    if (isNaN(regDateA) && isNaN(regDateB)) {
       // 날짜가 모두 유효하지 않으면 id로 정렬
       return (b.id || "").localeCompare(a.id || "");
     }
-    if (isNaN(dateA)) return 1;
-    if (isNaN(dateB)) return -1;
-    if (dateB !== dateA) {
-      return dateB - dateA; // 최신순 (내림차순)
+    if (isNaN(regDateA)) return 1;
+    if (isNaN(regDateB)) return -1;
+    if (regDateB !== regDateA) {
+      return regDateB - regDateA; // 최신순 (내림차순)
     }
-    // 등록일자가 같으면 id로 정렬 (동시 입력 대비)
+    // 등록일자도 같으면 id로 정렬
     return (b.id || "").localeCompare(a.id || "");
   });
 
@@ -455,15 +465,26 @@ export default function CRMDBPage() {
 
       logger.log(`데이터베이스에서 가져온 총 데이터 개수: ${allData.length}건 (${batchCount}번의 배치 쿼리)`);
 
-      // 모든 배치 데이터를 합친 후 created_at 기준 최신순으로 정렬
+      // 모든 배치 데이터를 합친 후 결제일자 기준 최신순으로 정렬
       // 동시 입력이 많을 경우를 대비해 id도 추가 정렬 기준으로 사용
       allData.sort((a, b) => {
-        const dateA = a.created_at ? new Date(a.created_at).getTime() : 0;
-        const dateB = b.created_at ? new Date(b.created_at).getTime() : 0;
-        if (dateB !== dateA) {
-          return dateB - dateA; // 최신순 (내림차순)
+        // 결제일자가 있으면 결제일자 기준으로 정렬
+        const dateA = a.payment_date ? new Date(a.payment_date).getTime() : 0;
+        const dateB = b.payment_date ? new Date(b.payment_date).getTime() : 0;
+        // 결제일자가 모두 있으면 결제일자 기준 정렬
+        if (dateA > 0 && dateB > 0) {
+          if (dateB !== dateA) {
+            return dateB - dateA; // 최신순 (내림차순)
+          }
+          // 결제일자가 같으면 id로 정렬
+          return (b.id || "").localeCompare(a.id || "");
         }
-        // created_at이 같으면 id로 정렬 (UUID는 시간 순서를 보장하지 않지만, 생성 순서와 어느 정도 관련)
+        // 결제일자가 없는 경우는 created_at 기준으로 정렬
+        const createdA = a.created_at ? new Date(a.created_at).getTime() : 0;
+        const createdB = b.created_at ? new Date(b.created_at).getTime() : 0;
+        if (createdB !== createdA) {
+          return createdB - createdA;
+        }
         return (b.id || "").localeCompare(a.id || "");
       });
 

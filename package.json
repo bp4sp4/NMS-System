@@ -34,7 +34,7 @@
     "lucide-react": "^0.541.0",
     "mammoth": "^1.11.0",
     "markdown-it": "^14.1.0",
-    "next": "15.5.0",
+    "next": "15.5.7",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^5.4.394",
     "pizzip": "^3.2.0",
@@ -72,7 +72,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "15.5.0",
+    "eslint-config-next": "15.5.7",
     "markdown-pdf": "^11.0.0",
     "tailwindcss": "^4",
     "typescript": "^5"

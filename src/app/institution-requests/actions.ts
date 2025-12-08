@@ -283,21 +283,24 @@ export async function updateRequestStatus(
     // 매칭이 안 된 경우 customers 데이터에서 자동 매칭 시도
     if (!request.matched_manager && !request.matched_team_leader && !request.matched_customer_id) {
       try {
-        const { data: customers, error: customerError } = await supabaseAdmin
+        // 기관명과 이름으로 필터링 (학생ID는 선택적)
+        const { data: customersList, error: customerError } = await supabaseAdmin
           .from("customers")
           .select("id, institution, customer_name, student_id, contact, manager, team")
           .eq("institution", request.institution)
-          .eq("customer_name", request.student_name)
-          .eq("student_id", request.student_id)
-          .limit(1)
-          .single();
+          .eq("customer_name", request.student_name);
 
-        if (!customerError && customers) {
+        if (!customerError && customersList && customersList.length > 0) {
           // 연락처 매칭 확인 (포맷팅 무시)
           const requestContact = (request.contact || "").replace(/\D/g, "");
-          const customerContact = (customers.contact || "").replace(/\D/g, "");
           
-          if (requestContact === customerContact) {
+          // 연락처가 일치하는 고객 찾기
+          const customers = customersList.find((customer) => {
+            const customerContact = (customer.contact || "").replace(/\D/g, "");
+            return requestContact === customerContact;
+          });
+          
+          if (customers) {
             // 팀장 매핑 (간단한 로직)
             const teamLeaderMap: Record<string, string> = {
               "장은혜": "장은혜",

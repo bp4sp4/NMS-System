@@ -944,10 +944,10 @@ export default function HomePage() {
             const customerData = allCustomers.find((customer) => {
               const customerContactNumbers = (customer.contact || "").replace(/\D/g, "");
               const nameMatch = customer.customer_name === request.student_name;
-              const idMatch = customer.student_id === request.student_id;
               const contactMatch = customerContactNumbers === requestContactNumbers;
               
-              return nameMatch && idMatch && contactMatch;
+              // 이름과 연락처가 일치하면 매칭 (학생ID는 선택적)
+              return nameMatch && contactMatch;
             });
 
             if (customerData) {

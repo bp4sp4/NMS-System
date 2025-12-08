@@ -261,13 +261,13 @@ export default function InstitutionRequestsPage() {
             });
             
             const customerData = allCustomers?.find((customer) => {
-              // 기관명, 학생명, 학생ID, 연락처 모두 매칭
+              // 기관명, 학생명, 연락처 매칭 (학생ID는 선택적)
               const customerContactNumbers = (customer.contact || "").replace(/\D/g, "");
               const nameMatch = customer.customer_name === request.student_name;
-              const idMatch = customer.student_id === request.student_id;
               const contactMatch = customerContactNumbers === requestContactNumbers;
               
-              if (nameMatch && idMatch && contactMatch) {
+              // 이름과 연락처가 일치하면 매칭
+              if (nameMatch && contactMatch) {
                 console.log("매칭 성공:", {
                   customer: customer.customer_name,
                   studentId: customer.student_id,
@@ -277,7 +277,7 @@ export default function InstitutionRequestsPage() {
                 });
               }
               
-              return nameMatch && idMatch && contactMatch;
+              return nameMatch && contactMatch;
             });
 
             if (customerData) {

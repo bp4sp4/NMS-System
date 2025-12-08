@@ -344,6 +344,22 @@ export default function CRMDBPage() {
       (filters.month !== "전체" && itemMonth === parseInt(filters.month));
 
     return searchMatch && dateRangeMatch && yearMatch && monthMatch;
+  }).sort((a, b) => {
+    // 등록일자 기준 최신순 정렬 (내림차순)
+    const dateA = new Date(a.registrationDate).getTime();
+    const dateB = new Date(b.registrationDate).getTime();
+    // 유효하지 않은 날짜는 맨 뒤로
+    if (isNaN(dateA) && isNaN(dateB)) {
+      // 날짜가 모두 유효하지 않으면 id로 정렬
+      return (b.id || "").localeCompare(a.id || "");
+    }
+    if (isNaN(dateA)) return 1;
+    if (isNaN(dateB)) return -1;
+    if (dateB !== dateA) {
+      return dateB - dateA; // 최신순 (내림차순)
+    }
+    // 등록일자가 같으면 id로 정렬 (동시 입력 대비)
+    return (b.id || "").localeCompare(a.id || "");
   });
 
   // 총 수당과 매출 계산 (useMemo 사용)
@@ -438,6 +454,18 @@ export default function CRMDBPage() {
       }
 
       logger.log(`데이터베이스에서 가져온 총 데이터 개수: ${allData.length}건 (${batchCount}번의 배치 쿼리)`);
+
+      // 모든 배치 데이터를 합친 후 created_at 기준 최신순으로 정렬
+      // 동시 입력이 많을 경우를 대비해 id도 추가 정렬 기준으로 사용
+      allData.sort((a, b) => {
+        const dateA = a.created_at ? new Date(a.created_at).getTime() : 0;
+        const dateB = b.created_at ? new Date(b.created_at).getTime() : 0;
+        if (dateB !== dateA) {
+          return dateB - dateA; // 최신순 (내림차순)
+        }
+        // created_at이 같으면 id로 정렬 (UUID는 시간 순서를 보장하지 않지만, 생성 순서와 어느 정도 관련)
+        return (b.id || "").localeCompare(a.id || "");
+      });
 
       // 데이터베이스 형식을 프론트엔드 형식으로 변환
       const convertedData: CRMDBData[] =

@@ -9,6 +9,7 @@ import Header from "@/components/Navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { useMaintenanceCheck } from "@/utils/maintenanceCheck";
 import styles from "./page.module.css";
+import { getActivePreviousMonth } from "@/lib/previousMonthSettings";
 
 interface RankingData {
   rank: number;
@@ -215,6 +216,40 @@ export default function RankingPage() {
       }));
       setLastUpdateTime(now);
     }
+  }, []);
+
+  // 전월처리 활성 시 필터를 지정된 월로 강제 적용
+  useEffect(() => {
+    const applyPreviousMonth = async () => {
+      try {
+        const activeMonth = await getActivePreviousMonth();
+        if (activeMonth) {
+          const now = new Date();
+          const currentYear = now.getFullYear();
+          const currentMonth = now.getMonth() + 1;
+          // 대상 월이 현재 월보다 크면 전년도 처리
+          const targetYear = activeMonth > currentMonth ? currentYear - 1 : currentYear;
+
+          setIndividualFilters((prev) => ({
+            ...prev,
+            year: targetYear.toString(),
+            month: activeMonth.toString(),
+          }));
+          setTeamFilters((prev) => ({
+            ...prev,
+            year: targetYear.toString(),
+            month: activeMonth.toString(),
+          }));
+          // 필터 변경 후 데이터 재조회 (지정 월 강제)
+          fetchRankingData(targetYear, activeMonth);
+        }
+      } catch (error) {
+        logger.error("전월처리 필터 적용 오류:", error);
+      }
+    };
+
+    applyPreviousMonth();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -759,12 +794,17 @@ export default function RankingPage() {
   };
 
   // CRM 데이터에서 순위 계산
-  const fetchRankingData = async () => {
+  const fetchRankingData = async (
+    overrideYear?: number,
+    overrideMonth?: number
+  ) => {
     setIsUpdating(true);
     try {
       // 년도와 월 필터 적용 (빈 문자열일 경우 현재 날짜 사용)
-      const year = parseInt(individualFilters.year) || new Date().getFullYear();
-      const month = parseInt(individualFilters.month) || (new Date().getMonth() + 1);
+      const year =
+        overrideYear ?? (parseInt(individualFilters.year) || new Date().getFullYear());
+      const month =
+        overrideMonth ?? (parseInt(individualFilters.month) || new Date().getMonth() + 1);
 
       // 현재 년월 확인
       const now = new Date();

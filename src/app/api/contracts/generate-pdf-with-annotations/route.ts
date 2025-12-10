@@ -501,10 +501,27 @@ export async function POST(request: NextRequest) {
 
     // PDF 문서 로드 (원본 PDF의 모든 내용 보존)
     let pdfDoc: any;
+    let fontkitReady = false;
     try {
       // pdf-lib로 원본 PDF 로드 (모든 내용 자동 보존)
       // pdf-lib는 기본적으로 원본 PDF의 모든 페이지, 이미지, 폰트 등을 보존합니다
       pdfDoc = await PDFDocument.load(pdfBytes);
+
+      // 커스텀 폰트 임베드를 위해 fontkit 등록 (한글 깨짐/WinAnsi 오류 방지)
+      try {
+        // @ts-ignore - 런타임에만 필요하며 타입 선언이 없음
+        const fontkitModule: any =
+          // @ts-ignore
+          (await import('@pdf-lib/fontkit')).default ??
+          // @ts-ignore
+          (await import('@pdf-lib/fontkit'));
+        pdfDoc.registerFontkit(fontkitModule);
+        fontkitReady = true;
+        logger.log('fontkit 등록 완료 (한글 폰트 임베드 가능)');
+      } catch (e) {
+        logger.warn('fontkit 로드 실패: 커스텀 폰트 임베드가 제한될 수 있습니다.', e);
+      }
+
       logger.log('PDF 문서 로드 성공:', { 
         pageCount: pdfDoc.getPageCount(),
         pdfSize: pdfBytes.length 
@@ -527,21 +544,25 @@ export async function POST(request: NextRequest) {
     ];
     
     // 로컬 파일에서 폰트 로드 시도
-    for (const fontPath of localFontPaths) {
-      try {
-        const fontBytes = await readFile(fontPath);
-        font = await pdfDoc.embedFont(fontBytes);
-        logger.log('✅ 한글 폰트(Noto Sans KR) 로드 성공 (로컬 파일)');
-        fontLoaded = true;
-        break;
-      } catch (error: any) {
-        // 로컬 파일이 없으면 무시하고 계속 진행
-        logger.log(`로컬 폰트 파일 없음: ${fontPath}`);
+    if (fontkitReady) {
+      for (const fontPath of localFontPaths) {
+        try {
+          const fontBytes = await readFile(fontPath);
+          font = await pdfDoc.embedFont(fontBytes);
+          logger.log('✅ 한글 폰트(Noto Sans KR) 로드 성공 (로컬 파일)');
+          fontLoaded = true;
+          break;
+        } catch (error: any) {
+          // 로컬 파일이 없으면 무시하고 계속 진행
+          logger.log(`로컬 폰트 파일 없음: ${fontPath}`);
+        }
       }
+    } else {
+      logger.warn('fontkit이 없어 커스텀 폰트 임베드를 건너뜁니다.');
     }
     
     // 로컬 파일이 없으면 CDN에서 다운로드
-    if (!fontLoaded) {
+    if (!fontLoaded && fontkitReady) {
       const fontSources = [
         // GitHub Raw (가장 안정적)
         'https://raw.githubusercontent.com/google/fonts/main/ofl/notosanskr/NotoSansKR-Regular.ttf',
@@ -654,7 +675,7 @@ export async function POST(request: NextRequest) {
       // Helvetica는 한글을 지원하지 않으므로, 폰트 없이 진행하는 것보다는 에러를 반환하는 것이 나을 수 있음
       // 하지만 사용자 경험을 위해 일단 진행하고 경고만 남김
       try {
-        font = await pdfDoc.embedFont(pdfLib.StandardFonts.Helvetica);
+        font = await pdfDoc.embedStandardFont(pdfLib.StandardFonts.Helvetica);
         logger.warn('⚠️ Helvetica 폰트로 대체되었습니다. 한글이 사각형(□)으로 표시될 수 있습니다.');
       } catch (fallbackError) {
         logger.error('폰트 로드 완전 실패:', fallbackError);
@@ -689,10 +710,11 @@ export async function POST(request: NextRequest) {
       const annotationIdNum = typeof annotationId === 'string' && !isNaN(Number(annotationId)) ? Number(annotationId) : null;
       
       // 여러 방법으로 값 찾기
-      const textValue = formData[annotationId] || 
+      const rawTextValue = formData[annotationId] || 
                      formData[annotationIdStr] || 
                      (annotationIdNum !== null ? formData[annotationIdNum] : null) ||
                      '';
+      const textValue = rawTextValue === null || rawTextValue === undefined ? '' : String(rawTextValue);
       
       logger.log(`=== 어노테이션 ${annotationId} 입력값 확인 ===`);
       logger.log(`어노테이션 ${annotationId} 입력값 확인:`, {
@@ -717,7 +739,7 @@ export async function POST(request: NextRequest) {
       
       // 빈 값도 허용 (사용자가 의도적으로 빈 값으로 입력한 경우도 표시)
       // 다만 null이나 undefined만 제외
-      if (textValue === null || textValue === undefined) {
+      if (rawTextValue === null || rawTextValue === undefined) {
         logger.warn(`어노테이션 ${annotationId}에 값이 없습니다 (null/undefined). 스킵합니다.`, {
           formDataSample: JSON.stringify(formData).substring(0, 500),
           allFormDataKeys: Object.keys(formData),
@@ -735,6 +757,13 @@ export async function POST(request: NextRequest) {
         logger.log(`어노테이션 ${annotationId}에 빈 값이 있습니다. 빈 값으로 표시합니다.`);
       } else {
         logger.log(`✅ 어노테이션 ${annotationId}에 값이 있습니다: "${textValue}"`);
+      }
+
+      // 한글 포함인데 폰트가 없으면 실패가 확실하므로 사전에 스킵
+      const containsNonAscii = /[^\x00-\x7F]/.test(textValue);
+      if (!fontLoaded && containsNonAscii) {
+        logger.error('유니코드 폰트가 없어 텍스트를 추가할 수 없습니다. 한글 폰트를 준비하세요.');
+        return;
       }
 
       // 좌표 변환

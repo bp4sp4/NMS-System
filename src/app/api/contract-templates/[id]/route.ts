@@ -1,6 +1,6 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { supabaseAdmin } from '@/lib/supabase';
-import { logger } from '@/lib/logger';
+import { NextRequest, NextResponse } from "next/server";
+import { supabaseAdmin } from "@/lib/supabase";
+import { logger } from "@/lib/logger";
 
 // 템플릿에서 변수 추출
 function extractVariablesFromContent(content: string): string[] {
@@ -150,6 +150,27 @@ export async function DELETE(
     }
 
     const { id } = await params;
+
+    // 참조 검사: contracts에 template_id로 사용 중이면 삭제 차단
+    const { count: refCount, error: refError } = await supabaseAdmin
+      .from('contracts')
+      .select('id', { count: 'exact', head: true })
+      .eq('template_id', id);
+
+    if (refError) {
+      logger.error('템플릿 참조 검사 오류:', refError);
+      return NextResponse.json({ error: '템플릿 참조 상태를 확인하지 못했습니다.' }, { status: 500 });
+    }
+
+    if ((refCount ?? 0) > 0) {
+      return NextResponse.json(
+        {
+          error: '해당 템플릿을 사용하는 계약서가 있어 삭제할 수 없습니다.',
+          referencedContracts: refCount,
+        },
+        { status: 400 }
+      );
+    }
 
     const { error } = await supabaseAdmin
       .from('contract_templates')

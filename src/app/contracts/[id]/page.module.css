@@ -165,9 +165,7 @@
 }
 
 .contractContent {
-  display: grid;
-  grid-template-columns: 1fr 2fr;
-  gap: 2rem;
+  display: block;
 }
 
 .formDataSection {
@@ -377,9 +375,7 @@
 
 /* 반응형 디자인 */
 @media (max-width: 1024px) {
-  .contractContent {
-    grid-template-columns: 1fr;
-  }
+  /* 그리드 레이아웃 제거됨 */
 }
 
 @media (max-width: 768px) {

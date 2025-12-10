@@ -58,27 +58,49 @@ export async function POST(request: NextRequest) {
       
       logger.log('쿠키에서 사용자 정보 확인:', { userId, userBranch });
       
-      if (!userId || !userBranch) {
+      if (!userId) {
         return NextResponse.json({ error: '사용자 정보가 없습니다.' }, { status: 401 });
       }
-      
-      isManagementSupport = userBranch === '경영지원본부';
     } else {
-      // 토큰 인증 성공 시 사용자 정보 조회
-      const { data: userProfile, error: profileError } = await supabaseAdmin
-        .from('users')
-        .select('branch')
-        .eq('id', user.id)
-        .single();
-
-      if (profileError) {
-        logger.warn('사용자 프로필 조회 오류:', profileError);
-        return NextResponse.json({ error: '사용자 정보를 불러오는 중 오류가 발생했습니다.' }, { status: 500 });
-      }
-
+      // 토큰 인증 성공
       userId = user.id;
-      userBranch = userProfile?.branch;
-      isManagementSupport = userBranch === '경영지원본부';
+    }
+    
+    // 어드민/마스터 권한 확인 (쿠키와 토큰 모두에서)
+    let isAdmin = false;
+    let isSuperAdmin = false;
+    
+    if (userId) {
+      const { data: userProfile } = await supabaseAdmin
+        .from('users')
+        .select('branch, is_admin, is_super_admin')
+        .eq('id', userId)
+        .single();
+      
+      if (userProfile) {
+        userBranch = userProfile.branch || userBranch;
+        isManagementSupport = userBranch === '경영지원본부';
+        isAdmin = userProfile.is_admin === true || false;
+        isSuperAdmin = userProfile.is_super_admin === true || false;
+        
+        // user_permissions 테이블에서도 마스터 권한 확인
+        if (!isSuperAdmin && !isAdmin) {
+          try {
+            const { data: permissionData } = await supabaseAdmin
+              .from('user_permissions')
+              .select('permission_type')
+              .eq('user_id', userId)
+              .single();
+            
+            if (permissionData) {
+              isSuperAdmin = permissionData.permission_type === 'master_admin';
+              isAdmin = permissionData.permission_type === 'branch_manager' || isSuperAdmin;
+            }
+          } catch (error) {
+            // user_permissions에 데이터가 없어도 기존 로직 사용
+          }
+        }
+      }
     }
     
     logger.log('경영지원본부 여부:', isManagementSupport);
@@ -109,11 +131,13 @@ export async function POST(request: NextRequest) {
       }
     }
     
-    logger.log('최종 권한 확인:', { isManagementSupport, isContractAuthor });
+    const hasAdminAccess = isAdmin || isSuperAdmin;
     
-    // 경영지원본부가 아니고 계약서 작성자도 아닌 경우 PDF 생성 권한 없음
-    if (!isManagementSupport && !isContractAuthor) {
-      return NextResponse.json({ error: 'PDF 다운로드 권한이 없습니다. 계약서 작성자 또는 경영지원본부만 다운로드할 수 있습니다.' }, { status: 403 });
+    logger.log('최종 권한 확인:', { isManagementSupport, isContractAuthor, hasAdminAccess, isAdmin, isSuperAdmin });
+    
+    // 경영지원본부, 계약서 작성자, 또는 관리자가 아닌 경우 PDF 생성 권한 없음
+    if (!hasAdminAccess && !isManagementSupport && !isContractAuthor) {
+      return NextResponse.json({ error: 'PDF 다운로드 권한이 없습니다. 계약서 작성자, 경영지원본부, 또는 관리자만 다운로드할 수 있습니다.' }, { status: 403 });
     }
   } catch (error) {
     logger.error('PDF 생성 권한 확인 오류:', error);

@@ -70,6 +70,8 @@ interface BulkUploadData {
   notes: string; // 기재사항
   manager?: string; // 담당자
   teamLeader?: string; // 소속팀장
+  originalColumnCount?: number; // CSV에서 읽은 컬럼 개수 (진단용)
+  columnCountMismatch?: boolean; // 컬럼 수 불일치 플래그
 }
 
 interface ValidationError {
@@ -91,6 +93,10 @@ interface BulkUploadModalProps {
   isPreviousMonth?: boolean;
   status?: string; // CRM에서는 "학생관리", sales에서는 "등록완료"
 }
+
+// 전월처리 기간 임시 완화 플래그
+// TODO: 전월처리 종료 시 false로 되돌려 엄격 검증 재적용
+const RELAX_PREVIOUS_MONTH_VALIDATION = true;
 
 // 유효한 옵션들 정의 (현재 폼에 맞게 업데이트)
 const VALID_OPTIONS = {
@@ -530,15 +536,17 @@ export default function BulkUploadModal({
     };
 
     const data: BulkUploadData[] = [];
+    const expectedColumns = 17; // 헤더 포함 17컬럼(담당자까지)
 
     for (let i = 1; i < lines.length; i++) {
       try {
         const values = parseCSVLine(lines[i]);
+        const columnCountMismatch = values.length !== expectedColumns;
 
         // 빈 행 건너뛰기
         if (values.every((v) => !v.trim())) continue;
 
-        // 입력 컬럼 순서: 과정분류, 세부과정, 기관, 개강반, 학생아이디, 고객명, 연락처, 최종학력, 지역, 세부지역, 실습예정일, 결제일자, 결제금액, 과목수, 특이사항, 기재사항
+        // 입력 컬럼 순서: 과정분류, 세부과정, 기관, 개강반, 학생아이디, 고객명, 연락처, 최종학력, 지역, 세부지역, 실습예정일, 결제일자, 결제금액, 과목수, 특이사항, 기재사항, 담당자
         const courseType = values[0]?.trim() || "학점은행제"; // 과정분류
         const course = values[1]?.trim() || "사회복지사2급"; // 세부과정
         const institution = values[2]?.trim() || "서사평"; // 기관
@@ -555,10 +563,12 @@ export default function BulkUploadModal({
         const subjectCount = parseInt(values[13]) || 0; // 과목수
         const specialNote = values[14]?.trim() || "-"; // 특이사항
         const notes = values[15]?.trim() || ""; // 기재사항
+        const csvManager = values[16]?.trim() || ""; // 담당자 (CSV에서 읽어옴)
         
-        // 담당자는 업로드한 사용자로 자동 설정
-        const manager = user?.name || "";
-        const teamLeader = getTeamLeader(manager); // 소속팀장 자동 계산 (없으면 장은혜로 기본값)
+        // 담당자: CSV에 있으면 사용, 없으면 업로더로 대체 (전월/일반 동일)
+        // 소속팀장: 항상 담당자 기반 매핑
+        const manager = csvManager || user?.name || "";
+        const teamLeader = getTeamLeader(manager);
         
         // 특이사항이 "단체건"이고 결제금액이 입력되지 않았으면 자동 계산 (1과목당 6만원)
         let paymentAmount = inputPaymentAmount;
@@ -589,6 +599,8 @@ export default function BulkUploadModal({
           notes: notes, // 기재사항
           manager: manager,
           teamLeader: teamLeader,
+          originalColumnCount: values.length,
+          columnCountMismatch,
         });
       } catch (error) {
         logger.warn(`행 ${i + 1} 파싱 오류:`, error);
@@ -608,12 +620,28 @@ export default function BulkUploadModal({
     errors: ValidationError[];
     commissionResults: { [key: number]: number };
   }> => {
+    // 전월처리 기간에는 모든 검증을 건너뛰어 일괄 등록을 막지 않음
+    if (RELAX_PREVIOUS_MONTH_VALIDATION && isPreviousMonth) {
+      logger.warn("전월처리 임시 완화: 모든 검증을 건너뜁니다.");
+      return { errors: [], commissionResults: {} };
+    }
+
     const errors: ValidationError[] = [];
     const commissionResults: { [key: number]: number } = {};
 
     for (let index = 0; index < data.length; index++) {
       const row = data[index];
       const rowNum = index + 2; // 헤더 포함하여 +2
+
+      // CSV 컬럼 수 불일치 시 즉시 오류 표시 (원본 데이터 밀림 방지)
+      if (row.columnCountMismatch) {
+        errors.push({
+          row: rowNum,
+          field: "컬럼수",
+          message: `CSV 컬럼 수가 맞지 않습니다. 템플릿의 쉼표/빈 칸을 확인해주세요. (기대: 17개, 실제: ${row.originalColumnCount ?? 0}개)`,
+        });
+        continue;
+      }
 
       // 진행률 업데이트
       if (onProgress) {
@@ -1633,6 +1661,8 @@ export default function BulkUploadModal({
                       <th>학력</th>
                       <th>지역</th>
                       <th>세부지역</th>
+                      {isPreviousMonth && <th>담당자</th>}
+                      {isPreviousMonth && <th>소속팀장</th>}
                       <th>결제일</th>
                       <th>금액</th>
                       <th>과목수</th>
@@ -1664,6 +1694,12 @@ export default function BulkUploadModal({
                         <td className={hasFieldError("최종학력") ? styles.errorCell : ""}>{row.education}</td>
                         <td className={hasFieldError("지역") ? styles.errorCell : ""}>{row.region}</td>
                         <td className={hasFieldError("세부지역") ? styles.errorCell : ""}>{row.subRegion}</td>
+                        {isPreviousMonth && (
+                          <td>{row.manager || user.name}</td>
+                        )}
+                        {isPreviousMonth && (
+                          <td>{row.teamLeader || getTeamLeader(row.manager || user.name)}</td>
+                        )}
                         <td className={hasFieldError("결제일자") ? styles.errorCell : ""}>{row.paymentDate || "-"}</td>
                         <td className={hasFieldError("결제금액") ? styles.errorCell : ""}>
                           {row.paymentAmount ? (

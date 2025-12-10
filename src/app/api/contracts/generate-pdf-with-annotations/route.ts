@@ -7,11 +7,6 @@ import { join } from 'path';
 const VIEWER_WIDTH = 800;
 const PDF_A4_WIDTH_PT = 612;
 
-// 픽셀을 PDF 포인트로 변환
-const convertPixelToPoint = (pixel: number, viewerWidth: number = VIEWER_WIDTH) => {
-  return pixel * (PDF_A4_WIDTH_PT / viewerWidth);
-};
-
 export async function POST(request: NextRequest) {
   try {
     if (!supabaseAdmin) {
@@ -20,14 +15,14 @@ export async function POST(request: NextRequest) {
 
     // 인증 확인
     const authorization = request.headers.get('authorization');
-    let user: any = null;
+    let _user: any = null;
     let userId: string | null = null;
     
     if (authorization && authorization.startsWith('Bearer ')) {
       const token = authorization.split(' ')[1];
       const { data: { user: tokenUser }, error: authError } = await supabaseAdmin.auth.getUser(token);
       if (!authError && tokenUser) {
-        user = tokenUser;
+        _user = tokenUser;
         userId = tokenUser.id;
       }
     }
@@ -207,7 +202,7 @@ export async function POST(request: NextRequest) {
         if (parsedContent?.pdf_url) {
           pdfUrl = parsedContent.pdf_url;
         }
-      } catch (e) {
+      } catch (_e) {
         // JSON 파싱 실패 무시
       }
     }
@@ -224,7 +219,7 @@ export async function POST(request: NextRequest) {
           if (parsedContent?.pdf_url) {
             pdfUrl = parsedContent.pdf_url;
           }
-        } catch (e) {
+        } catch (_e) {
           // JSON 파싱 실패 무시
         }
       }
@@ -330,7 +325,7 @@ export async function POST(request: NextRequest) {
     const annotations = parsedFormData?.annotations || [];
     // 클라이언트에서 전달한 현재 입력값을 우선 사용, 없으면 저장된 값 사용
     // clientFormData의 모든 키를 문자열과 숫자 형태로 모두 추가
-    let mergedFormData = { ...parsedFormData };
+    const mergedFormData = { ...parsedFormData };
     if (clientFormData) {
       logger.log('클라이언트에서 전달받은 formData:', {
         clientFormDataKeys: Object.keys(clientFormData),
@@ -643,8 +638,8 @@ export async function POST(request: NextRequest) {
           fontLoaded = true;
           break;
         }
-      } catch (error: any) {
-        logger.warn(`폰트 로드 실패 (${fontUrl}):`, error?.message || error);
+      } catch (_error: any) {
+        logger.warn(`폰트 로드 실패 (${fontUrl}):`, _error?.message || _error);
         continue;
       }
     }
@@ -694,7 +689,7 @@ export async function POST(request: NextRequest) {
       const annotationIdNum = typeof annotationId === 'string' && !isNaN(Number(annotationId)) ? Number(annotationId) : null;
       
       // 여러 방법으로 값 찾기
-      let textValue = formData[annotationId] || 
+      const textValue = formData[annotationId] || 
                      formData[annotationIdStr] || 
                      (annotationIdNum !== null ? formData[annotationIdNum] : null) ||
                      '';

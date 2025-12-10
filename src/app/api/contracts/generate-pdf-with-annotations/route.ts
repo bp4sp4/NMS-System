@@ -4,9 +4,6 @@ import { logger } from '@/lib/logger';
 import { readFile } from 'fs/promises';
 import { join } from 'path';
 
-const VIEWER_WIDTH = 800;
-const PDF_A4_WIDTH_PT = 612;
-
 export async function POST(request: NextRequest) {
   try {
     if (!supabaseAdmin) {
@@ -15,14 +12,12 @@ export async function POST(request: NextRequest) {
 
     // 인증 확인
     const authorization = request.headers.get('authorization');
-    let _user: any = null;
     let userId: string | null = null;
     
     if (authorization && authorization.startsWith('Bearer ')) {
       const token = authorization.split(' ')[1];
       const { data: { user: tokenUser }, error: authError } = await supabaseAdmin.auth.getUser(token);
       if (!authError && tokenUser) {
-        _user = tokenUser;
         userId = tokenUser.id;
       }
     }
@@ -202,7 +197,7 @@ export async function POST(request: NextRequest) {
         if (parsedContent?.pdf_url) {
           pdfUrl = parsedContent.pdf_url;
         }
-      } catch (_e) {
+      } catch {
         // JSON 파싱 실패 무시
       }
     }
@@ -219,7 +214,7 @@ export async function POST(request: NextRequest) {
           if (parsedContent?.pdf_url) {
             pdfUrl = parsedContent.pdf_url;
           }
-        } catch (_e) {
+        } catch {
           // JSON 파싱 실패 무시
         }
       }
@@ -509,11 +504,8 @@ export async function POST(request: NextRequest) {
 
       // 커스텀 폰트 임베드를 위해 fontkit 등록 (한글 깨짐/WinAnsi 오류 방지)
       try {
-        // @ts-ignore - 런타임에만 필요하며 타입 선언이 없음
         const fontkitModule: any =
-          // @ts-ignore
           (await import('@pdf-lib/fontkit')).default ??
-          // @ts-ignore
           (await import('@pdf-lib/fontkit'));
         pdfDoc.registerFontkit(fontkitModule);
         fontkitReady = true;
@@ -552,7 +544,7 @@ export async function POST(request: NextRequest) {
           logger.log('✅ 한글 폰트(Noto Sans KR) 로드 성공 (로컬 파일)');
           fontLoaded = true;
           break;
-        } catch (error: any) {
+        } catch (_error: any) {
           // 로컬 파일이 없으면 무시하고 계속 진행
           logger.log(`로컬 폰트 파일 없음: ${fontPath}`);
         }

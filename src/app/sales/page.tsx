@@ -30,7 +30,6 @@ import { useMaintenanceCheck } from "@/utils/maintenanceCheck";
 import styles from "./page.module.css";
 import CustomerDetailModal from "@/components/CustomerDetailModal";
 import DateRangePickerModal from "@/components/DateRangePickerModal";
-import PreviousMonthModal from "@/components/PreviousMonthModal";
 import { getPreviousMonthSetting, getActivePreviousMonth } from "@/lib/previousMonthSettings";
 
 const teamLeaderMap: Record<string, string> = {
@@ -167,7 +166,6 @@ export default function CRMPage() {
   const [editingItem, setEditingItem] = useState<string | null>(null);
   const [isBulkUploadOpen, setIsBulkUploadOpen] = useState(false);
   const [isIndividualRegisterOpen, setIsIndividualRegisterOpen] = useState(false);
-  const [isPreviousMonthModalOpen, setIsPreviousMonthModalOpen] = useState(false);
   const [isPreviousMonthEnabled, setIsPreviousMonthEnabled] = useState(false);
   const [selectedNotesItem, setSelectedNotesItem] = useState<CRMData | null>(null);
   const [isNotesModalOpen, setIsNotesModalOpen] = useState(false);
@@ -2411,18 +2409,22 @@ useEffect(() => {
   }, [fetchCRMData]);
 
   // 전월처리 설정 확인
+  const [activeMonth, setActiveMonth] = useState<number | null>(null);
   useEffect(() => {
     const checkPreviousMonthSetting = async () => {
       try {
         const result = await getPreviousMonthSetting();
         if (result.success && result.data && result.data.is_active) {
           setIsPreviousMonthEnabled(true);
+          setActiveMonth(result.data.target_month);
         } else {
           setIsPreviousMonthEnabled(false);
+          setActiveMonth(null);
         }
       } catch (error) {
         logger.error("전월처리 설정 확인 오류:", error);
         setIsPreviousMonthEnabled(false);
+        setActiveMonth(null);
       }
     };
 
@@ -2967,18 +2969,19 @@ useEffect(() => {
           {/* 헤더 */}
           <div className="mb-6">
             <div className="flex justify-between items-center mb-6">
-              <h2 className="text-2xl font-bold text-gray-900 dark:text-white">매출등록</h2>
-              <div className="flex space-x-3">
-                {isPreviousMonthEnabled && (
-                  <button
-                    onClick={() => {
-                      setIsPreviousMonthModalOpen(true);
-                    }}
-                    className="!bg-orange-600 dark:!bg-orange-700 text-white px-6 py-2 rounded-lg hover:!bg-orange-700 dark:hover:!bg-orange-800 transition-all font-semibold shadow-sm"
-                  >
-                    전월처리
-                  </button>
+              <div className="flex items-center gap-4">
+                <h2 className="text-2xl font-bold text-gray-900 dark:text-white">매출등록</h2>
+                {isPreviousMonthEnabled && activeMonth && (
+            <div className="flex items-center gap-2 px-3 py-1.5 bg-blue-100 border border-blue-300 text-blue-800 rounded-lg">
+            <span className="text-sm font-medium">
+              전월처리 활성화 중 ({activeMonth}월)
+            </span>
+          </div>
+          
+             
                 )}
+              </div>
+              <div className="flex space-x-3">
                 <button
                   onClick={() => {
                     setIsIndividualRegisterOpen(true);
@@ -3575,12 +3578,6 @@ useEffect(() => {
         onSuccess={fetchCRMData}
         user={user!}
         isPreviousMonth={isPreviousMonthEnabled}
-      />
-      <PreviousMonthModal
-        isOpen={isPreviousMonthModalOpen}
-        onClose={() => setIsPreviousMonthModalOpen(false)}
-        onSuccess={fetchCRMData}
-        user={user!}
       />
 
       {/* 특이사항 일괄 수정 모달 */}

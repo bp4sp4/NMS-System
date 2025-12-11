@@ -1225,7 +1225,7 @@ export default function BulkUploadModal({
           }
 
           // 전월처리 로직: payment_date는 입력한 날짜 그대로 유지, created_at만 설정된 달로 조정
-          let adjustedPaymentDate = data.paymentDate || null;
+          const adjustedPaymentDate = data.paymentDate || null;
           let adjustedCreatedAt: string | undefined = undefined;
           if (i === 0) {
             logger.log("일괄등록 - 전월처리 확인:", { isPreviousMonth, rowIndex: i });

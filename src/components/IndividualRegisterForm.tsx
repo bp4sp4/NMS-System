@@ -613,7 +613,7 @@ export default function IndividualRegisterForm({
       );
 
       // 전월처리 로직: payment_date는 입력한 날짜 그대로 유지, created_at만 설정된 달로 조정
-      let adjustedPaymentDate = data.paymentDate || null;
+      const adjustedPaymentDate = data.paymentDate || null;
       let adjustedCreatedAt: string | undefined = undefined;
       console.log("🔍 [개별등록] 전월처리 확인:", { isPreviousMonth, prop: isPreviousMonth });
       logger.log("개별등록 - 전월처리 확인:", { isPreviousMonth });

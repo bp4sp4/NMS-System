@@ -4387,8 +4387,8 @@ useEffect(() => {
                         logger.log("전월처리 활성화 - created_at 설정:", { targetYear, activeMonth, adjustedCreatedAt });
                       }
                       
-                      const insertData = rowsToSave.map(row => {
-                        const baseData = {
+                      const insertData: Array<Record<string, any>> = rowsToSave.map(row => {
+                        const baseData: Record<string, any> = {
                           branch: user?.branch || "",
                           team: row.team?.trim() || user?.team || "",
                           manager: row.manager?.trim() || user?.name || "",

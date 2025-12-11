@@ -527,7 +527,8 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
           
           // 초기값만 설정 (상태 업데이트는 하지 않음 - 무한 루프 방지)
           
-          input.readOnly = false; // 편집 가능하게 변경
+          // 상세 보기 페이지이므로 읽기 전용으로 설정
+          input.readOnly = true;
           input.style.cssText = `
             width: 100%;
             height: 100%;
@@ -541,21 +542,9 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
             position: absolute;
             left: 0;
             top: 0;
-            cursor: text;
+            cursor: default;
+            color: inherit;
           `;
-          
-          // 입력값 변경 시 로컬 스토리지만 저장 (상태 업데이트는 하지 않음 - 무한 루프 방지)
-          input.addEventListener('input', (e) => {
-            const value = (e.target as HTMLInputElement).value;
-            // 로컬 스토리지에만 저장
-            localStorage.setItem(storageKey, value);
-          });
-          
-          // blur 시에도 저장 (안전장치)
-          input.addEventListener('blur', (e) => {
-            const value = (e.target as HTMLInputElement).value;
-            localStorage.setItem(storageKey, value);
-          });
           
           annotationDiv.appendChild(input);
           annotationLayer.appendChild(annotationDiv);

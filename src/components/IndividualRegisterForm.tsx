@@ -115,29 +115,37 @@ const SPECIAL_NOTES = ["-", "단체건", "누락", "국가유공자", "인수인
 
 // Yup 스키마
 const schema = yup.object().shape({
-  courseType: yup.string().required("과정분류를 입력해주세요"),
-  course: yup.string().required("세부과정을 입력해주세요"),
+  courseType: yup.string().nullable(),
+  course: yup.string().nullable(),
   institution: yup
     .string()
-    .required("기관명을 입력해주세요")
-    .oneOf(INSTITUTIONS, "허용된 기관명이 아닙니다"),
+    .nullable()
+    .test("institution-valid", "허용된 기관명이 아닙니다", (value) => {
+      if (!value || value === "") return true; // 빈 값은 허용
+      return INSTITUTIONS.includes(value);
+    }),
   classStartDate: yup
     .string()
-    .required("개강반을 입력해주세요")
-    .matches(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD 형식으로 입력해주세요"),
-  studentId: yup.string().required("학생아이디를 입력해주세요"),
-  customerName: yup.string().required("고객명을 입력해주세요"),
+    .nullable()
+    .test("date-format", "YYYY-MM-DD 형식으로 입력해주세요", (value) => {
+      if (!value || value === "") return true; // 빈 값은 허용
+      return /^\d{4}-\d{2}-\d{2}$/.test(value);
+    }),
+  studentId: yup.string().nullable(),
+  customerName: yup.string().nullable(),
   contact: yup
     .string()
-    .required("연락처를 입력해주세요")
-    .matches(/^010-\d{4}-\d{4}$/, "010-XXXX-XXXX 형식으로 입력해주세요"),
-  education: yup.string().required("최종학력을 입력해주세요"),
-  region: yup.string().required("지역을 입력해주세요"),
-  subRegion: yup.string().required("세부지역을 입력해주세요"),
+    .nullable()
+    .test("contact-format", "010-XXXX-XXXX 형식으로 입력해주세요", (value) => {
+      if (!value || value === "") return true; // 빈 값은 허용
+      return /^010-\d{4}-\d{4}$/.test(value);
+    }),
+  education: yup.string().nullable(),
+  region: yup.string().nullable(),
+  subRegion: yup.string().nullable(),
   practiceScheduledDate: yup
     .string()
     .nullable()
-    .transform((value) => (value === "" || !value ? null : value))
     .test(
       "practice-date-format",
       "YY년도 N학기 MM월 형식으로 입력해주세요 (예: 25년도 1학기 03월, 월은 1-12월만 가능)",
@@ -151,25 +159,28 @@ const schema = yup.object().shape({
     ),
   paymentDate: yup
     .string()
-    .required("결제일자를 입력해주세요")
-    .matches(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD 형식으로 입력해주세요"),
+    .nullable()
+    .test("date-format", "YYYY-MM-DD 형식으로 입력해주세요", (value) => {
+      if (!value || value === "") return true; // 빈 값은 허용
+      return /^\d{4}-\d{2}-\d{2}$/.test(value);
+    }),
   paymentAmount: yup
     .string()
-    .required("결제금액을 입력해주세요")
+    .nullable()
     .test("is-number", "숫자만 입력 가능합니다", (value) => {
-      if (!value) return false;
+      if (!value || value === "") return true; // 빈 값은 허용
       const num = parseInt(value.replace(/,/g, ""));
       return !isNaN(num) && num > 0;
     }),
   subjectCount: yup
     .string()
-    .required("과목수를 입력해주세요")
+    .nullable()
     .test("is-number", "1~8 사이의 숫자를 입력해주세요", (value) => {
-      if (!value) return false;
+      if (!value || value === "") return true; // 빈 값은 허용
       const num = parseInt(value);
       return !isNaN(num) && num >= 1 && num <= 8;
     }),
-  specialNote: yup.string().default("-"),
+  specialNote: yup.string().nullable().default("-"),
   notes: yup.string().nullable().transform((value) => (value === "" ? null : value)),
 });
 

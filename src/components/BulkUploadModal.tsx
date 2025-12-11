@@ -95,8 +95,8 @@ interface BulkUploadModalProps {
 }
 
 // 전월처리 기간 임시 완화 플래그
-// TODO: 전월처리 종료 시 false로 되돌려 엄격 검증 재적용
-const RELAX_PREVIOUS_MONTH_VALIDATION = true;
+// 엄격한 검증 적용
+const RELAX_PREVIOUS_MONTH_VALIDATION = false;
 
 // 유효한 옵션들 정의 (현재 폼에 맞게 업데이트)
 const VALID_OPTIONS = {
@@ -536,7 +536,7 @@ export default function BulkUploadModal({
     };
 
     const data: BulkUploadData[] = [];
-    const expectedColumns = 17; // 헤더 포함 17컬럼(담당자까지)
+    const expectedColumns = 16; // 헤더 포함 16컬럼 (담당자 제외, 자동으로 업로더 설정)
 
     for (let i = 1; i < lines.length; i++) {
       try {
@@ -546,7 +546,7 @@ export default function BulkUploadModal({
         // 빈 행 건너뛰기
         if (values.every((v) => !v.trim())) continue;
 
-        // 입력 컬럼 순서: 과정분류, 세부과정, 기관, 개강반, 학생아이디, 고객명, 연락처, 최종학력, 지역, 세부지역, 실습예정일, 결제일자, 결제금액, 과목수, 특이사항, 기재사항, 담당자
+        // 입력 컬럼 순서: 과정분류, 세부과정, 기관, 개강반, 학생아이디, 고객명, 연락처, 최종학력, 지역, 세부지역, 실습예정일, 결제일자, 결제금액, 과목수, 특이사항, 기재사항
         const courseType = values[0]?.trim() || "학점은행제"; // 과정분류
         const course = values[1]?.trim() || "사회복지사2급"; // 세부과정
         const institution = values[2]?.trim() || "서사평"; // 기관
@@ -563,11 +563,10 @@ export default function BulkUploadModal({
         const subjectCount = parseInt(values[13]) || 0; // 과목수
         const specialNote = values[14]?.trim() || "-"; // 특이사항
         const notes = values[15]?.trim() || ""; // 기재사항
-        const csvManager = values[16]?.trim() || ""; // 담당자 (CSV에서 읽어옴)
         
-        // 담당자: CSV에 있으면 사용, 없으면 업로더로 대체 (전월/일반 동일)
+        // 담당자: 항상 업로더로 설정 (CSV에 담당자 컬럼 없음)
         // 소속팀장: 항상 담당자 기반 매핑
-        const manager = csvManager || user?.name || "";
+        const manager = user?.name || "";
         const teamLeader = getTeamLeader(manager);
         
         // 특이사항이 "단체건"이고 결제금액이 입력되지 않았으면 자동 계산 (1과목당 6만원)
@@ -638,7 +637,7 @@ export default function BulkUploadModal({
         errors.push({
           row: rowNum,
           field: "컬럼수",
-          message: `CSV 컬럼 수가 맞지 않습니다. 템플릿의 쉼표/빈 칸을 확인해주세요. (기대: 17개, 실제: ${row.originalColumnCount ?? 0}개)`,
+          message: `CSV 컬럼 수가 맞지 않습니다. 템플릿의 쉼표/빈 칸을 확인해주세요. (기대: 16개, 실제: ${row.originalColumnCount ?? 0}개)`,
         });
         continue;
       }
@@ -648,22 +647,8 @@ export default function BulkUploadModal({
         onProgress(index + 1, data.length, `행 ${rowNum} 검증 중...`);
       }
 
-      if (!row.customerName.trim()) {
-        errors.push({
-          row: rowNum,
-          field: "고객명",
-          message: "고객명을 입력해주세요",
-        });
-      }
-
-      if (!row.contact.trim()) {
-        errors.push({
-          row: rowNum,
-          field: "연락처",
-          message: "연락처를 입력해주세요",
-        });
-      } else if (status !== "학생관리") {
-        // Sales 페이지에서는 연락처 형식 검증 (010으로 시작하는 11자리 숫자)
+      // 연락처 형식 검증 (입력된 경우에만)
+      if (row.contact && row.contact.trim() && status !== "학생관리") {
         const unformattedContact = unformatPhoneNumber(row.contact);
         if (!/^010\d{8}$/.test(unformattedContact)) {
           errors.push({
@@ -675,50 +660,26 @@ export default function BulkUploadModal({
         }
       }
 
-      // Sales 페이지에서는 옵션 검증 엄격하게
+      // Sales 페이지에서는 옵션 검증 (입력된 경우에만)
       if (status !== "학생관리") {
-        // 과정분류 검증
-        if (!row.courseType || !row.courseType.trim()) {
-          logger.warn(
-            `행 ${rowNum}: 과정분류가 누락되어 기본값 '학점은행제'로 설정됩니다.`
-          );
-        } else {
+        // 과정분류 검증 (선택)
+        if (row.courseType && row.courseType.trim()) {
           errors.push(...validateOption(row.courseType, "courseType", rowNum));
         }
 
-        // 세부과정 검증
-        if (!row.course || !row.course.trim()) {
-          errors.push({
-            row: rowNum,
-            field: "세부과정",
-            message: "세부과정을 입력해주세요",
-          });
-        } else {
+        // 세부과정 검증 (선택)
+        if (row.course && row.course.trim()) {
           errors.push(...validateOption(row.course, "course", rowNum));
         }
       }
       
-      // 기관명 검증
-      if (!row.institution || !row.institution.trim()) {
-        errors.push({
-          row: rowNum,
-          field: "기관",
-          message: "기관을 입력해주세요",
-        });
-      } else if (status !== "학생관리") {
-        // Sales 페이지에서는 옵션 검증
+      // 기관명 검증 (입력된 경우에만)
+      if (row.institution && row.institution.trim() && status !== "학생관리") {
         errors.push(...validateOption(row.institution, "institution", rowNum));
       }
 
-      // 개강반 검증
-      if (!row.classStartDate || !row.classStartDate.trim()) {
-        errors.push({
-          row: rowNum,
-          field: "개강반",
-          message: status !== "학생관리" ? "개강반을 입력해주세요 (YYYY-MM-DD 형식)" : "개강반을 입력해주세요",
-        });
-      } else if (status !== "학생관리") {
-        // Sales 페이지에서는 날짜 형식 검증
+      // 개강반 검증 (입력된 경우에만)
+      if (row.classStartDate && row.classStartDate.trim() && status !== "학생관리") {
         const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
         if (!dateRegex.test(row.classStartDate.trim())) {
           errors.push({
@@ -739,57 +700,22 @@ export default function BulkUploadModal({
         }
       }
 
-      // 학생아이디 검증 (Sales 페이지에서만)
-      if (status !== "학생관리") {
-        if (!row.studentId || !row.studentId.trim()) {
-          errors.push({
-            row: rowNum,
-            field: "학생아이디",
-            message: "학생아이디를 입력해주세요",
-          });
-        }
-      }
-
-      // 최종학력 검증
-      if (!row.education || !row.education.trim()) {
-        if (status !== "학생관리") {
-          errors.push({
-            row: rowNum,
-            field: "최종학력",
-            message: "최종학력을 입력해주세요",
-          });
-        }
-      } else if (status !== "학생관리") {
+      // 최종학력 검증 (입력된 경우에만)
+      if (row.education && row.education.trim() && status !== "학생관리") {
         errors.push(...validateOption(row.education, "education", rowNum));
       }
 
-      // 지역 검증
-      if (!row.region || !row.region.trim()) {
-        if (status !== "학생관리") {
-          errors.push({
-            row: rowNum,
-            field: "지역",
-            message: "지역을 입력해주세요",
-          });
-        }
-      } else if (status !== "학생관리") {
+      // 지역 검증 (입력된 경우에만)
+      if (row.region && row.region.trim() && status !== "학생관리") {
         errors.push(...validateOption(row.region, "region", rowNum));
       }
 
-      // 세부지역 검증
-      if (!row.subRegion || !row.subRegion.trim()) {
-        if (status !== "학생관리") {
-          errors.push({
-            row: rowNum,
-            field: "세부지역",
-            message: "세부지역을 입력해주세요",
-          });
-        }
-      } else if (status !== "학생관리") {
+      // 세부지역 검증 (입력된 경우에만)
+      if (row.subRegion && row.subRegion.trim() && status !== "학생관리") {
         errors.push(...validateOption(row.subRegion, "subRegion", rowNum));
       }
 
-      // 실습예정일 검증 (Sales 페이지에서만 형식 검증)
+      // 실습예정일 검증 (입력된 경우에만 형식 검증)
       if (status !== "학생관리" && row.practiceScheduledDate && row.practiceScheduledDate.trim()) {
         // YY년도 1,2학기 XX월 형식 검증
         const practiceDateRegex = /^\d{2}년도\s*[12]학기\s*\d{1,2}월$/;
@@ -929,15 +855,8 @@ export default function BulkUploadModal({
         }
       }
 
-      // 결제일자 검증
-      if (!row.paymentDate || !row.paymentDate.trim()) {
-        errors.push({
-          row: rowNum,
-          field: "결제일자",
-          message: status !== "학생관리" ? "결제일자를 입력해주세요 (YYYY-MM-DD 형식)" : "결제일자를 입력해주세요",
-        });
-      } else if (status !== "학생관리") {
-        // Sales 페이지에서는 날짜 형식 검증
+      // 결제일자 검증 (입력된 경우에만 형식 검증)
+      if (row.paymentDate && row.paymentDate.trim() && status !== "학생관리") {
         const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
         if (!dateRegex.test(row.paymentDate.trim())) {
           errors.push({
@@ -958,16 +877,7 @@ export default function BulkUploadModal({
         }
       }
 
-      // 결제금액 검증 (Sales 페이지에서만)
-      if (status !== "학생관리") {
-        if (!rowPaymentAmount || rowPaymentAmount <= 0) {
-          errors.push({
-            row: rowNum,
-            field: "결제금액",
-            message: "계약고객의 결제금액을 입력해주세요",
-          });
-        }
-      }
+      // 특이사항과 기재사항은 선택사항 (검증 없음)
     }
 
     return { errors, commissionResults };

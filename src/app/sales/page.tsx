@@ -64,6 +64,14 @@ const getTeamLeader = (manager: string) => {
   return teamLeaderMap[manager.trim()] ?? "-";
 };
 
+// teamLeaderMap에서 특정 팀장의 팀원 목록 가져오기
+const getTeamMembers = (teamLeaderName: string): string[] => {
+  if (!teamLeaderName) return [];
+  return Object.entries(teamLeaderMap)
+    .filter(([_, leader]) => leader === teamLeaderName)
+    .map(([member, _]) => member);
+};
+
 const BRANCH_HEAD_NAME = "장은혜";
 const EXCLUDED_INSTITUTIONS_FOR_BRANCH_HEAD = ["원수사"];
 const EXCLUDED_MANAGERS_FOR_BRANCH_HEAD = ["송예영"];
@@ -82,6 +90,10 @@ const resolvePermission = (permission: string | null | undefined, user: { name?:
   }
   if (user.is_admin) {
     return "branch_manager";
+  }
+  // teamLeaderMap에 값으로 등록된 사용자도 팀장으로 인식 (다른 사람들의 팀장인 경우)
+  if (user.name && Object.values(teamLeaderMap).includes(user.name)) {
+    return "team_leader";
   }
   if (user.team && user.team.trim() !== "") {
     return "team_leader";
@@ -1194,7 +1206,8 @@ useEffect(() => {
           return allCrmData.filter(
             item =>
               !EXCLUDED_INSTITUTIONS_FOR_BRANCH_HEAD.includes(item.institution) &&
-              !EXCLUDED_MANAGERS_FOR_BRANCH_HEAD.includes(item.manager)
+              !EXCLUDED_MANAGERS_FOR_BRANCH_HEAD.includes(item.manager) &&
+              item.branch !== "AIO지점"
           );
         }
         if (user.branch) {
@@ -1206,25 +1219,19 @@ useEffect(() => {
           return allCrmData.filter(item => combinedIds.has(item.id));
         }
         return allCrmData.filter(item => item.manager === user.name);
-      } else if (userPermission === 'team_leader' && user.team) {
-        // Team Leader - 팀 내 데이터 + 자신이 등록한 매출 포함
-        // team 필드 비교 시 "1팀"과 "1-1팀" 같은 경우 처리
-        const normalizeTeam = (team: string) => {
-          if (!team) return ""; 
-          // "1-1팀" -> "1팀", "1-2팀" -> "1팀" 등으로 정규화
-          const match = team.match(/^(\d+)[-]?\d*팀$/);
-          if (match) {
-            return `${match[1]}팀`;
-          }
-          return team.trim();
-        };
-        
-        const userTeamNormalized = normalizeTeam(user.team);
-        const teamData = allCrmData.filter(item => {
-          const itemTeamNormalized = normalizeTeam(item.team);
-          return itemTeamNormalized === userTeamNormalized && item.branch === user.branch;
-        });
+      } else if (userPermission === 'team_leader') {
+        // Team Leader - 권한 관리에서 설정한 담당자 데이터 + 자신이 등록한 매출 포함
         const personalData = allCrmData.filter(item => item.manager === user.name);
+        
+        // 권한 관리에서 설정한 담당자들의 매출도 포함
+        let teamData: CRMData[] = [];
+        if (accessibleManagerNames.length > 0) {
+          const assignedManagerData = allCrmData.filter(item => 
+            accessibleManagerNames.includes(item.manager)
+          );
+          teamData = [...teamData, ...assignedManagerData];
+        }
+        
         // 중복 제거를 위해 Set 사용
         const combinedIds = new Set([...teamData.map(d => d.id), ...personalData.map(d => d.id)]);
         return allCrmData.filter(item => combinedIds.has(item.id));
@@ -1411,8 +1418,28 @@ useEffect(() => {
           // Branch Manager - 같은 지점(branch) 데이터만 표시
           teamData = currentData.filter(item => item.branch === user.branch);
           showTeamData = true;
+        } else if (dataAccess.canViewTeam || (user.name && Object.values(teamLeaderMap).includes(user.name))) {
+          // Team Leader - 권한 관리에서 설정한 담당자 데이터 + 자신의 매출 포함
+          let teamDataList: CRMData[] = [];
+          
+          // 권한 관리에서 설정한 담당자들의 매출도 포함
+          if (accessibleManagerNames.length > 0) {
+            const assignedManagerData = currentData.filter(item => 
+              accessibleManagerNames.includes(item.manager)
+            );
+            teamDataList = [...teamDataList, ...assignedManagerData];
+          }
+          
+          // 자신의 매출도 포함하고 중복 제거
+          const personalIds = new Set(personalData.map(d => d.id));
+          const teamIds = new Set(teamDataList.map(d => d.id));
+          const combinedIds = new Set([...personalIds, ...teamIds]);
+          teamData = currentData.filter(item => combinedIds.has(item.id));
+          
+          // 권한 관리에서 설정한 담당자 데이터는 보이지만 팀 매출 합계는 표시하지 않음
+          showTeamData = false;
         } else {
-          // Team Leader, Employee, Freelancer - 자신의 매출만 표시
+          // Employee, Freelancer - 자신의 매출만 표시
           teamData = personalData;
           showTeamData = false; // 개인 매출과 동일하므로 별도 표시하지 않음
         }
@@ -1447,7 +1474,7 @@ useEffect(() => {
     };
 
     calculateSummaryData();
-  }, [crmData, user, filters.years, filters.months, filters.managers, hasFilterInteraction]);
+  }, [crmData, user, filters.years, filters.months, filters.managers, hasFilterInteraction, accessibleManagerNames]);
 
   // 총 수당과 매출 계산 (필터링된 데이터 기준)
   const summaryData = useMemo(() => {
@@ -1967,31 +1994,21 @@ useEffect(() => {
                 defaultData = convertedData.filter(item => item.manager === user.name);
               }
             } else if (permission === 'team_leader' || permission === 'sub_team_leader') {
-              // 팀장의 경우 팀 내 데이터 + 자신이 등록한 매출 포함
-              if (user.team) {
-                const normalizeTeam = (team: string) => {
-                  if (!team) return "";
-                  // "1-1팀" -> "1팀", "1-2팀" -> "1팀" 등으로 정규화
-                  const match = team.match(/^(\d+)[-]?\d*팀$/);
-                  if (match) {
-                    return `${match[1]}팀`;
-                  }
-                  return team.trim();
-                };
-                
-                const userTeamNormalized = normalizeTeam(user.team);
-                const teamData = convertedData.filter(item => {
-                  const itemTeamNormalized = normalizeTeam(item.team);
-                  return itemTeamNormalized === userTeamNormalized && item.branch === user.branch;
-                });
-                const personalData = convertedData.filter(item => item.manager === user.name);
-                // 중복 제거를 위해 Set 사용
-                const combinedIds = new Set([...teamData.map(d => d.id), ...personalData.map(d => d.id)]);
-                defaultData = convertedData.filter(item => combinedIds.has(item.id));
-              } else {
-                // 팀 정보가 없으면 자신의 매출만 표시
-                defaultData = convertedData.filter(item => item.manager === user.name);
+              // 팀장의 경우 권한 관리에서 설정한 담당자 데이터 + 자신이 등록한 매출 포함
+              const personalData = convertedData.filter(item => item.manager === user.name);
+              
+              // 권한 관리에서 설정한 담당자들의 매출도 포함
+              let teamData: CRMData[] = [];
+              if (assignedManagerNames.length > 0) {
+                const assignedManagerData = convertedData.filter(item => 
+                  assignedManagerNames.includes(item.manager)
+                );
+                teamData = [...teamData, ...assignedManagerData];
               }
+              
+              // 중복 제거를 위해 Set 사용
+              const combinedIds = new Set([...teamData.map(d => d.id), ...personalData.map(d => d.id)]);
+              defaultData = convertedData.filter(item => combinedIds.has(item.id));
               logger.log("팀장 매출관리 필터링 결과:", {
                 userName: user.name,
                 permission: permission,
@@ -2021,13 +2038,27 @@ useEffect(() => {
         setUserPermission(null);
       }
       
-      const filteredDefaultData =
+      let filteredDefaultData = defaultData;
+      
+      // 장은혜 본부장이 아닌 경우 장은혜 본부장의 매출 제외
+      if (
         user &&
         user.name !== BRANCH_HEAD_NAME &&
         effectivePermission !== "master_admin" &&
         !(effectivePermission === "branch_manager" && user.branch === SPECIAL_MASTER_BRANCH)
-          ? defaultData.filter(item => item.manager !== BRANCH_HEAD_NAME)
-          : defaultData;
+      ) {
+        filteredDefaultData = defaultData.filter(item => item.manager !== BRANCH_HEAD_NAME);
+      }
+      
+      // 장은혜 본부장의 경우 AIO 지점 제외
+      if (user && user.name === BRANCH_HEAD_NAME) {
+        filteredDefaultData = filteredDefaultData.filter(
+          item =>
+            !EXCLUDED_INSTITUTIONS_FOR_BRANCH_HEAD.includes(item.institution) &&
+            !EXCLUDED_MANAGERS_FOR_BRANCH_HEAD.includes(item.manager) &&
+            item.branch !== "AIO지점"
+        );
+      }
 
       setCrmData(filteredDefaultData);
 
@@ -4195,36 +4226,8 @@ useEffect(() => {
                       const totalSubjects = ((row.subjectTheoryCount || 0) + (row.subjectFaceToFaceCount || 0) + (row.subjectPracticeCount || 0));
                       const hasSubjectCount = totalSubjects > 0;
                       
-                      const isComplete = hasCourseType && hasCourse && hasInstitution && hasClassStartDate && hasStudentId && 
-                                        hasCustomerName && hasContact && hasEducation && hasRegion && hasSubRegion && 
-                                        hasPaymentDate && hasPaymentAmount && hasSubjectCount;
-                                        // 실습예정일은 필수 필드에서 제외
-                      
-                      // 하나라도 입력되어 있지만 완전하지 않은 행 체크 (특이사항은 제외)
-                      const hasAnyData = hasCourseType || hasCourse || hasInstitution || hasClassStartDate || hasStudentId || 
-                                        hasCustomerName || hasContact || hasEducation || hasRegion || hasSubRegion || 
-                                        hasPaymentDate || hasPaymentAmount || hasSubjectCount;
-                                        // 실습예정일은 필수 필드에서 제외
-                      
-                      if (hasAnyData && !isComplete) {
-                        const missingFields: string[] = [];
-                        if (!hasCourseType) missingFields.push("과정분류");
-                        if (!hasCourse) missingFields.push("세부과정");
-                        if (!hasInstitution) missingFields.push("기관명");
-                        if (!hasClassStartDate) missingFields.push("개강반");
-                        if (!hasStudentId) missingFields.push("학생ID");
-                        if (!hasCustomerName) missingFields.push("고객명");
-                        if (!hasContact) missingFields.push("연락처");
-                        if (!hasEducation) missingFields.push("최종학력");
-                        if (!hasRegion) missingFields.push("지역");
-                        if (!hasSubRegion) missingFields.push("세부지역");
-                        // 실습예정일은 필수 필드에서 제외
-                        if (!hasPaymentDate) missingFields.push("결제일자");
-                        if (!hasPaymentAmount) missingFields.push("결제금액");
-                        if (!hasSubjectCount) missingFields.push("과목수");
-                        
-                        incompleteRows.push({ row: index + 1, missingFields });
-                      }
+                      // 모든 필드가 선택사항이므로 필수 필드 검증 없음
+                      // 하나라도 입력되어 있으면 저장 가능 (검증 불필요)
                     });
                     
                     // 구체적인 누락 필드가 있으면 먼저 표시
@@ -4236,9 +4239,9 @@ useEffect(() => {
                       return;
                     }
                     
-                    // 모든 행 저장 - 필수 필드가 모두 채워진 행만 저장
+                    // 모든 행 저장 - 하나라도 데이터가 있는 행만 저장 (모든 필드 선택사항)
                     const rowsToSave = registerRows.filter(row => {
-                      // 필수 필드 체크 (특이사항은 제외)
+                      // 하나라도 입력되어 있으면 저장
                       const hasCourseType = !isEmpty(row.courseType);
                       const hasCourse = !isEmpty(row.course);
                       const hasInstitution = !isEmpty(row.institution);
@@ -4254,15 +4257,17 @@ useEffect(() => {
                       const hasPaymentAmount = row.paymentAmount != null && Number(row.paymentAmount) > 0;
                       const totalSubjects = ((row.subjectTheoryCount || 0) + (row.subjectFaceToFaceCount || 0) + (row.subjectPracticeCount || 0));
                       const hasSubjectCount = totalSubjects > 0;
+                      const hasSpecialNote = !isEmpty(row.specialNote) && row.specialNote !== "-";
+                      const hasNotes = !isEmpty(row.notes);
                       
-                      return hasCourseType && hasCourse && hasInstitution && hasClassStartDate && hasStudentId && 
-                             hasCustomerName && hasContact && hasEducation && hasRegion && hasSubRegion && 
-                             hasPaymentDate && hasPaymentAmount && hasSubjectCount;
-                             // 실습예정일은 필수 필드에서 제외
+                      return hasCourseType || hasCourse || hasInstitution || hasClassStartDate || hasStudentId || 
+                             hasCustomerName || hasContact || hasEducation || hasRegion || hasSubRegion || 
+                             hasPracticeScheduledDate || hasPaymentDate || hasPaymentAmount || hasSubjectCount ||
+                             hasSpecialNote || hasNotes;
                     });
                     
                     if (rowsToSave.length === 0) {
-                      alert("저장할 데이터가 없습니다. 모든 필수 필드를 입력해주세요.\n(과정분류, 세부과정, 기관명, 개강반, 학생ID, 고객명, 연락처, 최종학력, 지역, 세부지역, 결제일자, 결제금액, 과목수)");
+                      alert("저장할 데이터가 없습니다. 최소한 하나의 필드를 입력해주세요.");
                       return;
                     }
                     

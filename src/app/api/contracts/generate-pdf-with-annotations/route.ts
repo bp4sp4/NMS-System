@@ -702,7 +702,7 @@ export async function POST(request: NextRequest) {
         const annotationIdNum = typeof annotationId === 'string' && !isNaN(Number(annotationId)) ? Number(annotationId) : null;
         
         // 여러 방법으로 서명 데이터 찾기
-        let signatureData = annotation.data || 
+        const signatureData = annotation.data || 
                       formData[annotationId] || 
                       formData[annotationIdStr] || 
                       (annotationIdNum !== null ? formData[annotationIdNum] : null) ||

@@ -612,25 +612,43 @@ export default function IndividualRegisterForm({
         data.specialNote
       );
 
-      // 전월처리 로직: payment_date와 created_at을 설정된 달로 조정
+      // 전월처리 로직: payment_date는 입력한 날짜 그대로 유지, created_at만 설정된 달로 조정
       let adjustedPaymentDate = data.paymentDate || null;
       let adjustedCreatedAt: string | undefined = undefined;
+      console.log("🔍 [개별등록] 전월처리 확인:", { isPreviousMonth, prop: isPreviousMonth });
+      logger.log("개별등록 - 전월처리 확인:", { isPreviousMonth });
       if (isPreviousMonth) {
+        console.log("✅ [개별등록] 전월처리 활성화됨");
         const targetMonth = await getActivePreviousMonth();
+        console.log("📅 [개별등록] 전월처리 설정:", { targetMonth });
+        logger.log("개별등록 - 전월처리 설정:", { targetMonth });
         if (targetMonth !== null) {
-          // payment_date가 있으면 그 연도를 사용, 없으면 현재 연도 사용
-          const currentYear = data.paymentDate 
-            ? new Date(data.paymentDate).getFullYear()
-            : new Date().getFullYear();
-          // 설정된 달의 마지막 날짜로 설정
-          // JavaScript Date는 month가 0-based이므로, targetMonth(1-12)를 그대로 사용하면 됩니다
-          // 예: targetMonth가 10이면 new Date(2025, 10, 0)는 2025년 11월 1일의 전날 = 2025년 10월 31일
-          // 따라서 targetMonth의 마지막 날을 구하려면 new Date(year, targetMonth, 0)를 사용합니다
-          const lastDayOfMonth = new Date(currentYear, targetMonth, 0).getDate();
-          const targetDate = `${currentYear}-${String(targetMonth).padStart(2, '0')}-${String(lastDayOfMonth).padStart(2, '0')}`;
-          adjustedPaymentDate = targetDate;
-          // created_at도 설정된 월의 마지막 날짜로 설정 (시간은 23:59:59로 설정)
-          adjustedCreatedAt = `${targetDate}T23:59:59.000Z`;
+          console.log("✅ [개별등록] targetMonth 존재:", targetMonth);
+          // payment_date는 입력한 날짜 그대로 유지 (변경하지 않음)
+          // created_at만 전월처리 설정된 달의 마지막 날짜로 설정
+          // 현재 연도 사용 (payment_date의 연도가 아닌)
+          const now = new Date();
+          const currentYear = now.getFullYear();
+          const currentMonth = now.getMonth() + 1;
+          // 전월처리 설정된 달이 현재 달보다 크면 전년도 처리
+          const targetYear = targetMonth > currentMonth ? currentYear - 1 : currentYear;
+          const lastDayOfMonth = new Date(targetYear, targetMonth, 0).getDate();
+          const createdDate = `${targetYear}-${String(targetMonth).padStart(2, '0')}-${String(lastDayOfMonth).padStart(2, '0')}`;
+          adjustedCreatedAt = `${createdDate}T23:59:59.000Z`;
+          console.log("📝 [개별등록] created_at 계산 완료:", { 
+            targetYear, 
+            targetMonth, 
+            adjustedCreatedAt,
+            paymentDate: adjustedPaymentDate
+          });
+          logger.log("개별등록 - created_at 설정:", { 
+            targetYear, 
+            targetMonth, 
+            adjustedCreatedAt,
+            paymentDate: adjustedPaymentDate
+          });
+        } else {
+          logger.warn("개별등록 - 전월처리 설정이 활성화되어 있지 않음");
         }
       }
 
@@ -664,8 +682,32 @@ export default function IndividualRegisterForm({
       };
 
       // 전월처리 시 created_at 명시적으로 설정
+      console.log("🔧 [개별등록] created_at 설정 시도:", { 
+        adjustedCreatedAt,
+        isPreviousMonth,
+        hasAdjustedCreatedAt: !!adjustedCreatedAt
+      });
       if (adjustedCreatedAt) {
         insertData.created_at = adjustedCreatedAt;
+        console.log("✅ [개별등록] created_at insertData에 설정됨:", { 
+          adjustedCreatedAt,
+          insertDataCreatedAt: insertData.created_at,
+          isPreviousMonth
+        });
+        logger.log("개별등록 - created_at 설정됨:", { 
+          adjustedCreatedAt,
+          insertDataCreatedAt: insertData.created_at,
+          isPreviousMonth
+        });
+      } else {
+        console.warn("⚠️ [개별등록] created_at 설정 안됨:", { 
+          adjustedCreatedAt,
+          isPreviousMonth
+        });
+        logger.log("개별등록 - created_at 설정 안됨:", { 
+          adjustedCreatedAt,
+          isPreviousMonth
+        });
       }
 
       // CRM에서는 student_management 테이블만, sales에서는 customers와 student_management 둘 다 저장
@@ -673,6 +715,7 @@ export default function IndividualRegisterForm({
       
       if (status === "학생관리") {
         // CRM: student_management만 저장
+        logger.log("개별등록 - student_management 저장:", { insertData });
         const { data, error: insertError } = await supabase
           .from("student_management")
           .insert(insertData)
@@ -684,9 +727,17 @@ export default function IndividualRegisterForm({
           return;
         }
         insertedData = data || [];
+        logger.log("개별등록 - 저장된 데이터:", { 
+          created_at: insertedData[0]?.created_at,
+          customer_name: insertedData[0]?.customer_name
+        });
       } else {
         // Sales: customers와 student_management 둘 다 저장
         // customers에 저장
+        logger.log("개별등록 - customers 저장:", { 
+          insertData,
+          created_at: insertData.created_at
+        });
         const { data: customersData, error: customersError } = await supabase
           .from("customers")
           .insert(insertData)
@@ -698,6 +749,100 @@ export default function IndividualRegisterForm({
           return;
         }
         insertedData = customersData || [];
+        console.log("💾 [개별등록] 저장된 데이터 확인:", { 
+          created_at: insertedData[0]?.created_at,
+          customer_name: insertedData[0]?.customer_name,
+          student_id: insertedData[0]?.student_id,
+          payment_date: insertedData[0]?.payment_date,
+          expectedCreatedAt: adjustedCreatedAt
+        });
+        logger.log("개별등록 - 저장된 데이터 확인:", { 
+          created_at: insertedData[0]?.created_at,
+          customer_name: insertedData[0]?.customer_name,
+          student_id: insertedData[0]?.student_id,
+          payment_date: insertedData[0]?.payment_date,
+          expectedCreatedAt: adjustedCreatedAt
+        });
+        
+        // 전월처리 시 created_at이 올바르게 저장되지 않았으면 수정
+        if (adjustedCreatedAt && insertedData[0]?.created_at) {
+          // 시간대 문제를 피하기 위해 문자열에서 직접 년/월 추출
+          const savedDateStr = insertedData[0].created_at;
+          const expectedDateStr = adjustedCreatedAt;
+          
+          // YYYY-MM-DD 형식에서 년/월 추출
+          const savedMatch = savedDateStr.match(/^(\d{4})-(\d{2})/);
+          const expectedMatch = expectedDateStr.match(/^(\d{4})-(\d{2})/);
+          
+          if (savedMatch && expectedMatch) {
+            const savedYear = parseInt(savedMatch[1]);
+            const savedMonth = parseInt(savedMatch[2]);
+            const expectedYear = parseInt(expectedMatch[1]);
+            const expectedMonth = parseInt(expectedMatch[2]);
+            
+            console.log("🔍 [개별등록] 월 비교 (문자열 기반):", {
+              savedDateStr,
+              expectedDateStr,
+              savedYear,
+              savedMonth,
+              expectedYear,
+              expectedMonth
+            });
+            
+            if (savedYear !== expectedYear || savedMonth !== expectedMonth) {
+              console.log("🔧 [개별등록] created_at 수정 필요:", {
+                savedDateStr: insertedData[0].created_at,
+                expectedDateStr: adjustedCreatedAt,
+                savedYear,
+                savedMonth,
+                expectedYear,
+                expectedMonth
+              });
+              logger.log("개별등록 - created_at 수정 필요:", {
+                savedCreatedAt: insertedData[0].created_at,
+                expectedCreatedAt: adjustedCreatedAt,
+                savedYear,
+                savedMonth,
+                expectedYear,
+                expectedMonth
+              });
+              
+              // created_at 수정
+              const { error: updateError } = await supabase
+                .from("customers")
+                .update({ created_at: adjustedCreatedAt })
+                .eq("id", insertedData[0].id);
+              
+              if (updateError) {
+                console.error("❌ [개별등록] created_at 수정 오류:", updateError);
+                logger.error("created_at 수정 오류:", updateError);
+              } else {
+                console.log("✅ [개별등록] created_at 수정 완료:", { 
+                  id: insertedData[0].id,
+                  newCreatedAt: adjustedCreatedAt
+                });
+                logger.log("created_at 수정 완료:", { 
+                  id: insertedData[0].id,
+                  newCreatedAt: adjustedCreatedAt
+                });
+                // 수정된 데이터로 업데이트
+                insertedData[0].created_at = adjustedCreatedAt;
+              }
+            } else {
+              console.log("✅ [개별등록] created_at 올바르게 저장됨:", {
+                savedYear,
+                savedMonth,
+                expectedYear,
+                expectedMonth
+              });
+            }
+          } else {
+            console.warn("⚠️ [개별등록] 날짜 형식 파싱 실패:", {
+              savedDateStr,
+              expectedDateStr
+            });
+          }
+        }
         
         // student_management에도 저장 (status 필드 제거)
         const studentManagementData = { ...insertData };
@@ -729,6 +874,48 @@ export default function IndividualRegisterForm({
         } catch (logError) {
           logger.error("활동 로그 기록 오류:", logError);
           // 로그 기록 실패해도 등록은 성공으로 처리
+        }
+      }
+
+      // 전월처리로 등록된 경우 해당 달의 랭킹 스냅샷 업데이트
+      if (isPreviousMonth && adjustedCreatedAt) {
+        try {
+          const targetMonth = await getActivePreviousMonth();
+          if (targetMonth !== null) {
+            const now = new Date();
+            const currentYear = now.getFullYear();
+            const currentMonth = now.getMonth() + 1;
+            const targetYear = targetMonth > currentMonth ? currentYear - 1 : currentYear;
+            
+            console.log("🔄 [개별등록] 랭킹 스냅샷 업데이트 호출:", { targetYear, targetMonth });
+            logger.log("전월처리 등록 완료 - 랭킹 스냅샷 업데이트:", { targetYear, targetMonth });
+            
+            // 랭킹 스냅샷 업데이트 API 호출
+            const response = await fetch("/api/ranking/update-snapshot", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                year: targetYear,
+                month: targetMonth,
+              }),
+            });
+
+            if (response.ok) {
+              const result = await response.json();
+              console.log("✅ [개별등록] 랭킹 스냅샷 업데이트 완료:", result);
+              logger.log("랭킹 스냅샷 업데이트 완료", result);
+            } else {
+              const errorText = await response.text();
+              console.error("❌ [개별등록] 랭킹 스냅샷 업데이트 실패:", errorText);
+              logger.error("랭킹 스냅샷 업데이트 실패:", errorText);
+            }
+          }
+        } catch (snapshotError) {
+          console.error("❌ [개별등록] 랭킹 스냅샷 업데이트 오류:", snapshotError);
+          logger.error("랭킹 스냅샷 업데이트 오류:", snapshotError);
+          // 스냅샷 업데이트 실패해도 등록은 성공으로 처리
         }
       }
 

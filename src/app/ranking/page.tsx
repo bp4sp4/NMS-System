@@ -161,6 +161,9 @@ export default function RankingPage() {
     searchName: "",
   });
 
+  // 전월처리 설정 확인 플래그 (무한 루프 방지)
+  const isApplyingPreviousMonth = useRef(false);
+
   const [teamPeriodFilter, setTeamPeriodFilter] = useState<
     "월" | "반기" | "년"
   >("월");
@@ -195,7 +198,7 @@ export default function RankingPage() {
     // 초기 슬라이더 위치 설정
     updateSliderPosition(0);
     
-    // 클라이언트에서만 현재 날짜로 초기화
+    // 클라이언트에서만 초기화
     if (typeof window !== "undefined") {
       const now = new Date();
       const currentYear = now.getFullYear();
@@ -204,53 +207,69 @@ export default function RankingPage() {
       const years = Array.from({ length: 5 }, (_, i) => currentYear - i);
       setYearOptions(years);
       
-      setIndividualFilters(prev => ({
-        ...prev,
-        year: currentYear.toString(),
-        month: (now.getMonth() + 1).toString(),
-      }));
-      setTeamFilters(prev => ({
-        ...prev,
-        year: currentYear.toString(),
-        month: (now.getMonth() + 1).toString(),
-      }));
-      setLastUpdateTime(now);
+      // 전월처리 설정 확인 후 필터 초기화
+      const initializeFilters = async () => {
+        try {
+          const activeMonth = await getActivePreviousMonth();
+          logger.log("초기 필터 설정 - 전월처리 확인:", { activeMonth, currentYear, currentMonth: now.getMonth() + 1 });
+          
+          if (activeMonth) {
+            // 전월처리가 활성화되어 있으면 전월처리된 달로 설정
+            const currentMonth = now.getMonth() + 1;
+            const targetYear = activeMonth > currentMonth ? currentYear - 1 : currentYear;
+            
+            logger.log("전월처리 활성화 - 필터 설정:", { targetYear, activeMonth });
+            
+            isApplyingPreviousMonth.current = true;
+            setIndividualFilters(prev => ({
+              ...prev,
+              year: targetYear.toString(),
+              month: activeMonth.toString(),
+            }));
+            setTeamFilters(prev => ({
+              ...prev,
+              year: targetYear.toString(),
+              month: activeMonth.toString(),
+            }));
+            setLastUpdateTime(now);
+            isApplyingPreviousMonth.current = false;
+          } else {
+            // 전월처리가 비활성화되어 있으면 현재 날짜로 설정
+            logger.log("전월처리 비활성화 - 현재 날짜로 설정");
+            setIndividualFilters(prev => ({
+              ...prev,
+              year: currentYear.toString(),
+              month: (now.getMonth() + 1).toString(),
+            }));
+            setTeamFilters(prev => ({
+              ...prev,
+              year: currentYear.toString(),
+              month: (now.getMonth() + 1).toString(),
+            }));
+            setLastUpdateTime(now);
+          }
+        } catch (error) {
+          logger.error("필터 초기화 오류:", error);
+          isApplyingPreviousMonth.current = false;
+          // 오류 발생 시 현재 날짜로 설정
+          setIndividualFilters(prev => ({
+            ...prev,
+            year: currentYear.toString(),
+            month: (now.getMonth() + 1).toString(),
+          }));
+          setTeamFilters(prev => ({
+            ...prev,
+            year: currentYear.toString(),
+            month: (now.getMonth() + 1).toString(),
+          }));
+          setLastUpdateTime(now);
+        }
+      };
+      
+      initializeFilters();
     }
   }, []);
 
-  // 전월처리 활성 시 필터를 지정된 월로 강제 적용
-  useEffect(() => {
-    const applyPreviousMonth = async () => {
-      try {
-        const activeMonth = await getActivePreviousMonth();
-        if (activeMonth) {
-          const now = new Date();
-          const currentYear = now.getFullYear();
-          const currentMonth = now.getMonth() + 1;
-          // 대상 월이 현재 월보다 크면 전년도 처리
-          const targetYear = activeMonth > currentMonth ? currentYear - 1 : currentYear;
-
-          setIndividualFilters((prev) => ({
-            ...prev,
-            year: targetYear.toString(),
-            month: activeMonth.toString(),
-          }));
-          setTeamFilters((prev) => ({
-            ...prev,
-            year: targetYear.toString(),
-            month: activeMonth.toString(),
-          }));
-          // 필터 변경 후 데이터 재조회 (지정 월 강제)
-          fetchRankingData(targetYear, activeMonth);
-        }
-      } catch (error) {
-        logger.error("전월처리 필터 적용 오류:", error);
-      }
-    };
-
-    applyPreviousMonth();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   useEffect(() => {
     // isLoading이 false가 될 때까지 기다림
@@ -642,6 +661,7 @@ export default function RankingPage() {
   // 스냅샷에서 랭킹 데이터 가져오기
   const fetchRankingFromSnapshot = async (year: number, month: number) => {
     try {
+      logger.log("스냅샷 조회 시작:", { year, month });
       // 개인 랭킹 스냅샷 조회
       const { data: individualData, error: individualError } = await supabase
         .from("monthly_ranking_snapshots")
@@ -649,6 +669,13 @@ export default function RankingPage() {
         .eq("year", year)
         .eq("month", month)
         .order("rank_position", { ascending: true });
+      
+      logger.log("스냅샷 조회 결과:", { 
+        year, 
+        month, 
+        count: individualData?.length || 0,
+        error: individualError 
+      });
 
       if (individualError) {
         logger.error("개인 랭킹 스냅샷 조회 오류:", individualError);
@@ -669,8 +696,20 @@ export default function RankingPage() {
       }
 
       if (!individualData || individualData.length === 0) {
+        logger.log("스냅샷 데이터 없음:", { year, month });
         return null; // 스냅샷이 없으면 null 반환
       }
+
+      logger.log("스냅샷 데이터 발견:", { 
+        year, 
+        month, 
+        count: individualData.length,
+        sample: individualData.slice(0, 3).map(item => ({
+          manager: item.manager_name,
+          amount: item.total_payment_amount,
+          rank: item.rank_position
+        }))
+      });
 
       // 스냅샷 데이터를 RankingData 형식으로 변환
       const sortedIndividualData: RankingData[] = individualData.map(
@@ -800,11 +839,54 @@ export default function RankingPage() {
   ) => {
     setIsUpdating(true);
     try {
-      // 년도와 월 필터 적용 (빈 문자열일 경우 현재 날짜 사용)
-      const year =
-        overrideYear ?? (parseInt(individualFilters.year) || new Date().getFullYear());
-      const month =
-        overrideMonth ?? (parseInt(individualFilters.month) || new Date().getMonth() + 1);
+      // 전월처리 설정 확인
+      const activeMonth = await getActivePreviousMonth();
+      logger.log("fetchRankingData - 전월처리 설정 확인:", {
+        activeMonth,
+        overrideYear,
+        overrideMonth,
+        individualFiltersYear: individualFilters.year,
+        individualFiltersMonth: individualFilters.month
+      });
+      
+      let finalYear: number;
+      let finalMonth: number;
+      
+      // 전월처리 설정이 활성화되어 있어도 사용자가 선택한 필터를 우선 적용
+      // overrideYear, overrideMonth가 명시적으로 전달된 경우에만 사용
+      if (overrideYear !== undefined && overrideMonth !== undefined) {
+        finalYear = overrideYear;
+        finalMonth = overrideMonth;
+        logger.log("명시적 파라미터 사용:", { finalYear, finalMonth });
+      } else {
+        // 필터에서 선택한 값 사용
+        finalYear = parseInt(individualFilters.year) || new Date().getFullYear();
+        finalMonth = parseInt(individualFilters.month) || new Date().getMonth() + 1;
+        logger.log("필터 값 사용:", { finalYear, finalMonth, activeMonth });
+      }
+      
+      if (activeMonth) {
+        // 전월처리 설정 정보는 로그만 출력 (필터 강제 변경 안함)
+        logger.log("전월처리 설정 활성화됨 (필터는 사용자 선택값 사용):", { 
+          activeMonth,
+          selectedYear: finalYear,
+          selectedMonth: finalMonth
+        });
+      } else {
+        // 전월처리가 비활성화되어 있는 경우에만 파라미터 또는 필터 사용
+        finalYear = overrideYear ?? (parseInt(individualFilters.year) || new Date().getFullYear());
+        finalMonth = overrideMonth ?? (parseInt(individualFilters.month) || new Date().getMonth() + 1);
+        logger.log("❌ 전월처리 비활성화 - 일반 조회:", {
+          finalYear,
+          finalMonth,
+          overrideYear,
+          overrideMonth
+        });
+      }
+      
+      // 년도와 월 필터 적용
+      const year = finalYear;
+      const month = finalMonth;
 
       // 현재 년월 확인
       const now = new Date();
@@ -818,11 +900,14 @@ export default function RankingPage() {
         isCurrentMonth,
         currentYear,
         currentMonth,
+        activeMonth,
+        individualFiltersYear: individualFilters.year,
+        individualFiltersMonth: individualFilters.month
       });
 
       // 과거 월이면 스냅샷 먼저 확인
       if (!isCurrentMonth) {
-        logger.log("과거 월 데이터 조회: 스냅샷 확인 중...");
+        logger.log("과거 월 데이터 조회: 스냅샷 확인 중...", { year, month });
 
         // 과거 월은 애니메이션 상태 초기화
         setAnimatingItems({});
@@ -836,7 +921,8 @@ export default function RankingPage() {
           logger.log(
             "스냅샷에서 데이터 로드:",
             snapshotData.sortedIndividualData.length,
-            "개"
+            "개",
+            { year, month }
           );
           setIndividualRankingData(snapshotData.sortedIndividualData);
           setTeamRankingData(snapshotData.sortedTeamData);
@@ -844,26 +930,46 @@ export default function RankingPage() {
           return;
         }
 
-        logger.log("스냅샷 없음: customers 테이블에서 계산하여 스냅샷 생성");
+        logger.log("스냅샷 없음: customers 테이블에서 계산하여 스냅샷 생성", { year, month });
       }
 
       // 현재 월이거나 스냅샷이 없으면 실시간 계산
-      // 해당 년월의 시작일과 종료일 계산
-      const startDate = new Date(year, month - 1, 1);
-      const endDate = new Date(year, month, 0, 23, 59, 59);
+      // 해당 년월의 시작일과 종료일 계산 (UTC 기준)
+      // 시작일: YYYY-MM-01T00:00:00.000Z
+      const startDate = `${year}-${String(month).padStart(2, '0')}-01T00:00:00.000Z`;
+      // 종료일: 해당 월의 마지막 날 23:59:59.999Z
+      const lastDay = new Date(year, month, 0).getDate();
+      const endDate = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}T23:59:59.999Z`;
 
       logger.log("실시간 계산:", {
-        startDate: startDate.toISOString(),
-        endDate: endDate.toISOString(),
+        startDate,
+        endDate,
+        year,
+        month,
+        activeMonth
       });
 
       const { data, error } = await supabase
         .from("customers")
         .select("*")
         .eq("status", "등록완료") // 매출등록 기준으로만 랭킹 계산 (학생관리 제외)
-        .gte("created_at", startDate.toISOString())
-        .lte("created_at", endDate.toISOString())
+        .gte("created_at", startDate)
+        .lte("created_at", endDate)
         .order("created_at", { ascending: false });
+      
+      logger.log("조회된 데이터:", {
+        count: data?.length || 0,
+        year,
+        month,
+        startDate,
+        endDate,
+        sampleData: data?.slice(0, 3).map(item => ({
+          customer_name: item.customer_name,
+          student_id: item.student_id,
+          created_at: item.created_at,
+          payment_amount: item.payment_amount
+        }))
+      });
 
       if (error) {
         logger.error("순위 데이터 가져오기 오류:", error);
@@ -1031,13 +1137,25 @@ export default function RankingPage() {
       }
 
       // 현재 월이든 과거 월이든 항상 스냅샷 저장 (덮어쓰기)
-      logger.log(`${year}년 ${month}월 랭킹 스냅샷 저장 중...`);
+      // 전월처리 설정 확인하여 스냅샷 저장 시 올바른 년월 사용
+      const snapshotYear = year;
+      const snapshotMonth = month;
+      logger.log(`랭킹 스냅샷 저장 중:`, {
+        snapshotYear,
+        snapshotMonth,
+        dataCount: sortedIndividualData.length,
+        currentYear: now.getFullYear(),
+        currentMonth: now.getMonth() + 1,
+        isCurrentMonth,
+        activePreviousMonth: activeMonth || null
+      });
       await saveRankingSnapshot(
-        year,
-        month,
+        snapshotYear,
+        snapshotMonth,
         sortedIndividualData,
         sortedTeamData
       );
+      logger.log(`랭킹 스냅샷 저장 완료: ${snapshotYear}년 ${snapshotMonth}월`);
 
       // 데이터가 실제로 변경되었는지 확인 (순위나 금액 변화)
       const hasDataChanged =
@@ -1112,6 +1230,8 @@ export default function RankingPage() {
           },
           (payload) => {
             // 데이터 변경 시 랭킹 데이터 다시 가져오기
+            // 전월처리 설정이 자동으로 적용됨 (fetchRankingData 내부에서 확인)
+            logger.log("Realtime 데이터 변경 감지 - 랭킹 새로고침");
             fetchRankingData();
           }
         )
@@ -1170,6 +1290,10 @@ export default function RankingPage() {
   // 필터 변경 시 데이터 다시 가져오기
   useEffect(() => {
     if (user) {
+      // 필터가 변경되면 해당 필터로 데이터 조회 (전월처리 설정과 무관하게 사용자가 선택한 달로 조회)
+      const year = parseInt(individualFilters.year) || new Date().getFullYear();
+      const month = parseInt(individualFilters.month) || new Date().getMonth() + 1;
+      logger.log("필터 변경 - 데이터 조회:", { year, month });
       fetchRankingData();
     }
   }, [individualFilters.year, individualFilters.month, user]);
@@ -1544,12 +1668,13 @@ export default function RankingPage() {
                 <select
                   className={styles.tossSelect}
                   value={individualFilters.year}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    // 사용자가 선택한 년도로 자유롭게 변경 가능
                     setIndividualFilters({
                       ...individualFilters,
                       year: e.target.value,
-                    })
-                  }
+                    });
+                  }}
                 >
                   {yearOptions.map((year) => (
                     <option key={year} value={year.toString()}>
@@ -1560,12 +1685,13 @@ export default function RankingPage() {
                 <select
                   className={styles.tossSelect}
                   value={individualFilters.month}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    // 사용자가 선택한 달로 자유롭게 변경 가능
                     setIndividualFilters({
                       ...individualFilters,
                       month: e.target.value,
-                    })
-                  }
+                    });
+                  }}
                 >
                   <option value="1">1월</option>
                   <option value="2">2월</option>
@@ -1610,10 +1736,19 @@ export default function RankingPage() {
                 <button
                   className={styles.tossResetButton}
                   onClick={() => {
+                    // 초기화 버튼: 현재 날짜로 설정
                     const now = new Date();
+                    const currentYear = now.getFullYear();
+                    const currentMonth = now.getMonth() + 1;
                     setIndividualFilters({
-                      year: now.getFullYear().toString(),
-                      month: (now.getMonth() + 1).toString(),
+                      year: currentYear.toString(),
+                      month: currentMonth.toString(),
+                      team: "전체",
+                      searchName: "",
+                    });
+                    setTeamFilters({
+                      year: currentYear.toString(),
+                      month: currentMonth.toString(),
                       team: "전체",
                       searchName: "",
                     });

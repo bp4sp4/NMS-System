@@ -498,8 +498,6 @@ export async function POST(request: NextRequest) {
     let pdfDoc: any;
     let fontkitReady = false;
     try {
-      // pdf-lib로 원본 PDF 로드 (모든 내용 자동 보존)
-      // pdf-lib는 기본적으로 원본 PDF의 모든 페이지, 이미지, 폰트 등을 보존합니다
       pdfDoc = await PDFDocument.load(pdfBytes);
 
       // 커스텀 폰트 임베드를 위해 fontkit 등록 (한글 깨짐/WinAnsi 오류 방지)

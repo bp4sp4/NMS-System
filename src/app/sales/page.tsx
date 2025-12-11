@@ -31,7 +31,7 @@ import styles from "./page.module.css";
 import CustomerDetailModal from "@/components/CustomerDetailModal";
 import DateRangePickerModal from "@/components/DateRangePickerModal";
 import PreviousMonthModal from "@/components/PreviousMonthModal";
-import { getPreviousMonthSetting } from "@/lib/previousMonthSettings";
+import { getPreviousMonthSetting, getActivePreviousMonth } from "@/lib/previousMonthSettings";
 
 const teamLeaderMap: Record<string, string> = {
   "장은혜": "장은혜",
@@ -3566,6 +3566,7 @@ useEffect(() => {
         onClose={() => setIsBulkUploadOpen(false)}
         onSuccess={fetchCRMData}
         user={user!}
+        isPreviousMonth={isPreviousMonthEnabled}
       />
       {/* 개별등록 폼 */}
       <IndividualRegisterForm
@@ -3573,6 +3574,7 @@ useEffect(() => {
         onClose={() => setIsIndividualRegisterOpen(false)}
         onSuccess={fetchCRMData}
         user={user!}
+        isPreviousMonth={isPreviousMonthEnabled}
       />
       <PreviousMonthModal
         isOpen={isPreviousMonthModalOpen}
@@ -4372,42 +4374,147 @@ useEffect(() => {
 
                     setIsSubmitting(true);
                     try {
-                      const insertData = rowsToSave.map(row => ({
-                        branch: user?.branch || "",
-                        team: row.team?.trim() || user?.team || "",
-                        manager: row.manager?.trim() || user?.name || "",
-                        customer_type: "계약고객",
-                        course_type: row.courseType?.trim() || "학점은행제",
-                        detail_course: row.course?.trim() || "미지정",
-                        institution: row.institution?.trim() || "미지정",
-                        customer_name: row.customerName?.trim() || "미지정",
-                        contact: formatPhoneNumber(row.contact?.trim() || "") || "",
-                        education: row.education?.trim() || "고등학교 졸업",
-                        region: row.region?.trim() || "서울",
-                        sub_region: row.subRegion?.trim() || null,
-                        practice_scheduled_date: row.practiceScheduledDate || null,
-                        payment_date: row.paymentDate || null,
-                        class_start_date: row.classStartDate || null,
-                        student_id: row.studentId?.trim() || null,
-                        payment_amount: row.paymentAmount || 0,
-                        commission: 0,
-                        subject_theory_count: row.subjectTheoryCount || 0,
-                        subject_face_to_face_count: row.subjectFaceToFaceCount || 0,
-                        subject_practice_count: row.subjectPracticeCount || 0,
-                        inflow_path: "기타",
-                        special_note: row.specialNote || "-",
-                        notes: row.notes?.trim() || null,
-                        status: "등록완료", // 매출등록 데이터는 등록완료로 구분
-                      }));
+                      // 전월처리 설정 확인
+                      const activeMonth = await getActivePreviousMonth();
+                      let adjustedCreatedAt: string | undefined = undefined;
+                      
+                      if (activeMonth) {
+                        // 전월처리 활성화 시 created_at을 전월처리된 달의 마지막 날짜로 설정
+                        const now = new Date();
+                        const currentYear = now.getFullYear();
+                        const currentMonth = now.getMonth() + 1;
+                        const targetYear = activeMonth > currentMonth ? currentYear - 1 : currentYear;
+                        const lastDayOfMonth = new Date(targetYear, activeMonth, 0).getDate();
+                        const createdDate = `${targetYear}-${String(activeMonth).padStart(2, '0')}-${String(lastDayOfMonth).padStart(2, '0')}`;
+                        adjustedCreatedAt = `${createdDate}T23:59:59.000Z`;
+                        logger.log("전월처리 활성화 - created_at 설정:", { targetYear, activeMonth, adjustedCreatedAt });
+                      }
+                      
+                      const insertData = rowsToSave.map(row => {
+                        const baseData = {
+                          branch: user?.branch || "",
+                          team: row.team?.trim() || user?.team || "",
+                          manager: row.manager?.trim() || user?.name || "",
+                          customer_type: "계약고객",
+                          course_type: row.courseType?.trim() || "학점은행제",
+                          detail_course: row.course?.trim() || "미지정",
+                          institution: row.institution?.trim() || "미지정",
+                          customer_name: row.customerName?.trim() || "미지정",
+                          contact: formatPhoneNumber(row.contact?.trim() || "") || "",
+                          education: row.education?.trim() || "고등학교 졸업",
+                          region: row.region?.trim() || "서울",
+                          sub_region: row.subRegion?.trim() || null,
+                          practice_scheduled_date: row.practiceScheduledDate || null,
+                          payment_date: row.paymentDate || null, // 결제일자는 입력한 날짜 그대로 유지
+                          class_start_date: row.classStartDate || null,
+                          student_id: row.studentId?.trim() || null,
+                          payment_amount: row.paymentAmount || 0,
+                          commission: 0,
+                          subject_theory_count: row.subjectTheoryCount || 0,
+                          subject_face_to_face_count: row.subjectFaceToFaceCount || 0,
+                          subject_practice_count: row.subjectPracticeCount || 0,
+                          inflow_path: "기타",
+                          special_note: row.specialNote || "-",
+                          notes: row.notes?.trim() || null,
+                          status: "등록완료", // 매출등록 데이터는 등록완료로 구분
+                        };
+                        
+                        // 전월처리 시 created_at 명시적으로 설정
+                        if (adjustedCreatedAt) {
+                          return { ...baseData, created_at: adjustedCreatedAt };
+                        }
+                        return baseData;
+                      });
 
                       // Sales: customers와 student_management 둘 다 저장
                       // customers에 저장
+                      logger.log("sales 일괄등록 - 저장 전:", {
+                        insertDataCount: insertData.length,
+                        firstItemCreatedAt: insertData[0]?.created_at,
+                        activeMonth,
+                        adjustedCreatedAt
+                      });
                       const { data: insertedData, error } = await supabase.from("customers").insert(insertData).select("*");
 
                       if (error) {
                         logger.error("등록 오류:", error);
                         alert(`등록 중 오류가 발생했습니다: ${error.message}`);
                         return;
+                      }
+                      
+                      logger.log("sales 일괄등록 - 저장 후 확인:", {
+                        insertedDataCount: insertedData?.length || 0,
+                        firstItemCreatedAt: insertedData?.[0]?.created_at,
+                        firstItemCustomerName: insertedData?.[0]?.customer_name,
+                        firstItemStudentId: insertedData?.[0]?.student_id,
+                        expectedCreatedAt: adjustedCreatedAt
+                      });
+                      
+                      // 전월처리 시 created_at이 올바르게 저장되지 않았으면 수정
+                      if (adjustedCreatedAt && insertedData && insertedData.length > 0) {
+                        for (const item of insertedData) {
+                          if (item.created_at) {
+                            // 시간대 문제를 피하기 위해 문자열에서 직접 년/월 추출
+                            const savedDateStr = item.created_at;
+                            const expectedDateStr = adjustedCreatedAt;
+                            
+                            // YYYY-MM-DD 형식에서 년/월 추출
+                            const savedMatch = savedDateStr.match(/^(\d{4})-(\d{2})/);
+                            const expectedMatch = expectedDateStr.match(/^(\d{4})-(\d{2})/);
+                            
+                            if (savedMatch && expectedMatch) {
+                              const savedYear = parseInt(savedMatch[1]);
+                              const savedMonth = parseInt(savedMatch[2]);
+                              const expectedYear = parseInt(expectedMatch[1]);
+                              const expectedMonth = parseInt(expectedMatch[2]);
+                              
+                              if (savedYear !== expectedYear || savedMonth !== expectedMonth) {
+                                console.log("🔧 [sales 일괄등록] created_at 수정 필요:", {
+                                  id: item.id,
+                                  customer_name: item.customer_name,
+                                  savedDateStr,
+                                  expectedDateStr,
+                                  savedYear,
+                                  savedMonth,
+                                  expectedYear,
+                                  expectedMonth
+                                });
+                                logger.log("sales 일괄등록 - created_at 수정 필요:", {
+                                  id: item.id,
+                                  customer_name: item.customer_name,
+                                  savedCreatedAt: item.created_at,
+                                  expectedCreatedAt: adjustedCreatedAt,
+                                  savedYear,
+                                  savedMonth,
+                                  expectedYear,
+                                  expectedMonth
+                                });
+                                
+                                // created_at 수정
+                                const { error: updateError } = await supabase
+                                  .from("customers")
+                                  .update({ created_at: adjustedCreatedAt })
+                                  .eq("id", item.id);
+                                
+                                if (updateError) {
+                                  console.error("❌ [sales 일괄등록] created_at 수정 오류:", updateError);
+                                  logger.error("created_at 수정 오류:", updateError);
+                                } else {
+                                  console.log("✅ [sales 일괄등록] created_at 수정 완료:", { 
+                                    id: item.id,
+                                    newCreatedAt: adjustedCreatedAt
+                                  });
+                                  logger.log("created_at 수정 완료:", { 
+                                    id: item.id,
+                                    newCreatedAt: adjustedCreatedAt
+                                  });
+                                  // 수정된 데이터로 업데이트
+                                  item.created_at = adjustedCreatedAt;
+                                }
+                              }
+                            }
+                          }
+                        }
                       }
 
                       // student_management에도 저장 (status 필드 제거)
@@ -4444,6 +4551,39 @@ useEffect(() => {
                             logger.error("활동 로그 기록 오류:", logError);
                             // 로그 기록 실패해도 등록은 성공으로 처리
                           }
+                        }
+                      }
+
+                      // 전월처리로 등록된 경우 해당 달의 랭킹 스냅샷 업데이트
+                      if (activeMonth && insertedData && insertedData.length > 0) {
+                        try {
+                          const now = new Date();
+                          const currentYear = now.getFullYear();
+                          const currentMonth = now.getMonth() + 1;
+                          const targetYear = activeMonth > currentMonth ? currentYear - 1 : currentYear;
+                          
+                          logger.log("전월처리 일괄등록 완료 - 랭킹 스냅샷 업데이트:", { targetYear, activeMonth, count: insertedData.length });
+                          
+                          // 랭킹 스냅샷 업데이트 API 호출
+                          const response = await fetch("/api/ranking/update-snapshot", {
+                            method: "POST",
+                            headers: {
+                              "Content-Type": "application/json",
+                            },
+                            body: JSON.stringify({
+                              year: targetYear,
+                              month: activeMonth,
+                            }),
+                          });
+
+                          if (response.ok) {
+                            logger.log("랭킹 스냅샷 업데이트 완료");
+                          } else {
+                            logger.error("랭킹 스냅샷 업데이트 실패:", await response.text());
+                          }
+                        } catch (snapshotError) {
+                          logger.error("랭킹 스냅샷 업데이트 오류:", snapshotError);
+                          // 스냅샷 업데이트 실패해도 등록은 성공으로 처리
                         }
                       }
 

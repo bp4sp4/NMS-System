@@ -1224,25 +1224,42 @@ export default function BulkUploadModal({
             }
           }
 
-          // 전월처리 로직: payment_date와 created_at을 설정된 달로 조정
+          // 전월처리 로직: payment_date는 입력한 날짜 그대로 유지, created_at만 설정된 달로 조정
           let adjustedPaymentDate = data.paymentDate || null;
           let adjustedCreatedAt: string | undefined = undefined;
+          if (i === 0) {
+            logger.log("일괄등록 - 전월처리 확인:", { isPreviousMonth, rowIndex: i });
+          }
           if (isPreviousMonth) {
             const targetMonth = await getActivePreviousMonth();
+            if (i === 0) {
+              logger.log("일괄등록 - 전월처리 설정:", { targetMonth, rowIndex: i });
+            }
             if (targetMonth !== null) {
-              // payment_date가 있으면 그 연도를 사용, 없으면 현재 연도 사용
-              const currentYear = data.paymentDate 
-                ? new Date(data.paymentDate).getFullYear()
-                : new Date().getFullYear();
-              // 설정된 달의 마지막 날짜로 설정
-              // JavaScript Date는 month가 0-based이므로, targetMonth(1-12)를 그대로 사용하면 됩니다
-              // 예: targetMonth가 10이면 new Date(2025, 10, 0)는 2025년 11월 1일의 전날 = 2025년 10월 31일
-              // 따라서 targetMonth의 마지막 날을 구하려면 new Date(year, targetMonth, 0)를 사용합니다
-              const lastDayOfMonth = new Date(currentYear, targetMonth, 0).getDate();
-              const targetDate = `${currentYear}-${String(targetMonth).padStart(2, '0')}-${String(lastDayOfMonth).padStart(2, '0')}`;
-              adjustedPaymentDate = targetDate;
-              // created_at도 설정된 월의 마지막 날짜로 설정 (시간은 23:59:59로 설정)
-              adjustedCreatedAt = `${targetDate}T23:59:59.000Z`;
+              // payment_date는 입력한 날짜 그대로 유지 (변경하지 않음)
+              // created_at만 전월처리 설정된 달의 마지막 날짜로 설정
+              // 현재 연도 사용 (payment_date의 연도가 아닌)
+              const now = new Date();
+              const currentYear = now.getFullYear();
+              const currentMonth = now.getMonth() + 1;
+              // 전월처리 설정된 달이 현재 달보다 크면 전년도 처리
+              const targetYear = targetMonth > currentMonth ? currentYear - 1 : currentYear;
+              const lastDayOfMonth = new Date(targetYear, targetMonth, 0).getDate();
+              const createdDate = `${targetYear}-${String(targetMonth).padStart(2, '0')}-${String(lastDayOfMonth).padStart(2, '0')}`;
+              adjustedCreatedAt = `${createdDate}T23:59:59.000Z`;
+              if (i === 0) {
+                logger.log("일괄등록 - created_at 설정:", { 
+                  targetYear, 
+                  targetMonth, 
+                  adjustedCreatedAt,
+                  paymentDate: adjustedPaymentDate,
+                  rowIndex: i
+                });
+              }
+            } else {
+              if (i === 0) {
+                logger.warn("일괄등록 - 전월처리 설정이 활성화되어 있지 않음");
+              }
             }
           }
 
@@ -1280,6 +1297,22 @@ export default function BulkUploadModal({
           // 전월처리 시 created_at 명시적으로 설정
           if (adjustedCreatedAt) {
             insertData.created_at = adjustedCreatedAt;
+            if (i === 0) {
+              logger.log("일괄등록 - created_at 설정됨:", { 
+                adjustedCreatedAt,
+                insertDataCreatedAt: insertData.created_at,
+                isPreviousMonth,
+                rowIndex: i
+              });
+            }
+          } else {
+            if (i === 0) {
+              logger.log("일괄등록 - created_at 설정 안됨:", { 
+                adjustedCreatedAt,
+                isPreviousMonth,
+                rowIndex: i
+              });
+            }
           }
 
           // CRM에서는 student_management 테이블만, sales에서는 customers와 student_management 둘 다 저장
@@ -1287,6 +1320,9 @@ export default function BulkUploadModal({
           
           if (finalStatus === "학생관리") {
             // CRM: student_management만 저장
+            if (i === 0) {
+              logger.log("일괄등록 - student_management 저장:", { insertData, rowIndex: i });
+            }
             const { data: insertedStudentData, error } = await supabase.from("student_management").insert(insertData).select("*");
             
             if (error) {
@@ -1295,11 +1331,25 @@ export default function BulkUploadModal({
             } else {
               successCount++;
               insertedData = insertedStudentData || [];
+              if (i === 0) {
+                logger.log("일괄등록 - 저장된 데이터:", { 
+                  created_at: insertedData[0]?.created_at,
+                  customer_name: insertedData[0]?.customer_name,
+                  rowIndex: i
+                });
+              }
               // student_management 테이블에 저장된 데이터는 customers_activity_logs 외래키 제약조건 때문에 활동 로그 기록하지 않음
             }
           } else {
             // Sales: customers와 student_management 둘 다 저장
             // customers에 저장
+            if (i === 0) {
+              logger.log("일괄등록 - customers 저장:", { 
+                insertData,
+                created_at: insertData.created_at,
+                rowIndex: i
+              });
+            }
             const { data: customersData, error: customersError } = await supabase
               .from("customers")
               .insert(insertData)
@@ -1311,6 +1361,96 @@ export default function BulkUploadModal({
             } else {
               successCount++;
               insertedData = customersData || [];
+              
+              if (i === 0) {
+                logger.log("일괄등록 - 저장된 데이터 확인:", { 
+                  created_at: insertedData[0]?.created_at,
+                  customer_name: insertedData[0]?.customer_name,
+                  student_id: insertedData[0]?.student_id,
+                  payment_date: insertedData[0]?.payment_date,
+                  expectedCreatedAt: adjustedCreatedAt,
+                  rowIndex: i
+                });
+              }
+              
+              // 전월처리 시 created_at이 올바르게 저장되지 않았으면 수정
+              if (adjustedCreatedAt && insertedData[0]?.created_at) {
+                // 시간대 문제를 피하기 위해 문자열에서 직접 년/월 추출
+                const savedDateStr = insertedData[0].created_at;
+                const expectedDateStr = adjustedCreatedAt;
+                
+                // YYYY-MM-DD 형식에서 년/월 추출
+                const savedMatch = savedDateStr.match(/^(\d{4})-(\d{2})/);
+                const expectedMatch = expectedDateStr.match(/^(\d{4})-(\d{2})/);
+                
+                if (savedMatch && expectedMatch) {
+                  const savedYear = parseInt(savedMatch[1]);
+                  const savedMonth = parseInt(savedMatch[2]);
+                  const expectedYear = parseInt(expectedMatch[1]);
+                  const expectedMonth = parseInt(expectedMatch[2]);
+                  
+                  if (savedYear !== expectedYear || savedMonth !== expectedMonth) {
+                    console.log("🔧 [일괄등록] created_at 수정 필요:", {
+                      savedDateStr,
+                      expectedDateStr,
+                      savedYear,
+                      savedMonth,
+                      expectedYear,
+                      expectedMonth,
+                      rowIndex: i
+                    });
+                    logger.log("일괄등록 - created_at 수정 필요:", {
+                      savedCreatedAt: insertedData[0].created_at,
+                      expectedCreatedAt: adjustedCreatedAt,
+                      savedYear,
+                      savedMonth,
+                      expectedYear,
+                      expectedMonth,
+                      rowIndex: i
+                    });
+                    
+                    // created_at 수정
+                    const { error: updateError } = await supabase
+                      .from("customers")
+                      .update({ created_at: adjustedCreatedAt })
+                      .eq("id", insertedData[0].id);
+                    
+                    if (updateError) {
+                      console.error("❌ [일괄등록] created_at 수정 오류:", updateError);
+                      logger.error("created_at 수정 오류:", updateError);
+                    } else {
+                      console.log("✅ [일괄등록] created_at 수정 완료:", { 
+                        id: insertedData[0].id,
+                        newCreatedAt: adjustedCreatedAt,
+                        rowIndex: i
+                      });
+                      logger.log("created_at 수정 완료:", { 
+                        id: insertedData[0].id,
+                        newCreatedAt: adjustedCreatedAt,
+                        rowIndex: i
+                      });
+                      // 수정된 데이터로 업데이트
+                      insertedData[0].created_at = adjustedCreatedAt;
+                    }
+                  } else {
+                    if (i === 0) {
+                      console.log("✅ [일괄등록] created_at 올바르게 저장됨:", {
+                        savedYear,
+                        savedMonth,
+                        expectedYear,
+                        expectedMonth
+                      });
+                    }
+                  }
+                } else {
+                  if (i === 0) {
+                    console.warn("⚠️ [일괄등록] 날짜 형식 파싱 실패:", {
+                      savedDateStr,
+                      expectedDateStr
+                    });
+                  }
+                }
+              }
               
               // student_management에도 저장 (status 필드 제거)
               if (insertedData && insertedData.length > 0) {
@@ -1348,6 +1488,42 @@ export default function BulkUploadModal({
         } catch {
           failedCount++;
           errors.push(`${data.customerName}: 처리 중 오류 발생`);
+        }
+      }
+
+      // 전월처리로 등록된 경우 해당 달의 랭킹 스냅샷 업데이트
+      if (isPreviousMonth && successCount > 0) {
+        try {
+          const targetMonth = await getActivePreviousMonth();
+          if (targetMonth !== null) {
+            const now = new Date();
+            const currentYear = now.getFullYear();
+            const currentMonth = now.getMonth() + 1;
+            const targetYear = targetMonth > currentMonth ? currentYear - 1 : currentYear;
+            
+            logger.log("전월처리 일괄등록 완료 - 랭킹 스냅샷 업데이트:", { targetYear, targetMonth, successCount });
+            
+            // 랭킹 스냅샷 업데이트 API 호출
+            const response = await fetch("/api/ranking/update-snapshot", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                year: targetYear,
+                month: targetMonth,
+              }),
+            });
+
+            if (response.ok) {
+              logger.log("랭킹 스냅샷 업데이트 완료");
+            } else {
+              logger.error("랭킹 스냅샷 업데이트 실패:", await response.text());
+            }
+          }
+        } catch (snapshotError) {
+          logger.error("랭킹 스냅샷 업데이트 오류:", snapshotError);
+          // 스냅샷 업데이트 실패해도 등록은 성공으로 처리
         }
       }
 

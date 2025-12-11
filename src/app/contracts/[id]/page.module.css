@@ -242,6 +242,10 @@
   line-height: 1.6;
   color: #374151;
   font-size: 0.875rem;
+  user-select: text;
+  -webkit-user-select: text;
+  -moz-user-select: text;
+  -ms-user-select: text;
 }
 
 /* Admin 템플릿 에디터와 동일한 테이블 스타일 */

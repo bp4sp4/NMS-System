@@ -254,42 +254,135 @@ export default function PDFViewer({ file, onLoadSuccess, numPages, zoom }: PDFVi
     };
   }, [file, zoom, onLoadSuccess]); // file이나 zoom이 바뀌면 전체 재실행
 
-  // 캔버스를 DOM에 마운트하는 useEffect
+  // 캔버스를 DOM에 마운트하고 텍스트 레이어를 추가하는 useEffect
   useEffect(() => {
+    // 마운트 중 플래그로 중복 실행 방지
+    let isMounting = false;
+    
     // containerRef가 준비될 때까지 기다림
     const mountCanvases = async () => {
+      // 이미 마운트 중이면 스킵
+      if (isMounting) {
+        return;
+      }
+      
       let attempts = 0;
       while (!containerRef.current && attempts < 50) {
         await new Promise(resolve => setTimeout(resolve, 50));
         attempts++;
       }
       
-      if (containerRef.current && renderedPages.length > 0) {
+      if (containerRef.current && renderedPages.length > 0 && pdfRef.current && !isLoading) {
+        // 중복 마운트 방지
+        if (isMounting) {
+          return;
+        }
+        isMounting = true;
+        
         console.log("DOM 마운트 시작, 캔버스 개수:", renderedPages.length);
-        containerRef.current.innerHTML = ''; // 기존 DOM 정리
-        renderedPages.forEach((canvas, index) => {
+        
+        // 기존 DOM 정리 (중복 방지)
+        if (containerRef.current) {
+          containerRef.current.innerHTML = '';
+        }
+        
+        const pdf = pdfRef.current;
+        
+        // 기존 페이지가 있는지 확인하고 제거
+        const existingPages = containerRef.current?.querySelectorAll(`.${styles.pdfPage}`);
+        if (existingPages && existingPages.length > 0) {
+          existingPages.forEach(page => page.remove());
+        }
+        
+        // 모든 페이지를 순차적으로 추가 (비동기 처리)
+        for (let index = 0; index < renderedPages.length; index++) {
+          const canvas = renderedPages[index];
+          
+          // 이미 추가된 페이지인지 확인
+          const existingPage = containerRef.current?.querySelector(`[data-page-index="${index}"]`);
+          if (existingPage) {
+            continue; // 이미 있으면 스킵
+          }
+          
           const pageDiv = document.createElement('div');
           pageDiv.className = styles.pdfPage;
           // 페이지 번호는 1부터 시작 (index + 1)
           pageDiv.setAttribute('data-page-index', String(index));
-          pageDiv.appendChild(canvas);
+          
+          // 캔버스 래퍼 생성
+          const canvasWrapper = document.createElement('div');
+          canvasWrapper.style.position = 'relative';
+          canvasWrapper.style.display = 'inline-block';
+          canvasWrapper.appendChild(canvas);
+          
+          // 텍스트 레이어 div 생성
+          const textLayerDiv = document.createElement('div');
+          textLayerDiv.className = 'textLayer';
+          textLayerDiv.style.position = 'absolute';
+          textLayerDiv.style.left = '0';
+          textLayerDiv.style.top = '0';
+          textLayerDiv.style.width = `${canvas.width}px`;
+          textLayerDiv.style.height = `${canvas.height}px`;
+          textLayerDiv.style.userSelect = 'text';
+          textLayerDiv.style.webkitUserSelect = 'text';
+          textLayerDiv.style.pointerEvents = 'auto';
+          textLayerDiv.style.opacity = '0.01'; // 거의 투명하게 (선택만 가능)
+          textLayerDiv.style.cursor = 'text';
+          textLayerDiv.style.overflow = 'hidden';
+          
+          // 텍스트 레이어에 텍스트 추가
+          try {
+            const page = await pdf.getPage(index + 1);
+            const viewport = page.getViewport({ scale: zoom });
+            const textContent = await page.getTextContent();
+            
+            // 텍스트 항목들을 span으로 렌더링
+            textContent.items.forEach((item: any) => {
+              if (item.str && item.str.trim()) {
+                const span = document.createElement('span');
+                span.textContent = item.str;
+                span.style.position = 'absolute';
+                span.style.left = `${item.transform[4]}px`;
+                span.style.top = `${viewport.height - item.transform[5]}px`;
+                span.style.fontSize = `${item.height}px`;
+                span.style.fontFamily = item.fontName || 'sans-serif';
+                span.style.transform = `scale(${item.transform[0]}, ${item.transform[3]})`;
+                span.style.transformOrigin = 'top left';
+                span.style.whiteSpace = 'pre';
+                span.style.cursor = 'text';
+                span.style.color = 'transparent'; // 텍스트는 투명하게 (선택만 가능)
+                span.style.userSelect = 'text';
+                span.style.webkitUserSelect = 'text';
+                textLayerDiv.appendChild(span);
+              }
+            });
+          } catch (error) {
+            console.error(`페이지 ${index + 1} 텍스트 레이어 생성 오류:`, error);
+          }
+          
+          canvasWrapper.appendChild(textLayerDiv);
+          pageDiv.appendChild(canvasWrapper);
           containerRef.current?.appendChild(pageDiv);
           console.log(`페이지 ${index + 1} DOM에 추가됨, 캔버스 크기:`, canvas.width, 'x', canvas.height);
-        });
+        }
+        
+        isMounting = false;
         console.log("DOM 마운트 완료, 총 페이지:", renderedPages.length);
       } else {
         console.log("DOM 마운트 조건 불만족:", {
           hasContainer: !!containerRef.current,
           pagesLength: renderedPages.length,
+          hasPdf: !!pdfRef.current,
+          isLoading,
           attempts
         });
       }
     };
     
-    if (renderedPages.length > 0) {
+    if (renderedPages.length > 0 && !isLoading) {
       mountCanvases();
     }
-  }, [renderedPages, isLoading]); // renderedPages와 isLoading이 변경될 때마다 실행
+  }, [renderedPages, isLoading, zoom]); // renderedPages, isLoading, zoom이 변경될 때마다 실행
 
   if (isLoading || !file) {
     return (

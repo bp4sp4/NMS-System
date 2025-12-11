@@ -8,17 +8,44 @@ interface SignaturePadProps {
   width?: number;
   height?: number;
   className?: string;
+  initialSignature?: string; // 기존 서명 데이터
 }
 
 export default function SignaturePad({ 
   onSignatureChange, 
   width = 400, 
   height = 300,
-  className = ""
+  className = "",
+  initialSignature
 }: SignaturePadProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isDrawing, setIsDrawing] = useState(false);
   const [hasSignature, setHasSignature] = useState(false);
+  
+  // 기존 서명 로드
+  useEffect(() => {
+    if (initialSignature && canvasRef.current) {
+      const canvas = canvasRef.current;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      
+      const img = new Image();
+      img.onload = () => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        setHasSignature(true);
+      };
+      img.src = initialSignature;
+    } else if (!initialSignature && canvasRef.current) {
+      // 초기 서명이 없으면 캔버스 초기화
+      const canvas = canvasRef.current;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        setHasSignature(false);
+      }
+    }
+  }, [initialSignature]);
 
   useEffect(() => {
     const canvas = canvasRef.current;

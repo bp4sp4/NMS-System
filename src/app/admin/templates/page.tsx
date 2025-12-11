@@ -155,13 +155,10 @@ export default function AdminTemplatesNewPage() {
     }
   };
 
-  // 템플릿 편집
+  // 템플릿 편집 - PDF 편집기로 이동
   const handleEditTemplate = (template: Template) => {
-    setEditingTemplate(template);
-    setTemplateName(template.name);
-    setTemplateDescription(template.description);
-    setTemplateContent(template.content);
-    setShowCreateModal(true);
+    // PDF 편집기로 이동하면서 템플릿 ID 전달
+    router.push(`/contracts/document-editor?templateId=${template.id}`);
   };
 
   // 폼 초기화

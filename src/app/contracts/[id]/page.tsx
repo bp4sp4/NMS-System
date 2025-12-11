@@ -454,10 +454,23 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
         return;
       }
       
+      // 기존 어노테이션 레이어 모두 제거 (중복 방지)
       pageElements.forEach((pageEl) => {
         const existingLayer = (pageEl as HTMLElement).querySelector(`.${editorStyles.annotationLayer}`);
         if (existingLayer) {
           existingLayer.remove();
+        }
+      });
+      
+      // 중복된 PDF 페이지 제거 (같은 페이지가 여러 개 있는 경우)
+      const pageMap = new Map<number, HTMLElement>();
+      pageElements.forEach((pageEl) => {
+        const pageIndex = parseInt((pageEl as HTMLElement).getAttribute('data-page-index') || '0');
+        if (pageMap.has(pageIndex)) {
+          // 중복된 페이지 제거
+          (pageEl as HTMLElement).remove();
+        } else {
+          pageMap.set(pageIndex, pageEl as HTMLElement);
         }
       });
       
@@ -469,9 +482,9 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
         const canvasRect = canvas.getBoundingClientRect();
         const pageRect = pageDiv.getBoundingClientRect();
         
-        // 해당 페이지의 어노테이션만 필터링
+        // 해당 페이지의 어노테이션만 필터링 (텍스트와 서명 필드)
         const pageAnnotations = annotations.filter(
-          (ann: any) => (ann.page || 0) === pageIndex && ann.type === 'text'
+          (ann: any) => (ann.page || 0) === pageIndex && (ann.type === 'text' || ann.type === 'signature')
         );
 
         if (pageAnnotations.length === 0) return;
@@ -515,6 +528,92 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
             margin: 0;
           `;
           
+          // 서명 필드 처리
+          if (annotation.type === 'signature') {
+            // 서명 데이터 찾기 (여러 위치에서 확인)
+            let signatureData = annotation.data;
+            
+            // annotation.data가 없으면 form_data에서 확인
+            if (!signatureData) {
+              signatureData = contract.form_data[annotation.id] || contract.form_data[String(annotation.id)];
+            }
+            
+            // 여전히 없으면 로컬 스토리지에서 확인
+            if (!signatureData) {
+              const storageKey = `contract_${resolvedParams.id}_annotation_${annotation.id}`;
+              signatureData = localStorage.getItem(storageKey);
+            }
+            
+            // 디버깅: 서명 데이터 확인
+            if (!signatureData) {
+              console.log('서명 데이터 없음:', {
+                annotationId: annotation.id,
+                annotationType: annotation.type,
+                hasAnnotationData: !!annotation.data,
+                hasFormData: !!contract.form_data[annotation.id],
+                formDataKeys: Object.keys(contract.form_data || {}),
+                annotation: annotation
+              });
+            }
+            
+            // 서명 데이터가 있으면 이미지 표시
+            if (signatureData && signatureData.trim() && signatureData.length > 0) {
+              const img = document.createElement('img');
+              img.src = signatureData;
+              img.alt = "서명";
+              img.style.cssText = `
+                width: 100%;
+                height: 100%;
+                object-fit: contain;
+                display: block;
+                border: 2px solid #3b82f6;
+                border-radius: 4px;
+                background: white;
+              `;
+              // 이미지 로드 실패 시 처리
+              img.onerror = () => {
+                console.error('서명 이미지 로드 실패:', signatureData?.substring(0, 50));
+                // 실패 시 placeholder 표시
+                img.style.display = 'none';
+                const placeholder = document.createElement('div');
+                placeholder.style.cssText = `
+                  width: 100%;
+                  height: 100%;
+                  display: flex;
+                  align-items: center;
+                  justify-content: center;
+                  border: 2px dashed #9ca3af;
+                  border-radius: 4px;
+                  background: rgba(243, 244, 246, 0.5);
+                  color: #6b7280;
+                  font-size: 0.875rem;
+                  user-select: none;
+                `;
+                placeholder.textContent = '서명 로드 실패';
+                annotationDiv.appendChild(placeholder);
+              };
+              annotationDiv.appendChild(img);
+            } else {
+              // 서명이 없으면 빈 필드 표시
+              const placeholder = document.createElement('div');
+              placeholder.style.cssText = `
+                width: 100%;
+                height: 100%;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                border: 2px dashed #9ca3af;
+                border-radius: 4px;
+                background: rgba(243, 244, 246, 0.5);
+                color: #6b7280;
+                font-size: 0.875rem;
+                user-select: none;
+              `;
+              placeholder.textContent = '서명 없음';
+              annotationDiv.appendChild(placeholder);
+            }
+          } else {
+            // 텍스트 필드 처리
           const input = document.createElement('input');
           input.type = 'text';
           input.setAttribute('data-annotation-id', annotation.id);
@@ -542,11 +641,54 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
             position: absolute;
             left: 0;
             top: 0;
-            cursor: default;
+            cursor: pointer;
             color: inherit;
+            user-select: all;
+            -webkit-user-select: all;
           `;
           
+          // 클릭 시 텍스트 필드 값 복사
+          input.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            const value = input.value;
+            if (value && value.trim()) {
+              try {
+                await navigator.clipboard.writeText(value);
+                // 복사 성공 피드백 (간단한 토스트 메시지)
+                const originalBg = input.style.backgroundColor;
+                input.style.backgroundColor = '#dbeafe';
+                input.style.transition = 'background-color 0.3s';
+                setTimeout(() => {
+                  input.style.backgroundColor = originalBg;
+                  setTimeout(() => {
+                    input.style.transition = '';
+                  }, 300);
+                }, 300);
+              } catch (err) {
+                console.error('복사 실패:', err);
+                // 폴백: 텍스트 선택
+                input.select();
+                input.setSelectionRange(0, 99999);
+              }
+            }
+          });
+          
+          // 더블클릭 시에도 복사
+          input.addEventListener('dblclick', async (e) => {
+            e.stopPropagation();
+            const value = input.value;
+            if (value && value.trim()) {
+              try {
+                await navigator.clipboard.writeText(value);
+              } catch (err) {
+                console.error('복사 실패:', err);
+              }
+            }
+          });
+          
           annotationDiv.appendChild(input);
+          }
+          
           annotationLayer.appendChild(annotationDiv);
         });
         
@@ -558,8 +700,13 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
       annotationsSetupRef.current = true;
     };
     
+    // contract가 변경되면 어노테이션 재설정 허용
+    if (contract) {
+      annotationsSetupRef.current = false;
+    }
+    
     setTimeout(setupAnnotations, 500);
-  }, [pdfPreviewUrl, numPages]); // contract 의존성 제거 - 무한 루프 방지
+  }, [pdfPreviewUrl, contract]); // numPages 의존성 제거 - 중복 실행 방지
 
   const handleDownloadPDF = async (e?: React.MouseEvent) => {
     if (e) {
@@ -671,13 +818,34 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
       
       // PDF 템플릿이면 어노테이션 포함 PDF 생성 API 사용
       if (isPdfTemplate) {
-        // 다운로드 전에 현재 입력 필드의 값을 수집
+        // 다운로드 전에 현재 입력 필드의 값을 수집 (텍스트와 서명 필드 모두)
         const currentFormData: Record<string, string> = {};
         if (contract?.form_data?.annotations && Array.isArray(contract.form_data.annotations)) {
           contract.form_data.annotations.forEach((annotation: any) => {
             const annotationId = String(annotation.id);
             const storageKey = `contract_${resolvedParams.id}_annotation_${annotationId}`;
             
+            if (annotation.type === 'signature') {
+              // 서명 필드: annotation.data 우선 사용
+              let signatureData = annotation.data;
+              
+              // annotation.data가 없으면 form_data에서 확인
+              if (!signatureData) {
+                signatureData = contract.form_data[annotationId] || contract.form_data[annotation.id];
+              }
+              
+              // 여전히 없으면 로컬 스토리지에서 확인
+              if (!signatureData) {
+                signatureData = localStorage.getItem(storageKey);
+              }
+              
+              // 서명 데이터가 있으면 저장
+              if (signatureData && signatureData.trim() && signatureData.length > 0) {
+                currentFormData[annotationId] = signatureData;
+                currentFormData[annotation.id] = signatureData; // 숫자 키도 추가
+              }
+            } else if (annotation.type === 'text') {
+              // 텍스트 필드: 기존 로직 사용
             // 1순위: 로컬 스토리지에서 읽기 (가장 최신 값)
             const storedValue = localStorage.getItem(storageKey);
             
@@ -694,6 +862,7 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
             const finalValue = storedValue || domValue || contractValue;
             currentFormData[annotationId] = finalValue;
             currentFormData[annotation.id] = finalValue; // 숫자 키도 추가
+            }
           });
         }
         
@@ -705,6 +874,26 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
         contract.form_data.annotations.forEach((annotation: any) => {
           const annotationId = String(annotation.id);
           const storageKey = `contract_${resolvedParams.id}_annotation_${annotationId}`;
+          
+          if (annotation.type === 'signature') {
+            // 서명 필드 디버깅
+            let signatureData = annotation.data;
+            if (!signatureData) {
+              signatureData = contract.form_data[annotationId] || contract.form_data[annotation.id];
+            }
+            if (!signatureData) {
+              signatureData = localStorage.getItem(storageKey);
+            }
+            
+            console.log(`  서명 어노테이션 ${annotationId}:`, {
+              annotationData: !!annotation.data,
+              formDataValue: !!contract.form_data[annotationId],
+              localStorageValue: !!localStorage.getItem(storageKey),
+              최종값: signatureData ? `${signatureData.substring(0, 50)}...` : '(없음)',
+              최종값길이: signatureData ? signatureData.length : 0
+            });
+          } else {
+            // 텍스트 필드 디버깅
           const storedValue = localStorage.getItem(storageKey);
           const inputElement = document.querySelector(
             `input[data-annotation-id="${annotationId}"]`
@@ -712,12 +901,13 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
           const domValue = inputElement?.value || '';
           const contractValue = contract.form_data[annotationId] || contract.form_data[annotation.id] || '';
           
-          console.log(`  어노테이션 ${annotationId}:`, {
+            console.log(`  텍스트 어노테이션 ${annotationId}:`, {
             로컬스토리지: storedValue || '(없음)',
             DOM값: domValue || '(없음)',
             Contract상태: contractValue || '(없음)',
             최종값: currentFormData[annotationId] || currentFormData[annotation.id] || '(없음)'
           });
+          }
         });
         console.log('=== 입력값 수집 완료 ===');
         
@@ -1100,6 +1290,7 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
             {pdfPreviewUrl ? (
               <div 
                 ref={pdfContainerRef}
+                key={pdfPreviewUrl} // PDF URL이 변경될 때마다 컨테이너 재생성
                 style={{ 
                   position: 'relative',
                   minHeight: '400px',

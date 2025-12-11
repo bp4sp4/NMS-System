@@ -679,10 +679,125 @@ export async function POST(request: NextRequest) {
     const pages = pdfDoc.getPages();
     logger.log('PDF 페이지 수:', pages.length);
 
-    // 각 어노테이션에 입력된 텍스트 추가
+    // 각 어노테이션에 입력된 텍스트 및 서명 추가
     let textAddedCount = 0;
-    annotations.forEach((annotation: any) => {
-      if (annotation.type !== 'text') return;
+    let signatureAddedCount = 0;
+    
+    // 서명 필드 먼저 처리 (async/await 사용)
+    for (const annotation of annotations) {
+      // 서명 필드 처리
+      if (annotation.type === 'signature') {
+        const pageIndex = annotation.page || 0;
+        if (pageIndex >= pages.length) {
+          logger.warn(`서명 필드 페이지 인덱스 ${pageIndex}가 범위를 벗어났습니다. (총 페이지: ${pages.length})`);
+          return;
+        }
+
+        const page = pages[pageIndex];
+        const { height: pageHeight, width: pageWidth } = page.getSize();
+
+        // 서명 데이터 가져오기
+        const annotationId = annotation.id;
+        const annotationIdStr = String(annotationId);
+        const annotationIdNum = typeof annotationId === 'string' && !isNaN(Number(annotationId)) ? Number(annotationId) : null;
+        
+        // 여러 방법으로 서명 데이터 찾기
+        let signatureData = annotation.data || 
+                      formData[annotationId] || 
+                      formData[annotationIdStr] || 
+                      (annotationIdNum !== null ? formData[annotationIdNum] : null) ||
+                      '';
+        
+        // base64 데이터인지 확인
+        if (!signatureData || typeof signatureData !== 'string' || !signatureData.startsWith('data:image')) {
+          logger.warn(`서명 필드 ${annotationId}에 유효한 서명 데이터가 없습니다.`);
+          return;
+        }
+
+        logger.log(`=== 서명 필드 ${annotationId} 처리 시작 ===`);
+        logger.log(`서명 데이터 확인:`, {
+          annotationId,
+          hasAnnotationData: !!annotation.data,
+          hasFormData: !!(formData[annotationId] || formData[annotationIdStr]),
+          signatureDataLength: signatureData.length,
+          signatureDataPrefix: signatureData.substring(0, 50)
+        });
+
+        try {
+          // base64 이미지를 PDF 이미지로 변환
+          // data:image/png;base64,xxxx 또는 data:image/jpeg;base64,xxxx 형식에서 base64 부분만 추출
+          const base64Data = signatureData.split(',')[1] || signatureData;
+          const imageBytes = Uint8Array.from(atob(base64Data), c => c.charCodeAt(0));
+          
+          // pdf-lib로 이미지 임베드 (PNG 또는 JPEG 지원)
+          let image: any;
+          let imageDims: any;
+          
+          if (signatureData.includes('data:image/png') || signatureData.includes('image/png')) {
+            image = await pdfDoc.embedPng(imageBytes);
+            imageDims = image.scale(0.5);
+          } else if (signatureData.includes('data:image/jpeg') || signatureData.includes('image/jpeg') || signatureData.includes('data:image/jpg') || signatureData.includes('image/jpg')) {
+            image = await pdfDoc.embedJpg(imageBytes);
+            imageDims = image.scale(0.5);
+          } else {
+            // 형식이 명시되지 않은 경우 PNG로 시도
+            try {
+              image = await pdfDoc.embedPng(imageBytes);
+              imageDims = image.scale(0.5);
+            } catch (pngError) {
+              // PNG 실패 시 JPEG로 시도
+              image = await pdfDoc.embedJpg(imageBytes);
+              imageDims = image.scale(0.5);
+            }
+          }
+
+          // 좌표 변환 (텍스트 필드와 동일한 로직)
+          const zoom = 1.5;
+          const xPt = annotation.x / zoom;
+          const widthPt = (annotation.width || 200) / zoom;
+          const heightPt = (annotation.height || 100) / zoom;
+          const yFromTop = annotation.y / zoom;
+          const yPt = pageHeight - yFromTop - heightPt; // 서명은 하단 기준
+
+          // 이미지 크기 조정 (어노테이션 영역에 맞춤)
+          const imageWidth = Math.min(widthPt, imageDims.width);
+          const imageHeight = (imageWidth / imageDims.width) * imageDims.height;
+          const finalImageHeight = Math.min(imageHeight, heightPt);
+
+          // 좌표 유효성 검사
+          if (xPt < 0 || xPt > pageWidth || yPt < 0 || yPt > pageHeight) {
+            logger.warn(`서명 필드 ${annotation.id}의 좌표가 페이지 범위를 벗어났습니다:`, {
+              xPt, yPt, pageWidth, pageHeight
+            });
+            return;
+          }
+
+          // PDF에 이미지 그리기
+          page.drawImage(image, {
+            x: xPt,
+            y: yPt,
+            width: imageWidth,
+            height: finalImageHeight,
+          });
+
+          signatureAddedCount++;
+          logger.log(`✅ 서명 추가 성공: ${annotation.id}`, {
+            xPt, yPt, imageWidth, finalImageHeight, pageIndex
+          });
+        } catch (error) {
+          logger.error(`❌ 서명 추가 오류 (어노테이션 ${annotation.id}):`, error);
+          logger.error('오류 상세:', {
+            errorMessage: error instanceof Error ? error.message : String(error),
+            annotation: { id: annotation.id, x: annotation.x, y: annotation.y, page: pageIndex }
+          });
+        }
+        continue;
+      }
+    }
+    
+    // 텍스트 필드 처리
+    for (const annotation of annotations) {
+      if (annotation.type !== 'text') continue;
 
       const pageIndex = annotation.page || 0;
       if (pageIndex >= pages.length) {
@@ -820,22 +935,22 @@ export async function POST(request: NextRequest) {
         // pdf-lib의 rgb 함수 사용 (color 형식 수정)
         // pdf-lib는 {r, g, b} 객체 형식을 지원하지 않으므로 rgb() 함수 사용
         const { rgb } = pdfLib;
-        const textColor = rgb(0.2, 0.2, 0.2); // 부드러운 회색 (너무 진하지 않게)
+        // 스타일 적용 확인을 위해 강제 붉은색으로 설정
+        const textColor = rgb(0, 0, 0);
+        
         
         // 텍스트 위치 조정
-        // pdf-lib의 drawText는 y 좌표를 텍스트 baseline 기준으로 사용
-        // yPt는 어노테이션 영역의 상단이므로, 텍스트를 영역 내에 맞추기 위해 조정
-        // 폰트 크기의 약 80% 정도 아래로 내려서 baseline 위치 계산
-        const textBaselineY = yPt - (fontSize * 0.8);
+        // pdf-lib drawText는 baseline 기준 → 약간 아래로 내려 중앙에 가깝게 보정
+        const textBaselineY = yPt - (fontSize * 1.2); // 텍스트를 조금 아래로 이동
         
         const drawOptions: any = {
-          x: xPt + 2, // 약간의 패딩
-          y: textBaselineY, // 텍스트 baseline 위치 (어노테이션 영역 내에 맞춤)
+          x: xPt, // 좌우 패딩 제거
+          y: textBaselineY,
           size: fontSize,
           font: font,
-          color: textColor, // pdf-lib의 rgb 함수로 생성한 색상
-          maxWidth: Math.max(widthPt - 4, 10), // 최소 너비 보장
-          opacity: 1.0, // 완전 불투명
+          color: textColor,
+          maxWidth: Math.max(widthPt, 10), // 패딩 제거에 맞춰 전체 폭 사용
+          opacity: 1.0,
         };
         
         logger.log(`drawText 옵션:`, drawOptions);
@@ -861,9 +976,9 @@ export async function POST(request: NextRequest) {
           textValueType: typeof textValue
         });
       }
-    });
+    }
 
-    logger.log(`총 ${textAddedCount}개의 텍스트가 추가되었습니다.`);
+    logger.log(`총 ${textAddedCount}개의 텍스트와 ${signatureAddedCount}개의 서명이 추가되었습니다.`);
 
     // 수정된 PDF 저장
     // pdf-lib는 원본 PDF의 모든 내용을 자동으로 보존합니다
@@ -887,11 +1002,25 @@ export async function POST(request: NextRequest) {
     }
 
     // PDF 응답 반환
-    // Uint8Array를 Buffer로 변환하여 NextResponse에 전달
-    return new NextResponse(Buffer.from(modifiedPdfBytes), {
+    // modifiedPdfBytes가 Uint8Array인지 보장하고 파일명을 안전하게 인코딩
+    const pdfResultBytes =
+      modifiedPdfBytes instanceof Uint8Array
+        ? modifiedPdfBytes
+        : new TextEncoder().encode(String(modifiedPdfBytes));
+
+    const rawTitle = `${contract.title || '계약서'}_${contract.contract_number || contractId}` || 'contract';
+    const safeTitle = rawTitle
+      .toString()
+      .normalize('NFKD')
+      .replace(/[^\w.-]+/g, '_')
+      .replace(/_+/g, '_')
+      .replace(/^_+|_+$/g, '') || 'contract';
+    const encodedFilename = encodeURIComponent(`${safeTitle}.pdf`);
+
+    return new NextResponse(Buffer.from(pdfResultBytes), {
       headers: {
         'Content-Type': 'application/pdf',
-        'Content-Disposition': `attachment; filename="${contract.title || '계약서'}_${contract.contract_number || contractId}.pdf"`,
+        'Content-Disposition': `attachment; filename="${encodedFilename}"`,
         'Cache-Control': 'no-cache'
       }
     });

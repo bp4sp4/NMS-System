@@ -186,6 +186,10 @@ export async function POST(request: NextRequest) {
     safeContent = safeContent.replace(/<span[^>]*>/g, '<span>');
     safeContent = safeContent.replace(/<div[^>]*>/g, '<div>');
     safeContent = safeContent.replace(/<p[^>]*>/g, '<p>');
+    // 색상 속성 및 font 태그 제거하여 전역 스타일 강제 적용
+    safeContent = safeContent.replace(/\s*color\s*=\s*["'][^"']*["']/gi, '');
+    safeContent = safeContent.replace(/<font[^>]*>/gi, '<span>');
+    safeContent = safeContent.replace(/<\/font>/gi, '</span>');
     
     // 빈 태그 정리
     safeContent = safeContent.replace(/\s+/g, ' ');
@@ -224,18 +228,17 @@ export async function POST(request: NextRequest) {
       font-family: 'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Helvetica Neue', 'Helvetica', 'Arial', sans-serif !important;
       background: transparent !important;
       background-color: transparent !important;
-      
       outline: none !important;
       box-shadow: none !important;
       color: #000000 !important;
     }
     body { 
       font-family: 'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Helvetica Neue', 'Helvetica', 'Arial', sans-serif !important; 
-      line-height: 1.8; 
+      line-height: 1.2; 
       color: #000000 !important; 
-      font-size: 16px; 
+      font-size: 13px; 
       margin: 0; 
-      padding: 20px; 
+      padding: 0; 
       max-width: 100%;
       width: 100%;
       -webkit-font-smoothing: antialiased;
@@ -249,17 +252,20 @@ export async function POST(request: NextRequest) {
       font-family: 'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Helvetica Neue', 'Helvetica', 'Arial', sans-serif !important;
       color: #000000 !important;
       background: transparent !important;
+      line-height: 1.2 !important;
+      margin: 0 0 2px 0 !important;
+      padding: 0 !important;
     }
     
     strong {
       font-weight: bold;
       font-size: 23px;
     }
-    h1, h2, h3 { color: #000; margin-top: 1.5em; margin-bottom: 0.5em; font-weight: bold; }
-    h1 { font-size: 28px; border-bottom: 2px solid #000; padding-bottom: 10px; }
-    h2 { font-size: 22px; }
-    h3 { font-size: 20px; }
-    p { margin-bottom: 1em; font-size: 16px; }
+    h1, h2, h3 { color: #000000 !important; margin-top: 1em; margin-bottom: 0.3em; font-weight: bold; }
+    h1 { font-size: 26px; border-bottom: 2px solid #000; padding-bottom: 6px; }
+    h2 { font-size: 20px; }
+    h3 { font-size: 18px; }
+    p { margin-bottom: 0.35em; font-size: 14px; }
     .contract-content { 
       max-width: 100%; 
       width: 100%; 
@@ -394,13 +400,13 @@ export async function POST(request: NextRequest) {
       
       outline: none !important;
       box-shadow: none !important;
-      color: #000000 !important;
+      color:rgb(253, 0, 0) !important;
     }
     body { 
       font-family: 'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Helvetica Neue', 'Helvetica', 'Arial', sans-serif; 
-      line-height: 1.8; 
-      color: #000000 !important; 
-      font-size: 16px; 
+      line-height: 1.05; 
+      color:rgb(239, 4, 4) !important; 
+      font-size: 13px; 
       margin: 0; 
       padding: 0; 
       max-width: 100%;
@@ -410,11 +416,11 @@ export async function POST(request: NextRequest) {
       font-display: swap;
       background: white !important;
     }
-    h1, h2, h3 { color: #000; margin-top: 1.5em; margin-bottom: 0.5em; font-weight: bold; }
+    h1, h2, h3 { color: #ff0000 !important; margin-top: 1.5em; margin-bottom: 0.5em; font-weight: bold; }
     h1 { font-size: 28px; border-bottom: 2px solid #000; padding-bottom: 10px; }
     h2 { font-size: 22px; }
     h3 { font-size: 20px; }
-    p { margin-bottom: 1em; font-size: 16px; }
+    p { margin: 0 !important; font-size: 16px; }
     .contract-content { 
       max-width: 100%; 
       width: 100%; 
@@ -449,8 +455,8 @@ export async function POST(request: NextRequest) {
     }
 
     table { width: 100%; border-collapse: collapse; margin: 1em 0; font-size: 14px; }
-    th, td { border: 1px solid #000; padding: 12px; text-align: left; background: transparent !important; color: #000000 !important; }
-    th { background: transparent !important; background-color: transparent !important; font-weight: bold; color: #000000 !important; }
+    th, td { border: 1px solid #000; padding: 12px; text-align: left; background: transparent !important; color: #ff0000 !important; }
+    th { background: transparent !important; background-color: transparent !important; font-weight: bold; color: #ff0000 !important; }
     img { max-width: 100%; height: auto; }
     .page-break { page-break-before: always; }
     @media print { 
@@ -537,16 +543,15 @@ export async function POST(request: NextRequest) {
       box-sizing: border-box;
       background: transparent !important;
       background-color: transparent !important;
-      
       outline: none !important;
       box-shadow: none !important;
-      color: #000000 !important;
+      color:rgb(255, 0, 0) !important;
     }
     body { 
       font-family: 'Noto Sans KR', 'Malgun Gothic', sans-serif; 
-      line-height: 1.8; 
-      color: #000000 !important; 
-      font-size: 16px; 
+      line-height: 1.2; 
+      color:rgb(255, 0, 0) !important; 
+      font-size: 13px; 
       margin: 0; 
       padding: 0; 
       max-width: 100%;
@@ -555,8 +560,8 @@ export async function POST(request: NextRequest) {
       -moz-osx-font-smoothing: grayscale;
       background: white !important;
     }
-    h1, h2, h3 { color: #000; margin-top: 1.5em; margin-bottom: 0.5em; font-weight: bold; }
-    h1 { font-size: 28px; border-bottom: 2px solid #000; padding-bottom: 10px; }
+    h1, h2, h3 { color: #ff0000 !important; margin-top: 1.5em; margin-bottom: 0.5em; font-weight: bold; }
+    h1 { font-size: 28px; border-bottom: 2px solid #000; padding-bottom: 10px; } 
     h2 { font-size: 22px; }
     h3 { font-size: 20px; }
     p { margin-bottom: 1em; font-size: 16px; }
@@ -570,8 +575,8 @@ export async function POST(request: NextRequest) {
     .signature-box { width: 200px; text-align: center; }
     .signature-line { border-bottom: 1px solid #333; height: 50px; margin-bottom: 10px; }
     table { width: 100%; border-collapse: collapse; margin: 1em 0; font-size: 14px; }
-    th, td { border: 1px solid #000; padding: 12px; text-align: left; background: transparent !important; color: #000000 !important; }
-    th { background: transparent !important; background-color: transparent !important; font-weight: bold; color: #000000 !important; }
+    th, td { border: 1px solid #000; padding: 12px; text-align: left; background: transparent !important; color: #ff0000 !important; }
+    th { background: transparent !important; background-color: transparent !important; font-weight: bold; color: #ff0000 !important; }
     img { max-width: 100%; height: auto; }
     .page-break { page-break-before: always; }
     @media print { 

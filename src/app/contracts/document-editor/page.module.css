@@ -8,7 +8,8 @@
 .editorContainer {
   display: flex;
   flex: 1;
-  overflow: hidden;
+  overflow: visible;
+  position: relative;
 }
 
 .loading {
@@ -45,6 +46,11 @@
   padding: 1.5rem;
   gap: 1.5rem;
   overflow-y: auto;
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 100vh;
+  z-index: 100;
 }
 
 /* 도구모음 */
@@ -184,6 +190,7 @@
   flex-direction: column;
   background: white;
   overflow: hidden;
+  margin-left: 280px;
 }
 
 /* 상단 툴바 */
@@ -413,14 +420,15 @@
 /* 크기 조절 핸들 */
 .resizeHandle {
   position: absolute;
-  width: 8px;
-  height: 8px;
+  width: 10px;
+  height: 10px;
   background: #2563eb;
   border: 2px solid white;
   border-radius: 50%;
   cursor: pointer;
   z-index: 30;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+  transition: transform 0.1s, background-color 0.1s;
 }
 
 .resizeHandle:hover {
@@ -496,12 +504,13 @@
 
 .annotationDelete {
   position: absolute;
-  top: -8px;
-  right: -8px;
-  width: 24px;
-  height: 24px;
+  top: -20px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 26px;
+  height: 26px;
   background: #ef4444;
-  border: none;
+  border: 2px solid white;
   border-radius: 50%;
   color: white;
   cursor: pointer;
@@ -509,8 +518,54 @@
   align-items: center;
   justify-content: center;
   opacity: 0;
-  transition: opacity 0.2s;
+  transition: opacity 0.2s, transform 0.2s, box-shadow 0.2s, background-color 0.2s, top 0.2s;
+  z-index: 40;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
 }
+
+.annotationToolbar {
+  position: absolute;
+  top: -32px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 4px;
+  background: #f3f4f6;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  padding: 4px;
+  z-index: 40;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  opacity: 0;
+  transition: opacity 0.2s, transform 0.2s;
+  pointer-events: none;
+}
+
+.annotationToolbar button {
+  width: 28px;
+  height: 28px;
+  background: transparent;
+  color: #6b7280;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.annotationToolbar button:hover {
+  background-color: #e5e7eb;
+  color: #374151;
+}
+
+.annotationToolbar button:last-child:hover {
+  background-color: #fee2e2;
+  color: #ef4444;
+}
+
 
 .annotation:hover .annotationDelete {
   opacity: 1;

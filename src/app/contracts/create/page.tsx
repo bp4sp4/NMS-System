@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import Header from "@/components/Navigation";
 import { logger } from "@/lib/logger";
 import { parseTemplate, renderTemplate, type ParsedTemplate } from "@/lib/templateParser";
-import { FileText, Download, Save, Upload } from "lucide-react";
+import { FileText, Download, Save, Upload, X } from "lucide-react";
 import SignaturePad from "@/components/SignaturePad";
 import { supabase } from "@/lib/supabase";
 import nextDynamic from "next/dynamic";
@@ -55,6 +55,38 @@ export default function CreateContractNewPage() {
   const [renderedContent, setRenderedContent] = useState<string>("");
   const [signatureData, setSignatureData] = useState<string>("");
   const [hasSignatureVariables, setHasSignatureVariables] = useState<boolean>(false);
+  const [showSignaturePad, setShowSignaturePad] = useState(false);
+  const [selectedSignatureAnnotationId, setSelectedSignatureAnnotationId] = useState<string | null>(null);
+  const selectedSignatureAnnotationIdRef = useRef<string | null>(null);
+  const signatureCompleteRef = useRef<string | null>(null);
+  const signatureTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const hasSignatureInPadRef = useRef<boolean>(false);
+  const domUpdateTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const signatureAnnotationDivRef = useRef<HTMLElement | null>(null);
+  
+  // selectedSignatureAnnotationId를 ref와 동기화
+  useEffect(() => {
+    selectedSignatureAnnotationIdRef.current = selectedSignatureAnnotationId;
+    
+    // 서명 필드 요소를 ref에 저장
+    if (selectedSignatureAnnotationId && pdfContainerRef.current) {
+      const annotationLayers = pdfContainerRef.current.querySelectorAll(
+        `.${documentEditorStyles.annotationLayer}`
+      );
+      
+      for (const layer of Array.from(annotationLayers)) {
+        const div = layer.querySelector(
+          `[data-annotation-id="${selectedSignatureAnnotationId}"]`
+        ) as HTMLElement;
+        if (div) {
+          signatureAnnotationDivRef.current = div;
+          break;
+        }
+      }
+    } else {
+      signatureAnnotationDivRef.current = null;
+    }
+  }, [selectedSignatureAnnotationId]);
   const [pdfPreviewUrl, setPdfPreviewUrl] = useState<string | null>(null);
   const [pdfFileUrl, setPdfFileUrl] = useState<string | null>(null);
   const [numPages, setNumPages] = useState<number>(0);
@@ -88,6 +120,11 @@ export default function CreateContractNewPage() {
       return;
     }
 
+    // 서명 패드 모달이 열려 있으면 재생성하지 않음
+    if (showSignaturePad) {
+      return;
+    }
+
     // 이미 설정 중이면 스킵
     if (isSettingUpRef.current) {
       return;
@@ -100,6 +137,11 @@ export default function CreateContractNewPage() {
     if (annotationsIdsRef.current === currentIds) {
       const existingLayer = pdfContainerRef.current.querySelector(`.${documentEditorStyles.annotationLayer}`);
       if (existingLayer) {
+        // 서명 패드 모달이 열려 있으면 재생성하지 않음
+        if (showSignaturePad) {
+          return;
+        }
+        
         // 입력 필드가 포커스되어 있는지 확인
         const hasFocusedInput = document.activeElement?.tagName === 'INPUT' && 
                                 document.activeElement?.closest(`.${documentEditorStyles.annotationLayer}`);
@@ -152,6 +194,11 @@ export default function CreateContractNewPage() {
         // 기존 어노테이션 레이어 확인
         const existingLayer = pageDiv.querySelector(`.${documentEditorStyles.annotationLayer}`);
         
+        // 서명 패드 모달이 열려 있으면 절대 제거하지 않음
+        if (showSignaturePad) {
+          return;
+        }
+        
         // 기존 레이어가 있고, 입력 필드가 포커스되어 있으면 절대 제거하지 않음
         if (existingLayer) {
           const hasFocusedInput = existingLayer.querySelector('input:focus');
@@ -164,9 +211,9 @@ export default function CreateContractNewPage() {
           existingLayer.remove();
         }
 
-        // 해당 페이지의 어노테이션만 필터링
+        // 해당 페이지의 어노테이션만 필터링 (텍스트와 서명 필드)
         const pageAnnotations = annotations.filter(
-          (ann) => (ann.page || 0) === pageIndex && ann.type === 'text'
+          (ann) => (ann.page || 0) === pageIndex && (ann.type === 'text' || ann.type === 'signature')
         );
 
         if (pageAnnotations.length === 0) return;
@@ -193,7 +240,7 @@ export default function CreateContractNewPage() {
           const scaledX = annotation.x * scaleX;
           const scaledY = annotation.y * scaleY;
           const scaledWidth = (annotation.width || 200) * scaleX;
-          const scaledHeight = (annotation.height || 30) * scaleY;
+          const scaledHeight = (annotation.height || (annotation.type === 'signature' ? 100 : 30)) * scaleY;
 
           const annotationDiv = document.createElement('div');
           annotationDiv.setAttribute('data-annotation-id', annotation.id);
@@ -211,6 +258,74 @@ export default function CreateContractNewPage() {
             margin: 0;
           `;
 
+          // 서명 필드 처리
+          if (annotation.type === 'signature') {
+            // 서명 데이터가 있으면 이미지 표시
+            if (annotation.data) {
+              const img = document.createElement('img');
+              img.src = annotation.data;
+              img.alt = "서명";
+              img.style.cssText = `
+                width: 100%;
+                height: 100%;
+                object-fit: contain;
+                display: block;
+                border: 2px solid #3b82f6;
+                border-radius: 4px;
+                background: white;
+              `;
+              annotationDiv.appendChild(img);
+              
+              // 클릭 시 서명 패드 열기 (수정 가능)
+              annotationDiv.addEventListener('click', (e) => {
+                e.stopPropagation();
+                // annotationDiv를 ref에 저장 (실시간 업데이트를 위해)
+                signatureAnnotationDivRef.current = annotationDiv;
+                setSelectedSignatureAnnotationId(annotation.id);
+                // 기존 서명 데이터를 ref에 저장 (서명 패드에 로드하기 위해)
+                if (annotation.data) {
+                  signatureCompleteRef.current = annotation.data;
+                  hasSignatureInPadRef.current = true;
+                } else {
+                  signatureCompleteRef.current = null;
+                  hasSignatureInPadRef.current = false;
+                }
+                setShowSignaturePad(true);
+              });
+            } else {
+              // 서명이 없으면 빈 필드 표시
+              const placeholder = document.createElement('div');
+              placeholder.style.cssText = `
+                width: 100%;
+                height: 100%;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                border: 2px dashed #9ca3af;
+                border-radius: 4px;
+                background: rgba(243, 244, 246, 0.5);
+                color: #6b7280;
+                font-size: 0.875rem;
+                cursor: pointer;
+                user-select: none;
+              `;
+              placeholder.textContent = '클릭하여 서명하기';
+              annotationDiv.appendChild(placeholder);
+              
+              // 클릭 시 서명 패드 열기
+              placeholder.addEventListener('click', (e) => {
+                e.stopPropagation();
+                // annotationDiv를 ref에 저장 (실시간 업데이트를 위해)
+                signatureAnnotationDivRef.current = annotationDiv;
+                setSelectedSignatureAnnotationId(annotation.id);
+                // 기존 서명 데이터 초기화
+                signatureCompleteRef.current = null;
+                hasSignatureInPadRef.current = false;
+                setShowSignaturePad(true);
+              });
+            }
+          } else {
+            // 텍스트 필드 처리
           const input = document.createElement('input');
           input.type = 'text';
           input.setAttribute('data-annotation-id', annotation.id);
@@ -248,6 +363,8 @@ export default function CreateContractNewPage() {
           });
 
           annotationDiv.appendChild(input);
+          }
+
           annotationLayer.appendChild(annotationDiv);
         });
 
@@ -269,12 +386,17 @@ export default function CreateContractNewPage() {
       clearTimeout(timeoutId);
       isSettingUpRef.current = false;
     };
-  }, [pdfFileUrl, numPages]); // annotations를 의존성에서 완전히 제거
+  }, [pdfFileUrl, numPages, showSignaturePad]); // showSignaturePad 추가
 
   // annotations가 변경될 때만 ID 목록 업데이트 (입력 필드는 절대 재생성하지 않음)
   useEffect(() => {
     if (annotations.length === 0) {
       annotationsIdsRef.current = '';
+      return;
+    }
+    
+    // 서명 패드 모달이 열려 있으면 재생성하지 않음
+    if (showSignaturePad) {
       return;
     }
     
@@ -312,7 +434,7 @@ export default function CreateContractNewPage() {
     } else {
       annotationsIdsRef.current = currentIds;
     }
-  }, [annotations, pdfFileUrl]);
+  }, [annotations, pdfFileUrl, showSignaturePad]);
 
   // 템플릿 목록 로드
   const loadTemplates = async () => {
@@ -710,11 +832,101 @@ export default function CreateContractNewPage() {
   };
 
   // 서명 변경 핸들러
-  const handleSignatureChange = (signature: string) => {
+  const handleSignatureChange = useCallback((signature: string) => {
+    // 서명 필드용: 그리는 중에는 ref에 저장하고 DOM 직접 업데이트
+    const currentAnnotationId = selectedSignatureAnnotationIdRef.current;
+    if (currentAnnotationId) {
+      // ref에 저장
+      signatureCompleteRef.current = signature;
+      hasSignatureInPadRef.current = Boolean(signature && signature.length > 0);
+      
+      // 즉시 DOM 업데이트 (ref에 저장된 요소 사용, 없으면 찾기)
+      let annotationDiv = signatureAnnotationDivRef.current;
+      
+      // ref에 없으면 다시 찾기
+      if (!annotationDiv && pdfContainerRef.current) {
+        const annotationLayers = pdfContainerRef.current.querySelectorAll(
+          `.${documentEditorStyles.annotationLayer}`
+        );
+        
+        for (const layer of Array.from(annotationLayers)) {
+          const div = layer.querySelector(
+            `[data-annotation-id="${currentAnnotationId}"]`
+          ) as HTMLElement;
+          if (div) {
+            annotationDiv = div;
+            signatureAnnotationDivRef.current = div;
+            break;
+          }
+        }
+      }
+      
+      if (annotationDiv) {
+        if (signature && signature.length > 0) {
+          // 기존 이미지가 있으면 src만 업데이트 (더 빠름)
+          const existingImg = annotationDiv.querySelector('img') as HTMLImageElement;
+          if (existingImg) {
+            // src가 다를 때만 업데이트 (불필요한 리렌더링 방지)
+            if (existingImg.src !== signature) {
+              existingImg.src = signature;
+            }
+          } else {
+            // 이미지가 없으면 새로 추가
+            // 기존 모든 자식 요소 제거
+            while (annotationDiv.firstChild) {
+              annotationDiv.removeChild(annotationDiv.firstChild);
+            }
+            
+            const img = document.createElement('img');
+            img.src = signature;
+            img.alt = "서명";
+            img.style.cssText = `
+              width: 100%;
+              height: 100%;
+              object-fit: contain;
+              display: block;
+              border: 2px solid #3b82f6;
+              border-radius: 4px;
+              background: white;
+            `;
+            annotationDiv.appendChild(img);
+          }
+        } else {
+          // 서명이 비어있으면 placeholder 표시
+          const existingImg = annotationDiv.querySelector('img');
+          if (existingImg) {
+            // 이미지가 있으면 제거하고 placeholder 추가
+            while (annotationDiv.firstChild) {
+              annotationDiv.removeChild(annotationDiv.firstChild);
+            }
+            const placeholder = document.createElement('div');
+            placeholder.style.cssText = `
+              width: 100%;
+              height: 100%;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              border: 2px dashed #9ca3af;
+              border-radius: 4px;
+              background: rgba(243, 244, 246, 0.5);
+              color: #6b7280;
+              font-size: 0.875rem;
+              cursor: pointer;
+              user-select: none;
+            `;
+            placeholder.textContent = '클릭하여 서명하기';
+            annotationDiv.appendChild(placeholder);
+          }
+        }
+      }
+      
+      return;
+    }
+    
+    // 일반 서명 변수인 경우 (템플릿 기반)
     setSignatureData(signature);
-    // 서명이 변경되면 미리보기 업데이트
     updateRenderedContent(formData, parsedTemplate);
-  };
+  }, [formData, parsedTemplate]);
 
   // 서명 변수 매핑 (admin 템플릿의 서명 변수들을 실제 서명 데이터로 매핑)
   const getSignatureMapping = () => {
@@ -859,10 +1071,22 @@ export default function CreateContractNewPage() {
       let formDataToSave: any = { ...latestFormData, ...signatureMapping };
       const isUploadedTemplate = (selectedTemplate as any).isUploadedTemplate;
       if (isUploadedTemplate && selectedTemplate.form_data?.annotations) {
+        // annotations state를 사용하여 최신 서명 데이터 포함
+        // annotations state가 있으면 사용하고, 없으면 selectedTemplate의 annotations 사용
+        const baseAnnotations = annotations.length > 0 ? annotations : selectedTemplate.form_data.annotations;
+        
         // annotations를 업데이트하여 입력된 값 반영 (formDataRef에서 가져옴)
-        const updatedAnnotations = selectedTemplate.form_data.annotations.map((ann: any) => {
+        const updatedAnnotations = baseAnnotations.map((ann: any) => {
           if (ann.type === 'text' && latestFormData[ann.id]) {
             return { ...ann, content: latestFormData[ann.id] };
+          }
+          // 서명 필드의 경우 annotations state의 data 사용
+          if (ann.type === 'signature') {
+            // annotations state에서 해당 서명 찾기
+            const signatureAnnotation = annotations.find((a: any) => a.id === ann.id);
+            if (signatureAnnotation && signatureAnnotation.data) {
+              return { ...ann, data: signatureAnnotation.data };
+            }
           }
           return ann;
         });
@@ -919,7 +1143,14 @@ export default function CreateContractNewPage() {
 
           // 파일명 생성
           const timestamp = Date.now();
-          const fileName = `contracts/${timestamp}_${selectedTemplate.name || 'contract'}.pdf`;
+          // 파일명 sanitize (공백/한글 등 제거 -> Storage key 오류 방지)
+          const safeTemplateName = (selectedTemplate.name || 'contract')
+            .toString()
+            .normalize('NFKD')
+            .replace(/[^\w.-]+/g, '_')
+            .replace(/_+/g, '_')
+            .replace(/^_+|_+$/g, '') || 'contract';
+          const fileName = `contracts/${timestamp}_${safeTemplateName}.pdf`;
 
           // Supabase Storage에 업로드
           const { data: uploadData, error: uploadError } = await supabase.storage
@@ -1624,6 +1855,154 @@ export default function CreateContractNewPage() {
                 </div>
               </div>
             </div>
+
+            {/* 서명 패드 모달 */}
+            {showSignaturePad && (
+              <div className={styles.modal} onClick={(e) => {
+                if (e.target === e.currentTarget) {
+                  if (signatureTimeoutRef.current) {
+                    clearTimeout(signatureTimeoutRef.current);
+                  }
+                  signatureCompleteRef.current = null;
+                  hasSignatureInPadRef.current = false;
+                  setShowSignaturePad(false);
+                  setSelectedSignatureAnnotationId(null);
+                }
+              }}>
+                <div className={styles.modalContent} onClick={(e) => e.stopPropagation()}>
+                  <div className={styles.modalHeader}>
+                    <h2>서명 입력</h2>
+                    <button
+                      className={styles.modalClose}
+                      onClick={() => {
+                        if (signatureTimeoutRef.current) {
+                          clearTimeout(signatureTimeoutRef.current);
+                        }
+                        signatureCompleteRef.current = null;
+                        hasSignatureInPadRef.current = false;
+                        setShowSignaturePad(false);
+                        setSelectedSignatureAnnotationId(null);
+                      }}
+                    >
+                      <X size={24} />
+                    </button>
+                  </div>
+                  <div className={styles.modalBody}>
+                    <SignaturePad
+                      key={selectedSignatureAnnotationId || 'new'} // key를 추가하여 서명 필드 변경 시 재생성
+                      onSignatureChange={handleSignatureChange}
+                      width={400}
+                      height={300}
+                      initialSignature={
+                        selectedSignatureAnnotationId
+                          ? annotations.find(ann => ann.id === selectedSignatureAnnotationId)?.data
+                          : undefined
+                      }
+                    />
+                    <div style={{ marginTop: '1rem', display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+                      <button
+                        onClick={() => {
+                          // timeout 취소
+                          if (signatureTimeoutRef.current) {
+                            clearTimeout(signatureTimeoutRef.current);
+                          }
+                          signatureCompleteRef.current = null;
+                          hasSignatureInPadRef.current = false;
+                          setShowSignaturePad(false);
+                          setSelectedSignatureAnnotationId(null);
+                        }}
+                        style={{
+                          padding: '0.5rem 1rem',
+                          background: '#f3f4f6',
+                          border: '1px solid #d1d5db',
+                          borderRadius: '6px',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        취소
+                      </button>
+                      <button
+                        onClick={() => {
+                          if (signatureCompleteRef.current && selectedSignatureAnnotationId) {
+                            const signature = signatureCompleteRef.current;
+                            const annotationId = selectedSignatureAnnotationId;
+                            
+                            // timeout 취소
+                            if (signatureTimeoutRef.current) {
+                              clearTimeout(signatureTimeoutRef.current);
+                            }
+                            
+                            // DOM을 먼저 업데이트해서 서명이 바로 보이도록 함
+                            const annotationDiv = signatureAnnotationDivRef.current;
+                            if (annotationDiv && signature && signature.length > 0) {
+                              // 기존 모든 자식 요소 제거
+                              while (annotationDiv.firstChild) {
+                                annotationDiv.removeChild(annotationDiv.firstChild);
+                              }
+                              
+                              const img = document.createElement('img');
+                              img.src = signature;
+                              img.alt = "서명";
+                              img.style.cssText = `
+                                width: 100%;
+                                height: 100%;
+                                object-fit: contain;
+                                display: block;
+                                border: 2px solid #3b82f6;
+                                border-radius: 4px;
+                                background: white;
+                              `;
+                              annotationDiv.appendChild(img);
+                            }
+                            
+                            // 어노테이션 상태 업데이트 (DOM 업데이트 후)
+                            setAnnotations((prev) =>
+                              prev.map((ann) =>
+                                ann.id === annotationId
+                                  ? { ...ann, data: signature }
+                                  : ann
+                              )
+                            );
+                            
+                            // ref 초기화
+                            signatureCompleteRef.current = null;
+                            hasSignatureInPadRef.current = false;
+                            
+                            // 모달 닫기 (상태 업데이트 후, 약간의 지연을 두어 상태 업데이트가 완료되도록)
+                            requestAnimationFrame(() => {
+                              setShowSignaturePad(false);
+                              setSelectedSignatureAnnotationId(null);
+                              // annotationDiv ref는 유지 (setupAnnotations가 재생성할 때까지)
+                              // setupAnnotations가 재생성하면 자동으로 새로운 요소가 생성됨
+                            });
+                          } else {
+                            // 서명이 없으면 그냥 닫기
+                            if (signatureTimeoutRef.current) {
+                              clearTimeout(signatureTimeoutRef.current);
+                            }
+                            signatureCompleteRef.current = null;
+                            hasSignatureInPadRef.current = false;
+                            setShowSignaturePad(false);
+                            setSelectedSignatureAnnotationId(null);
+                            signatureAnnotationDivRef.current = null;
+                          }
+                        }}
+                        style={{
+                          padding: '0.5rem 1rem',
+                          background: '#2563eb',
+                          color: 'white',
+                          border: 'none',
+                          borderRadius: '6px',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        완료
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div className={styles.formFooter}>
               <button

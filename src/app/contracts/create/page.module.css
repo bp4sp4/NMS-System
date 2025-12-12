@@ -204,6 +204,9 @@
   background: #f9fafb;
   transition: all 0.2s ease;
   text-align: center;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
 }
 
 .templateCard:hover {
@@ -262,6 +265,7 @@
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s ease;
+  margin-top: auto;
 }
 
 .selectBtn:hover {

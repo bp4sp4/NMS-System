@@ -105,15 +105,17 @@ export async function POST(request: NextRequest) {
     
     logger.log('경영지원본부 여부:', isManagementSupport);
 
-    // 계약서 작성자 확인을 위한 추가 로직
+    // 계약서 작성자 및 할당 확인을 위한 추가 로직
     let isContractAuthor = false;
+    let isAssignedContract = false;
     
-    // 계약서 ID가 있는 경우 작성자 확인
+    // 계약서 ID가 있는 경우 작성자 및 할당 확인
     const contractId = body?.contractId;
-    logger.log('계약서 작성자 확인:', { contractId, userId });
+    logger.log('계약서 작성자 및 할당 확인:', { contractId, userId });
     
     if (contractId && userId) {
       try {
+        // 계약서 조회
         const { data: contract, error: contractError } = await supabaseAdmin
           .from('contracts')
           .select('applicant_id')
@@ -122,22 +124,43 @@ export async function POST(request: NextRequest) {
           
         logger.log('계약서 조회 결과:', { contract, contractError });
         
+        // 작성자 확인
         if (!contractError && contract?.applicant_id === userId) {
           isContractAuthor = true;
           logger.log('계약서 작성자 확인됨:', { isContractAuthor });
         }
+        
+        // 할당 확인 (전자계약 시스템)
+        const { data: assignment } = await supabaseAdmin
+          .from('contract_assignments')
+          .select('*')
+          .eq('contract_id', contractId)
+          .eq('assigned_to', userId)
+          .maybeSingle();
+          
+        if (assignment) {
+          isAssignedContract = true;
+          logger.log('계약서 할당 확인됨:', { isAssignedContract });
+        }
       } catch (error) {
-        logger.warn('계약서 작성자 확인 오류:', error);
+        logger.warn('계약서 작성자/할당 확인 오류:', error);
       }
     }
     
     const hasAdminAccess = isAdmin || isSuperAdmin;
     
-    logger.log('최종 권한 확인:', { isManagementSupport, isContractAuthor, hasAdminAccess, isAdmin, isSuperAdmin });
+    logger.log('최종 권한 확인:', { 
+      isManagementSupport, 
+      isContractAuthor, 
+      isAssignedContract,
+      hasAdminAccess, 
+      isAdmin, 
+      isSuperAdmin 
+    });
     
-    // 경영지원본부, 계약서 작성자, 또는 관리자가 아닌 경우 PDF 생성 권한 없음
-    if (!hasAdminAccess && !isManagementSupport && !isContractAuthor) {
-      return NextResponse.json({ error: 'PDF 다운로드 권한이 없습니다. 계약서 작성자, 경영지원본부, 또는 관리자만 다운로드할 수 있습니다.' }, { status: 403 });
+    // 경영지원본부, 계약서 작성자, 할당된 계약서, 또는 관리자가 아닌 경우 PDF 생성 권한 없음
+    if (!hasAdminAccess && !isManagementSupport && !isContractAuthor && !isAssignedContract) {
+      return NextResponse.json({ error: 'PDF 다운로드 권한이 없습니다. 계약서 작성자, 할당된 계약서, 경영지원본부, 또는 관리자만 다운로드할 수 있습니다.' }, { status: 403 });
     }
   } catch (error) {
     logger.error('PDF 생성 권한 확인 오류:', error);

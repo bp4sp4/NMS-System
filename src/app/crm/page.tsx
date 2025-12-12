@@ -578,7 +578,8 @@ export default function CRMDBPage() {
           .eq("user_id", user.id)
           .single();
 
-        if (error) {
+        // 406 (Not Acceptable) 또는 PGRST116 (not found) 오류는 무시
+        if (error && error.code !== 'PGRST116' && error.status !== 406) {
           logger.error("권한 확인 오류:", error);
           return;
         }

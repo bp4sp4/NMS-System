@@ -7,7 +7,7 @@ import Header from "@/components/Navigation";
 import { logger } from "@/lib/logger";
 import TemplateEditor from "@/components/TemplateEditor";
 import { parseTemplate, validateTemplate, type ParsedTemplate } from "@/lib/templateParser";
-import { Plus, Save, Eye, Trash2, Edit, FileText, Upload } from "lucide-react";
+import { Plus, Save, Eye, Trash2, Edit, FileText, Upload, Users } from "lucide-react";
 import styles from "./page.module.css";
 
 interface Template {
@@ -264,10 +264,11 @@ export default function AdminTemplatesNewPage() {
               />
               <button
                 className={styles.createBtn}
-                onClick={() => setShowCreateModal(true)}
+                onClick={() => router.push("/contracts/create-assign")}
+                style={{ backgroundColor: '#10b981' }}
               >
-                <Plus size={16} />
-                새 템플릿 생성
+                <Users size={16} />
+                계약 지정
               </button>
             </div>
           </div>
@@ -285,6 +286,14 @@ export default function AdminTemplatesNewPage() {
                   <div className={styles.templateHeader}>
                     <h3 className={styles.templateName}>{template.name}</h3>
                     <div className={styles.templateActions}>
+                      <button
+                        className={styles.actionBtn}
+                        onClick={() => router.push("/contracts/create-assign")}
+                        title="계약 지정"
+                        style={{ backgroundColor: '#10b981', color: 'white' }}
+                      >
+                        <Users size={16} />
+                      </button>
                       <button
                         className={styles.actionBtn}
                         onClick={() => handleEditTemplate(template)}

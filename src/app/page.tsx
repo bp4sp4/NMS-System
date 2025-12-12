@@ -200,18 +200,27 @@ export default function HomePage() {
       
       // user_permissions 테이블에서 확인
       try {
-        const { data: permissionData } = await supabase
+        const { data: permissionData, error: permissionError } = await supabase
           .from('user_permissions')
           .select('permission_type')
           .eq('user_id', user.id)
           .single();
+        
+        // 406 (Not Acceptable) 또는 PGRST116 (not found) 오류는 무시
+        if (permissionError && permissionError.code !== 'PGRST116' && permissionError.status !== 406) {
+          console.error('권한 조회 오류:', permissionError);
+        }
         
         if (permissionData?.permission_type === 'freelancer') {
           setIsFreelancer(true);
         } else {
           setIsFreelancer(false);
         }
-      } catch (error) {
+      } catch (error: any) {
+        // 406 오류는 RLS 정책 문제일 수 있으므로 무시
+        if (error?.status !== 406 && error?.code !== 'PGRST116') {
+          console.error('권한 조회 오류:', error);
+        }
         // 권한 확인 실패 시 position으로 판단
         setIsFreelancer(positionText.includes("프리랜서"));
       }
@@ -854,18 +863,27 @@ export default function HomePage() {
         // user_permissions 테이블에서도 확인
         let hasMasterPermission = false;
         try {
-          const { data: permissionData } = await supabase
+          const { data: permissionData, error: permissionError } = await supabase
             .from("user_permissions")
             .select("permission_type")
             .eq("user_id", user.id)
             .single();
+
+          // 406 (Not Acceptable) 또는 PGRST116 (not found) 오류는 무시
+          if (permissionError && permissionError.code !== 'PGRST116' && permissionError.status !== 406) {
+            console.error('권한 조회 오류:', permissionError);
+          }
 
           if (permissionData) {
             hasMasterPermission = 
               permissionData.permission_type === "master_admin" ||
               permissionData.permission_type === "branch_manager";
           }
-        } catch (error) {
+        } catch (error: any) {
+          // 406 오류는 RLS 정책 문제일 수 있으므로 무시
+          if (error?.status !== 406 && error?.code !== 'PGRST116') {
+            console.error('권한 조회 오류:', error);
+          }
           // user_permissions 테이블에 데이터가 없어도 기존 로직 사용
         }
 

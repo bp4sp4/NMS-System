@@ -9,7 +9,7 @@ import { logger } from "@/lib/logger";
 import { supabase } from "@/lib/supabase";
 import { FileText, Plus, Eye, Download, Trash2, Edit, ExternalLink, Upload } from "lucide-react";
 import styles from "./page.module.css";
-import Pagination from "@/components/Pagination";
+import { isAdmin } from "@/lib/contractPermissions";
 
 interface Contract {
   id: string;
@@ -20,7 +20,14 @@ interface Contract {
   rendered_content: string;
   created_at: string;
   updated_at: string;
-  created_by: string;
+  created_by?: string;
+  submitted_at?: string;
+  assignment_status?: string;
+  template?: {
+    id: string;
+    name: string;
+    description: string;
+  };
 }
 
 export default function ContractsPage() {
@@ -31,11 +38,10 @@ export default function ContractsPage() {
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [totalCount, setTotalCount] = useState(0);
-  const pageSize = 6;
+  const [hasPendingContracts, setHasPendingContracts] = useState(false);
+  const [checkingPending, setCheckingPending] = useState(true);
 
-  // 계약서 목록 로드 (useCallback으로 메모이제이션)
+  // 제출된 계약서 목록 로드 (useCallback으로 메모이제이션)
   const loadContracts = useCallback(async () => {
     try {
       setLoading(true);
@@ -46,65 +52,26 @@ export default function ContractsPage() {
         return;
       }
       
-      // Supabase 세션에서 토큰 가져오기
-      const { data: { session } } = await supabase.auth.getSession();
-      
-      if (!session?.access_token) {
-        // 사용자 정보를 쿠키에 저장
-        document.cookie = `userId=${encodeURIComponent(user.id)}; path=/; max-age=3600`;
-        document.cookie = `userBranch=${encodeURIComponent(user.branch)}; path=/; max-age=3600`;
-        
-        // GET 요청으로 시도
-        const response = await fetch(`/api/contracts?page=${currentPage}&pageSize=${pageSize}`, {
-          method: 'GET',
-          headers: {
-            'Content-Type': 'application/json'
-          }
-        });
-        
-        if (response.ok) {
-          const data = await response.json();
-          // 파일 업로드로 만든 계약서(template_id가 "00000000-0000-0000-0000-000000000000")는 제외
-          const filteredContracts = (data.contracts || []).filter((contract: Contract) => 
-            contract.template_id !== "00000000-0000-0000-0000-000000000000"
-          );
-          setContracts(filteredContracts);
-          setTotalCount(filteredContracts.length);
-        } else {
-          const errorData = await response.json().catch(() => ({ error: '알 수 없는 오류' }));
-          
-          if (response.status === 500) {
-            setError(`서버 오류가 발생했습니다: ${errorData.details || errorData.error}`);
-          } else {
-            setError(errorData.error || `계약서를 불러오는 중 오류가 발생했습니다. (${response.status})`);
-          }
-        }
-        return;
-      }
-      
-      // 세션이 있는 경우 GET 요청
-      const response = await fetch(`/api/contracts?page=${currentPage}&pageSize=${pageSize}`, {
+      // 제출된 계약서만 조회 (completed 상태)
+      const response = await fetch(`/api/contracts/my?status=completed`, {
         method: 'GET',
         headers: {
-          'Authorization': `Bearer ${session.access_token}`,
           'Content-Type': 'application/json'
         }
       });
       
       if (response.ok) {
         const data = await response.json();
-        // 파일 업로드로 만든 계약서(template_id가 "00000000-0000-0000-0000-000000000000")는 제외
-        const filteredContracts = (data.contracts || []).filter((contract: Contract) => 
-          contract.template_id !== "00000000-0000-0000-0000-000000000000"
-        );
-        setContracts(filteredContracts);
-        setTotalCount(filteredContracts.length);
-      } else if (response.status === 401) {
-        setError('인증이 필요합니다.');
-        router.push('/auth/login');
+        setContracts(data.contracts || []);
       } else {
         const errorData = await response.json().catch(() => ({ error: '알 수 없는 오류' }));
-        setError(errorData.error || `계약서를 불러오는 중 오류가 발생했습니다. (${response.status})`);
+        
+        if (response.status === 401) {
+          setError('인증이 필요합니다.');
+          router.push('/auth/login');
+        } else {
+          setError(errorData.error || `계약서를 불러오는 중 오류가 발생했습니다. (${response.status})`);
+        }
       }
     } catch (error) {
       logger.error('계약서 로드 오류:', error);
@@ -112,19 +79,52 @@ export default function ContractsPage() {
     } finally {
       setLoading(false);
     }
-  }, [user, currentPage, pageSize, router]);
+  }, [user, router]);
+
+  // pending 계약서 확인
+  const checkPendingContracts = useCallback(async () => {
+    if (!user || isLoading) return;
+    
+    try {
+      const response = await fetch("/api/contracts/pending", {
+        method: "GET",
+        headers: {
+          "Content-Type": "application/json",
+        },
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        const pendingCount = data.contracts?.length || 0;
+        setHasPendingContracts(pendingCount > 0);
+        
+        // pending 계약서가 있으면 자동으로 pending 페이지로 리다이렉트
+        if (pendingCount > 0) {
+          router.push('/contracts/pending');
+          return;
+        }
+      }
+    } catch (err) {
+      logger.error('Pending 계약서 확인 오류:', err);
+    } finally {
+      setCheckingPending(false);
+    }
+  }, [user, isLoading, router]);
 
   useEffect(() => {
-    // 사용자 인증이 완료된 후에만 계약서 로드
+    // 사용자 인증이 완료된 후에만 pending 확인
     if (user && !isLoading) {
+      checkPendingContracts();
+    }
+  }, [user, isLoading, checkPendingContracts]);
+
+  useEffect(() => {
+    // pending이 없고 확인이 완료되었을 때만 제출된 계약서 로드
+    if (user && !isLoading && !checkingPending && !hasPendingContracts) {
       loadContracts();
     }
-  }, [user, isLoading, loadContracts]);
+  }, [user, isLoading, checkingPending, hasPendingContracts, loadContracts]);
 
-  // 페이지 변경 핸들러
-  const handlePageChange = (page: number) => {
-    setCurrentPage(page);
-  };
 
   // 계약서 제목 생성 함수
   const generateContractTitle = (contract: Contract) => {
@@ -206,7 +206,7 @@ export default function ContractsPage() {
     }
   };
 
-  if (isLoading) {
+  if (isLoading || checkingPending) {
     return (
       <div className={styles.loading}>
         <div className={styles.loadingSpinner}></div>
@@ -215,15 +215,20 @@ export default function ContractsPage() {
     );
   }
 
+  // pending 계약서가 있으면 리다이렉트 중이므로 아무것도 렌더링하지 않음
+  if (hasPendingContracts) {
+    return null;
+  }
+
   return (
     <MaintenanceGuard>
     <div className={styles.container}>
       <Header />
       <div className={styles.content}>
         <div className={styles.header}>
-          <h1 className={styles.title}>계약서 관리</h1>
+          <h1 className={styles.title}>제출된 전자계약</h1>
           <p className={styles.subtitle}>
-            생성된 계약서를 확인하고 관리하세요
+            작성 완료된 계약서를 확인하세요
           </p>
         </div>
 
@@ -237,6 +242,24 @@ export default function ContractsPage() {
         <div className={styles.actionsSection}>
           <button
             className={styles.createBtn}
+            onClick={() => router.push('/contracts/my')}
+            style={{ marginRight: '0.75rem', backgroundColor: '#10b981' }}
+          >
+            <FileText size={16} />
+            내 전자계약 전체보기
+          </button>
+          {isAdmin(user) && (
+            <button
+              className={styles.createBtn}
+              onClick={() => router.push('/contracts/create-assign')}
+              style={{ marginRight: '0.75rem' }}
+            >
+              <Plus size={16} />
+              계약서 생성 및 할당
+            </button>
+          )}
+          <button
+            className={styles.createBtn}
             onClick={() => router.push('/contracts/create')}
           >
             <Plus size={16} />
@@ -247,14 +270,14 @@ export default function ContractsPage() {
         {(!contracts || contracts.length === 0) ? (
           <div className={styles.emptyState}>
             <FileText size={48} className={styles.emptyIcon} />
-            <h3>생성된 계약서가 없습니다</h3>
-            <p>새 계약서를 생성하여 시작하세요.</p>
+            <h3>제출된 계약서가 없습니다</h3>
+            <p>작성 완료된 계약서가 없습니다.</p>
             <button
               className={styles.createFirstBtn}
-              onClick={() => router.push('/contracts/create')}
+              onClick={() => router.push('/contracts/my')}
             >
-              <Plus size={16} />
-              첫 계약서 생성하기
+              <FileText size={16} />
+              내 전자계약 전체보기
             </button>
           </div>
         ) : (
@@ -266,15 +289,24 @@ export default function ContractsPage() {
                     <FileText size={24} />
                   </div>
                   <div className={styles.contractInfo}>
-                    <h3 className={styles.contractName}>{generateContractTitle(contract)}</h3>
+                    <h3 className={styles.contractName}>{contract.title || generateContractTitle(contract)}</h3>
                     <p className={styles.contractDate}>
-                      {new Date(contract.created_at).toLocaleDateString('ko-KR', {
-                        year: 'numeric',
-                        month: 'long',
-                        day: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit'
-                      })}
+                      제출일: {contract.submitted_at 
+                        ? new Date(contract.submitted_at).toLocaleDateString('ko-KR', {
+                            year: 'numeric',
+                            month: 'long',
+                            day: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit'
+                          })
+                        : new Date(contract.created_at).toLocaleDateString('ko-KR', {
+                            year: 'numeric',
+                            month: 'long',
+                            day: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit'
+                          })
+                      }
                     </p>
                   </div>
                 </div>
@@ -396,21 +428,25 @@ export default function ContractsPage() {
                     onClick={() => router.push(`/contracts/${contract.id}`)}
                     title="상세보기"
                   >
-                    <ExternalLink size={16} />
+                    <Eye size={16} />
+                    상세보기
                   </button>
                   <button
                     className={styles.actionBtn}
-                    onClick={() => router.push(`/contracts/${contract.id}/edit`)}
-                    title="수정"
+                    onClick={() => router.push(`/contracts/${contract.id}/write`)}
+                    title="수정하기"
+                    style={{ backgroundColor: '#3b82f6' }}
                   >
                     <Edit size={16} />
+                    수정하기
                   </button>
                   <button
                     className={styles.actionBtn}
-                    onClick={() => handleDeleteContract(contract.id)}
-                    title="삭제"
+                    onClick={() => handleDownloadPDF(contract)}
+                    title="다운로드"
                   >
-                    <Trash2 size={16} />
+                    <Download size={16} />
+                    다운로드
                   </button>
                 </div>
               </div>
@@ -418,19 +454,6 @@ export default function ContractsPage() {
           </div>
         )}
 
-        {/* 페이징 컴포넌트 */}
-        {contracts && contracts.length > 0 && (
-          <div className={styles.paginationContainer}>
-            <Pagination
-              currentPage={currentPage}
-              totalPages={Math.ceil(totalCount / pageSize)}
-              totalCount={totalCount}
-              pageSize={pageSize}
-              onPageChange={handlePageChange}
-              showPageSizeSelector={false}
-            />
-          </div>
-        )}
       </div>
     </div>
     </MaintenanceGuard>

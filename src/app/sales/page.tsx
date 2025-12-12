@@ -1146,7 +1146,7 @@ useEffect(() => {
       if (!user?.id) return;
       
       try {
-        const { data: permissionData } = await supabase
+        const { data: permissionData, error: permissionError } = await supabase
           .from('user_permissions')
           .select('permission_type, accessible_user_ids')
           .eq('user_id', user.id)
@@ -1173,8 +1173,11 @@ useEffect(() => {
           setAccessibleManagerNames(user.name ? [user.name] : []);
         }
         
-      } catch (error) {
-        console.error('Permission check error:', error);
+      } catch (error: any) {
+        // 406 오류는 RLS 정책 문제일 수 있으므로 무시
+        if (error?.status !== 406 && error?.code !== 'PGRST116') {
+          console.error('Permission check error:', error);
+        }
       }
     };
     

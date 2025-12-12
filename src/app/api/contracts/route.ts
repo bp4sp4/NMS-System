@@ -42,15 +42,61 @@ export async function GET(request: NextRequest) {
     const isManagementSupport = userBranch === '경영지원본부';
     logger.log('경영지원본부 여부:', isManagementSupport);
     
+    // 일반 사용자의 경우: 할당된 계약서만 조회
+    if (!isManagementSupport) {
+      // 1. 할당된 계약서 ID 목록 가져오기
+      const { data: assignments, error: assignmentsError } = await supabaseAdmin
+        .from('contract_assignments')
+        .select('contract_id')
+        .eq('assigned_to', userId);
+
+      if (assignmentsError) {
+        logger.error('할당 조회 오류:', assignmentsError);
+        return NextResponse.json({ 
+          error: '계약서 조회에 실패했습니다.',
+          details: assignmentsError.message 
+        }, { status: 500 });
+      }
+
+      const assignedContractIds = (assignments || []).map((a: any) => a.contract_id).filter(Boolean);
+
+      // 할당된 계약서가 없으면 빈 배열 반환
+      if (assignedContractIds.length === 0) {
+        return NextResponse.json({ 
+          contracts: [], 
+          totalCount: 0 
+        });
+      }
+
+      // 2. 할당된 계약서만 조회
+      const { data: contracts, error: contractsError } = await supabaseAdmin
+        .from('contracts')
+        .select('*')
+        .in('id', assignedContractIds)
+        .neq('template_id', '00000000-0000-0000-0000-000000000000')
+        .order('created_at', { ascending: false })
+        .range(offset, offset + pageSize - 1);
+
+      if (contractsError) {
+        logger.error('계약서 조회 오류:', contractsError);
+        return NextResponse.json({ 
+          error: '계약서 조회에 실패했습니다.',
+          details: contractsError.message 
+        }, { status: 500 });
+      }
+
+      return NextResponse.json({ 
+        contracts: contracts || [], 
+        totalCount: assignedContractIds.length 
+      });
+    }
+
+    // 경영지원본부: 모든 계약서 조회
     // 총 개수 조회 (파일 업로드로 만든 계약서 제외)
     let countQuery = supabaseAdmin
       .from('contracts')
       .select('*', { count: 'exact', head: true })
       .neq('template_id', '00000000-0000-0000-0000-000000000000'); // 파일 업로드 계약서 제외
-
-    if (!isManagementSupport) {
-      countQuery = countQuery.eq('applicant_id', userId);
-    }
 
     const { count: totalCount, error: countError } = await countQuery;
     
@@ -70,13 +116,7 @@ export async function GET(request: NextRequest) {
       .order('created_at', { ascending: false })
       .range(offset, offset + pageSize - 1);
 
-    if (!isManagementSupport) {
-      // applicant_id로 본인이 생성한 계약서만 조회
-      query = query.eq('applicant_id', userId);
-      logger.log('일반 사용자 - 본인 계약서만 조회');
-    } else {
-      logger.log('경영지원본부 - 모든 계약서 조회');
-    }
+    logger.log('경영지원본부 - 모든 계약서 조회');
 
     const { data: contracts, error } = await query;
     

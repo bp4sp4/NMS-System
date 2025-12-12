@@ -6,12 +6,14 @@ import { useRouter } from "next/navigation";
 import Header from "@/components/Navigation";
 import { logger } from "@/lib/logger";
 import { parseTemplate, renderTemplate, type ParsedTemplate } from "@/lib/templateParser";
-import { FileText, Download, Save, Upload, X } from "lucide-react";
+import { FileText, Download, Save, Upload, X, Users } from "lucide-react";
 import SignaturePad from "@/components/SignaturePad";
 import { supabase } from "@/lib/supabase";
 import nextDynamic from "next/dynamic";
 import styles from "./page.module.css";
 import documentEditorStyles from "../document-editor/page.module.css";
+import UserSelector from "@/components/UserSelector";
+import { isAdmin } from "@/lib/contractPermissions";
 
 // PDFViewer를 동적으로 로드 (SSR 완전 비활성화)
 const DynamicPDFViewer = nextDynamic(() => import("@/components/PDFViewer"), {
@@ -50,6 +52,8 @@ export default function CreateContractNewPage() {
   // 상태 관리
   const [templates, setTemplates] = useState<Template[]>([]);
   const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(null);
+  const [assignmentMode, setAssignmentMode] = useState(false); // 할당 모드
+  const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]); // 할당할 사용자 목록
   const [parsedTemplate, setParsedTemplate] = useState<ParsedTemplate | null>(null);
   const [formData, setFormData] = useState<{ [key: string]: string }>({});
   const [renderedContent, setRenderedContent] = useState<string>("");

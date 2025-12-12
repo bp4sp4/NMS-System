@@ -39,7 +39,7 @@ export async function GET() {
     // 파일 업로드로 만든 계약서(양식) 조회 (template_id가 "00000000-0000-0000-0000-000000000000"인 것들)
     const { data: uploadedContracts, error: contractsError } = await supabaseAdmin
       .from('contracts')
-      .select('id, title, form_data, pdf_data, created_at')
+      .select('id, title, form_data, pdf_url, created_at')
       .eq('template_id', '00000000-0000-0000-0000-000000000000')
       .order('created_at', { ascending: false });
 
@@ -78,6 +78,10 @@ export async function GET() {
         ? (Array.isArray(contract.form_data.annotations) ? contract.form_data.annotations.length : 0)
         : 0;
 
+      // form_data에서 pdf_data 추출 (pdf_data는 form_data JSONB 안에 저장됨)
+      const pdfData = contract.form_data?.pdf_data || null;
+      const pdfUrl = contract.form_data?.pdf_url || contract.pdf_url || null;
+
       return {
         id: contract.id,
         name: contract.title || '업로드된 양식',
@@ -86,7 +90,8 @@ export async function GET() {
         variables: [],
         created_at: contract.created_at,
         isUploadedTemplate: true,
-        pdf_data: contract.pdf_data,
+        pdf_data: pdfData, // form_data에서 추출
+        pdf_url: pdfUrl, // pdf_url도 포함
         form_data: contract.form_data
       };
     });

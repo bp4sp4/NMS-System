@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { logger } from '@/lib/logger';
+import { canViewContract } from '@/lib/contractPermissions';
 
 // GET: 특정 계약서 조회
 export async function GET(
@@ -89,8 +90,17 @@ export async function GET(
       return NextResponse.json({ error: '계약서를 찾을 수 없습니다.' }, { status: 404 });
     }
 
-    // 권한 확인: 경영지원본부가 아니고 본인이 생성한 계약서가 아닌 경우 접근 거부
-    if (!isManagementSupport && contract.applicant_id !== userId) {
+    // 사용자 객체 생성 (권한 체크용)
+    const userForCheck = {
+      id: userId || '',
+      email: user?.email || '',
+      name: user?.user_metadata?.name || '',
+      branch: userBranch || '',
+      role: user?.user_metadata?.role || '',
+    };
+
+    // 권한 확인: canViewContract 함수 사용
+    if (!canViewContract(userForCheck, contract)) {
       return NextResponse.json({ error: '이 계약서에 접근할 권한이 없습니다.' }, { status: 403 });
     }
 

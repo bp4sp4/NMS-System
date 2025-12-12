@@ -38,8 +38,16 @@ export default function MyContractsPage() {
   const [error, setError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>("");
 
+  // userId 쿠키를 확실히 갱신하여 API가 최신 사용자 기준으로 인증하도록 보조
+  const ensureUserCookie = () => {
+    if (typeof document === "undefined" || !user) return;
+    const maxAge = 60 * 60 * 24; // 24h
+    document.cookie = `userId=${encodeURIComponent(user.id)}; path=/; max-age=${maxAge}; sameSite=Lax`;
+  };
+
   useEffect(() => {
     if (user && !isLoading) {
+      ensureUserCookie();
       loadMyContracts();
     }
   }, [user, isLoading, statusFilter]);
@@ -59,6 +67,7 @@ export default function MyContractsPage() {
         headers: {
           "Content-Type": "application/json",
         },
+        credentials: "include", // Supabase 쿠키 및 userId 쿠키 포함
       });
 
       if (!response.ok) {
@@ -245,3 +254,5 @@ export default function MyContractsPage() {
     </div>
   );
 }
+
+

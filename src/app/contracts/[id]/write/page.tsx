@@ -1041,3 +1041,5 @@ export default function WriteContractPage({ params }: { params: Promise<{ id: st
     </div>
   );
 }
+
+

@@ -84,7 +84,13 @@ export async function POST(
     const isUserAdmin = isAdmin(user);
     
     // 할당 정보 조회 (마스터 어드민이 아닌 경우에만 필요)
-    let assignment = null;
+    // assignment 타입 명시 (할당 정보가 없을 수도 있으므로 넓은 타입)
+    let assignment: {
+      id?: string;
+      assigned_to?: string | null;
+      status?: string | null;
+      [key: string]: any;
+    } | null = null;
     if (!isUserAdmin) {
       const { data: assignmentData, error: assignmentError } = await supabaseAdmin
         .from('contract_assignments')
@@ -183,3 +189,5 @@ export async function POST(
     );
   }
 }
+
+

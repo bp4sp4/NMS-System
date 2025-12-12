@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import Header from "@/components/Navigation";
 import { logger } from "@/lib/logger";
 import { FileText, Clock, CheckCircle, XCircle, ArrowRight, Eye } from "lucide-react";
+import { isAdmin } from "@/lib/contractPermissions";
 import styles from "./page.module.css";
 
 interface Contract {
@@ -20,6 +21,18 @@ interface Contract {
   assignment_id: string;
   assignment_status: string;
   assigned_at: string;
+  submitted_at?: string;
+  assigned_user?: {
+    id: string;
+    name: string;
+    email: string;
+    branch: string;
+  };
+  assigner?: {
+    id: string;
+    name: string;
+    email: string;
+  };
   template?: {
     id: string;
     name: string;
@@ -52,6 +65,7 @@ export default function PendingContractsPage() {
         headers: {
           "Content-Type": "application/json",
         },
+        credentials: "include", // 쿠키 포함하여 인증 통과
       });
 
       if (!response.ok) {
@@ -74,6 +88,7 @@ export default function PendingContractsPage() {
         headers: {
           "Content-Type": "application/json",
         },
+        credentials: "include", // 쿠키 포함
       });
 
       if (response.ok) {
@@ -165,8 +180,8 @@ export default function PendingContractsPage() {
               {contracts.length === 0 ? (
                 <div className={styles.emptyState}>
                   <FileText size={48} className={styles.emptyIcon} />
-                  <h3>작성해야 할 계약서가 없습니다</h3>
-                  <p>할당된 계약서가 없습니다.</p>
+                  <h3>아직 작성할 전자계약이 없습니다</h3>
+                  <p>어드민이 계약서를 지정하지 않았습니다.</p>
                 </div>
               ) : (
                 <div className={styles.contractsGrid}>
@@ -285,6 +300,14 @@ export default function PendingContractsPage() {
                             <span className={styles.templateName}>{contract.template.name}</span>
                           </div>
                         )}
+                        {contract.assigned_user && isAdmin(user) && (
+                          <div className={styles.templateInfo} style={{ marginTop: '0.5rem' }}>
+                            <span className={styles.templateLabel}>제출자:</span>
+                            <span className={styles.templateName}>
+                              {contract.assigned_user.name} ({contract.assigned_user.branch})
+                            </span>
+                          </div>
+                        )}
                         <div className={styles.statusInfo}>
                           {getStatusIcon(contract.assignment_status)}
                           <span className={styles.statusText}>
@@ -327,3 +350,5 @@ export default function PendingContractsPage() {
     </div>
   );
 }
+
+

@@ -114,3 +114,5 @@ export function canDownloadContract(user: User | null, contract: Contract): bool
   // 일반 사용자는 본인 계약서만 다운로드 가능
   return contract.assigned_to === user.id;
 }
+
+

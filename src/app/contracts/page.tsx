@@ -7,6 +7,7 @@ import Header from "@/components/Navigation";
 import { useMaintenanceCheck } from "@/utils/maintenanceCheck";
 import { logger } from "@/lib/logger";
 import { supabase } from "@/lib/supabase";
+import { getContracts } from "@/lib/contract";
 import { FileText, Plus, Eye, Download, Trash2, Edit, ExternalLink, Upload } from "lucide-react";
 import styles from "./page.module.css";
 import { isAdmin } from "@/lib/contractPermissions";
@@ -23,6 +24,17 @@ interface Contract {
   created_by?: string;
   submitted_at?: string;
   assignment_status?: string;
+  assigned_user?: {
+    id: string;
+    name: string;
+    email: string;
+    branch: string;
+  };
+  assigner?: {
+    id: string;
+    name: string;
+    email: string;
+  };
   template?: {
     id: string;
     name: string;
@@ -42,36 +54,62 @@ export default function ContractsPage() {
   const [checkingPending, setCheckingPending] = useState(true);
 
   // 제출된 계약서 목록 로드 (useCallback으로 메모이제이션)
+  // 클라이언트에서 필터링: 제출된 계약서만, 경영지원본부/대표이사/마스터는 전체 제출된 계약서
   const loadContracts = useCallback(async () => {
     try {
       setLoading(true);
       
-      // 사용자가 없으면 로드하지 않음
       if (!user) {
         setError('사용자 정보가 없습니다.');
+        setContracts([]);
         return;
       }
-      
-      // 제출된 계약서만 조회 (completed 상태)
-      const response = await fetch(`/api/contracts/my?status=completed`, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json'
-        }
-      });
-      
-      if (response.ok) {
-        const data = await response.json();
-        setContracts(data.contracts || []);
+
+      // 내 계약서 조회 후 제출된 것만 필터
+      const myContractsResult = await getContracts(user.id);
+      const mySubmitted: Contract[] = myContractsResult.success && myContractsResult.data
+        ? myContractsResult.data
+            .filter((c: any) => c.submitted_at != null)
+            .map((c: any) => ({
+              id: c.id,
+              template_id: c.template_id || '',
+              title: c.title || '',
+              form_data: c.contract_data || {},
+              rendered_content: '',
+              created_at: c.created_at,
+              updated_at: c.updated_at,
+              submitted_at: c.submitted_at,
+              template_name: c.template?.name,
+            }))
+        : [];
+
+      // 경영지원본부/대표이사/마스터
+      const hasManagementPermission =
+        user.branch === "경영지원본부" ||
+        user.branch === "대표이사" ||
+        user.is_super_admin === true ||
+        user.name === "양병웅";
+
+      if (hasManagementPermission) {
+        const allContractsResult = await getContracts(null);
+        const allSubmitted: Contract[] = allContractsResult.success && allContractsResult.data
+          ? allContractsResult.data
+              .filter((c: any) => c.submitted_at != null)
+              .map((c: any) => ({
+                id: c.id,
+                template_id: c.template_id || '',
+                title: c.title || '',
+                form_data: c.contract_data || {},
+                rendered_content: '',
+                created_at: c.created_at,
+                updated_at: c.updated_at,
+                submitted_at: c.submitted_at,
+                template_name: c.template?.name,
+              }))
+          : [];
+        setContracts(allSubmitted);
       } else {
-        const errorData = await response.json().catch(() => ({ error: '알 수 없는 오류' }));
-        
-        if (response.status === 401) {
-          setError('인증이 필요합니다.');
-          router.push('/auth/login');
-        } else {
-          setError(errorData.error || `계약서를 불러오는 중 오류가 발생했습니다. (${response.status})`);
-        }
+        setContracts(mySubmitted);
       }
     } catch (error) {
       logger.error('계약서 로드 오류:', error);
@@ -79,7 +117,7 @@ export default function ContractsPage() {
     } finally {
       setLoading(false);
     }
-  }, [user, router]);
+  }, [user]);
 
   // pending 계약서 확인
   const checkPendingContracts = useCallback(async () => {
@@ -91,6 +129,7 @@ export default function ContractsPage() {
         headers: {
           "Content-Type": "application/json",
         },
+        credentials: "include", // 쿠키 포함하여 할당 여부 정확히 확인
       });
 
       if (response.ok) {
@@ -242,29 +281,21 @@ export default function ContractsPage() {
         <div className={styles.actionsSection}>
           <button
             className={styles.createBtn}
-            onClick={() => router.push('/contracts/my')}
+            onClick={() => router.push('/contracts/pending')}
             style={{ marginRight: '0.75rem', backgroundColor: '#10b981' }}
           >
             <FileText size={16} />
-            내 전자계약 전체보기
+            작성해야 할 계약서 보기
           </button>
           {isAdmin(user) && (
             <button
               className={styles.createBtn}
               onClick={() => router.push('/contracts/create-assign')}
-              style={{ marginRight: '0.75rem' }}
             >
               <Plus size={16} />
               계약서 생성 및 할당
             </button>
           )}
-          <button
-            className={styles.createBtn}
-            onClick={() => router.push('/contracts/create')}
-          >
-            <Plus size={16} />
-            새 계약서 생성
-          </button>
         </div>
 
         {(!contracts || contracts.length === 0) ? (
@@ -274,10 +305,10 @@ export default function ContractsPage() {
             <p>작성 완료된 계약서가 없습니다.</p>
             <button
               className={styles.createFirstBtn}
-              onClick={() => router.push('/contracts/my')}
+              onClick={() => router.push('/contracts/pending')}
             >
               <FileText size={16} />
-              내 전자계약 전체보기
+              작성해야 할 계약서 보기
             </button>
           </div>
         ) : (
@@ -318,6 +349,16 @@ export default function ContractsPage() {
                       <div className={styles.formDataItem}>
                         <span className={styles.formDataKey}>템플릿:</span>
                         <span className={styles.formDataValue}>{contract.template_name}</span>
+                      </div>
+                    )}
+                    
+                    {/* 제출자 정보 (어드민만 표시) */}
+                    {contract.assigned_user && isAdmin(user) && (
+                      <div className={styles.formDataItem}>
+                        <span className={styles.formDataKey}>제출자:</span>
+                        <span className={styles.formDataValue}>
+                          {contract.assigned_user.name} ({contract.assigned_user.branch})
+                        </span>
                       </div>
                     )}
                     

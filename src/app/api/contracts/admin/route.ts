@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { logger } from '@/lib/logger';
-import { isManagementSupport } from '@/lib/contractPermissions';
+import { isManagementSupport, isAdmin } from '@/lib/contractPermissions';
 
 /**
  * GET /api/contracts/admin
@@ -60,10 +60,10 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // 권한 체크: 경영지원본부만
-    if (!isManagementSupport(user)) {
+    // 권한 체크: 경영지원본부 또는 어드민
+    if (!isManagementSupport(user) && !isAdmin(user)) {
       return NextResponse.json(
-        { error: '권한이 없습니다. 경영지원본부만 접근 가능합니다.' },
+        { error: '권한이 없습니다. 경영지원본부/어드민만 접근 가능합니다.' },
         { status: 403 }
       );
     }
@@ -160,3 +160,5 @@ export async function GET(request: NextRequest) {
     );
   }
 }
+
+

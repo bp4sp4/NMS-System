@@ -458,7 +458,10 @@ export default function Navigation() {
                         <Link href="/approval" className={styles.dropdownItem}>
                           결재관리
                         </Link>
-                        <Link href="/contracts" className={styles.dropdownItem}>
+                        <Link
+                          href={isAdmin || isSuperAdmin ? "/contracts/admin" : "/contracts/pending"}
+                          className={styles.dropdownItem}
+                        >
                           전자계약
                         </Link>
                         {(isAdmin || isSuperAdmin) && (
@@ -856,7 +859,10 @@ export default function Navigation() {
                     <Link href="/approval" className={styles.mobileDropdownItem}>
                       결재관리
                     </Link>
-                    <Link href="/contracts" className={styles.mobileDropdownItem}>
+                    <Link
+                      href={isAdmin || isSuperAdmin ? "/contracts/admin" : "/contracts/pending"}
+                      className={styles.mobileDropdownItem}
+                    >
                       전자계약
                     </Link>
                     {(isAdmin || isSuperAdmin) && (

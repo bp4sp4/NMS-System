@@ -71,6 +71,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   });
   const [isLoading, setIsLoading] = useState(true);
 
+  const setUserIdCookie = (userId: string | null) => {
+    if (typeof document === "undefined") return;
+    const maxAge = userId ? 60 * 60 * 24 : 0; // 24h, or delete immediately
+    document.cookie = `userId=${userId ? encodeURIComponent(userId) : ""}; path=/; max-age=${maxAge}; sameSite=Lax`;
+  };
+
   useEffect(() => {
     const initializeAuth = async () => {
       if (typeof window !== "undefined") {
@@ -102,6 +108,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
                   if (latestUser) {
                     // 최신 사용자 정보로 업데이트
                     setUser(latestUser);
+                    setUserIdCookie(latestUser.id);
                     // 로컬 스토리지도 업데이트
                     localStorage.setItem("nms-user-session", JSON.stringify({
                       ...userSession,
@@ -110,10 +117,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
                     }));
                   } else {
                     setUser(userSession as User);
+                    setUserIdCookie(userSession.id);
                   }
                 } catch (error) {
                   logger.error("AuthContext: 최신 사용자 정보 가져오기 실패:", error);
                   setUser(userSession as User);
+                  setUserIdCookie(userSession.id);
                 }
                 setIsLoading(false); // 즉시 로딩 완료
                 logger.log("AuthContext: 사용자 복원 완료");
@@ -174,7 +183,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     };
   }, []);
 
-  const signIn = async (email: string, password: string) => {
+    const signIn = async (email: string, password: string) => {
     try {
       const result = await authSignIn(email, password);
       
@@ -187,6 +196,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         
         setUser(userWithLoginTime);
         localStorage.setItem("nms-user-session", JSON.stringify(userWithLoginTime));
+        setUserIdCookie(userWithLoginTime.id);
         logger.log("AuthContext: 로그인 성공, 세션 저장");
         return result;
       }
@@ -203,6 +213,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       authSignOut();
       setUser(null);
       localStorage.removeItem("nms-user-session");
+      setUserIdCookie(null);
       logger.log("AuthContext: 로그아웃 완료");
     } catch (error) {
       logger.error("AuthContext: 로그아웃 오류:", error);

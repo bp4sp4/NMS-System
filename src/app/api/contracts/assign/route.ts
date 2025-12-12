@@ -85,7 +85,6 @@ export async function POST(request: NextRequest) {
     let templateAnnotations: any[] | null = null;
     let templateFileName: string | null = null;
     let templateFileType: string | null = null;
-    let templateContent: string = '';
 
     // 1. contract_templates 테이블에서 조회
     const { data: template, error: templateError } = await supabaseAdmin
@@ -95,8 +94,6 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (!templateError && template) {
-      templateContent = template.content || '';
-      
       // template.content가 JSON인 경우 (업로드된 템플릿)
       if (template.content) {
         try {
@@ -136,17 +133,6 @@ export async function POST(request: NextRequest) {
         templateFileName = uploadedFormData?.fileName || null;
         templateFileType = uploadedFormData?.fileType || null;
 
-        // template_content 생성
-        if (templatePdfData || templatePdfUrl) {
-          templateContent = JSON.stringify({
-            type: 'uploaded_template',
-            fileName: templateFileName,
-            fileType: templateFileType,
-            pdf_data: templatePdfData,
-            pdf_url: templatePdfUrl,
-            annotations: templateAnnotations || [],
-          });
-        }
       }
     }
 
@@ -172,8 +158,8 @@ export async function POST(request: NextRequest) {
     }
 
     // 각 사용자에게 계약서 생성 및 할당
-    const contracts = [];
-    const assignments = [];
+    const contracts: any[] = [];
+    const assignments: any[] = [];
 
     for (const userId of user_ids) {
       // 계약번호 생성
@@ -199,19 +185,6 @@ export async function POST(request: NextRequest) {
         initialFormData.fileType = templateFileType;
       }
 
-      // template_content 설정 (이미 위에서 설정됨)
-      // PDF 템플릿인데 template_content가 없으면 생성
-      if (!templateContent && (templatePdfData || templatePdfUrl)) {
-        templateContent = JSON.stringify({
-          type: 'uploaded_template',
-          fileName: templateFileName,
-          fileType: templateFileType,
-          pdf_data: templatePdfData,
-          pdf_url: templatePdfUrl,
-          annotations: templateAnnotations || [],
-        });
-      }
-
       // 계약서 생성
       const { data: contract, error: contractError } = await supabaseAdmin
         .from('contracts')
@@ -226,7 +199,6 @@ export async function POST(request: NextRequest) {
           assigned_by: user.id,
           applicant_id: user.id,
           form_data: initialFormData,
-          template_content: templateContent,
           rendered_content: '',
         })
         .select()
@@ -281,3 +253,5 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+
+

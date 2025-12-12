@@ -5,8 +5,8 @@ import { useAuth } from "@/components/AuthContext";
 import { useRouter } from "next/navigation";
 import Header from "@/components/Navigation";
 import { logger } from "@/lib/logger";
-import { FileText, Download, Trash2, Eye, Search, Filter } from "lucide-react";
-import { isManagementSupport } from "@/lib/contractPermissions";
+import { FileText, Download, Trash2, Eye, Search, Filter, Plus } from "lucide-react";
+import { isManagementSupport, isAdmin } from "@/lib/contractPermissions";
 import styles from "./page.module.css";
 
 interface Contract {
@@ -55,8 +55,8 @@ export default function AdminContractsPage() {
 
   useEffect(() => {
     if (user && !isLoading) {
-      // 권한 체크
-      if (!isManagementSupport(user)) {
+      // 권한 체크: 어드민 또는 경영지원본부만 접근
+      if (!isManagementSupport(user) && !isAdmin(user)) {
         router.push("/contracts");
         return;
       }
@@ -83,6 +83,7 @@ export default function AdminContractsPage() {
         headers: {
           "Content-Type": "application/json",
         },
+        credentials: "include", // 쿠키 포함 (userId/Supabase)
       });
 
       if (!response.ok) {
@@ -184,7 +185,7 @@ export default function AdminContractsPage() {
     );
   }
 
-  if (!isManagementSupport(user)) {
+  if (!isManagementSupport(user) && !isAdmin(user)) {
     return (
       <div className={styles.container}>
         <Header />
@@ -203,8 +204,17 @@ export default function AdminContractsPage() {
       <Header />
       <div className={styles.content}>
         <div className={styles.header}>
-          <h1 className={styles.title}>전자계약 관리</h1>
-          <p className={styles.subtitle}>모든 계약서를 조회하고 관리하세요</p>
+          <div>
+            <h1 className={styles.title}>전자계약 관리</h1>
+            <p className={styles.subtitle}>모든 계약서를 조회하고 관리하세요</p>
+          </div>
+          <button
+            className={styles.assignButton}
+            onClick={() => router.push("/contracts/create-assign")}
+          >
+            <Plus size={18} />
+            <span>계약서 할당</span>
+          </button>
         </div>
 
         {/* 검색 및 필터 */}
@@ -362,3 +372,5 @@ export default function AdminContractsPage() {
     </div>
   );
 }
+
+

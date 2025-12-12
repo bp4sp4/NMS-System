@@ -93,7 +93,7 @@ export async function GET(request: NextRequest) {
 
     // 경영지원본부: 모든 계약서 조회
     // 총 개수 조회 (파일 업로드로 만든 계약서 제외)
-    let countQuery = supabaseAdmin
+    const countQuery = supabaseAdmin
       .from('contracts')
       .select('*', { count: 'exact', head: true })
       .neq('template_id', '00000000-0000-0000-0000-000000000000'); // 파일 업로드 계약서 제외
@@ -109,7 +109,7 @@ export async function GET(request: NextRequest) {
     }
 
     // 페이징된 데이터 조회 (파일 업로드로 만든 계약서 제외)
-    let query = supabaseAdmin
+    const query = supabaseAdmin
       .from('contracts')
       .select('*')
       .neq('template_id', '00000000-0000-0000-0000-000000000000') // 파일 업로드 계약서 제외

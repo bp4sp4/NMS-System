@@ -604,7 +604,7 @@ export default function WriteContractPage({ params }: { params: Promise<{ id: st
         // 일반 템플릿인 경우
         const parsed = parseTemplate(templateContent);
         setParsedTemplate(parsed);
-        setRenderedContent(renderTemplate(parsed, formDataRaw || {}));
+        setRenderedContent(renderTemplate(parsed.content, formDataRaw || {}));
       } else {
         // PDF 데이터가 없고 템플릿도 없는 경우
         logger.log('PDF 데이터 없음:', {

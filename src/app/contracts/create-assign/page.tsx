@@ -232,7 +232,7 @@ export default function CreateAssignPage() {
 
         {/* 진행 단계 표시 */}
         <div className={styles.steps}>
-          <div className={`${styles.step} ${step === "template" ? styles.active : step !== "template" ? styles.completed : ""}`}>
+          <div className={`${styles.step} ${step === "template" ? styles.active : (step === "users" || step === "confirm") ? styles.completed : ""}`}>
             <div className={styles.stepNumber}>1</div>
             <div className={styles.stepLabel}>템플릿 선택</div>
           </div>

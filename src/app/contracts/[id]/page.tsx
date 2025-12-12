@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, use, useRef } from "react";
+import { useState, useEffect, use, useRef, useCallback } from "react";
 import { useAuth } from "@/components/AuthContext";
 import { useRouter } from "next/navigation";
 import Header from "@/components/Navigation";
@@ -54,13 +54,7 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
   const resolvedParams = use(params);
 
 
-  useEffect(() => {
-    if (resolvedParams.id) {
-      loadContract();
-    }
-  }, [resolvedParams.id]);
-
-  const loadContract = async () => {
+  const loadContract = useCallback(async () => {
     try {
       setLoading(true);
       
@@ -133,15 +127,9 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
           if (trimmedContent.startsWith('{') || trimmedContent.startsWith('[')) {
             try {
               const parsedContent = JSON.parse(contractData.rendered_content);
-              console.log('rendered_content 파싱 성공:', {
-                type: parsedContent?.type,
-                hasPdfData: !!parsedContent?.pdf_data,
-                hasAnnotations: !!parsedContent?.annotations
-              });
               
               if (parsedContent && parsedContent.type === 'uploaded_template' && parsedContent.pdf_data) {
                 pdfData = parsedContent.pdf_data;
-                console.log('rendered_content에서 pdf_data 추출 성공');
                 // form_data에도 annotations 설정
                 if (parsedContent.annotations) {
                   contractData.form_data = {
@@ -154,10 +142,9 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
               } else if (parsedContent && parsedContent.pdf_data) {
                 // type이 없어도 pdf_data가 있으면 사용
                 pdfData = parsedContent.pdf_data;
-                console.log('rendered_content에서 pdf_data 추출 성공 (type 없음)');
               }
             } catch (e) {
-              console.error('rendered_content JSON 파싱 오류:', e);
+              // JSON 파싱 오류는 무시 (정상적인 HTML일 수 있음)
             }
           }
         }
@@ -419,7 +406,13 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
     } finally {
       setLoading(false);
     }
-  };
+  }, [resolvedParams.id, user, router]);
+
+  useEffect(() => {
+    if (resolvedParams.id) {
+      loadContract();
+    }
+  }, [resolvedParams.id, loadContract]);
 
   // 어노테이션을 각 PDF 페이지에 배치
   useEffect(() => {
@@ -1158,7 +1151,7 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
     }
   };
 
-  if (isLoading) {
+  if (isLoading || loading) {
     return (
       <div className={styles.loading}>
         <div className={styles.loadingSpinner}></div>
@@ -1166,7 +1159,6 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
       </div>
     );
   }
-
 
   if (error) {
     return (
@@ -1182,7 +1174,8 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
     );
   }
 
-  if (!contract) {
+  // 로딩이 완료된 후에만 계약서가 없으면 에러 표시
+  if (!loading && !contract) {
     return (
       <div className={styles.container}>
         <Header />
@@ -1194,6 +1187,11 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
         </div>
       </div>
     );
+  }
+
+  // contract가 없으면 렌더링하지 않음
+  if (!contract) {
+    return null;
   }
 
   return (
@@ -1312,7 +1310,7 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
             ) : (
               <div 
                 className={styles.renderedContent}
-                dangerouslySetInnerHTML={{ __html: finalRenderedContent || contract.rendered_content }}
+                dangerouslySetInnerHTML={{ __html: finalRenderedContent || contract?.rendered_content || '' }}
               />
             )}
           </div>

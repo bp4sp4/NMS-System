@@ -227,11 +227,30 @@ export async function GET(
     await browser.close();
 
     // PDF 응답 반환
-    return new Response(new Uint8Array(pdfBuffer), {
+    // 파일명에 비ASCII 문자가 있으면 헤더 생성 시 ByteString 오류가 발생하므로 안전하게 인코딩
+    const rawTitle = contract.title || 'contract';
+    const rawNumber = contract.contract_number || 'pdf';
+    const safeTitle = rawTitle
+      .normalize('NFKD')
+      .replace(/[^\w.-]+/g, '_')
+      .replace(/_+/g, '_')
+      .replace(/^_+|_+$/g, '') || 'contract';
+    const safeNumber = rawNumber
+      .normalize('NFKD')
+      .replace(/[^\w.-]+/g, '_')
+      .replace(/_+/g, '_')
+      .replace(/^_+|_+$/g, '') || 'pdf';
+    const safeFileName = `${safeTitle}_${safeNumber}.pdf`;
+    const encodedFileName = encodeURIComponent(safeFileName);
+
+    const pdfBytes = pdfBuffer instanceof Uint8Array ? pdfBuffer : new Uint8Array(pdfBuffer);
+
+    return new Response(pdfBytes, {
       headers: {
         'Content-Type': 'application/pdf',
-        'Content-Disposition': `attachment; filename="${contract.title || '계약서'}_${contract.contract_number}.pdf"`,
-        'Content-Length': pdfBuffer.length.toString(),
+        // 미리보기 용도이므로 inline 지정 (파일명은 fallback로 제공)
+        'Content-Disposition': `inline; filename="${safeFileName}"; filename*=UTF-8''${encodedFileName}`,
+        'Content-Length': pdfBytes.length.toString(),
       },
     });
 

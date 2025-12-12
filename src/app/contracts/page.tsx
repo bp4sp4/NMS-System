@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useAuth } from "@/components/AuthContext";
 import { useRouter } from "next/navigation";
 import Header from "@/components/Navigation";
@@ -35,24 +35,13 @@ export default function ContractsPage() {
   const [totalCount, setTotalCount] = useState(0);
   const pageSize = 6;
 
-
-  useEffect(() => {
-    // 사용자 인증이 완료된 후에만 계약서 로드
-    if (user && !isLoading) {
-      
-      loadContracts();
-    }
-  }, [user, isLoading, currentPage]);
-
-  // 계약서 목록 로드
-  const loadContracts = async () => {
+  // 계약서 목록 로드 (useCallback으로 메모이제이션)
+  const loadContracts = useCallback(async () => {
     try {
       setLoading(true);
-     
       
       // 사용자가 없으면 로드하지 않음
       if (!user) {
-        
         setError('사용자 정보가 없습니다.');
         return;
       }
@@ -61,7 +50,6 @@ export default function ContractsPage() {
       const { data: { session } } = await supabase.auth.getSession();
       
       if (!session?.access_token) {
-        
         // 사용자 정보를 쿠키에 저장
         document.cookie = `userId=${encodeURIComponent(user.id)}; path=/; max-age=3600`;
         document.cookie = `userBranch=${encodeURIComponent(user.branch)}; path=/; max-age=3600`;
@@ -84,8 +72,6 @@ export default function ContractsPage() {
           setTotalCount(filteredContracts.length);
         } else {
           const errorData = await response.json().catch(() => ({ error: '알 수 없는 오류' }));
-          console.log('API 오류 응답 (GET):', errorData);
-          console.log('오류 세부사항:', errorData.details);
           
           if (response.status === 500) {
             setError(`서버 오류가 발생했습니다: ${errorData.details || errorData.error}`);
@@ -95,8 +81,6 @@ export default function ContractsPage() {
         }
         return;
       }
-
-      console.log('API 호출 시작: /api/contracts (세션 있음)');
       
       // 세션이 있는 경우 GET 요청
       const response = await fetch(`/api/contracts?page=${currentPage}&pageSize=${pageSize}`, {
@@ -121,7 +105,6 @@ export default function ContractsPage() {
       } else {
         const errorData = await response.json().catch(() => ({ error: '알 수 없는 오류' }));
         setError(errorData.error || `계약서를 불러오는 중 오류가 발생했습니다. (${response.status})`);
-        console.error('계약서 로드 오류 응답:', errorData);
       }
     } catch (error) {
       logger.error('계약서 로드 오류:', error);
@@ -129,7 +112,14 @@ export default function ContractsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user, currentPage, pageSize, router]);
+
+  useEffect(() => {
+    // 사용자 인증이 완료된 후에만 계약서 로드
+    if (user && !isLoading) {
+      loadContracts();
+    }
+  }, [user, isLoading, loadContracts]);
 
   // 페이지 변경 핸들러
   const handlePageChange = (page: number) => {
@@ -138,6 +128,15 @@ export default function ContractsPage() {
 
   // 계약서 제목 생성 함수
   const generateContractTitle = (contract: Contract) => {
+    // title이 있으면 우선 사용
+    if (contract.title) {
+      return contract.title;
+    }
+    // template_name이 있으면 사용
+    if (contract.template_name) {
+      return contract.template_name;
+    }
+    // form_data에서 이름을 찾아서 생성
     const name = contract.form_data?.name || contract.form_data?.worker_name || '근로자';
     return `${name} 근로계약서`;
   };
@@ -282,16 +281,76 @@ export default function ContractsPage() {
 
                 <div className={styles.contractContent}>
                   <div className={styles.contractPreview}>
-                    <h4>입력된 정보:</h4>
+                    {/* 템플릿 정보 */}
+                    {contract.template_name && (
+                      <div className={styles.formDataItem}>
+                        <span className={styles.formDataKey}>템플릿:</span>
+                        <span className={styles.formDataValue}>{contract.template_name}</span>
+                      </div>
+                    )}
+                    
+                    {/* 서명 개수 */}
+                    {contract.form_data?.annotations && (() => {
+                      try {
+                        const annotations = typeof contract.form_data.annotations === 'string' 
+                          ? JSON.parse(contract.form_data.annotations) 
+                          : contract.form_data.annotations;
+                        const signatureCount = Array.isArray(annotations) 
+                          ? annotations.filter((ann: any) => ann.type === 'signature').length 
+                          : 0;
+                        if (signatureCount > 0) {
+                          return (
+                            <div className={styles.formDataItem}>
+                              <span className={styles.formDataKey}>서명:</span>
+                              <span className={styles.formDataValue}>{signatureCount}개</span>
+                            </div>
+                          );
+                        }
+                      } catch (e) {
+                        // 파싱 오류 무시
+                      }
+                      return null;
+                    })()}
+                    
+                    {/* 마지막 수정일 (생성일과 다를 때만) */}
+                    {contract.updated_at && contract.updated_at !== contract.created_at && (
+                      <div className={styles.formDataItem}>
+                        <span className={styles.formDataKey}>수정일:</span>
+                        <span className={styles.formDataValue}>
+                          {new Date(contract.updated_at).toLocaleDateString('ko-KR', {
+                            month: 'long',
+                            day: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit'
+                          })}
+                        </span>
+                      </div>
+                    )}
+                    
+                    <h4 style={{ marginTop: '0.75rem', marginBottom: '0.5rem' }}>입력된 정보:</h4>
                     <div className={styles.formDataList}>
                       {contract.form_data && Object.entries(contract.form_data)
-                        .filter(([key]) => key !== 'annotations' && key !== 'fileName' && key !== 'fileType') // annotations, fileName, fileType 제외
+                        .filter(([key]) => {
+                          // 중요한 필드 우선 표시
+                          const importantKeys = ['name', 'worker_name', 'ceo_name', 'company_name', 'date', 'amount', 'price'];
+                          return key !== 'annotations' && key !== 'fileName' && key !== 'fileType' && key !== 'signature';
+                        })
+                        .sort(([keyA], [keyB]) => {
+                          // 중요한 필드를 먼저 정렬
+                          const importantKeys = ['name', 'worker_name', 'ceo_name', 'company_name', 'date', 'amount', 'price'];
+                          const indexA = importantKeys.indexOf(keyA);
+                          const indexB = importantKeys.indexOf(keyB);
+                          if (indexA !== -1 && indexB !== -1) return indexA - indexB;
+                          if (indexA !== -1) return -1;
+                          if (indexB !== -1) return 1;
+                          return 0;
+                        })
                         .slice(0, 3)
                         .map(([key, value]) => {
                           // value가 객체나 배열인 경우 문자열로 변환
                           let displayValue: string = '';
-                          if (value === null || value === undefined) {
-                            displayValue = '';
+                          if (value === null || value === undefined || value === '') {
+                            displayValue = '(없음)';
                           } else if (typeof value === 'object') {
                             if (Array.isArray(value)) {
                               displayValue = `[${(value as any[]).length}개 항목]`;
@@ -300,6 +359,10 @@ export default function ContractsPage() {
                             }
                           } else {
                             displayValue = String(value);
+                            // 너무 긴 값은 자르기
+                            if (displayValue.length > 30) {
+                              displayValue = displayValue.substring(0, 30) + '...';
+                            }
                           }
                           return (
                             <div key={key} className={styles.formDataItem}>
@@ -310,7 +373,7 @@ export default function ContractsPage() {
                         })}
                       {contract.form_data && (() => {
                         const filteredKeys = Object.keys(contract.form_data).filter(key => 
-                          key !== 'annotations' && key !== 'fileName' && key !== 'fileType'
+                          key !== 'annotations' && key !== 'fileName' && key !== 'fileType' && key !== 'signature'
                         );
                         return filteredKeys.length > 3 && (
                           <div className={styles.moreData}>

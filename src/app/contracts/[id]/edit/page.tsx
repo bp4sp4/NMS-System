@@ -1,12 +1,12 @@
 "use client";
 
-import { useState, useEffect, use, useRef } from "react";
+import { useState, useEffect, use, useRef, useCallback } from "react";
 import { useAuth } from "@/components/AuthContext";
 import { useRouter } from "next/navigation";
 import Header from "@/components/Navigation";
 import { logger } from "@/lib/logger";
 import { parseTemplate, renderTemplate, type ParsedTemplate } from "@/lib/templateParser";
-import { Download, Save, ArrowLeft, FileText } from "lucide-react";
+import { Download, Save, ArrowLeft, FileText, X } from "lucide-react";
 import SignaturePad from "@/components/SignaturePad";
 import { supabase } from "@/lib/supabase";
 import styles from "./page.module.css";
@@ -43,11 +43,13 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
   const [renderedContent, setRenderedContent] = useState<string>("");
   const [signatureData, setSignatureData] = useState<string>("");
   const [pdfPreviewUrl, setPdfPreviewUrl] = useState<string | null>(null);
+  const [pdfFileUrl, setPdfFileUrl] = useState<string | null>(null);
   const [numPages, setNumPages] = useState<number>(0);
-  const [zoom] = useState(1.1);
+  const [zoom, setZoom] = useState(1.5);
   const [annotations, setAnnotations] = useState<any[]>([]);
   const pdfContainerRef = useRef<HTMLDivElement>(null);
   const annotationsSetupRef = useRef<boolean>(false);
+  const formDataRef = useRef<{ [key: string]: string }>({});
   
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,9 +59,47 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
   const [residentCertSummaryUrl, setResidentCertSummaryUrl] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   
+  // 서명 관련 상태
+  const [showSignaturePad, setShowSignaturePad] = useState(false);
+  const [selectedSignatureAnnotationId, setSelectedSignatureAnnotationId] = useState<string | null>(null);
+  const selectedSignatureAnnotationIdRef = useRef<string | null>(null);
+  const signatureCompleteRef = useRef<string | null>(null);
+  const signatureTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const hasSignatureInPadRef = useRef<boolean>(false);
+  const signatureAnnotationDivRef = useRef<HTMLElement | null>(null);
+  
   // 서명 변수 확인
   const hasSignatureVariables = parsedTemplate?.variables.some(v => v.name === 'signature' || v.name === 'worker_signature' || v.name === 'company_signature' || v.name === 'employee_signature' || v.name === 'employer_signature' || v.name === 'user_signature') || 
     (parsedTemplate?.content && (parsedTemplate.content.includes('{{signature}}') || parsedTemplate.content.includes('{{worker_signature}}')));
+  
+  // selectedSignatureAnnotationId를 ref와 동기화
+  useEffect(() => {
+    selectedSignatureAnnotationIdRef.current = selectedSignatureAnnotationId;
+    
+    // 서명 필드 요소를 ref에 저장
+    if (selectedSignatureAnnotationId && pdfContainerRef.current) {
+      const annotationLayers = pdfContainerRef.current.querySelectorAll(
+        `.${documentEditorStyles.annotationLayer}`
+      );
+      
+      for (const layer of Array.from(annotationLayers)) {
+        const div = layer.querySelector(
+          `[data-annotation-id="${selectedSignatureAnnotationId}"]`
+        ) as HTMLElement;
+        if (div) {
+          signatureAnnotationDivRef.current = div;
+          break;
+        }
+      }
+    } else {
+      signatureAnnotationDivRef.current = null;
+    }
+  }, [selectedSignatureAnnotationId]);
+  
+  // formData 변경 시 ref도 업데이트
+  useEffect(() => {
+    formDataRef.current = formData;
+  }, [formData]);
   
   
   const resolvedParams = use(params);
@@ -78,10 +118,64 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
     }
   }, [parsedTemplate, formData]);
 
-  // PDF 위에 어노테이션 레이어 렌더
+  // 어노테이션 ID 목록을 추적하여 변경 감지
+  const annotationsIdsRef = useRef<string>('');
+  const isSettingUpRef = useRef<boolean>(false);
+
+  // PDF 페이지가 렌더링된 후 어노테이션 입력 필드 추가 (create 페이지와 동일)
   useEffect(() => {
-    if (!pdfPreviewUrl || !pdfContainerRef.current) return;
-    if (!annotations || annotations.length === 0) return;
+    if (!pdfFileUrl || !pdfContainerRef.current || annotations.length === 0) {
+      annotationsIdsRef.current = '';
+      return;
+    }
+
+    // 서명 패드 모달이 열려 있으면 재생성하지 않음
+    if (showSignaturePad) {
+      return;
+    }
+
+    // 이미 설정 중이면 스킵
+    if (isSettingUpRef.current) {
+      return;
+    }
+
+    // 어노테이션 ID 목록 생성
+    const currentIds = annotations.map(a => a.id).sort().join(',');
+    
+    // 어노테이션이 변경되지 않았고 레이어가 이미 있으면 스킵
+    if (annotationsIdsRef.current === currentIds) {
+      const existingLayer = pdfContainerRef.current.querySelector(`.${documentEditorStyles.annotationLayer}`);
+      if (existingLayer) {
+        // 서명 패드 모달이 열려 있으면 재생성하지 않음
+        if (showSignaturePad) {
+          return;
+        }
+        
+        // 입력 필드가 포커스되어 있는지 확인
+        const hasFocusedInput = document.activeElement?.tagName === 'INPUT' && 
+                                document.activeElement?.closest(`.${documentEditorStyles.annotationLayer}`);
+        
+        // 포커스가 없을 때만 값 업데이트
+        if (!hasFocusedInput) {
+          const inputs = existingLayer.querySelectorAll('input[data-annotation-id]');
+          inputs.forEach((inputEl) => {
+            const input = inputEl as HTMLInputElement;
+            const annotationId = input.getAttribute('data-annotation-id');
+            if (annotationId) {
+              const currentValue = formDataRef.current[annotationId] || '';
+              // 값이 다를 때만 업데이트 (입력 중이 아닐 때)
+              if (input.value !== currentValue) {
+                input.value = currentValue;
+              }
+            }
+          });
+        }
+        return;
+      }
+    }
+    
+    annotationsIdsRef.current = currentIds;
+    isSettingUpRef.current = true;
 
     const setupAnnotations = () => {
       const pdfPages = pdfContainerRef.current?.querySelector(`.${documentEditorStyles.pdfPages}`);
@@ -89,17 +183,14 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
         setTimeout(setupAnnotations, 200);
         return;
       }
+
       const pageElements = pdfPages.querySelectorAll(`.${documentEditorStyles.pdfPage}`);
       if (pageElements.length === 0) {
         setTimeout(setupAnnotations, 200);
         return;
       }
 
-      pageElements.forEach((pageEl) => {
-        const existingLayer = (pageEl as HTMLElement).querySelector(`.${documentEditorStyles.annotationLayer}`);
-        if (existingLayer) existingLayer.remove();
-      });
-
+      // 각 페이지에 어노테이션 레이어 추가
       pageElements.forEach((pageEl, pageIndex) => {
         const pageDiv = pageEl as HTMLElement;
         const canvas = pageDiv.querySelector('canvas');
@@ -108,11 +199,31 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
         const canvasRect = canvas.getBoundingClientRect();
         const pageRect = pageDiv.getBoundingClientRect();
 
+        // 기존 어노테이션 레이어 확인
+        const existingLayer = pageDiv.querySelector(`.${documentEditorStyles.annotationLayer}`);
+        
+        // 서명 패드 모달이 열려 있으면 절대 제거하지 않음
+        if (showSignaturePad) {
+          return;
+        }
+        
+        // 기존 레이어가 있고, 입력 필드가 포커스되어 있으면 절대 제거하지 않음
+        if (existingLayer) {
+          const hasFocusedInput = existingLayer.querySelector('input:focus');
+          if (hasFocusedInput) {
+            return;
+          }
+          existingLayer.remove();
+        }
+
+        // 해당 페이지의 어노테이션만 필터링
         const pageAnnotations = annotations.filter(
           (ann) => (ann.page || 0) === pageIndex && (ann.type === 'text' || ann.type === 'signature')
         );
+
         if (pageAnnotations.length === 0) return;
 
+        // 새 어노테이션 레이어 생성
         const annotationLayer = document.createElement('div');
         annotationLayer.className = documentEditorStyles.annotationLayer;
         annotationLayer.style.cssText = `
@@ -128,11 +239,11 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
         const scaleX = canvasRect.width / canvas.width;
         const scaleY = canvasRect.height / canvas.height;
 
-        pageAnnotations.forEach((annotation: any) => {
+        pageAnnotations.forEach((annotation) => {
           const scaledX = annotation.x * scaleX;
           const scaledY = annotation.y * scaleY;
           const scaledWidth = (annotation.width || 200) * scaleX;
-          const scaledHeight = (annotation.height || 30) * scaleY;
+          const scaledHeight = (annotation.height || (annotation.type === 'signature' ? 100 : 30)) * scaleY;
 
           const annotationDiv = document.createElement('div');
           annotationDiv.setAttribute('data-annotation-id', annotation.id);
@@ -150,11 +261,11 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
             margin: 0;
           `;
 
+          // 서명 필드 처리
           if (annotation.type === 'signature') {
-            const signatureValue = annotation.data || formData[annotation.id] || '';
-            if (signatureValue) {
+            if (annotation.data) {
               const img = document.createElement('img');
-              img.src = signatureValue;
+              img.src = annotation.data;
               img.alt = "서명";
               img.style.cssText = `
                 width: 100%;
@@ -166,6 +277,17 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
                 background: white;
               `;
               annotationDiv.appendChild(img);
+              
+              annotationDiv.addEventListener('click', (e) => {
+                e.stopPropagation();
+                signatureAnnotationDivRef.current = annotationDiv;
+                setSelectedSignatureAnnotationId(annotation.id);
+                if (annotation.data) {
+                  signatureCompleteRef.current = annotation.data;
+                  hasSignatureInPadRef.current = true;
+                }
+                setShowSignaturePad(true);
+              });
             } else {
               const placeholder = document.createElement('div');
               placeholder.style.cssText = `
@@ -179,39 +301,57 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
                 background: rgba(243, 244, 246, 0.5);
                 color: #6b7280;
                 font-size: 0.875rem;
+                cursor: pointer;
                 user-select: none;
               `;
-              placeholder.textContent = '서명 없음';
+              placeholder.textContent = '클릭하여 서명하기';
               annotationDiv.appendChild(placeholder);
+              
+              placeholder.addEventListener('click', (e) => {
+                e.stopPropagation();
+                signatureAnnotationDivRef.current = annotationDiv;
+                setSelectedSignatureAnnotationId(annotation.id);
+                signatureCompleteRef.current = null;
+                hasSignatureInPadRef.current = false;
+                setShowSignaturePad(true);
+              });
             }
           } else {
+            // 텍스트 필드 처리
             const input = document.createElement('input');
             input.type = 'text';
             input.setAttribute('data-annotation-id', annotation.id);
-            input.value = formData[annotation.id] || annotation.content || '';
-            input.readOnly = false;
+            input.value = formDataRef.current[annotation.id] || annotation.content || '';
+            input.placeholder = '입력하세요';
             input.style.cssText = `
               width: 100%;
               height: 100%;
-              border: 1px solid #d1d5db;
+              border: 2px solid #3b82f6;
               border-radius: 4px;
-              padding: 4px 6px;
+              padding: 4px 8px;
               font-size: 14px;
-              background-color: rgba(255,255,255,0.9);
+              background-color: rgba(255, 255, 255, 0.95);
               box-sizing: border-box;
               outline: none;
               position: absolute;
               left: 0;
               top: 0;
-              color: #111827;
             `;
-            input.addEventListener('input', (evt) => {
-              const value = (evt.target as HTMLInputElement).value;
-              setFormData((prev) => ({ ...prev, [annotation.id]: value }));
+
+            input.addEventListener('input', (e) => {
+              const target = e.target as HTMLInputElement;
+              formDataRef.current[annotation.id] = target.value;
+            });
+            
+            input.addEventListener('blur', () => {
+              const target = input;
+              formDataRef.current[annotation.id] = target.value;
+              setFormData((prev) => ({ ...prev, [annotation.id]: target.value }));
               setAnnotations((prev) =>
-                prev.map((ann) => (ann.id === annotation.id ? { ...ann, content: value } : ann))
+                prev.map((ann) => (ann.id === annotation.id ? { ...ann, content: target.value } : ann))
               );
             });
+
             annotationDiv.appendChild(input);
           }
 
@@ -221,12 +361,20 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
         pageDiv.style.position = 'relative';
         pageDiv.appendChild(annotationLayer);
       });
-
-      annotationsSetupRef.current = true;
+      
+      isSettingUpRef.current = false;
     };
 
-    setTimeout(setupAnnotations, 500);
-  }, [pdfPreviewUrl, annotations, formData]);
+    const timeoutId = setTimeout(() => {
+      setupAnnotations();
+      isSettingUpRef.current = false;
+    }, 500);
+    
+    return () => {
+      clearTimeout(timeoutId);
+      isSettingUpRef.current = false;
+    };
+  }, [pdfFileUrl, numPages, showSignaturePad]);
 
   const loadContract = async () => {
     try {
@@ -253,8 +401,26 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
             formDataRaw = {};
           }
         }
-        setFormData(formDataRaw || {});
-        setSignatureData(formDataRaw?.signature || "");
+        
+        // 날짜 필드 파싱 (YYYY-MM-DD 형식을 년/월/일로 분리)
+        const parsedFormData: { [key: string]: string } = { ...formDataRaw };
+        if (parsedTemplate) {
+          parsedTemplate.variables.forEach((variable) => {
+            if (variable.type === 'date' && parsedFormData[variable.name]) {
+              const dateValue = parsedFormData[variable.name];
+              // YYYY-MM-DD 형식인 경우 분리
+              if (typeof dateValue === 'string' && dateValue.match(/^\d{4}-\d{2}-\d{2}$/)) {
+                const [year, month, day] = dateValue.split('-');
+                parsedFormData[`${variable.name}_year`] = year;
+                parsedFormData[`${variable.name}_month`] = month;
+                parsedFormData[`${variable.name}_day`] = day;
+              }
+            }
+          });
+        }
+        
+        setFormData(parsedFormData || {});
+        setSignatureData(parsedFormData?.signature || "");
         if (Array.isArray(formDataRaw?.annotations)) {
           setAnnotations(formDataRaw.annotations);
         }
@@ -264,46 +430,7 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
         let foundPdfData: string | null = formDataRaw?.pdf_data || contractData.pdf_data || null;
         let foundAnnotations: any[] | null = Array.isArray(formDataRaw?.annotations) ? formDataRaw.annotations : null;
 
-        // template_content에 JSON이 들어있는 경우 추출
-        if (!(foundPdfUrl || foundPdfData) && contractData.template_content) {
-          try {
-            const parsedContent = JSON.parse(contractData.template_content);
-            if (parsedContent?.pdf_url) foundPdfUrl = parsedContent.pdf_url;
-            if (parsedContent?.pdf_data) foundPdfData = parsedContent.pdf_data;
-            if (Array.isArray(parsedContent?.annotations)) foundAnnotations = parsedContent.annotations;
-          } catch {
-            // 문자열 템플릿이면 무시
-          }
-        }
-        if (foundAnnotations) setAnnotations(foundAnnotations);
-
-        if (foundPdfUrl) {
-          setPdfPreviewUrl(foundPdfUrl);
-        } else if (foundPdfData) {
-          try {
-            const byteChars = atob(foundPdfData);
-            const byteNumbers = new Array(byteChars.length);
-            for (let i = 0; i < byteChars.length; i++) {
-              byteNumbers[i] = byteChars.charCodeAt(i);
-            }
-            const byteArray = new Uint8Array(byteNumbers);
-            const blob = new Blob([byteArray], { type: "application/pdf" });
-            const url = URL.createObjectURL(blob);
-            setPdfPreviewUrl(url);
-          } catch (err) {
-            console.error("PDF 데이터 변환 오류:", err);
-          }
-        }
-        
-        // 기존 주민등록증 파일 URL 로드
-        if (contractData.resident_certificate_full) {
-          setResidentCertFullUrl(contractData.resident_certificate_full);
-        }
-        if (contractData.resident_certificate_summary) {
-          setResidentCertSummaryUrl(contractData.resident_certificate_summary);
-        }
-        
-        // 템플릿 파싱 - 최신 양식을 가져오기 위해 템플릿 API 호출
+        // 템플릿 파싱 - 최신 양식을 가져오기 위해 템플릿 API 호출 (PDF 데이터 찾기 전에)
         let templateContent = contractData.template_content;
         
         // template_content가 없는 경우, 최신 템플릿을 가져옴
@@ -323,20 +450,100 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
             console.error('템플릿 로드 실패:', error);
           }
         }
-        
-        // 여전히 템플릿이 없는 경우, form_data에서 변수 추출
-        if (!templateContent && contractData.form_data) {
-          const variables = Object.keys(contractData.form_data);
-          const mockTemplate = variables.map(variable => `{{${variable}}}`).join(' ');
-          templateContent = mockTemplate;
+
+        // template_content에 JSON이 들어있는 경우 추출 (먼저 확인)
+        if (!(foundPdfUrl || foundPdfData) && templateContent) {
+          try {
+            const parsedContent = JSON.parse(templateContent);
+            if (parsedContent?.pdf_url) foundPdfUrl = parsedContent.pdf_url;
+            if (parsedContent?.pdf_data) foundPdfData = parsedContent.pdf_data;
+            if (Array.isArray(parsedContent?.annotations) && !foundAnnotations) {
+              foundAnnotations = parsedContent.annotations;
+            }
+          } catch {
+            // 문자열 템플릿이면 무시
+          }
+        }
+
+        // 여전히 PDF 정보가 없으면 rendered_content가 JSON일 수 있으니 한 번 더 시도
+        if (!(foundPdfUrl || foundPdfData) && contractData.rendered_content) {
+          try {
+            const parsedRendered = JSON.parse(contractData.rendered_content);
+            if (parsedRendered?.pdf_url) foundPdfUrl = parsedRendered.pdf_url;
+            if (parsedRendered?.pdf_data) foundPdfData = parsedRendered.pdf_data;
+            if (Array.isArray(parsedRendered?.annotations) && !foundAnnotations) {
+              foundAnnotations = parsedRendered.annotations;
+            }
+          } catch {
+            // rendered_content가 순수 HTML/텍스트일 경우 그대로 둠
+          }
+        }
+
+        if (foundAnnotations) setAnnotations(foundAnnotations);
+
+        // fileName과 fileType이 있으면 PDF 템플릿으로 간주
+        const isPdfTemplate = foundPdfUrl || foundPdfData || (formDataRaw?.fileName && formDataRaw?.fileType === 'pdf');
+
+        // PDF 파일 URL 설정
+        if (foundPdfUrl) {
+          setPdfPreviewUrl("uploaded");
+          setPdfFileUrl(foundPdfUrl);
+        } else if (foundPdfData) {
+          try {
+            const byteChars = atob(foundPdfData);
+            const byteNumbers = new Array(byteChars.length);
+            for (let i = 0; i < byteChars.length; i++) {
+              byteNumbers[i] = byteChars.charCodeAt(i);
+            }
+            const byteArray = new Uint8Array(byteNumbers);
+            const blob = new Blob([byteArray], { type: "application/pdf" });
+            const url = URL.createObjectURL(blob);
+            setPdfPreviewUrl("uploaded");
+            setPdfFileUrl(url);
+          } catch (err) {
+            console.error("PDF 데이터 변환 오류:", err);
+            // 변환 실패 시 fallback 사용
+            const fallbackUrl = `/api/contracts/${resolvedParams.id}/pdf?ts=${Date.now()}`;
+            setPdfPreviewUrl("uploaded");
+            setPdfFileUrl(fallbackUrl);
+          }
+        } else if (isPdfTemplate) {
+          // PDF 템플릿이지만 URL/데이터가 없을 때 서버에서 렌더링한 PDF 엔드포인트로 fallback
+          const fallbackUrl = `/api/contracts/${resolvedParams.id}/pdf?ts=${Date.now()}`;
+          setPdfPreviewUrl("uploaded");
+          setPdfFileUrl(fallbackUrl);
+        } else {
+          // 일반 템플릿인 경우
+          setPdfPreviewUrl(null);
+          setPdfFileUrl(null);
         }
         
-        const parsed = parseTemplate(templateContent);
-        console.log('파싱된 템플릿:', parsed);
-        console.log('서명 변수 확인:', parsed?.variables.filter(v => v.name.includes('signature')));
-        setParsedTemplate(parsed);
+        // 기존 주민등록증 파일 URL 로드
+        if (contractData.resident_certificate_full) {
+          setResidentCertFullUrl(contractData.resident_certificate_full);
+        }
+        if (contractData.resident_certificate_summary) {
+          setResidentCertSummaryUrl(contractData.resident_certificate_summary);
+        }
         
-        // 초기 렌더링은 useEffect에서 처리
+        // PDF 파일 템플릿인 경우 parsedTemplate을 null로 설정하고 renderedContent 초기화
+        if (isPdfTemplate) {
+          setParsedTemplate(null);
+          setRenderedContent(""); // PDF 파일 템플릿인 경우 빈 문자열
+        } else {
+          // 여전히 템플릿이 없는 경우, form_data에서 변수 추출
+          if (!templateContent && contractData.form_data) {
+            const variables = Object.keys(contractData.form_data);
+            const mockTemplate = variables.map(variable => `{{${variable}}}`).join(' ');
+            templateContent = mockTemplate;
+          }
+          
+          const parsed = parseTemplate(templateContent);
+          console.log('파싱된 템플릿:', parsed);
+          console.log('서명 변수 확인:', parsed?.variables.filter(v => v.name.includes('signature')));
+          setParsedTemplate(parsed);
+          // 초기 렌더링은 useEffect에서 처리
+        }
         
         // 서명 데이터 설정
         if (contractData.form_data?.signature) {
@@ -452,12 +659,92 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
     setRenderedContent(rendered);
   };
 
-  // 서명 변경 핸들러
-  const handleSignatureChange = (signature: string) => {
+  // 서명 변경 핸들러 (create 페이지와 동일)
+  const handleSignatureChange = useCallback((signature: string) => {
+    const currentAnnotationId = selectedSignatureAnnotationIdRef.current;
+    if (currentAnnotationId) {
+      signatureCompleteRef.current = signature;
+      hasSignatureInPadRef.current = Boolean(signature && signature.length > 0);
+      
+      let annotationDiv = signatureAnnotationDivRef.current;
+      
+      if (!annotationDiv && pdfContainerRef.current) {
+        const annotationLayers = pdfContainerRef.current.querySelectorAll(
+          `.${documentEditorStyles.annotationLayer}`
+        );
+        
+        for (const layer of Array.from(annotationLayers)) {
+          const div = layer.querySelector(
+            `[data-annotation-id="${currentAnnotationId}"]`
+          ) as HTMLElement;
+          if (div) {
+            annotationDiv = div;
+            signatureAnnotationDivRef.current = div;
+            break;
+          }
+        }
+      }
+      
+      if (annotationDiv) {
+        if (signature && signature.length > 0) {
+          const existingImg = annotationDiv.querySelector('img') as HTMLImageElement;
+          if (existingImg) {
+            if (existingImg.src !== signature) {
+              existingImg.src = signature;
+            }
+          } else {
+            while (annotationDiv.firstChild) {
+              annotationDiv.removeChild(annotationDiv.firstChild);
+            }
+            
+            const img = document.createElement('img');
+            img.src = signature;
+            img.alt = "서명";
+            img.style.cssText = `
+              width: 100%;
+              height: 100%;
+              object-fit: contain;
+              display: block;
+              border: 2px solid #3b82f6;
+              border-radius: 4px;
+              background: white;
+            `;
+            annotationDiv.appendChild(img);
+          }
+        } else {
+          const existingImg = annotationDiv.querySelector('img');
+          if (existingImg) {
+            while (annotationDiv.firstChild) {
+              annotationDiv.removeChild(annotationDiv.firstChild);
+            }
+            const placeholder = document.createElement('div');
+            placeholder.style.cssText = `
+              width: 100%;
+              height: 100%;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              border: 2px dashed #9ca3af;
+              border-radius: 4px;
+              background: rgba(243, 244, 246, 0.5);
+              color: #6b7280;
+              font-size: 0.875rem;
+              cursor: pointer;
+              user-select: none;
+            `;
+            placeholder.textContent = '클릭하여 서명하기';
+            annotationDiv.appendChild(placeholder);
+          }
+        }
+      }
+      
+      return;
+    }
+    
+    // 일반 서명 변수인 경우
     setSignatureData(signature);
-    // 서명이 변경되면 미리보기 업데이트
     updateRenderedContent(formData, parsedTemplate);
-  };
+  }, [formData, parsedTemplate]);
 
   // 서명 변수 매핑 (create 페이지와 동일)
   const getSignatureMapping = () => {
@@ -535,10 +822,59 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
       }
       
       const signatureMapping = getSignatureMapping();
+      
+      // formDataRef에서 최신 값을 가져와서 병합
+      const latestFormData = { ...formData, ...formDataRef.current };
+      
+      // PDF 파일 템플릿인 경우 form_data에 annotations 정보 포함
+      let formDataToSave: any = { ...latestFormData, ...signatureMapping };
+      const isPdfTemplate = pdfPreviewUrl === "uploaded";
+      
+      if (isPdfTemplate && annotations.length > 0) {
+        // annotations를 업데이트하여 입력된 값 반영
+        const updatedAnnotations = annotations.map((ann: any) => {
+          if (ann.type === 'text' && latestFormData[ann.id]) {
+            return { ...ann, content: latestFormData[ann.id] };
+          }
+          // 서명 필드의 경우 annotations state의 data 사용
+          if (ann.type === 'signature') {
+            const signatureAnnotation = annotations.find((a: any) => a.id === ann.id);
+            if (signatureAnnotation && signatureAnnotation.data) {
+              return { ...ann, data: signatureAnnotation.data };
+            }
+          }
+          return ann;
+        });
+        formDataToSave = {
+          ...formDataToSave,
+          annotations: updatedAnnotations,
+        };
+      }
+      
+      // PDF 파일 템플릿인 경우 최소한의 rendered_content 생성
+      let finalRenderedContent = renderedContent;
+      if (isPdfTemplate) {
+        // PDF 기반 템플릿의 경우 간단한 HTML 생성
+        const annotationsHtml = formDataToSave.annotations 
+          ? formDataToSave.annotations
+              .filter((ann: any) => ann.type === 'text' && ann.content)
+              .map((ann: any) => `<div style="margin: 0.5rem 0;">${ann.content || ''}</div>`)
+              .join('')
+          : '';
+        
+        finalRenderedContent = `
+          <div class="contract-document" style="font-family: 'Pretendard', 'Noto Sans KR', sans-serif;">
+            <h1>${contract.title}</h1>
+            <p>파일 업로드로 생성된 계약서</p>
+            ${annotationsHtml}
+          </div>
+        `;
+      }
+      
       const contractData: any = {
         title: contract.title,
-        form_data: { ...formData, ...signatureMapping },
-        rendered_content: renderedContent
+        form_data: formDataToSave,
+        rendered_content: finalRenderedContent || renderedContent || '<div>계약서</div>' // 최소한의 내용 보장
       };
 
       // 주민등록증 등본/초본 필드 추가
@@ -691,24 +1027,366 @@ export default function ContractEditPage({ params }: { params: Promise<{ id: str
           </div>
         </div>
 
-        {/* 생성 화면처럼 PDF 미리보기 + 오버레이 필드만 표시 */}
-        <div className={styles.viewerOnly}>
-          <h3 className={styles.previewTitle}>실시간 미리보기</h3>
-          {pdfPreviewUrl ? (
-            <div
-              ref={pdfContainerRef}
-              style={{ position: "relative", minHeight: "400px", background: "#f3f4f6", borderRadius: "8px", padding: "1rem" }}
-            >
-              <DynamicPDFViewer
-                file={pdfPreviewUrl}
-                onLoadSuccess={({ numPages }: { numPages: number }) => setNumPages(numPages)}
-                numPages={numPages}
-                zoom={zoom}
-              />
+        {/* 생성 화면과 동일한 구조 */}
+        <div className={styles.contractForm}>
+          <div className={styles.formHeader}>
+            <div className={styles.formTitle}>
+              <h2>{contract.title}</h2>
+              <p>계약서 수정</p>
             </div>
-          ) : (
-            <div className={styles.previewContent}>
-              <p>PDF를 불러올 수 없습니다.</p>
+            {pdfPreviewUrl && (
+              <div style={{ marginTop: '1rem', padding: '1rem', backgroundColor: '#f3f4f6', borderRadius: '0.5rem' }}>
+                <p style={{ fontSize: '0.875rem', color: '#6b7280', margin: 0 }}>
+                  파일 템플릿입니다. 미리보기에서 PDF를 확인하고 입력 필드를 수정하세요.
+                </p>
+              </div>
+            )}
+            <div className={styles.formActions}>
+              <button
+                className={styles.saveBtn}
+                onClick={handleSaveContract}
+                disabled={loading}
+              >
+                <Save size={16} />
+                {loading ? '저장 중...' : '수정 저장'}
+              </button>
+            </div>
+          </div>
+
+          <div className={styles.formContent}>
+            <div className={styles.splitLayout} style={{ gridTemplateColumns: pdfPreviewUrl ? '1fr' : '1fr 1fr' }}>
+              {/* 왼쪽: 입력 폼 - PDF 파일 템플릿일 때는 완전히 제거 */}
+              {!pdfPreviewUrl && parsedTemplate && (
+                <div className={styles.inputSection}>
+                  <h3 className={styles.formSectionTitle}>계약 정보 수정</h3>
+                  <div className={styles.formFields}>
+                    {parsedTemplate.variables.map((variable) => (
+                      <div key={variable.name} className={styles.formField}>
+                        <label className={styles.fieldLabel}>
+                          {variable.label}
+                          {variable.required && <span className={styles.required}>*</span>}
+                        </label>
+                        {variable.type === 'date' && variable.name !== 'year' && variable.name !== 'month' && variable.name !== 'day' ? (
+                          <div className={styles.dateInputGroup}>
+                            <input
+                              type="text"
+                              name={`${variable.name}_year`}
+                              placeholder="2024"
+                              value={formData[`${variable.name}_year`] || ''}
+                              onChange={(e) => {
+                                let value = e.target.value.replace(/\D/g, '');
+                                if (value.length > 4) value = value.slice(0, 4);
+                                if (value.length > 0) {
+                                  const year = parseInt(value);
+                                  if (value.length === 1 && (year < 1 || year > 2)) return;
+                                  if (value.length === 2 && (year < 19 || year > 21)) return;
+                                  if (value.length === 3 && (year < 190 || year > 210)) return;
+                                  if (value.length === 4 && (year < 1900 || year > 2100)) return;
+                                }
+                                if (formData[`${variable.name}_year`] !== value) {
+                                  handleFormDataChange(`${variable.name}_year`, value);
+                                }
+                                if (value.length === 4) {
+                                  const monthInput = document.querySelector(`input[name="${variable.name}_month"]`) as HTMLInputElement;
+                                  monthInput?.focus();
+                                }
+                              }}
+                              onFocus={() => handleInputFocus(variable.name)}
+                              className={styles.dateInput}
+                              required={variable.required}
+                              maxLength={4}
+                            />
+                            <span className={styles.dateSeparator}>년</span>
+                            <input
+                              type="text"
+                              name={`${variable.name}_month`}
+                              placeholder="01"
+                              value={formData[`${variable.name}_month`] || ''}
+                              onChange={(e) => {
+                                let value = e.target.value.replace(/\D/g, '');
+                                if (value.length > 2) value = value.slice(0, 2);
+                                if (value.length > 0) {
+                                  const month = parseInt(value);
+                                  if (value.length === 1 && (month < 0 || month > 1)) return;
+                                  if (value.length === 2 && (month < 1 || month > 12)) return;
+                                }
+                                if (formData[`${variable.name}_month`] !== value) {
+                                  handleFormDataChange(`${variable.name}_month`, value);
+                                }
+                                if (value.length === 2) {
+                                  const dayInput = document.querySelector(`input[name="${variable.name}_day"]`) as HTMLInputElement;
+                                  dayInput?.focus();
+                                }
+                              }}
+                              onFocus={() => handleInputFocus(variable.name)}
+                              className={styles.dateInput}
+                              required={variable.required}
+                              maxLength={2}
+                            />
+                            <span className={styles.dateSeparator}>월</span>
+                            <input
+                              type="text"
+                              name={`${variable.name}_day`}
+                              placeholder="01"
+                              value={formData[`${variable.name}_day`] || ''}
+                              onChange={(e) => {
+                                let value = e.target.value.replace(/\D/g, '');
+                                if (value.length > 2) value = value.slice(0, 2);
+                                if (value.length > 0) {
+                                  const day = parseInt(value);
+                                  if (value.length === 1 && (day < 0 || day > 3)) return;
+                                  if (value.length === 2 && (day < 1 || day > 31)) return;
+                                }
+                                if (formData[`${variable.name}_day`] !== value) {
+                                  handleFormDataChange(`${variable.name}_day`, value);
+                                }
+                              }}
+                              onFocus={() => handleInputFocus(variable.name)}
+                              className={styles.dateInput}
+                              required={variable.required}
+                              maxLength={2}
+                            />
+                            <span className={styles.dateSeparator}>일</span>
+                          </div>
+                        ) : variable.type === 'select' ? (
+                          <select
+                            name={variable.name}
+                            value={formData[variable.name] || ''}
+                            onChange={(e) => handleFormDataChange(variable.name, e.target.value)}
+                            onFocus={() => handleInputFocus(variable.name)}
+                            className={styles.fieldInput}
+                            required={variable.required}
+                          >
+                            <option value="">선택하세요</option>
+                            {variable.options?.map((option) => (
+                              <option key={option} value={option}>
+                                {option}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <input
+                            type={variable.type === 'email' ? 'email' : variable.type === 'phone' ? 'tel' : variable.type === 'number' ? 'number' : 'text'}
+                            name={variable.name}
+                            value={formData[variable.name] || ''}
+                            onChange={(e) => handleFormDataChange(variable.name, e.target.value)}
+                            onFocus={() => handleInputFocus(variable.name)}
+                            className={styles.fieldInput}
+                            placeholder={variable.placeholder}
+                            required={variable.required}
+                          />
+                        )}
+                        <div className={styles.fieldInfo}>
+                          <span className={styles.fieldType}>{variable.type}</span>
+                          {variable.required && <span className={styles.requiredText}>필수</span>}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* 서명 패드 */}
+                  {hasSignatureVariables && (
+                    <div className={styles.signatureSection}>
+                      <h4 className={styles.signatureTitle}>서명</h4>
+                      <SignaturePad 
+                        onSignatureChange={handleSignatureChange}
+                        width={400}
+                        height={300}
+                        className={styles.signaturePad}
+                        initialSignature={signatureData || undefined}
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* 오른쪽: 실시간 미리보기 (PDF 파일 템플릿일 때는 전체 너비) */}
+              <div className={styles.previewSection}>
+                <h3 className={styles.previewTitle}>실시간 미리보기</h3>
+                {/* PDF 파일 템플릿인 경우 PDF만 표시 */}
+                {pdfPreviewUrl === "uploaded" && pdfFileUrl ? (
+                  <div 
+                    ref={pdfContainerRef}
+                    className={styles.previewContent}
+                    style={{ 
+                      position: 'relative',
+                      minHeight: '400px',
+                      background: '#f3f4f6',
+                      borderRadius: '0.5rem',
+                      overflow: 'auto',
+                      padding: '1rem'
+                    }}
+                  >
+                    <DynamicPDFViewer
+                      key={pdfFileUrl}
+                      file={pdfFileUrl}
+                      onLoadSuccess={(info) => {
+                        console.log('PDF 로드 성공, 페이지 수:', info.numPages);
+                        setNumPages(info.numPages);
+                      }}
+                      numPages={numPages}
+                      zoom={zoom}
+                    />
+                  </div>
+                ) : !pdfPreviewUrl && renderedContent ? (
+                  // 일반 템플릿인 경우 HTML 미리보기
+                  <div 
+                    className={styles.previewContent}
+                    dangerouslySetInnerHTML={{ __html: renderedContent }}
+                    onClick={(e) => {
+                      const target = e.target as HTMLElement;
+                      if (target.classList.contains('variable')) {
+                        const variableName = target.getAttribute('data-variable');
+                        if (variableName) {
+                          handleVariableClick(variableName);
+                        }
+                      }
+                    }}
+                  />
+                ) : (
+                  <div className={styles.previewContent} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '400px', color: '#6b7280' }}>
+                    <p>미리보기를 불러오는 중...</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* 서명 패드 모달 */}
+          {showSignaturePad && (
+            <div className={styles.modal} onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                if (signatureTimeoutRef.current) {
+                  clearTimeout(signatureTimeoutRef.current);
+                }
+                signatureCompleteRef.current = null;
+                hasSignatureInPadRef.current = false;
+                setShowSignaturePad(false);
+                setSelectedSignatureAnnotationId(null);
+              }
+            }}>
+              <div className={styles.modalContent} onClick={(e) => e.stopPropagation()}>
+                <div className={styles.modalHeader}>
+                  <h2>서명 입력</h2>
+                  <button
+                    className={styles.modalClose}
+                    onClick={() => {
+                      if (signatureTimeoutRef.current) {
+                        clearTimeout(signatureTimeoutRef.current);
+                      }
+                      signatureCompleteRef.current = null;
+                      hasSignatureInPadRef.current = false;
+                      setShowSignaturePad(false);
+                      setSelectedSignatureAnnotationId(null);
+                    }}
+                  >
+                    <X size={24} />
+                  </button>
+                </div>
+                <div className={styles.modalBody}>
+                  <SignaturePad
+                    key={selectedSignatureAnnotationId || 'new'}
+                    onSignatureChange={handleSignatureChange}
+                    width={400}
+                    height={300}
+                    initialSignature={
+                      selectedSignatureAnnotationId
+                        ? annotations.find(ann => ann.id === selectedSignatureAnnotationId)?.data
+                        : undefined
+                    }
+                  />
+                  <div style={{ marginTop: '1rem', display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+                    <button
+                      onClick={() => {
+                        if (signatureTimeoutRef.current) {
+                          clearTimeout(signatureTimeoutRef.current);
+                        }
+                        signatureCompleteRef.current = null;
+                        hasSignatureInPadRef.current = false;
+                        setShowSignaturePad(false);
+                        setSelectedSignatureAnnotationId(null);
+                      }}
+                      style={{
+                        padding: '0.5rem 1rem',
+                        background: '#f3f4f6',
+                        border: '1px solid #d1d5db',
+                        borderRadius: '6px',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      취소
+                    </button>
+                    <button
+                      onClick={() => {
+                        if (signatureCompleteRef.current && selectedSignatureAnnotationId) {
+                          const signature = signatureCompleteRef.current;
+                          const annotationId = selectedSignatureAnnotationId;
+                          
+                          if (signatureTimeoutRef.current) {
+                            clearTimeout(signatureTimeoutRef.current);
+                          }
+                          
+                          const annotationDiv = signatureAnnotationDivRef.current;
+                          if (annotationDiv && signature && signature.length > 0) {
+                            while (annotationDiv.firstChild) {
+                              annotationDiv.removeChild(annotationDiv.firstChild);
+                            }
+                            
+                            const img = document.createElement('img');
+                            img.src = signature;
+                            img.alt = "서명";
+                            img.style.cssText = `
+                              width: 100%;
+                              height: 100%;
+                              object-fit: contain;
+                              display: block;
+                              border: 2px solid #3b82f6;
+                              border-radius: 4px;
+                              background: white;
+                            `;
+                            annotationDiv.appendChild(img);
+                          }
+                          
+                          setAnnotations((prev) =>
+                            prev.map((ann) =>
+                              ann.id === annotationId
+                                ? { ...ann, data: signature }
+                                : ann
+                            )
+                          );
+                          
+                          signatureCompleteRef.current = null;
+                          hasSignatureInPadRef.current = false;
+                          
+                          requestAnimationFrame(() => {
+                            setShowSignaturePad(false);
+                            setSelectedSignatureAnnotationId(null);
+                          });
+                        } else {
+                          if (signatureTimeoutRef.current) {
+                            clearTimeout(signatureTimeoutRef.current);
+                          }
+                          signatureCompleteRef.current = null;
+                          hasSignatureInPadRef.current = false;
+                          setShowSignaturePad(false);
+                          setSelectedSignatureAnnotationId(null);
+                          signatureAnnotationDivRef.current = null;
+                        }
+                      }}
+                      style={{
+                        padding: '0.5rem 1rem',
+                        background: '#2563eb',
+                        color: 'white',
+                        border: 'none',
+                        borderRadius: '6px',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      완료
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
           )}
         </div>

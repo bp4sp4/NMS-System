@@ -315,20 +315,27 @@ export default function PDFViewer({ file, onLoadSuccess, numPages, zoom }: PDFVi
           canvasWrapper.style.display = 'inline-block';
           canvasWrapper.appendChild(canvas);
           
-          // 텍스트 레이어 div 생성
+          // 텍스트 레이어 div 생성 (텍스트 선택을 위해, 하지만 시각적으로는 완전히 숨김)
           const textLayerDiv = document.createElement('div');
           textLayerDiv.className = 'textLayer';
-          textLayerDiv.style.position = 'absolute';
-          textLayerDiv.style.left = '0';
-          textLayerDiv.style.top = '0';
-          textLayerDiv.style.width = `${canvas.width}px`;
-          textLayerDiv.style.height = `${canvas.height}px`;
-          textLayerDiv.style.userSelect = 'text';
-          textLayerDiv.style.webkitUserSelect = 'text';
-          textLayerDiv.style.pointerEvents = 'auto';
-          textLayerDiv.style.opacity = '0.01'; // 거의 투명하게 (선택만 가능)
-          textLayerDiv.style.cursor = 'text';
-          textLayerDiv.style.overflow = 'hidden';
+          textLayerDiv.setAttribute('data-cursor-element-id', `text-layer-${index}`);
+          textLayerDiv.style.cssText = `
+            position: absolute;
+            left: 0px;
+            top: 0px;
+            width: ${canvas.width}px;
+            height: ${canvas.height}px;
+            user-select: text;
+            -webkit-user-select: text;
+            pointer-events: auto;
+            opacity: 0;
+            cursor: text;
+            overflow: hidden;
+            font-size: 0;
+            color: transparent;
+            background: transparent;
+            z-index: 1;
+          `;
           
           // 텍스트 레이어에 텍스트 추가
           try {
@@ -336,28 +343,71 @@ export default function PDFViewer({ file, onLoadSuccess, numPages, zoom }: PDFVi
             const viewport = page.getViewport({ scale: zoom });
             const textContent = await page.getTextContent();
             
-            // 텍스트 항목들을 span으로 렌더링
-            textContent.items.forEach((item: any) => {
-              if (item.str && item.str.trim()) {
+            // 텍스트 항목들을 그룹화하여 렌더링 (공백 문제 해결)
+            let currentLine: any[] = [];
+            let lastY = null;
+            
+            textContent.items.forEach((item: any, idx: number) => {
+              if (!item.str) return;
+              
+              const y = item.transform[5];
+              const isNewLine = lastY !== null && Math.abs(y - lastY) > 5;
+              
+              if (isNewLine && currentLine.length > 0) {
+                // 현재 라인을 하나의 span으로 렌더링
                 const span = document.createElement('span');
-                span.textContent = item.str;
-                span.style.position = 'absolute';
-                span.style.left = `${item.transform[4]}px`;
-                span.style.top = `${viewport.height - item.transform[5]}px`;
-                span.style.fontSize = `${item.height}px`;
-                span.style.fontFamily = item.fontName || 'sans-serif';
-                span.style.transform = `scale(${item.transform[0]}, ${item.transform[3]})`;
-                span.style.transformOrigin = 'top left';
-                span.style.whiteSpace = 'pre';
-                span.style.cursor = 'text';
-                span.style.color = 'transparent'; // 텍스트는 투명하게 (선택만 가능)
-                span.style.userSelect = 'text';
-                span.style.webkitUserSelect = 'text';
+                span.textContent = currentLine.map(i => i.str).join('');
+                span.style.cssText = `
+                  position: absolute;
+                  left: ${currentLine[0].transform[4]}px;
+                  top: ${viewport.height - currentLine[0].transform[5]}px;
+                  font-size: ${currentLine[0].height || 12}px;
+                  font-family: ${currentLine[0].fontName || 'sans-serif'};
+                  transform: scale(${currentLine[0].transform[0] || 1}, ${currentLine[0].transform[3] || 1});
+                  transform-origin: top left;
+                  white-space: pre;
+                  cursor: text;
+                  color: transparent;
+                  opacity: 0;
+                  user-select: text;
+                  -webkit-user-select: text;
+                  background: transparent;
+                  pointer-events: auto;
+                `;
                 textLayerDiv.appendChild(span);
+                currentLine = [];
               }
+              
+              currentLine.push(item);
+              lastY = y;
             });
+            
+            // 마지막 라인 처리
+            if (currentLine.length > 0) {
+              const span = document.createElement('span');
+              span.textContent = currentLine.map(i => i.str).join('');
+              span.style.cssText = `
+                position: absolute;
+                left: ${currentLine[0].transform[4]}px;
+                top: ${viewport.height - currentLine[0].transform[5]}px;
+                font-size: ${currentLine[0].height || 12}px;
+                font-family: ${currentLine[0].fontName || 'sans-serif'};
+                transform: scale(${currentLine[0].transform[0] || 1}, ${currentLine[0].transform[3] || 1});
+                transform-origin: top left;
+                white-space: pre;
+                cursor: text;
+                color: transparent;
+                opacity: 0;
+                user-select: text;
+                -webkit-user-select: text;
+                background: transparent;
+                pointer-events: auto;
+              `;
+              textLayerDiv.appendChild(span);
+            }
           } catch (error) {
             console.error(`페이지 ${index + 1} 텍스트 레이어 생성 오류:`, error);
+            // 오류 발생 시 텍스트 레이어를 빈 상태로 유지
           }
           
           canvasWrapper.appendChild(textLayerDiv);

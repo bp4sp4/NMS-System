@@ -235,7 +235,12 @@ export default function DocumentEditorPage() {
   const [isDrawingText, setIsDrawingText] = useState(false);
   const [textFieldStart, setTextFieldStart] = useState<{ x: number; y: number; page?: number } | null>(null);
   const [textFieldPreview, setTextFieldPreview] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
+  const [hasDragged, setHasDragged] = useState(false); // 실제로 드래그했는지 확인
   const [selectedAnnotationId, setSelectedAnnotationId] = useState<string | null>(null);
+  const [widthInputValue, setWidthInputValue] = useState<string>("");
+  const [heightInputValue, setHeightInputValue] = useState<string>("");
+  const [xInputValue, setXInputValue] = useState<string>("");
+  const [yInputValue, setYInputValue] = useState<string>("");
   const [isResizing, setIsResizing] = useState(false);
   const [resizeHandle, setResizeHandle] = useState<string | null>(null);
   const [resizeStart, setResizeStart] = useState<{ x: number; y: number; width: number; height: number; initialX?: number; initialY?: number } | null>(null);
@@ -254,6 +259,7 @@ export default function DocumentEditorPage() {
   const lastClickPositionRef = useRef<{ x: number; y: number } | null>(null);
   const creatingAnnotationRef = useRef<boolean>(false);
   const skipNextClickRef = useRef<boolean>(false);
+  const lastDoubleClickTimeRef = useRef<number>(0);
   
   // Refs
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -426,6 +432,27 @@ export default function DocumentEditorPage() {
     if (!selectedTool || editMode !== "edit" || selectedTool !== "text") return;
     if (!pdfContainerRef.current) return;
 
+    // 어노테이션이나 리사이즈 핸들, 툴바를 클릭한 경우 무시
+    const target = e.target as HTMLElement;
+    if (
+      target.closest(`[data-annotation-id]`) ||
+      target.closest(`.${styles.resizeHandle}`) ||
+      target.closest(`.${styles.annotationToolbar}`) ||
+      target.closest(`.${styles.annotationDelete}`) ||
+      target.closest(`.${styles.annotationLayer}`)
+    ) {
+      e.stopPropagation();
+      return;
+    }
+
+    // 실제 더블클릭인지 확인 (300ms 이내 두 번 클릭)
+    const now = Date.now();
+    if (now - lastDoubleClickTimeRef.current < 300) {
+      // 중복 더블클릭 방지
+      return;
+    }
+    lastDoubleClickTimeRef.current = now;
+
     // PDF 페이지 내의 실제 캔버스 위치 찾기
     const pdfPages = pdfContainerRef.current.querySelector(`.${styles.pdfPages}`);
     if (!pdfPages) return;
@@ -490,13 +517,17 @@ export default function DocumentEditorPage() {
       return;
     }
     
+    // 텍스트 필드 기본 크기 통일 (드래그 생성과 동일)
+    const DEFAULT_TEXT_WIDTH = 200;
+    const DEFAULT_TEXT_HEIGHT = 30;
+    
     const newAnnotation: Annotation = {
       id: Date.now().toString(),
       type: "text",
       x,
       y,
-      width: 150,
-      height: 30,
+      width: DEFAULT_TEXT_WIDTH,
+      height: DEFAULT_TEXT_HEIGHT,
       content: "",
       page: pageIndex, // 페이지 인덱스 저장
     };
@@ -574,6 +605,7 @@ export default function DocumentEditorPage() {
     if (selectedTool === "text") {
       // 텍스트 필드 드래그 시작 (양식 필드 영역 지정)
       setIsDrawingText(true);
+      setHasDragged(false); // 드래그 상태 초기화
       setTextFieldStart({ x: normalizedX, y: normalizedY, page: pageIndex }); // 정규화된 좌표로 저장
       setTextFieldPreview({ x: normalizedX, y: normalizedY, width: 0, height: 0 });
     } else if (selectedTool === "checkbox") {
@@ -668,6 +700,11 @@ export default function DocumentEditorPage() {
     const left = Math.min(startX, currentNormalizedX);
     const top = Math.min(startY, currentNormalizedY);
 
+    // 실제로 드래그했는지 확인 (최소 5px 이상 이동)
+    if (width > 5 || height > 5) {
+      setHasDragged(true);
+    }
+
     // 미리보기 업데이트 (정규화된 좌표 기준)
     setTextFieldPreview({ 
       x: left, 
@@ -761,7 +798,23 @@ export default function DocumentEditorPage() {
       return;
     }
 
-    if (!isDrawingText || !textFieldPreview || !textFieldStart || !pdfContainerRef.current) return;
+    if (!isDrawingText || !textFieldPreview || !textFieldStart || !pdfContainerRef.current) {
+      // 드래그 상태 초기화
+      setIsDrawingText(false);
+      setTextFieldStart(null);
+      setTextFieldPreview(null);
+      setHasDragged(false);
+      return;
+    }
+
+    // 실제로 드래그하지 않았으면 텍스트 필드 생성하지 않음 (한 번 클릭만으로 생성 방지)
+    if (!hasDragged) {
+      setIsDrawingText(false);
+      setTextFieldStart(null);
+      setTextFieldPreview(null);
+      setHasDragged(false);
+      return;
+    }
 
     // PDF 페이지 내의 실제 캔버스 위치 찾기 (좌표 정규화를 위해)
     const pdfPages = pdfContainerRef.current.querySelector(`.${styles.pdfPages}`);
@@ -786,23 +839,6 @@ export default function DocumentEditorPage() {
     const normalizedW = textFieldPreview.width;
     const normalizedH = textFieldPreview.height;
 
-    // 최소 크기 체크 (너무 작으면 무시) - 작은 필드도 만들 수 있도록 완화
-    // 정규화된 크기로 체크
-    if (normalizedW < 15 || normalizedH < 15) {
-      // 텍스트 필드 드래그 미리보기 제거
-      const annotationLayer = targetPage.querySelector(`.${styles.annotationLayer}`);
-      if (annotationLayer) {
-        const existingPreview = annotationLayer.querySelector('.text-field-preview');
-        if (existingPreview) {
-          existingPreview.remove();
-        }
-      }
-      setIsDrawingText(false);
-      setTextFieldStart(null);
-      setTextFieldPreview(null);
-      return;
-    }
-
     // 양식 필드 생성 (입력 필드 영역 지정)
     // 중복 생성 방지: 같은 위치에 이미 어노테이션이 있는지 확인
     const existingAnnotation = Array.isArray(annotations) ? annotations.find((ann: Annotation) => {
@@ -822,13 +858,23 @@ export default function DocumentEditorPage() {
       return;
     }
     
+    // 최소 크기 보장 및 기본 크기 통일
+    const MIN_WIDTH = 100;
+    const MIN_HEIGHT = 25;
+    const DEFAULT_WIDTH = 200;
+    const DEFAULT_HEIGHT = 30;
+    
+    // 최소 크기보다 작으면 기본 크기로 설정
+    const finalWidth = normalizedW < MIN_WIDTH ? DEFAULT_WIDTH : normalizedW;
+    const finalHeight = normalizedH < MIN_HEIGHT ? DEFAULT_HEIGHT : normalizedH;
+    
     const newAnnotation: Annotation = {
       id: Date.now().toString(),
       type: "text",
       x: normalizedX,
       y: normalizedY,
-      width: normalizedW,
-      height: normalizedH,
+      width: finalWidth,
+      height: finalHeight,
       content: "", // 입력 모드에서 입력할 내용
       page: targetPageIndex, // 페이지 인덱스 저장
     };
@@ -861,7 +907,8 @@ export default function DocumentEditorPage() {
     setIsDrawingText(false);
     setTextFieldStart(null);
     setTextFieldPreview(null);
-  }, [isDrawingText, textFieldPreview, textFieldStart, isResizing, annotations, pdfContainerRef]);
+    setHasDragged(false);
+  }, [isDrawingText, textFieldPreview, textFieldStart, isResizing, annotations, pdfContainerRef, hasDragged]);
 
   // 드래그 시작 (사이드바에서 필드 드래그)
   const handleDragStart = (e: React.DragEvent<HTMLDivElement>, fieldType: 'text' | 'signature') => {
@@ -1187,6 +1234,12 @@ export default function DocumentEditorPage() {
                 : ann
             )
           );
+          
+          // 크기 입력 필드 업데이트
+          const updateSizeFn = (annotationDiv as any).__updateSizeInputs;
+          if (typeof updateSizeFn === 'function') {
+            updateSizeFn();
+          }
         }
       }
     }
@@ -2040,16 +2093,20 @@ export default function DocumentEditorPage() {
     
     const handleDocumentClickOutside = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
-      // 어노테이션, 리사이즈 핸들, 삭제 버튼 클릭은 무시
+      // 어노테이션, 리사이즈 핸들, 삭제 버튼, 사이드바 클릭은 무시
       if (
         target.closest(`.${styles.annotation}`) || 
         target.closest(`.${styles.resizeHandle}`) ||
         target.closest(`.${styles.annotationDelete}`) ||
         target.closest(`.${styles.annotationToolbar}`) ||
+        target.closest(`.${styles.sidebar}`) || // 사이드바 클릭 무시
+        target.closest(`.${styles.toolbox}`) || // 툴박스 클릭 무시
         target.classList.contains(styles.annotationDelete) ||
         target.classList.contains(styles.annotationToolbar) ||
         target.closest('[data-annotation-id]') ||
-        target.closest('svg') // SVG 아이콘 클릭도 무시
+        target.closest('svg') || // SVG 아이콘 클릭도 무시
+        target.tagName === 'INPUT' || // 입력 필드 클릭 무시
+        target.tagName === 'LABEL' // 라벨 클릭 무시
       ) {
         // 기존 타이머 취소
         if (clickTimeout) {
@@ -2348,11 +2405,27 @@ export default function DocumentEditorPage() {
               `;
               handleDiv.addEventListener('mousedown', (e) => {
                 e.stopPropagation();
-                if (editMode !== "edit") return;
+                e.preventDefault(); // 기본 동작 방지
+                // 편집 모드와 입력 모드 모두에서 리사이즈 가능
+                if (editMode !== "edit" && editMode !== "input") return;
                 
+                // 리사이즈 핸들 클릭 시 다른 어노테이션 선택 방지
+                // 먼저 선택 상태를 설정하여 다른 이벤트가 발생하지 않도록
+                setSelectedAnnotationId(annotation.id);
                 setIsResizing(true);
                 setResizeHandle(handle);
-                setSelectedAnnotationId(annotation.id);
+                
+                // 리사이즈 핸들에 마커 추가하여 이벤트 전파 차단
+                (handleDiv as any).__isResizeHandle = true;
+                
+                // 전역 이벤트 리스너로 다른 어노테이션 선택 방지
+                const preventOtherSelection = (evt: MouseEvent) => {
+                  evt.stopPropagation();
+                };
+                document.addEventListener('click', preventOtherSelection, true);
+                setTimeout(() => {
+                  document.removeEventListener('click', preventOtherSelection, true);
+                }, 100);
                 
                 if (!pdfContainerRef.current) return;
                 
@@ -2384,15 +2457,21 @@ export default function DocumentEditorPage() {
 
           // 클릭 및 드래그 기능 통합 처리
           annotationDiv.addEventListener('mousedown', (e) => {
-            if (editMode !== "edit") return;
+            // 편집 모드에서만 드래그 가능, 입력 모드에서는 리사이즈만
+            if (editMode !== "edit" && editMode !== "input") return;
             const target = e.target as HTMLElement;
             
-            // 삭제 버튼이나 리사이즈 핸들 클릭이면 무시 (드래그도 하지 않음)
+            // 삭제 버튼이나 리사이즈 핸들, 툴바 클릭이면 무시 (드래그도 하지 않음)
             if (
               target.closest(`.${styles.resizeHandle}`) ||
               target.closest(`.${styles.annotationDelete}`) ||
-              target.classList.contains(styles.annotationDelete)
+              target.closest(`.${styles.annotationToolbar}`) ||
+              target.classList.contains(styles.annotationDelete) ||
+              target.classList.contains(styles.annotationToolbar) ||
+              (target as any).__isResizeHandle
             ) {
+              e.stopPropagation();
+              e.preventDefault();
               return;
             }
             
@@ -2402,19 +2481,26 @@ export default function DocumentEditorPage() {
             setSelectedAnnotationId(annotation.id);
             addResizeHandles(annotationDiv);
             
-            // 드래그 시작 시 시각적 피드백 추가
-            annotationDiv.style.opacity = '1';
-            annotationDiv.style.transform = 'translateZ(0) scale(1.02)';
-            annotationDiv.style.boxShadow = '0 8px 24px rgba(37, 99, 235, 0.5), 0 0 0 2px rgba(37, 99, 235, 0.3)';
-            annotationDiv.style.zIndex = '9999';
-            annotationDiv.style.transition = 'none';
-            annotationDiv.style.backgroundColor = 'rgba(255, 255, 255, 0.95)';
-            annotationDiv.style.border = '2px solid #2563eb';
-            
-            // handleAnnotationMouseDown과 동일한 로직
-            setIsDragging(true);
-            setDraggedAnnotationId(annotation.id);
-            setSelectedAnnotationId(annotation.id);
+            // 편집 모드에서만 드래그 가능
+            if (editMode === "edit") {
+              // 드래그 시작 시 시각적 피드백 추가
+              annotationDiv.style.opacity = '1';
+              annotationDiv.style.transform = 'translateZ(0) scale(1.02)';
+              annotationDiv.style.boxShadow = '0 8px 24px rgba(37, 99, 235, 0.5), 0 0 0 2px rgba(37, 99, 235, 0.3)';
+              annotationDiv.style.zIndex = '9999';
+              annotationDiv.style.transition = 'none';
+              annotationDiv.style.backgroundColor = 'rgba(255, 255, 255, 0.95)';
+              annotationDiv.style.border = '2px solid #2563eb';
+              
+              // handleAnnotationMouseDown과 동일한 로직
+              setIsDragging(true);
+              setDraggedAnnotationId(annotation.id);
+              setSelectedAnnotationId(annotation.id);
+            } else if (editMode === "input") {
+              // 입력 모드에서는 선택만 (드래그는 안 함)
+              annotationDiv.style.border = '2px solid #2563eb';
+              annotationDiv.style.backgroundColor = 'rgba(37, 99, 235, 0.1)';
+            }
             
             if (!pdfContainerRef.current) return;
             
@@ -2456,6 +2542,7 @@ export default function DocumentEditorPage() {
           annotationDiv.addEventListener('click', (e) => {
             // 삭제 버튼, 설정 버튼, 리사이즈 핸들, 툴바 클릭이면 무시
             const target = e.target as HTMLElement;
+            // 툴바나 그 자식 요소 클릭 시 어노테이션 선택 방지
             if (
               target.closest(`.${styles.resizeHandle}`) ||
               target.closest(`.${styles.annotationDelete}`) ||
@@ -2463,18 +2550,45 @@ export default function DocumentEditorPage() {
               target.classList.contains(styles.annotationDelete) ||
               target.classList.contains(styles.annotationToolbar)
             ) {
+              e.stopPropagation();
+              e.preventDefault();
               return;
             }
             e.stopPropagation();
-            if (editMode === "edit") {
+            e.preventDefault(); // 더블클릭 이벤트 방지
+            // 편집 모드와 입력 모드 모두에서 선택 및 리사이즈 핸들 추가
+            if (editMode === "edit" || editMode === "input") {
               setSelectedAnnotationId(annotation.id);
               // 즉시 리사이즈 핸들 추가
               addResizeHandles(annotationDiv);
             }
           });
+          
+          // 더블클릭 이벤트도 막기
+          annotationDiv.addEventListener('dblclick', (e) => {
+            e.stopPropagation();
+            e.preventDefault();
+          });
+          
+          // mousedown 이벤트에서도 전파 방지 (리사이즈 핸들 클릭 시)
+          annotationDiv.addEventListener('mousedown', (e) => {
+            const target = e.target as HTMLElement;
+            // 리사이즈 핸들, 삭제 버튼, 툴바 클릭 시 이벤트 전파 완전 차단
+            if (
+              target.closest(`.${styles.resizeHandle}`) ||
+              target.closest(`.${styles.annotationDelete}`) ||
+              target.closest(`.${styles.annotationToolbar}`) ||
+              (target as any).__isResizeHandle
+            ) {
+              e.stopPropagation();
+              e.preventDefault();
+              return;
+            }
+          });
 
           // 선택된 어노테이션이면 핸들과 삭제 버튼도 함께 생성 (리렌더링 시에도 표시)
-          if (selectedAnnotationId === annotation.id && editMode === "edit") {
+          // 편집 모드와 입력 모드 모두에서 리사이즈 핸들 표시
+          if (selectedAnnotationId === annotation.id && (editMode === "edit" || editMode === "input")) {
             // 리사이즈 핸들 추가 (이미 있으면 추가하지 않음)
             const existingHandles = annotationDiv.querySelectorAll(`.${styles.resizeHandle}`);
             if (existingHandles.length === 0) {
@@ -2486,25 +2600,157 @@ export default function DocumentEditorPage() {
             existingHandles.forEach(handle => handle.remove());
           }
 
-          // 툴바 컨테이너 (삭제 버튼만) - 모든 어노테이션에 추가
-            const toolbar = document.createElement('div');
-            toolbar.className = styles.annotationToolbar;
-            toolbar.style.cssText = `
+          // 툴바 컨테이너 (삭제 버튼 + 크기 입력 필드) - 모든 어노테이션에 추가
+          const toolbar = document.createElement('div');
+          toolbar.className = styles.annotationToolbar;
+          toolbar.style.cssText = `
               position: absolute;
-              top: -52px;
+              top: -90px;
               left: 50%;
               transform: translateX(-50%);
-              display: flex;
+              display: none;
+              flex-direction: column;
               gap: 4px;
-              background: #f3f4f6;
+              background: #ffffff;
               border: 1px solid #d1d5db;
               border-radius: 6px;
-              padding: 4px;
-              z-index: 40;
+              padding: 8px;
+              z-index: 1000;
               box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
               opacity: 0;
               transition: opacity 0.2s, transform 0.2s;
               pointer-events: none;
+              min-width: 200px;
+            `;
+            
+            // 크기 입력 필드 컨테이너
+            const sizeInputContainer = document.createElement('div');
+            sizeInputContainer.style.cssText = `
+              display: flex;
+              gap: 8px;
+              align-items: center;
+              pointer-events: auto;
+            `;
+            
+            // 너비 입력 필드
+            const widthLabel = document.createElement('label');
+            widthLabel.textContent = 'W:';
+            widthLabel.style.cssText = `
+              font-size: 12px;
+              color: #6b7280;
+              font-weight: 500;
+              min-width: 20px;
+            `;
+            
+            const widthInput = document.createElement('input');
+            widthInput.type = 'number';
+            widthInput.min = '15';
+            widthInput.style.cssText = `
+              width: 60px;
+              padding: 4px 6px;
+              border: 1px solid #d1d5db;
+              border-radius: 4px;
+              font-size: 12px;
+              text-align: center;
+              outline: none;
+            `;
+            
+            // 초기값 설정 (정규화된 값 사용)
+            widthInput.value = String(Math.round(annotation.width || 200));
+            
+            widthInput.addEventListener('change', (e) => {
+              const newWidth = parseFloat((e.target as HTMLInputElement).value) || 200;
+              if (newWidth < 15) {
+                (e.target as HTMLInputElement).value = '15';
+                return;
+              }
+              
+              const pageDiv = annotationDiv.closest(`.${styles.pdfPage}`) as HTMLElement;
+              if (pageDiv) {
+                const canvas = pageDiv.querySelector('canvas');
+                if (canvas) {
+                  const canvasRect = canvas.getBoundingClientRect();
+                  const scaleX = canvasRect.width / canvas.width;
+                  const actualWidth = newWidth * scaleX;
+                  annotationDiv.style.width = `${actualWidth}px`;
+                  
+                  // 상태 업데이트 (정규화된 값 저장)
+                  setAnnotationsSafe((prev) =>
+                    prev.map((ann) =>
+                      ann.id === annotation.id
+                        ? { ...ann, width: newWidth }
+                        : ann
+                    )
+                  );
+                }
+              }
+            });
+            
+            // 높이 입력 필드
+            const heightLabel = document.createElement('label');
+            heightLabel.textContent = 'H:';
+            heightLabel.style.cssText = `
+              font-size: 12px;
+              color: #6b7280;
+              font-weight: 500;
+              min-width: 20px;
+            `;
+            
+            const heightInput = document.createElement('input');
+            heightInput.type = 'number';
+            heightInput.min = '15';
+            heightInput.style.cssText = `
+              width: 60px;
+              padding: 4px 6px;
+              border: 1px solid #d1d5db;
+              border-radius: 4px;
+              font-size: 12px;
+              text-align: center;
+              outline: none;
+            `;
+            
+            // 초기값 설정 (정규화된 값 사용)
+            heightInput.value = String(Math.round(annotation.height || 30));
+            
+            heightInput.addEventListener('change', (e) => {
+              const newHeight = parseFloat((e.target as HTMLInputElement).value) || 30;
+              if (newHeight < 15) {
+                (e.target as HTMLInputElement).value = '15';
+                return;
+              }
+              
+              const pageDiv = annotationDiv.closest(`.${styles.pdfPage}`) as HTMLElement;
+              if (pageDiv) {
+                const canvas = pageDiv.querySelector('canvas');
+                if (canvas) {
+                  const canvasRect = canvas.getBoundingClientRect();
+                  const scaleY = canvasRect.height / canvas.height;
+                  const actualHeight = newHeight * scaleY;
+                  annotationDiv.style.height = `${actualHeight}px`;
+                  
+                  // 상태 업데이트 (정규화된 값 저장)
+                  setAnnotationsSafe((prev) =>
+                    prev.map((ann) =>
+                      ann.id === annotation.id
+                        ? { ...ann, height: newHeight }
+                        : ann
+                    )
+                  );
+                }
+              }
+            });
+            
+            sizeInputContainer.appendChild(widthLabel);
+            sizeInputContainer.appendChild(widthInput);
+            sizeInputContainer.appendChild(heightLabel);
+            sizeInputContainer.appendChild(heightInput);
+            
+            // 삭제 버튼 컨테이너
+            const buttonContainer = document.createElement('div');
+            buttonContainer.style.cssText = `
+              display: flex;
+              justify-content: center;
+              pointer-events: auto;
             `;
             
             // 삭제 버튼 (휴지통 모양)
@@ -2566,18 +2812,66 @@ export default function DocumentEditorPage() {
               setSelectedAnnotationId(null);
             });
             
-            toolbar.appendChild(deleteBtn);
+            buttonContainer.appendChild(deleteBtn);
+            toolbar.appendChild(sizeInputContainer);
+            toolbar.appendChild(buttonContainer);
+            
+            // 크기 입력 필드 업데이트 함수 (정규화된 값으로 표시)
+            const updateSizeInputs = () => {
+              // 상태에서 최신 값 가져오기
+              const currentAnnotation = annotations.find(ann => ann.id === annotation.id);
+              if (currentAnnotation) {
+                widthInput.value = String(Math.round(currentAnnotation.width || 200));
+                heightInput.value = String(Math.round(currentAnnotation.height || 30));
+              } else {
+                // 상태에 없으면 DOM에서 계산
+                const pageDiv = annotationDiv.closest(`.${styles.pdfPage}`) as HTMLElement;
+                if (pageDiv) {
+                  const canvas = pageDiv.querySelector('canvas');
+                  if (canvas) {
+                    const canvasRect = canvas.getBoundingClientRect();
+                    const scaleX = canvasRect.width / canvas.width;
+                    const scaleY = canvasRect.height / canvas.height;
+                    
+                    const currentWidth = parseFloat(annotationDiv.style.width) || 0;
+                    const currentHeight = parseFloat(annotationDiv.style.height) || 0;
+                    
+                    const actualWidth = currentWidth / scaleX;
+                    const actualHeight = currentHeight / scaleY;
+                    
+                    widthInput.value = String(Math.round(actualWidth));
+                    heightInput.value = String(Math.round(actualHeight));
+                  }
+                }
+              }
+            };
             
             // 툴바 표시/숨김 처리
             const updateToolbarVisibility = () => {
-              if (selectedAnnotationId === annotation.id && editMode === "edit") {
-                toolbar.style.opacity = '1';
-                toolbar.style.pointerEvents = 'auto';
+              if (selectedAnnotationId === annotation.id && (editMode === "edit" || editMode === "input")) {
+                toolbar.style.display = 'flex';
+                // 약간의 지연 후 opacity 변경 (display 변경 후)
+                setTimeout(() => {
+                  toolbar.style.opacity = '1';
+                  toolbar.style.pointerEvents = 'auto';
+                }, 10);
                 deleteBtn.style.pointerEvents = 'auto';
+                widthInput.style.pointerEvents = 'auto';
+                heightInput.style.pointerEvents = 'auto';
+                // 크기 입력 필드 값 업데이트
+                updateSizeInputs();
               } else {
                 toolbar.style.opacity = '0';
                 toolbar.style.pointerEvents = 'none';
                 deleteBtn.style.pointerEvents = 'none';
+                widthInput.style.pointerEvents = 'none';
+                heightInput.style.pointerEvents = 'none';
+                // opacity 전환 후 display: none으로 완전히 숨김
+                setTimeout(() => {
+                  if (selectedAnnotationId !== annotation.id) {
+                    toolbar.style.display = 'none';
+                  }
+                }, 200);
               }
             };
             
@@ -2587,6 +2881,7 @@ export default function DocumentEditorPage() {
             
             // 선택 상태 변경 감지를 위해 annotationDiv에 업데이트 함수 저장
             (annotationDiv as any).__updateToolbarVisibility = updateToolbarVisibility;
+            (annotationDiv as any).__updateSizeInputs = updateSizeInputs;
             
             // 선택된 상태 스타일 적용
           if (selectedAnnotationId === annotation.id && editMode === "edit") {
@@ -2603,9 +2898,25 @@ export default function DocumentEditorPage() {
     setTimeout(setupAnnotations, 500);
   }, [pdfFileUrl, numPages, annotations, editMode, sanitizeAnnotations, isDragging, draggedAnnotationId, selectedAnnotationId]);
   
-  // 선택 상태 변경 시 툴바 표시/숨김 업데이트
+  // 선택 상태 변경 시 툴바 표시/숨김 업데이트 및 입력 필드 값 초기화
   useEffect(() => {
     if (!pdfContainerRef.current) return;
+    
+    // 선택된 어노테이션이 변경되면 입력 필드 값 초기화
+    if (selectedAnnotationId) {
+      const selectedAnnotation = annotations.find(ann => ann.id === selectedAnnotationId);
+      if (selectedAnnotation) {
+        setWidthInputValue(String(Math.round(selectedAnnotation.width || 200)));
+        setHeightInputValue(String(Math.round(selectedAnnotation.height || 30)));
+        setXInputValue(String(Math.round(selectedAnnotation.x || 0)));
+        setYInputValue(String(Math.round(selectedAnnotation.y || 0)));
+      }
+    } else {
+      setWidthInputValue("");
+      setHeightInputValue("");
+      setXInputValue("");
+      setYInputValue("");
+    }
     
     const updateAllToolbars = () => {
       const annotationDivs = pdfContainerRef.current?.querySelectorAll('[data-annotation-id]');
@@ -2614,6 +2925,10 @@ export default function DocumentEditorPage() {
         if (typeof updateFn === 'function') {
           updateFn();
         }
+        const updateSizeFn = (div as any).__updateSizeInputs;
+        if (typeof updateSizeFn === 'function') {
+          updateSizeFn();
+        }
       });
     };
     
@@ -2621,7 +2936,7 @@ export default function DocumentEditorPage() {
     const timeoutId = setTimeout(updateAllToolbars, 50);
     
     return () => clearTimeout(timeoutId);
-  }, [selectedAnnotationId, editMode]);
+  }, [selectedAnnotationId, editMode, annotations]);
 
   // 텍스트 필드 드래그 미리보기는 handleDocumentMouseMove에서만 처리
   // useEffect는 제거하여 중복 렌더링 방지
@@ -2760,26 +3075,343 @@ export default function DocumentEditorPage() {
             </div>
           </div>
 
-          {/* 모드 선택 */}
-          <div className={styles.modeSelection}>
-            <button
-              className={`${styles.modeButton} ${editMode === "edit" ? styles.modeButtonActive : ""}`}
-              onClick={() => setEditMode("edit")}
-            >
-              편집모드
-            </button>
-            <button
-              className={`${styles.modeButton} ${editMode === "input" ? styles.modeButtonActive : ""}`}
-              onClick={() => setEditMode("input")}
-            >
-              입력모드
-            </button>
-          </div>
+          {/* 위치 조절 패널 (선택된 어노테이션이 있을 때만 표시) */}
+          {selectedAnnotationId && (editMode === "edit" || editMode === "input") && (() => {
+            const selectedAnnotation = annotations.find(ann => ann.id === selectedAnnotationId);
+            if (!selectedAnnotation) return null;
+            
+            return (
+              <div 
+                className={styles.toolbox} 
+                style={{ marginTop: '1rem' }}
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className={styles.toolboxHeader}>위치 조절</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', padding: '0.5rem 0', width: '100%', boxSizing: 'border-box' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', width: '100%' }}>
+                    <label 
+                      style={{ fontSize: '0.875rem', color: '#ffffff', width: '35px', flexShrink: 0, fontWeight: '500' }}
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      X:
+                    </label>
+                    <input
+                      type="number"
+                      value={xInputValue}
+                      onChange={(e) => {
+                        const inputValue = e.target.value;
+                        setXInputValue(inputValue);
+                        
+                        // 유효한 숫자일 때만 업데이트
+                        const newX = parseFloat(inputValue);
+                        if (!isNaN(newX)) {
+                          // 상태 업데이트
+                          setAnnotationsSafe((prev) =>
+                            prev.map((ann) =>
+                              ann.id === selectedAnnotationId
+                                ? { ...ann, x: newX }
+                                : ann
+                            )
+                          );
+                          
+                          // DOM도 즉시 업데이트
+                          if (pdfContainerRef.current) {
+                            const annotationDiv = pdfContainerRef.current.querySelector(`[data-annotation-id="${selectedAnnotationId}"]`) as HTMLElement;
+                            if (annotationDiv) {
+                              const pageDiv = annotationDiv.closest(`.${styles.pdfPage}`) as HTMLElement;
+                              if (pageDiv) {
+                                const canvas = pageDiv.querySelector('canvas');
+                                if (canvas) {
+                                  const canvasRect = canvas.getBoundingClientRect();
+                                  const scaleX = canvasRect.width / canvas.width;
+                                  const actualX = newX * scaleX;
+                                  annotationDiv.style.left = `${actualX}px`;
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }}
+                      onBlur={(e) => {
+                        const inputValue = e.target.value;
+                        const newX = parseFloat(inputValue);
+                        if (isNaN(newX)) {
+                          const defaultValue = Math.round(selectedAnnotation.x || 0);
+                          setXInputValue(String(defaultValue));
+                        }
+                      }}
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                        maxWidth: '100%',
+                        padding: '6px 8px',
+                        border: '1px solid rgba(0, 0, 0, 0.2)',
+                        borderRadius: '4px',
+                        background: '#ffffff',
+                        color: '#000000',
+                        fontSize: '0.875rem',
+                        outline: 'none',
+                        boxSizing: 'border-box',
+                      }}
+                      onFocus={(e) => e.target.select()}
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onClick={(e) => e.stopPropagation()}
+                    />
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', width: '100%' }}>
+                    <label 
+                      style={{ fontSize: '0.875rem', color: '#ffffff', width: '35px', flexShrink: 0, fontWeight: '500' }}
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      Y:
+                    </label>
+                    <input
+                      type="number"
+                      value={yInputValue}
+                      onChange={(e) => {
+                        const inputValue = e.target.value;
+                        setYInputValue(inputValue);
+                        
+                        // 유효한 숫자일 때만 업데이트
+                        const newY = parseFloat(inputValue);
+                        if (!isNaN(newY)) {
+                          // 상태 업데이트
+                          setAnnotationsSafe((prev) =>
+                            prev.map((ann) =>
+                              ann.id === selectedAnnotationId
+                                ? { ...ann, y: newY }
+                                : ann
+                            )
+                          );
+                          
+                          // DOM도 즉시 업데이트
+                          if (pdfContainerRef.current) {
+                            const annotationDiv = pdfContainerRef.current.querySelector(`[data-annotation-id="${selectedAnnotationId}"]`) as HTMLElement;
+                            if (annotationDiv) {
+                              const pageDiv = annotationDiv.closest(`.${styles.pdfPage}`) as HTMLElement;
+                              if (pageDiv) {
+                                const canvas = pageDiv.querySelector('canvas');
+                                if (canvas) {
+                                  const canvasRect = canvas.getBoundingClientRect();
+                                  const scaleY = canvasRect.height / canvas.height;
+                                  const actualY = newY * scaleY;
+                                  annotationDiv.style.top = `${actualY}px`;
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }}
+                      onBlur={(e) => {
+                        const inputValue = e.target.value;
+                        const newY = parseFloat(inputValue);
+                        if (isNaN(newY)) {
+                          const defaultValue = Math.round(selectedAnnotation.y || 0);
+                          setYInputValue(String(defaultValue));
+                        }
+                      }}
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                        maxWidth: '100%',
+                        padding: '6px 8px',
+                        border: '1px solid rgba(0, 0, 0, 0.2)',
+                        borderRadius: '4px',
+                        background: '#ffffff',
+                        color: '#000000',
+                        fontSize: '0.875rem',
+                        outline: 'none',
+                        boxSizing: 'border-box',
+                      }}
+                      onFocus={(e) => e.target.select()}
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onClick={(e) => e.stopPropagation()}
+                    />
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
-          {/* 참여자 섹션 */}
-          <div className={styles.participantSection}>
-            <div className={styles.participantHeader}>참여자1</div>
-          </div>
+          {/* 크기 조절 패널 (선택된 어노테이션이 있을 때만 표시) */}
+          {selectedAnnotationId && (editMode === "edit" || editMode === "input") && (() => {
+            const selectedAnnotation = annotations.find(ann => ann.id === selectedAnnotationId);
+            if (!selectedAnnotation) return null;
+            
+            return (
+              <div 
+                className={styles.toolbox} 
+                style={{ marginTop: '1rem' }}
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className={styles.toolboxHeader}>크기 조절</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', padding: '0.5rem 0', width: '100%', boxSizing: 'border-box' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', width: '100%' }}>
+                    <label 
+                      style={{ fontSize: '0.875rem', color: '#ffffff', width: '35px', flexShrink: 0, fontWeight: '500' }}
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      너비:
+                    </label>
+                    <input
+                      type="number"
+                      min="15"
+                      value={widthInputValue}
+                      onChange={(e) => {
+                        const inputValue = e.target.value;
+                        setWidthInputValue(inputValue); // 입력 중인 값 저장 (빈 문자열도 허용)
+                        
+                        // 유효한 숫자일 때만 업데이트
+                        const newWidth = parseFloat(inputValue);
+                        if (!isNaN(newWidth) && newWidth >= 15) {
+                          // 상태 업데이트
+                          setAnnotationsSafe((prev) =>
+                            prev.map((ann) =>
+                              ann.id === selectedAnnotationId
+                                ? { ...ann, width: newWidth }
+                                : ann
+                            )
+                          );
+                          
+                          // DOM도 즉시 업데이트
+                          if (pdfContainerRef.current) {
+                            const annotationDiv = pdfContainerRef.current.querySelector(`[data-annotation-id="${selectedAnnotationId}"]`) as HTMLElement;
+                            if (annotationDiv) {
+                              const pageDiv = annotationDiv.closest(`.${styles.pdfPage}`) as HTMLElement;
+                              if (pageDiv) {
+                                const canvas = pageDiv.querySelector('canvas');
+                                if (canvas) {
+                                  const canvasRect = canvas.getBoundingClientRect();
+                                  const scaleX = canvasRect.width / canvas.width;
+                                  const actualWidth = newWidth * scaleX;
+                                  annotationDiv.style.width = `${actualWidth}px`;
+                                  
+                                  // 크기 입력 필드도 업데이트
+                                  const updateSizeFn = (annotationDiv as any).__updateSizeInputs;
+                                  if (typeof updateSizeFn === 'function') {
+                                    updateSizeFn();
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }}
+                      onBlur={(e) => {
+                        // 포커스를 잃을 때 유효하지 않은 값이면 기본값으로 복원
+                        const inputValue = e.target.value;
+                        const newWidth = parseFloat(inputValue);
+                        if (isNaN(newWidth) || newWidth < 15) {
+                          const defaultValue = Math.round(selectedAnnotation.width || 200);
+                          setWidthInputValue(String(defaultValue));
+                        }
+                      }}
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                        maxWidth: '100%',
+                        padding: '6px 8px',
+                        border: '1px solid rgba(0, 0, 0, 0.2)',
+                        borderRadius: '4px',
+                        background: '#ffffff',
+                        color: '#000000',
+                        fontSize: '0.875rem',
+                        outline: 'none',
+                        boxSizing: 'border-box',
+                      }}
+                      onFocus={(e) => e.target.select()}
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onClick={(e) => e.stopPropagation()}
+                    />
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', width: '100%' }}>
+                    <label 
+                      style={{ fontSize: '0.875rem', color: '#ffffff', width: '35px', flexShrink: 0, fontWeight: '500' }}
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      높이:
+                    </label>
+                    <input
+                      type="number"
+                      min="15"
+                      value={heightInputValue}
+                      onChange={(e) => {
+                        const inputValue = e.target.value;
+                        setHeightInputValue(inputValue); // 입력 중인 값 저장 (빈 문자열도 허용)
+                        
+                        // 유효한 숫자일 때만 업데이트
+                        const newHeight = parseFloat(inputValue);
+                        if (!isNaN(newHeight) && newHeight >= 15) {
+                          // 상태 업데이트
+                          setAnnotationsSafe((prev) =>
+                            prev.map((ann) =>
+                              ann.id === selectedAnnotationId
+                                ? { ...ann, height: newHeight }
+                                : ann
+                            )
+                          );
+                          
+                          // DOM도 즉시 업데이트
+                          if (pdfContainerRef.current) {
+                            const annotationDiv = pdfContainerRef.current.querySelector(`[data-annotation-id="${selectedAnnotationId}"]`) as HTMLElement;
+                            if (annotationDiv) {
+                              const pageDiv = annotationDiv.closest(`.${styles.pdfPage}`) as HTMLElement;
+                              if (pageDiv) {
+                                const canvas = pageDiv.querySelector('canvas');
+                                if (canvas) {
+                                  const canvasRect = canvas.getBoundingClientRect();
+                                  const scaleY = canvasRect.height / canvas.height;
+                                  const actualHeight = newHeight * scaleY;
+                                  annotationDiv.style.height = `${actualHeight}px`;
+                                  
+                                  // 크기 입력 필드도 업데이트
+                                  const updateSizeFn = (annotationDiv as any).__updateSizeInputs;
+                                  if (typeof updateSizeFn === 'function') {
+                                    updateSizeFn();
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }}
+                      onBlur={(e) => {
+                        // 포커스를 잃을 때 유효하지 않은 값이면 기본값으로 복원
+                        const inputValue = e.target.value;
+                        const newHeight = parseFloat(inputValue);
+                        if (isNaN(newHeight) || newHeight < 15) {
+                          const defaultValue = Math.round(selectedAnnotation.height || 30);
+                          setHeightInputValue(String(defaultValue));
+                        }
+                      }}
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                        maxWidth: '100%',
+                        padding: '6px 8px',
+                        border: '1px solid rgba(0, 0, 0, 0.2)',
+                        borderRadius: '4px',
+                        background: '#ffffff',
+                        color: '#000000',
+                        fontSize: '0.875rem',
+                        outline: 'none',
+                        boxSizing: 'border-box',
+                      }}
+                      onFocus={(e) => e.target.select()}
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onClick={(e) => e.stopPropagation()}
+                    />
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* 도움말 */}
           <div className={styles.helpSection}>

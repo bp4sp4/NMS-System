@@ -687,7 +687,10 @@ export default function WriteContractPage({ params }: { params: Promise<{ id: st
           return;
         }
 
-        const rendered = renderTemplate(parsedTemplate, formData);
+        const rendered = renderTemplate(
+          typeof parsedTemplate === "string" ? parsedTemplate : parsedTemplate?.content || "",
+          formData
+        );
 
         const response = await fetch(`/api/contracts/${contract.id}/submit`, {
           method: "POST",
@@ -922,7 +925,12 @@ export default function WriteContractPage({ params }: { params: Promise<{ id: st
                               setFormData(newFormData);
                               formDataRef.current = newFormData;
                               setRenderedContent(
-                                renderTemplate(parsedTemplate, newFormData)
+                                renderTemplate(
+                                  typeof parsedTemplate === "string"
+                                    ? parsedTemplate
+                                    : parsedTemplate?.content || "",
+                                  newFormData
+                                )
                               );
                             }}
                             className={styles.fieldInput}

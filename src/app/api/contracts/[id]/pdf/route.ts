@@ -245,7 +245,14 @@ export async function GET(
 
     const pdfBytes = pdfBuffer instanceof Uint8Array ? pdfBuffer : new Uint8Array(pdfBuffer);
 
-    return new Response(pdfBytes, {
+    // Uint8Array를 ArrayBuffer로 변환하여 Blob 생성
+    const arrayBuffer = pdfBytes.buffer.slice(
+      pdfBytes.byteOffset,
+      pdfBytes.byteOffset + pdfBytes.byteLength
+    ) as ArrayBuffer;
+    const pdfBlob = new Blob([arrayBuffer], { type: 'application/pdf' });
+
+    return new Response(pdfBlob, {
       headers: {
         'Content-Type': 'application/pdf',
         // 미리보기 용도이므로 inline 지정 (파일명은 fallback로 제공)

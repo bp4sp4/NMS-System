@@ -207,8 +207,11 @@ export default function HomePage() {
           .single();
         
         // 406 (Not Acceptable) 또는 PGRST116 (not found) 오류는 무시
-        if (permissionError && permissionError.code !== 'PGRST116' && permissionError.status !== 406) {
-          console.error('권한 조회 오류:', permissionError);
+        if (permissionError) {
+          const status = (permissionError as any)?.status;
+          if (permissionError.code !== 'PGRST116' && status !== 406) {
+            console.error('권한 조회 오류:', permissionError);
+          }
         }
         
         if (permissionData?.permission_type === 'freelancer') {
@@ -870,8 +873,11 @@ export default function HomePage() {
             .single();
 
           // 406 (Not Acceptable) 또는 PGRST116 (not found) 오류는 무시
-          if (permissionError && permissionError.code !== 'PGRST116' && permissionError.status !== 406) {
-            console.error('권한 조회 오류:', permissionError);
+          if (permissionError) {
+            const status = (permissionError as any)?.status;
+            if (permissionError.code !== 'PGRST116' && status !== 406) {
+              console.error('권한 조회 오류:', permissionError);
+            }
           }
 
           if (permissionData) {

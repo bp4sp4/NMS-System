@@ -3,11 +3,7 @@ import { supabaseAdmin } from '@/lib/supabase';
 import { logger } from '@/lib/logger';
 import { isAdmin } from '@/lib/contractPermissions';
 
-/**
- * GET /api/contracts/my
- * 내 계약서 목록 조회 (본인이 작성한 모든 계약서)
- * 권한: 모든 사용자 (본인 계약서만)
- */
+
 export async function GET(request: NextRequest) {
   try {
     if (!supabaseAdmin) {

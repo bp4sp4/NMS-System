@@ -106,7 +106,7 @@
     align-items: center;
     justify-content: right;
     height: 250px; /* 고정 높이 */
-    width: 500px;
+    width: 400px;
 }
 
 .infoTable {
@@ -139,8 +139,7 @@
 
 .referenceInput {
     width: 100%;
-    padding: 0.5rem;
-    border: 1px solid #000000;
+    
     font-size: 0.9rem;
     background-color: white;
     font-family: 'Malgun Gothic', '맑은 고딕', sans-serif;
@@ -196,6 +195,7 @@
     height: 10px;
     
 }
+
 
 .approvalDate {
     font-size: 0.7rem;
@@ -796,26 +796,19 @@
 
 /* 승인된 상태 스타일 */
 .approved {
-    background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%) !important;
+    
     border-color: #0ea5e9 !important;
-    box-shadow: 0 4px 8px rgba(14, 165, 233, 0.2) !important;
+    
 }
 
 /* 반려된 상태 스타일 */
 .rejected {
-    background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%) !important;
+    
     border-color: #ef4444 !important;
-    box-shadow: 0 4px 8px rgba(239, 68, 68, 0.2) !important;
+    
 }
 
-/* 경비 안내 문구 */
-.expenseNote {
-    margin-top: 0.5rem;
-    font-size: 0.8rem;
-    color: #666;
-    font-style: italic;
-    text-align: left;
-}
+/* 경비 안내 문구 (기본 스타일 - 사용 안 함, 아래 예상경비 안내 문구 스타일 사용) */
 
 /* 섹션 제목 */
 .sectionTitle {
@@ -831,12 +824,13 @@
 /* 인수인계 안내 문구 */
 .handoverNote {
     margin-top: 1rem;
-    padding: 1rem;
-    background-color: #f8f9fa;
-    border-left: 4px solid #007bff;
     font-size: 0.9rem;
-    color: #495057;
+    color: #333333;
     line-height: 1.5;
+}
+
+.handoverNoteText{
+    font-weight: 700;
 }
 
 /* 반응형 디자인 */
@@ -875,14 +869,8 @@
 /* 퇴사확정일 안내 문구 */
 .resignationNote {
     margin-top: 1rem;
-    padding: 1rem;
-    background-color: #fff3cd;
-    border: 1px solid #ffeaa7;
-    border-radius: 0.5rem;
     font-size: 0.9rem;
-    color: #856404;
-    text-align: center;
-    font-weight: 500;
+    font-weight: 700;
 }
 
 /* 체크박스 스타일 */
@@ -914,7 +902,7 @@
     gap: 1rem;
     align-items: center;
     flex-wrap: wrap;
-    
+    justify-content: center;
 }
 
 /* 체크박스 그룹 가로 정렬 */
@@ -923,17 +911,14 @@
     gap: 0.75rem;
     align-items: center;
     flex-wrap: wrap;
+    justify-content: center;
 }
 
 /* 명함 신청서 안내 문구 */
 .businessCardNote {
-    margin-top: 1rem;
-    padding: 1rem;
-    background-color: #e3f2fd;
-    border: 1px solid #bbdefb;
-    border-radius: 0.5rem;
+    padding: 0.5rem;
     font-size: 0.9rem;
-    color: #1565c0;
+    color: #333333;
     text-align: left;
     line-height: 1.6;
 }
@@ -941,12 +926,12 @@
 /* 예상경비 안내 문구 */
 .expenseNote {
     margin-top: 1rem;
-    padding: 1rem;
-    background-color: #fff3cd;
-    border: 1px solid #ffeaa7;
-    border-radius: 0.5rem;
+    padding: 0;
+    background-color: transparent;
+    border: none;
+    border-radius: 0;
     font-size: 0.9rem;
-    color: #856404;
+    color: #333333;
     text-align: left;
     line-height: 1.6;
 }
@@ -970,19 +955,15 @@
 /* 사원증 신청서 안내 문구 */
 .idCardInstructions {
     margin-top: 1.5rem;
-    padding: 1.5rem;
-    background-color: #f8f9fa;
-    border: 1px solid #e9ecef;
-    border-radius: 0.5rem;
     font-size: 0.9rem;
-    color: #495057;
+    color: #333333;
     text-align: left;
     line-height: 1.6;
 }
 
 .instructionTitle {
     font-weight: 600;
-    font-size: 1rem;
+    font-size: 0.9rem;
     color: #212529;
     margin-bottom: 1rem;
     border-bottom: 2px solid #dee2e6;
@@ -997,7 +978,7 @@
     font-weight: 600;
     color: #495057;
     margin-bottom: 0.5rem;
-    font-size: 0.95rem;
+    font-size: 0.9rem;
 }
 
 .instructionList {
@@ -1034,4 +1015,20 @@
     background-color: #fee2e2;
     border-color: #ef4444;
     color: #991b1b;
+}
+
+.participantTable {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.participantTable table {
+    width: 100%;
+    border-collapse: collapse;
+
+}
+
+.expenseTable  table{
+    width: 100%;
 }

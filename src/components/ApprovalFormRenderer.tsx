@@ -977,7 +977,7 @@ export default function ApprovalFormRenderer({
                 {Array.from({ length: field.rows || 4 }).map((_, rowIndex) => (
                   <tr key={rowIndex}>
                     {field.columns?.map((col: any, colIndex: number) => (
-                      <td key={colIndex}>
+                      <td key={colIndex}> 
                         <input
                           type="text"
                           value={
@@ -989,7 +989,7 @@ export default function ApprovalFormRenderer({
                               e.target.value
                             )
                           }
-                          placeholder="ㅇㅇ"
+                          placeholder={col.placeholder || "이름 / 직급"}
                           disabled={readonly}
                           className={styles.input}
                         />
@@ -1062,9 +1062,7 @@ export default function ApprovalFormRenderer({
                               <input
                                 type="text"
                                 value={
-                                  formData[`${fieldName}_${rowIndex}_category`] ||
-                                  row.category ||
-                                  ""
+                                  formData[`${fieldName}_${rowIndex}_category`] || ""
                                 }
                                 onChange={(e) =>
                                   handleFieldChange(
@@ -1072,7 +1070,7 @@ export default function ApprovalFormRenderer({
                                     e.target.value
                                   )
                                 }
-                                placeholder="항목"
+                                placeholder={row.category || "항목"}
                                 disabled={readonly}
                                 className={styles.input}
                               />
@@ -1166,39 +1164,6 @@ export default function ApprovalFormRenderer({
                 />
                 원
               </div>
-            </div>
-            <div className={styles.expenseNote}>
-              <input
-                type="text"
-                value={
-                  formData[`${fieldName}_note`] ||
-                  "※ 사용한 경비는 영수증 필참"
-                }
-                onChange={(e) =>
-                  handleFieldChange(
-                    `${fieldName}_note`,
-                    e.target.value
-                  )
-                }
-                placeholder="안내 문구"
-                disabled={readonly}
-                style={{
-                  border: "none",
-                  background: "transparent",
-                  fontSize: "inherit",
-                  color: "inherit",
-                  width: "100%",
-                  outline: "none",
-                }}
-                onFocus={(e) => {
-                  e.target.style.background = "rgba(255, 255, 255, 0.5)";
-                  e.target.style.border = "1px solid #ddd";
-                }}
-                onBlur={(e) => {
-                  e.target.style.background = "transparent";
-                  e.target.style.border = "none";
-                }}
-              />
             </div>
           </div>
         );
@@ -1510,11 +1475,24 @@ export default function ApprovalFormRenderer({
             ))}
           </tr>
           <tr>
-            {approvalSteps.map((step, index) => (
-              <td key={index} className={styles.approverCell}>
-                {candidateNamesByStep[index] || (step as any).name || (step as any).approver_id || "승인자"}
-              </td>
-            ))}
+            {approvalSteps.map((step, index) => {
+              // 해당 단계의 승인 히스토리 찾기
+              const stepHistory = documentInfo?.approval_history?.find(
+                (history: any) =>
+                  (history as any).step_order === index + 1 &&
+                  (history as any).action === "approve"
+              );
+              const isApproved = !!stepHistory;
+
+              return (
+                <td 
+                  key={index} 
+                  className={`${styles.approverCell} ${isApproved ? styles.approvedCell : ''}`}
+                >
+                  {candidateNamesByStep[index] || (step as any).name || (step as any).approver_id || "승인자"}
+                </td>
+              );
+            })}
           </tr>
           <tr>
             {approvalSteps.map((step, index) => {
@@ -1537,8 +1515,13 @@ export default function ApprovalFormRenderer({
                   (history as any).action === "approve"
               );
 
+              const isApproved = !!stepHistory;
+
               return (
-                <td key={index} className={styles.approverCell}>
+                <td 
+                  key={index} 
+                  className={`${styles.approverCell} ${isApproved ? styles.approvedCell : ''}`}
+                >
                   {stepHistory ? (
                     <div className={styles.approvalDate}>
                       {new Date(
@@ -1677,13 +1660,23 @@ export default function ApprovalFormRenderer({
                   const findField = (id: string) =>
                     (Array.isArray(template.fields) ? template.fields.find((f: any) => f.id === id) : undefined) as any;
                   const fPeriod = findField('businessPeriod') || (Array.isArray(template.fields) ? template.fields[0] : undefined);
-                  const fDest = findField('destination') || (Array.isArray(template.fields) ? template.fields[1] : undefined);
+                  let fDest = findField('destination') || (Array.isArray(template.fields) ? template.fields[1] : undefined);
                   let fVisit = findField('visitOrg') || (Array.isArray(template.fields) ? template.fields[2] : undefined);
                   let fPurpose = findField('purpose') || (Array.isArray(template.fields) ? template.fields[3] : undefined);
                   // 안전장치: 두 필드 id가 동일하면 각각 고유 id로 복제하여 값이 서로 덮어쓰이지 않도록 처리
                   if (fVisit && fPurpose && (fVisit.id || fVisit.name) === (fPurpose.id || fPurpose.name)) {
                     fVisit = { ...(fVisit as any), id: 'visitOrg', placeholder: (fVisit as any).placeholder || '방문기관을 입력해주세요' } as any;
                     fPurpose = { ...(fPurpose as any), id: 'purpose', placeholder: (fPurpose as any).placeholder || '출장 목적을 입력해주세요' } as any;
+                  }
+                  // 플레이스홀더가 없으면 기본값 설정
+                  if (fVisit && !(fVisit as any).placeholder) {
+                    fVisit = { ...(fVisit as any), placeholder: '방문기관을 입력해주세요' } as any;
+                  }
+                  if (fPurpose && !(fPurpose as any).placeholder) {
+                    fPurpose = { ...(fPurpose as any), placeholder: '출장 목적을 입력해주세요' } as any;
+                  }
+                  if (fDest && !(fDest as any).placeholder) {
+                    fDest = { ...(fDest as any), placeholder: '출장지역을 입력해주세요' } as any;
                   }
                   const fParticipants = findField('participants') || (Array.isArray(template.fields) ? template.fields[4] : undefined) || {
                     id: 'participants',
@@ -1753,11 +1746,130 @@ export default function ApprovalFormRenderer({
 
                 {/* 예상 경비 섹션 */}
                 <div className={styles.sectionTitle}>출장 시 필요 예상 경비</div>
-                <div>
+                <div className={styles.expenseTable}>
                   {fExpenses && renderField(fExpenses)}
-                  <div className={styles.expenseNote}>※ 사용한 경비는 영수증 필참</div>
                 </div>
                 </>
+                  );
+                })()}
+              </div>
+            ) : (template.name === "출장업무 보고서" || template.name === "출장 업무 보고서") ? (
+              // 출장 업무 보고서 - 레이아웃 맞춤
+              <div>
+                {(() => {
+                  const findField = (id: string) =>
+                    (Array.isArray(template.fields) ? template.fields.find((f: any) => f.id === id || f.name === id) : undefined) as any;
+                  const fDest = findField('destination') || (Array.isArray(template.fields) ? template.fields[0] : undefined);
+                  const fPeriod = findField('businessPeriod') || findField('period') || (Array.isArray(template.fields) ? template.fields.find((f: any) => f.type === 'date_range' || f.type === 'dateRange') : undefined);
+                  const fStartDate = findField('startDate') || (Array.isArray(template.fields) ? template.fields.find((f: any) => (f.id || f.name)?.includes('start')) : undefined);
+                  const fEndDate = findField('endDate') || (Array.isArray(template.fields) ? template.fields.find((f: any) => (f.id || f.name)?.includes('end')) : undefined);
+                  let fWorkContent = findField('workContent') || findField('work_content') || (Array.isArray(template.fields) ? template.fields.find((f: any) => (f.id || f.name)?.includes('work') || (f.id || f.name)?.includes('content')) : undefined);
+                  let fResults = findField('results') || findField('result') || (Array.isArray(template.fields) ? template.fields.find((f: any) => (f.id || f.name)?.includes('result')) : undefined);
+                  let fExpenses = findField('expenses') || findField('actualExpenses') || findField('actual_expenses') || (Array.isArray(template.fields) ? template.fields.find((f: any) => (f.id || f.name)?.includes('expense') || f.type === 'expense_table') : undefined);
+                  
+                  // 경비 필드가 없거나 expense_table이 아니면 기본값 생성
+                  if (!fExpenses || fExpenses.type !== 'expense_table') {
+                    fExpenses = {
+                      id: 'actualExpenses',
+                      type: 'expense_table',
+                      rows: [
+                        { category: '교통비' },
+                        { category: '숙박비' },
+                        { category: '식대' },
+                        { category: '기타' },
+                      ],
+                      label: '출장 시 사용 경비'
+                    } as any;
+                  } else {
+                    // expense_table이 있지만 rows가 4개가 아니면 강제로 4개로 설정
+                    if (!Array.isArray(fExpenses.rows) || fExpenses.rows.length !== 4) {
+                      fExpenses = {
+                        ...(fExpenses as any),
+                        rows: [
+                          { category: '교통비' },
+                          { category: '숙박비' },
+                          { category: '식대' },
+                          { category: '기타' },
+                        ],
+                      } as any;
+                    }
+                  }
+
+                  // 레이블 단축 처리
+                  if (fDest) {
+                    fDest.label = '출장지';
+                  }
+                  if (fWorkContent) {
+                    fWorkContent = { ...(fWorkContent as any), label: '출장 내용' } as any;
+                  }
+                  if (fResults) {
+                    fResults = { ...(fResults as any), label: '출장 결과' } as any;
+                  }
+
+                  return (
+                    <>
+                      <table className={styles.formTable}>
+                        <tbody>
+                          {fDest && (
+                            <tr className={styles.tableRow}>
+                              <td className={styles.tableLabel}>
+                                {fDest.required && <span className={styles.required}>*</span>}
+                                {fDest.label || '출장지'}
+                              </td>
+                              <td className={styles.tableValue} colSpan={3}>
+                                {renderField(fDest)}
+                              </td>
+                            </tr>
+                          )}
+                          {(fPeriod || (fStartDate && fEndDate)) && (
+                            <tr className={styles.tableRow}>
+                              <td className={styles.tableLabel}>
+                                {(fPeriod || fStartDate)?.required && <span className={styles.required}>*</span>}
+                                출장 기간
+                              </td>
+                              <td className={styles.tableValue} colSpan={3}>
+                                {fPeriod ? renderField(fPeriod) : (
+                                  <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                                    {fStartDate && renderField(fStartDate)}
+                                    <span>~</span>
+                                    {fEndDate && renderField(fEndDate)}
+                                  </div>
+                                )}
+                              </td>
+                            </tr>
+                          )}
+                          {fWorkContent && (
+                            <tr className={styles.tableRow}>
+                              <td className={styles.tableLabel}>
+                                {fWorkContent.required && <span className={styles.required}>*</span>}
+                                {fWorkContent.label || '출장 내용'}
+                              </td>
+                              <td className={styles.tableValue} colSpan={3}>
+                                {renderField(fWorkContent)}
+                              </td>
+                            </tr>
+                          )}
+                          {fResults && (
+                            <tr className={styles.tableRow}>
+                              <td className={styles.tableLabel}>
+                                {fResults.required && <span className={styles.required}>*</span>}
+                                {fResults.label || '출장 결과'}
+                              </td>
+                              <td className={styles.tableValue} colSpan={3}>
+                                {renderField(fResults)}
+                              </td>
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
+
+                      {/* 실제 사용 경비 섹션 */}
+                      <div className={styles.sectionTitle}>출장 시 사용 경비</div>
+                      <div className={styles.expenseTable}>
+                        {fExpenses && renderField(fExpenses)}
+                        <div className={styles.expenseNote}>※ 사용한 경비는 영수증 필참</div>
+                      </div>
+                    </>
                   );
                 })()}
               </div>
@@ -1843,94 +1955,163 @@ export default function ApprovalFormRenderer({
                   </div>
                 </div>
               </div>
-            ) : template.name === "명함 신청서" ? (
+            ) : (template.name === "명함 신청서" || template.name === "명함신청서" || (template.name || '').includes('명함')) ? (
               // 명함 신청서 특별 레이아웃
               <div>
                 {/* 신청 상세내용 섹션 */}
-                <table className={styles.formTable}>
-                  <tbody>
-                    <tr className={styles.tableRow}>
-                      <td className={styles.tableLabel}>
-                        <span className={styles.required}>*</span>
-                        부서명
-                      </td>
-                      <td className={styles.tableValue}>
-                        {Array.isArray(template.fields) &&
-                          template.fields.length > 0 &&
-                          renderField(template.fields[0])}
-                      </td>
-                      <td className={styles.tableLabel}>
-                        <span className={styles.required}>*</span>
-                        대표번호
-                      </td>
-                      <td className={styles.tableValue}>
-                        {Array.isArray(template.fields) &&
-                          template.fields.length > 1 &&
-                          renderField(template.fields[1])}
-                      </td>
-                    </tr>
-                    <tr className={styles.tableRow}>
-                      <td className={styles.tableLabel}>
-                        <span className={styles.required}>*</span>
-                        소속
-                      </td>
-                      <td className={styles.tableValue}>
-                        {Array.isArray(template.fields) &&
-                          template.fields.length > 2 &&
-                          renderField(template.fields[2])}
-                      </td>
-                      <td className={styles.tableLabel}>
-                        <span className={styles.required}>*</span>
-                        전화번호
-                      </td>
-                      <td className={styles.tableValue}>
-                        {Array.isArray(template.fields) &&
-                          template.fields.length > 3 &&
-                          renderField(template.fields[3])}
-                      </td>
-                    </tr>
-                    <tr className={styles.tableRow}>
-                      <td className={styles.tableLabel}>
-                        <span className={styles.required}>*</span>
-                        성명
-                      </td>
-                      <td className={styles.tableValue}>
-                        {Array.isArray(template.fields) &&
-                          template.fields.length > 4 &&
-                          renderField(template.fields[4])}
-                      </td>
-                      <td className={styles.tableLabel}>
-                        <span className={styles.required}>*</span>
-                        이메일
-                      </td>
-                      <td className={styles.tableValue}>
-                        {Array.isArray(template.fields) &&
-                          template.fields.length > 5 &&
-                          renderField(template.fields[5])}
-                      </td>
-                    </tr>
-                    <tr className={styles.tableRow}>
-                      <td className={styles.tableLabel}>
-                        <span className={styles.required}>*</span>
-                        직급
-                      </td>
-                      <td className={styles.tableValue}>
-                        {Array.isArray(template.fields) &&
-                          template.fields.length > 6 &&
-                          renderField(template.fields[6])}
-                      </td>
-                      <td className={styles.tableLabel}>
-                        <span className={styles.required}>*</span>
-                        주소
-                      </td>
-                      <td className={styles.tableValue}>
-                        {Array.isArray(template.fields) &&
-                          template.fields.length > 7 &&
-                          renderField(template.fields[7])}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
+                {(() => {
+                  // 필드 레이블 및 플레이스홀더 단축 처리
+                  const shortenLabel = (label: string): string => {
+                    if (!label) return '';
+                    // "을 입력하세요", "를 입력하세요" 제거
+                    return label.replace(/을?\s*입력하세요/g, '').replace(/를?\s*입력하세요/g, '').trim();
+                  };
+                  
+                  const findFieldByName = (name: string) =>
+                    Array.isArray(template.fields) ? template.fields.find((f: any) => 
+                      (f.name || f.id || '').toLowerCase().includes(name.toLowerCase()) ||
+                      (f.label || '').includes(name) ||
+                      shortenLabel(f.label || '').includes(name)
+                    ) : undefined;
+                  
+                  const fields = Array.isArray(template.fields) ? template.fields.map((f: any) => {
+                    const label = f.label || '';
+                    const placeholder = f.placeholder || f.label || '';
+                    
+                    // "을 입력하세요", "를 입력하세요" 패턴 제거
+                    const shortLabel = shortenLabel(label);
+                    const shortPlaceholder = shortenLabel(placeholder);
+                    
+                    // 특정 필드에 대해 명시적으로 단축
+                    if (label.includes('소속')) {
+                      return { ...f, label: '소속', placeholder: '소속' };
+                    }
+                    if (label.includes('전화번호')) {
+                      return { ...f, label: '전화번호', placeholder: '전화번호' };
+                    }
+                    if (label.includes('성명')) {
+                      return { ...f, label: '성명', placeholder: '성명' };
+                    }
+                    if (label.includes('이메일')) {
+                      return { ...f, label: '이메일', placeholder: '이메일' };
+                    }
+                    if (label.includes('주소')) {
+                      return { ...f, label: '주소', placeholder: '주소' };
+                    }
+                    if (label.includes('직급') || (f.name || f.id || '').toLowerCase().includes('position')) {
+                      return { ...f, type: 'text', label: '직급', placeholder: '직급명', options: undefined };
+                    }
+                    
+                    // 일반적인 경우 자동 단축
+                    if (label !== shortLabel || placeholder !== shortPlaceholder) {
+                      return { ...f, label: shortLabel || label, placeholder: shortPlaceholder || placeholder };
+                    }
+                    
+                    return f;
+                  }) : [];
+                  
+                  // 수정된 fields 배열에서 필드 찾기
+                  const findInFields = (name: string) => fields.find((f: any) => 
+                    (f.name || f.id || '').toLowerCase().includes(name.toLowerCase()) ||
+                    (f.label || '').includes(name)
+                  );
+                  
+                  // 필드 렌더링 헬퍼 - 필드가 있으면 수정된 필드 사용, 없으면 undefined
+                  const renderFieldSafe = (field: any) => {
+                    if (!field) return null;
+                    // 필드가 fields 배열에 있으면 수정된 버전 사용
+                    const updatedField = fields.find((f: any) => 
+                      (f.name === field.name && f.id === field.id) || 
+                      f === field
+                    ) || field;
+                    return renderField(updatedField);
+                  };
+                  
+                  const fAffiliation = findInFields('소속') || findInFields('affiliation') || (fields.length > 2 ? fields[2] : undefined);
+                  const fPhone = findInFields('전화번호') || findInFields('phone') || (fields.length > 3 ? fields[3] : undefined);
+                  const fName = findInFields('성명') || findInFields('name') || (fields.length > 4 ? fields[4] : undefined);
+                  const fEmail = findInFields('이메일') || findInFields('email') || (fields.length > 5 ? fields[5] : undefined);
+                  const fPosition = findInFields('직급') || findInFields('position') || (fields.length > 6 ? fields[6] : undefined);
+                  const fAddress = findInFields('주소') || findInFields('address') || (fields.length > 7 ? fields[7] : undefined);
+                  
+                  // 직급 필드가 있으면 확실하게 text 타입으로 변경 및 placeholder 수정
+                  if (fPosition) {
+                    const posIdx = fields.findIndex((f: any) => f === fPosition || (f.name === fPosition.name && f.id === fPosition.id));
+                    if (posIdx >= 0) {
+                      fields[posIdx] = { 
+                        ...(fPosition as any), 
+                        type: 'text',
+                        label: '직급', 
+                        placeholder: '직급명',
+                        options: undefined // select 옵션 제거
+                      } as any;
+                    }
+                  }
+                  
+                  return (
+                    <table className={styles.formTable}>
+                      <tbody>
+                        <tr className={styles.tableRow}>
+                          <td className={styles.tableLabel}>
+                            <span className={styles.required}>*</span>
+                            부서명
+                          </td>
+                          <td className={styles.tableValue} colSpan={3}>
+                            {fields.length > 0 && renderField(fields[0])}
+                          </td>
+                        </tr>
+                        <tr className={styles.tableRow}>
+                          <td className={styles.tableLabel}>
+                            <span className={styles.required}>*</span>
+                            소속
+                          </td>
+                          <td className={styles.tableValue}>
+                            {renderFieldSafe(fAffiliation)}
+                          </td>
+                          <td className={styles.tableLabel}>
+                            <span className={styles.required}>*</span>
+                            전화번호
+                          </td>
+                          <td className={styles.tableValue}>
+                            {renderFieldSafe(fPhone)}
+                          </td>
+                        </tr>
+                        <tr className={styles.tableRow}>
+                          <td className={styles.tableLabel}>
+                            <span className={styles.required}>*</span>
+                            성명
+                          </td>
+                          <td className={styles.tableValue}>
+                            {renderFieldSafe(fName)}
+                          </td>
+                          <td className={styles.tableLabel}>
+                            <span className={styles.required}>*</span>
+                            이메일
+                          </td>
+                          <td className={styles.tableValue}>
+                            {renderFieldSafe(fEmail)}
+                          </td>
+                        </tr>
+                        <tr className={styles.tableRow}>
+                          <td className={styles.tableLabel}>
+                            <span className={styles.required}>*</span>
+                            직급
+                          </td>
+                          <td className={styles.tableValue}>
+                            {renderFieldSafe(fPosition)}
+                          </td>
+                          <td className={styles.tableLabel}>
+                            <span className={styles.required}>*</span>
+                            주소
+                          </td>
+                          <td className={styles.tableValue}>
+                            {renderFieldSafe(fAddress)}
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  );
+                })()}
 
                 {/* 안내 문구 */}
                 <div className={styles.businessCardNote}>
@@ -1999,6 +2180,11 @@ export default function ApprovalFormRenderer({
                           </tr>
                         </tbody>
                       </table>
+
+                      {/* 안내 문구 */}
+                      <div className={styles.businessCardNote} style={{ marginTop: '1.5rem' }}>
+                        ※ 문자/고지서/이메일 청구서 수령 여부 사진 첨부
+                      </div>
                     </>
                   );
                 })()}
@@ -2158,6 +2344,27 @@ export default function ApprovalFormRenderer({
                           </tr>
                         </tbody>
                       </table>
+
+                      {/* 안내 문구 */}
+                      {isRefund ? (
+                        <div className={styles.businessCardNote} style={{ marginTop: '1.5rem' }}>
+                          ※ 제휴 계약서를 작성하여 첨부해주세요. (한평생교육 / 227-88-03196)
+                          <br />
+                          ※ 공제 적용 월 선택은 계약 기간과 관계없이 익월부터 적용합니다.
+                          <br />
+                          ※ 입금요청 작성이 완료되면 회계팀 확인 후 월, 수, 금 일주일에 총 3번 일괄처리 되오니 양해 부탁드립니다.
+                        </div>
+                      ) : (
+                        <div className={styles.businessCardNote} style={{ marginTop: '1.5rem' }}>
+                          ※ 제휴 계약서를 작성하여 첨부해주세요. (한평생교육 / 227-88-03196)
+                          <br />
+                          ※ 상호명(거래처명)은 사업자등록증에 기재되어 있는 거래처명을 뜻합니다. (제휴기관명과 다를 수 있음)
+                          <br />
+                          ※ 선택한 공제 적용 월의 급여명세서에 해당 금액이 반영되어 공제 처리됩니다.
+                          <br />
+                          (재계약 건의 경우, 전 계약과 동일한 공제 적용 월 중복 선택은 허용되지 않습니다)
+                        </div>
+                      )}
                     </>
                   );
                 })()}
@@ -2276,6 +2483,13 @@ export default function ApprovalFormRenderer({
                     </table>
                   );
                 })()}
+                
+                {/* 안내 문구 */}
+                <div className={styles.businessCardNote} style={{ marginTop: '1.5rem' }}>
+                  ※ 제출 안내<br/>
+                  - 법인카드 사용 영수증은 반드시 전자결재에 첨부파일로 업로드해 주세요. (스캔 또는 사진 가능)<br/>
+                  - 결제한 해당 월의 사용내역은 그 달 안에 제출해 주시기 바랍니다.
+                </div>
               </div>
             ) : template.name === "[적립금] 지출결의서" ? (
               // 적립금 지출결의서 레이아웃
@@ -2336,6 +2550,15 @@ export default function ApprovalFormRenderer({
                           </tr>
                         </tbody>
                       </table>
+
+                      {/* 안내 문구 */}
+                      <div className={styles.businessCardNote} style={{ marginTop: '1.5rem' }}>
+                        ※ 내용정리 - 육하원칙에 따라 상황과 처리 방식을 정확히 적어주세요.
+                        <br />
+                        ※ 지출 은행은 본인 계좌를 적어야 합니다.
+                        <br />
+                        ※ 학습플랜 첨부하지 않을 경우 반려됩니다.
+                      </div>
                     </>
                   );
                 })()}
@@ -2713,8 +2936,8 @@ export default function ApprovalFormRenderer({
 
                 {/* 안내 문구 */}
                 <div className={styles.handoverNote}>
-                  ※ 인수인계 요청서 승인 시 아래 목록을 참고하여 완료 후
-                  퇴사확정 요청서를 상신할 수 있습니다.<br/><br/>
+                  <span className={styles.handoverNoteText}>* 인수인계 요청서 승인 시 아래 목록을 참고하여 완료 후
+                  퇴사확정 요청서를 상신할 수 있습니다.<br/><br/></span>
                   - 학생관리파일<br/>
                   - 영업 및 상담용 DB관리파일<br/>
                   - 학습플랜 (인계자 점검 후 인수자 재점검)<br/>
@@ -2727,48 +2950,53 @@ export default function ApprovalFormRenderer({
               </div>
             ) : template.name === "근태사유서" ? (
               // 근태사유서 특별 레이아웃
-              <table className={styles.formTable}>
-                <tbody>
-                  <tr className={styles.tableRow}>
-                    <td className={styles.tableLabel}>
-                      <span className={styles.required}>*</span>
-                      날짜
-                    </td>
-                    <td className={styles.tableLabel}>
-                      <span className={styles.required}>*</span>
-                      구분
-                    </td>
-                  </tr>
-                  <tr className={styles.tableRow}>
-                    <td className={styles.tableValue}>
-                      {Array.isArray(template.fields) &&
-                        template.fields.length > 0 &&
-                        renderField(template.fields[0])}
-                    </td>
-                    <td className={styles.tableValue}>
-                      {Array.isArray(template.fields) &&
-                        template.fields.length > 1 &&
-                        renderField(template.fields[1])}
-                    </td>
-                  </tr>
-                  <tr className={styles.tableRow}>
-                    <td colSpan={2} className={styles.tableLabel}>
-                      <span className={styles.required}>*</span>
-                      {Array.isArray(template.fields) &&
-                      template.fields.length > 2
-                        ? template.fields[2].label || template.fields[2].name
-                        : "사유"}
-                    </td>
-                  </tr>
-                  <tr className={styles.tableRow}>
-                    <td colSpan={2} className={styles.tableValue}>
-                      {Array.isArray(template.fields) &&
-                        template.fields.length > 2 &&
-                        renderField(template.fields[2])}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+              <div>
+                <table className={styles.formTable}>
+                  <tbody>
+                    <tr className={styles.tableRow}>
+                      <td className={styles.tableLabel}>
+                        <span className={styles.required}>*</span>
+                        날짜
+                      </td>
+                      <td className={styles.tableLabel}>
+                        <span className={styles.required}>*</span>
+                        구분
+                      </td>
+                    </tr>
+                    <tr className={styles.tableRow}>
+                      <td className={styles.tableValue}>
+                        {Array.isArray(template.fields) &&
+                          template.fields.length > 0 &&
+                          renderField(template.fields[0])}
+                      </td>
+                      <td className={styles.tableValue}>
+                        {Array.isArray(template.fields) &&
+                          template.fields.length > 1 &&
+                          renderField(template.fields[1])}
+                      </td>
+                    </tr>
+                    <tr className={styles.tableRow}>
+                      <td colSpan={2} className={styles.tableLabel}>
+                        <span className={styles.required}>*</span>
+                        {Array.isArray(template.fields) &&
+                        template.fields.length > 2
+                          ? template.fields[2].label || template.fields[2].name
+                          : "사유"}
+                      </td>
+                    </tr>
+                    <tr className={styles.tableRow}>
+                      <td colSpan={2} className={styles.tableValue}>
+                        {Array.isArray(template.fields) &&
+                          template.fields.length > 2 &&
+                          renderField(template.fields[2])}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+                <div className={styles.businessCardNote} style={{ marginTop: '1.5rem' }}>
+                  ※ 사유가 병원 방문이라면 진료 확인서 또는 처방전을 첨부해 주세요
+                </div>
+              </div>
             ) : (
               // 일반 양식 레이아웃
               <table className={styles.formTable}>
@@ -2787,13 +3015,22 @@ export default function ApprovalFormRenderer({
                           </tr>
                         );
                       }
+                      // 휴가신청서의 경우 특정 필드 label 변경
+                      let displayLabel = field.label || field.name;
+                      if (template.name === "휴가신청서") {
+                        if (displayLabel === "휴가사유를 입력해주세요" || 
+                            (field.id === "leaveReason" || field.name === "leaveReason")) {
+                          displayLabel = "휴가 사유";
+                        }
+                      }
+                      
                       return (
                         <tr key={field.id || `field-${index}`} className={styles.tableRow}>
                           <td className={styles.tableLabel}>
                             {field.required && (
                               <span className={styles.required}>*</span>
                             )}
-                            {field.label || field.name}
+                            {displayLabel}
                           </td>
                           <td className={styles.tableValue}>
                             {renderField(field)}
@@ -2808,6 +3045,14 @@ export default function ApprovalFormRenderer({
                     })}
                 </tbody>
               </table>
+            )}
+            
+            {/* 휴가신청서 안내 문구 */}
+            {template.name === "휴가신청서" && (
+              <div className={styles.businessCardNote} style={{ marginTop: '1.5rem' }}>
+                [예비군/민방위 신청시] 통지서 스캔하여 파일 첨부<br/>
+                [경조휴가 신청시] 증빙서류 스캔하여 파일 첨부 (예: 청첩장 등본 등)
+              </div>
             )}
           </div>
 
@@ -3066,17 +3311,6 @@ export default function ApprovalFormRenderer({
               <Send size={16} />
               {isSubmitting ? "제출 중..." : "결재요청"}
             </button>
-            {onSave && (
-              <button
-                className={styles.actionButton}
-                onClick={() => handleSubmit("save")}
-                disabled={isSubmitting}
-                style={{ backgroundColor: "#6b7280" }}
-              >
-                <Save size={16} />
-                임시저장
-              </button>
-            )}
           </div>
         </div>
       )}

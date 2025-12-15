@@ -2645,7 +2645,7 @@ export async function processApprovalServer(
       logger.log("[processApprovalServer] candidates 기반 단계 찾기:", approvalFlow.candidates);
       for (let i = 0; i < approvalFlow.candidates.length; i++) {
         const stepCandidates = approvalFlow.candidates[i];
-        if (Array.isArray(stepCandidates) && stepCandidates.includes(userId)) {
+        if (Array.isArray(stepCandidates) && stepCandidates.length > 0 && stepCandidates.includes(userId)) {
           currentStepOrder = i + 1;
           logger.log("[processApprovalServer] candidates에서 현재 승인자 단계 찾음:", currentStepOrder, "userId:", userId);
           break;
@@ -2653,16 +2653,62 @@ export async function processApprovalServer(
       }
     }
     
-    // candidates가 없거나 찾지 못한 경우, current_approver_id를 기반으로 단계 찾기
-    if (currentStepOrder === 1 && currentDocumentData.current_approver_id === userId) {
-      // 현재 승인자가 자신인 경우, candidates를 다시 확인
-      if (approvalFlow?.candidates && Array.isArray(approvalFlow.candidates)) {
-        for (let i = 0; i < approvalFlow.candidates.length; i++) {
-          const stepCandidates = approvalFlow.candidates[i];
-          if (Array.isArray(stepCandidates) && stepCandidates.includes(userId)) {
+    // candidates가 비어있거나 찾지 못한 경우, steps 배열과 approval_history를 기반으로 단계 찾기
+    if (currentStepOrder === 1) {
+      // 이미 승인한 단계 확인
+      const { data: approvalHistory } = await supabase
+        .from("approval_history")
+        .select("step_order")
+        .eq("document_id", request.document_id)
+        .eq("action", "approve")
+        .order("step_order", { ascending: true });
+      
+      const approvedSteps = (approvalHistory || []).map((h: any) => h.step_order);
+      logger.log("[processApprovalServer] 이미 승인한 단계:", approvedSteps);
+      
+      // steps 배열에서 현재 승인자 찾기
+      const steps = Array.isArray(approvalFlow) ? approvalFlow : (approvalFlow?.steps || []);
+      if (Array.isArray(steps) && steps.length > 0) {
+        for (let i = 0; i < steps.length; i++) {
+          const step = steps[i];
+          let stepUserId: string | null = null;
+          
+          // approver_id가 UUID인 경우
+          if (step?.approver_id && step.approver_id === userId) {
+            stepUserId = step.approver_id;
+          }
+          // approver_id가 이름인 경우
+          else if (step?.approver_id && typeof step.approver_id === 'string' && step.approver_id === userData.name) {
+            stepUserId = userId;
+          }
+          // approverType 기반으로 찾기
+          else if (step?.approverType) {
+            const approverInfo = getApproverInfo(step.approverType);
+            if (approverInfo.name === userData.name || approverInfo.dept === userBranch) {
+              stepUserId = userId;
+            }
+          }
+          
+          // 현재 단계가 아직 승인되지 않았고, 현재 사용자가 해당 단계의 승인자인 경우
+          if (stepUserId === userId && !approvedSteps.includes(i + 1)) {
             currentStepOrder = i + 1;
-            logger.log("[processApprovalServer] 재확인 후 단계 찾음:", currentStepOrder);
+            logger.log("[processApprovalServer] steps 배열에서 현재 승인자 단계 찾음:", currentStepOrder, "step:", step);
             break;
+          }
+        }
+      }
+      
+      // 여전히 찾지 못한 경우, current_approver_id와 일치하는 단계 찾기
+      if (currentStepOrder === 1 && currentDocumentData.current_approver_id === userId) {
+        const steps = Array.isArray(approvalFlow) ? approvalFlow : (approvalFlow?.steps || []);
+        if (Array.isArray(steps) && steps.length > 0) {
+          // 이미 승인한 단계를 제외하고 다음 단계 찾기
+          for (let i = 0; i < steps.length; i++) {
+            if (!approvedSteps.includes(i + 1)) {
+              currentStepOrder = i + 1;
+              logger.log("[processApprovalServer] current_approver_id 기반으로 단계 찾음:", currentStepOrder);
+              break;
+            }
           }
         }
       }
@@ -2728,17 +2774,33 @@ export async function processApprovalServer(
       });
 
       // 다음 단계 결정 - candidates를 우선 사용
-      const nextStepIndex = currentStepOrder; // 다음 단계는 currentStepOrder (0-based이므로 다음 단계)
-      logger.log("현재 단계:", currentStepOrder, "다음 단계 인덱스:", nextStepIndex);
+      // currentStepOrder는 1부터 시작하는 단계 번호
+      // 예: currentStepOrder = 1 (첫 번째 단계) -> 다음 단계는 2번째 단계 -> 배열 인덱스는 1
+      // 예: currentStepOrder = 2 (두 번째 단계) -> 다음 단계는 3번째 단계 -> 배열 인덱스는 2
+      const nextStepIndex = currentStepOrder; // 다음 단계의 배열 인덱스 (currentStepOrder와 동일)
+      logger.log("현재 단계:", currentStepOrder, "다음 단계 인덱스:", nextStepIndex, "candidates 길이:", approvalFlow?.candidates?.length);
 
       // candidates를 우선 사용하여 다음 승인자 ID 직접 가져오기
-      if (approvalFlow?.candidates && Array.isArray(approvalFlow.candidates) && nextStepIndex < approvalFlow.candidates.length) {
-        const nextStepCandidates = approvalFlow.candidates[nextStepIndex];
-        if (Array.isArray(nextStepCandidates) && nextStepCandidates.length > 0) {
-          nextApproverId = nextStepCandidates[0]; // 첫 번째 후보 사용
-          newStatus = "pending";
-          logger.log("[processApprovalServer] candidates에서 다음 승인자 ID 가져옴:", nextApproverId);
+      if (approvalFlow?.candidates && Array.isArray(approvalFlow.candidates)) {
+        if (nextStepIndex < approvalFlow.candidates.length) {
+          const nextStepCandidates = approvalFlow.candidates[nextStepIndex];
+          if (Array.isArray(nextStepCandidates) && nextStepCandidates.length > 0) {
+            nextApproverId = nextStepCandidates[0]; // 첫 번째 후보 사용
+            newStatus = "pending";
+            logger.log("[processApprovalServer] candidates에서 다음 승인자 ID 가져옴:", nextApproverId, "다음 단계:", nextStepIndex + 1);
+          } else {
+            // 다음 단계에 후보가 없으면 문서 완료
+            newStatus = "approved";
+            logger.log("[processApprovalServer] 다음 단계 후보 없음 - 문서 완료");
+          }
+        } else {
+          // 다음 단계가 없으면 문서 완료
+          newStatus = "approved";
+          logger.log("[processApprovalServer] 마지막 단계 승인 - 문서 완료 (nextStepIndex:", nextStepIndex, ">= candidates.length:", approvalFlow.candidates.length);
         }
+      } else {
+        // candidates 배열이 없으면 steps 배열 사용 (아래 로직에서 처리)
+        logger.log("[processApprovalServer] candidates 배열 없음 - steps 배열 사용");
       }
 
       // candidates가 없거나 다음 단계가 없는 경우, steps 배열 사용
@@ -2759,11 +2821,19 @@ export async function processApprovalServer(
 
         if (nextStep) {
           // 다음 단계가 있으면 다음 승인자로 넘어감
+          const stepApproverId = (nextStep as any).approver_id;
           let nextApproverName = "";
+          let isUUID = false;
 
-          if ((nextStep as any).approver_id) {
-            // 새로운 형식: approver_id 직접 사용
-            nextApproverName = (nextStep as any).approver_id;
+          // UUID 형식인지 확인 (일반적으로 36자 길이의 하이픈 포함 문자열)
+          if (stepApproverId && typeof stepApproverId === 'string' && stepApproverId.length === 36 && stepApproverId.includes('-')) {
+            // approver_id가 UUID인 경우
+            nextApproverId = stepApproverId;
+            isUUID = true;
+            logger.log("다음 승인자 ID (UUID):", nextApproverId);
+          } else if (stepApproverId) {
+            // approver_id가 이름인 경우
+            nextApproverName = stepApproverId;
           } else if (Array.isArray(approvalFlow)) {
             // 직접 배열 구조인 경우
             nextApproverName = (nextStep as any).name;
@@ -2775,22 +2845,31 @@ export async function processApprovalServer(
             nextApproverName = nextApproverInfo.name;
           }
 
-          logger.log("다음 승인자 이름:", nextApproverName);
+          if (!isUUID && nextApproverName) {
+            logger.log("다음 승인자 이름:", nextApproverName);
 
-          // 다음 승인자 ID 찾기
-          const { data: nextApproverData } = await supabase
-            .from("users")
-            .select("id")
-            .eq("name", nextApproverName)
-            .maybeSingle();
+            // 다음 승인자 ID 찾기 (이름으로)
+            const { data: nextApproverData } = await supabase
+              .from("users")
+              .select("id")
+              .eq("name", nextApproverName)
+              .maybeSingle();
 
-          if (nextApproverData) {
-            nextApproverId = nextApproverData.id;
+            if (nextApproverData) {
+              nextApproverId = nextApproverData.id;
+              newStatus = "pending";
+              logger.log("다음 결재자 설정 (이름으로 찾음):", nextApproverId, "상태:", newStatus);
+            } else {
+              newStatus = "approved";
+              logger.log("다음 승인자 없음 - 문서 완료 (이름으로 찾기 실패)");
+            }
+          } else if (isUUID && nextApproverId) {
+            // UUID인 경우 바로 사용
             newStatus = "pending";
-            logger.log("다음 결재자 설정:", nextApproverId, "상태:", newStatus);
+            logger.log("다음 결재자 설정 (UUID):", nextApproverId, "상태:", newStatus);
           } else {
             newStatus = "approved";
-            logger.log("다음 승인자 없음 - 문서 완료");
+            logger.log("다음 승인자 정보 없음 - 문서 완료");
           }
         } else {
           // 다음 단계가 없으면 문서 완료

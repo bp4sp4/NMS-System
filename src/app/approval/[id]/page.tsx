@@ -106,19 +106,43 @@ function ApprovalDetailContent() {
         // 댓글 입력란 초기화
         setComment("");
 
-        // 문서 상태 업데이트 후 다시 로드
-        await loadDocument();
-
-        // 결재가 완료된 경우 (승인 또는 반려) 결재 완료 문서함으로 이동
-        // 문서를 다시 로드한 후 상태를 확인
-        setTimeout(() => {
-          if (
-            document &&
-            (document.status === "approved" || document.status === "rejected")
-          ) {
-            router.push("/approval?tab=approved-documents");
+        // 문서를 다시 로드하여 최신 상태 확인
+        const updatedDocument = await getApprovalDocument(document.id, user?.id);
+        
+        if (updatedDocument.success && updatedDocument.data) {
+          const doc = updatedDocument.data;
+          
+          // 문서 상태 업데이트
+          setDocument(doc);
+          
+          // 결재가 완료된 경우 (승인 또는 반려) 결재 완료 문서함으로 이동
+          if (doc.status === "approved" || doc.status === "rejected") {
+            setTimeout(() => {
+              router.push("/approval?tab=approved-documents");
+            }, 500);
+            return;
           }
-        }, 1000); // 1초 후 리다이렉트
+          
+          // 다음 결재자로 넘어간 경우, 현재 사용자가 더 이상 승인할 수 없으면 목록으로 이동
+          if (doc.current_approver_id !== user.id) {
+            // 현재 사용자가 다음 결재자가 아니면 대기 목록에서 사라지도록 목록으로 이동
+            setTimeout(() => {
+              router.push("/approval?tab=pending-documents");
+            }, 500);
+            return;
+          }
+          
+          // 승인 이력 다시 로드
+          const historyResult = await getApprovalHistory(document.id);
+          if (historyResult.success && historyResult.data) {
+            setApprovalHistory(historyResult.data);
+          }
+        } else {
+          // 문서 로드 실패 시 목록으로 이동
+          setTimeout(() => {
+            router.push("/approval?tab=pending-documents");
+          }, 500);
+        }
       } else {
         alert(result.error || "처리에 실패했습니다.");
       }

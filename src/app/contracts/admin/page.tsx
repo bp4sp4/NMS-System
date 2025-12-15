@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/components/AuthContext";
 import { useRouter } from "next/navigation";
 import Header from "@/components/Navigation";
 import { logger } from "@/lib/logger";
-import { FileText, Download, Trash2, Eye, Search, Filter, Plus } from "lucide-react";
+import { FileText, Download, Trash2, Eye, Search, Filter, Plus, ChevronDown } from "lucide-react";
 import { isManagementSupport, isAdmin } from "@/lib/contractPermissions";
 import styles from "./page.module.css";
 
@@ -48,10 +48,12 @@ export default function AdminContractsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string>("");
+  const [selectedUsers, setSelectedUsers] = useState<string[]>([]);
+  const [isUserFilterOpen, setIsUserFilterOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
+  const userFilterRef = useRef<HTMLDivElement>(null);
   const [totalPages, setTotalPages] = useState(1);
-  const pageSize = 20;
+  const pageSize = 5;
 
   useEffect(() => {
     if (user && !isLoading) {
@@ -62,7 +64,7 @@ export default function AdminContractsPage() {
       }
       loadContracts();
     }
-  }, [user, isLoading, router, currentPage, statusFilter]);
+  }, [user, isLoading, router, currentPage, selectedUsers]);
 
   const loadContracts = async () => {
     try {
@@ -74,8 +76,9 @@ export default function AdminContractsPage() {
         pageSize: pageSize.toString(),
       });
 
-      if (statusFilter) {
-        params.append("status", statusFilter);
+      if (selectedUsers.length > 0) {
+        // 다중 사용자 필터는 첫 번째 사용자만 API에 전달 (API가 단일 사용자만 지원)
+        params.append("assigned_to", selectedUsers[0]);
       }
 
       const response = await fetch(`/api/contracts/admin?${params.toString()}`, {
@@ -163,18 +166,73 @@ export default function AdminContractsPage() {
     );
   };
 
-  // 검색 필터링
+  // 할당된 사용자 목록 추출 (중복 제거)
+  const assignedUsers = Array.from(
+    new Map(
+      contracts
+        .filter((c) => c.assigned_user)
+        .map((c) => [c.assigned_user!.id, c.assigned_user!])
+    ).values()
+  ).sort((a, b) => a.name.localeCompare(b.name));
+
+  // 검색 및 사용자 필터링 (클라이언트 사이드)
   const filteredContracts = contracts.filter((contract) => {
+    // 검색 필터
     if (searchTerm) {
       const searchLower = searchTerm.toLowerCase();
-      return (
+      const matchesSearch =
         contract.title.toLowerCase().includes(searchLower) ||
         contract.assigned_user?.name.toLowerCase().includes(searchLower) ||
-        contract.assigned_user?.email.toLowerCase().includes(searchLower)
-      );
+        contract.assigned_user?.email.toLowerCase().includes(searchLower);
+      if (!matchesSearch) return false;
     }
+
+    // 사용자 필터 (다중 선택)
+    if (selectedUsers.length > 0) {
+      if (!contract.assigned_user || !selectedUsers.includes(contract.assigned_user.id)) {
+        return false;
+      }
+    }
+
     return true;
   });
+
+  const handleUserToggle = (userId: string) => {
+    setSelectedUsers((prev) => {
+      if (prev.includes(userId)) {
+        return prev.filter((id) => id !== userId);
+      } else {
+        return [...prev, userId];
+      }
+    });
+    setCurrentPage(1);
+  };
+
+  const handleSelectAllUsers = () => {
+    if (selectedUsers.length === assignedUsers.length) {
+      setSelectedUsers([]);
+    } else {
+      setSelectedUsers(assignedUsers.map((u) => u.id));
+    }
+    setCurrentPage(1);
+  };
+
+  // 외부 클릭 시 드롭다운 닫기
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        userFilterRef.current &&
+        !userFilterRef.current.contains(event.target as Node)
+      ) {
+        setIsUserFilterOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, []);
 
   if (isLoading || !user) {
     return (
@@ -229,20 +287,49 @@ export default function AdminContractsPage() {
               className={styles.searchInput}
             />
           </div>
-          <select
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value);
-              setCurrentPage(1);
-            }}
-            className={styles.filterSelect}
-          >
-            <option value="">전체 상태</option>
-            <option value="pending">대기중</option>
-            <option value="in_progress">진행중</option>
-            <option value="completed">완료</option>
-            <option value="rejected">거부됨</option>
-          </select>
+          <div className={styles.userFilterWrapper} ref={userFilterRef}>
+            <button
+              className={styles.filterButton}
+              onClick={() => {
+                setIsUserFilterOpen(!isUserFilterOpen);
+              }}
+            >
+              할당된 사용자
+            
+              <ChevronDown
+                size={16}
+                className={`${styles.chevronIcon} ${isUserFilterOpen ? styles.chevronOpen : ""}`}
+              />
+            </button>
+            {isUserFilterOpen && (
+              <div className={styles.filterDropdown}>
+                <label className={styles.filterOption}>
+                  <input
+                    type="checkbox"
+                    checked={selectedUsers.length === assignedUsers.length && assignedUsers.length > 0}
+                    onChange={handleSelectAllUsers}
+                  />
+                  <span className={selectedUsers.length === assignedUsers.length && assignedUsers.length > 0 ? styles.filterOptionSelected : ""}>
+                    전체
+                  </span>
+                </label>
+                <div className={styles.filterOptionsList}>
+                  {assignedUsers.map((user) => (
+                    <label key={user.id} className={styles.filterOption}>
+                      <input
+                        type="checkbox"
+                        checked={selectedUsers.includes(user.id)}
+                        onChange={() => handleUserToggle(user.id)}
+                      />
+                      <span className={selectedUsers.includes(user.id) ? styles.filterOptionSelected : ""}>
+                        {user.name}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
 
         {error && (

@@ -51,8 +51,24 @@ export async function GET(
       
       logger.log('쿠키에서 사용자 정보 확인:', { userId, userBranch });
       
-      if (!userId || !userBranch) {
+      if (!userId) {
         return NextResponse.json({ error: '사용자 정보가 없습니다. 로그인이 필요합니다.' }, { status: 401 });
+      }
+      
+      // userBranch가 없으면 DB에서 조회
+      if (!userBranch) {
+        const { data: userProfile, error: profileError } = await supabaseAdmin
+          .from('users')
+          .select('branch')
+          .eq('id', userId)
+          .single();
+        
+        if (profileError || !userProfile) {
+          logger.warn('사용자 프로필 조회 오류:', profileError);
+          return NextResponse.json({ error: '사용자 정보를 불러오는 중 오류가 발생했습니다.' }, { status: 500 });
+        }
+        
+        userBranch = userProfile.branch;
       }
       
       isManagementSupport = userBranch === '경영지원본부';
@@ -90,6 +106,20 @@ export async function GET(
       return NextResponse.json({ error: '계약서를 찾을 수 없습니다.' }, { status: 404 });
     }
 
+    // contract_assignments 테이블에서 할당 정보 확인
+    const { data: assignment, error: assignmentError } = await supabaseAdmin
+      .from('contract_assignments')
+      .select('assigned_to, status')
+      .eq('contract_id', id)
+      .eq('assigned_to', userId)
+      .single();
+
+    // 할당 정보가 있으면 contract에 추가
+    if (assignment && !assignmentError) {
+      contract.assigned_to = assignment.assigned_to;
+      contract.assignment_status = assignment.status;
+    }
+
     // 사용자 객체 생성 (권한 체크용)
     const userForCheck = {
       id: userId || '',
@@ -100,7 +130,8 @@ export async function GET(
     };
 
     // 권한 확인: canViewContract 함수 사용
-    if (!canViewContract(userForCheck, contract)) {
+    // 할당 정보가 있거나 본인이 할당받은 경우 접근 허용
+    if (!canViewContract(userForCheck, contract) && !assignment) {
       return NextResponse.json({ error: '이 계약서에 접근할 권한이 없습니다.' }, { status: 403 });
     }
 

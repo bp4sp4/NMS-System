@@ -13,6 +13,7 @@ import {
 } from "@/lib/onboarding";
 import { CheckCircle, Download, Bell, Lock, User, Search, FileText, ChevronLeft, ChevronRight, ArrowRight, Image as ImageIcon, Upload } from "lucide-react";
 import { ThemeWrapper } from "@/components/ThemeWrapper";
+import Image from "next/image";
 
 interface ProfileFormData {
   hireDate: string;
@@ -67,6 +68,12 @@ export default function OnboardingPage() {
   const [isUploadingBankStatement, setIsUploadingBankStatement] = useState(false);
   const [residentCertificateUrl, setResidentCertificateUrl] = useState<string | null>(null);
   const [bankStatementUrl, setBankStatementUrl] = useState<string | null>(null);
+  const [showSplash, setShowSplash] = useState(true);
+  const [contentVisible, setContentVisible] = useState(false);
+  const splashStartRef = useRef<number | null>(null);
+  const MIN_SPLASH_MS = 2000; // 최소 2초 노출
+  const preloaderRef = useRef<HTMLDivElement>(null);
+  const loaderTextRef = useRef<HTMLSpanElement>(null);
 
   // 은행 목록
   const banks = [
@@ -264,6 +271,29 @@ export default function OnboardingPage() {
       setIsChecking(false);
     }
   };
+
+  // 스플래시 최소 노출 시간 보장
+  useEffect(() => {
+    if (isChecking || isLoading) {
+      if (splashStartRef.current === null) {
+        splashStartRef.current = Date.now();
+      }
+      setShowSplash(true);
+      return;
+    }
+
+    const startedAt = splashStartRef.current ?? Date.now();
+    const elapsed = Date.now() - startedAt;
+    const remaining = Math.max(0, MIN_SPLASH_MS - elapsed);
+
+    const timer = setTimeout(() => {
+      setShowSplash(false);
+      setContentVisible(true);
+      splashStartRef.current = null;
+    }, remaining + 800); // 애니메이션 종료 약간 여유
+
+    return () => clearTimeout(timer);
+  }, [isChecking, isLoading]);
 
   useEffect(() => {
     if (user) {
@@ -879,17 +909,51 @@ export default function OnboardingPage() {
     }
   };
 
-  if (isChecking || isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+  const splashOverlay = (
+    <div
+      ref={preloaderRef}
+      className="fixed inset-0 bg-[#0e0e0e] flex items-center justify-center z-[9999] overflow-hidden"
+    >
+      <div className="logo-wrap relative h-28 w-56">
+        <Image
+          src="/images/logo_white.png"
+          alt="Eduvisors"
+          fill
+          className="object-contain logo-splash"
+          priority
+        />
       </div>
-    );
-  }
-
-  if (!user) {
-    return null;
-  }
+      <div className="panel" />
+      <style jsx>{`
+        .logo-wrap {
+          animation: logoIn 1.1s ease-out forwards,
+                     logoScale 1.2s ease-in-out forwards 0.8s;
+        }
+        .logo-splash {
+          transform-origin: center;
+        }
+        .panel {
+          position: absolute;
+          inset: 0;
+          background: #000;
+          transform: translateY(100%);
+          animation: panelUp 1.1s ease-in-out forwards 1.4s;
+        }
+        @keyframes logoIn {
+          0% { transform: translateY(120px); opacity: 0; }
+          100% { transform: translateY(0); opacity: 1; }
+        }
+        @keyframes logoScale {
+          0% { transform: scale(1); }
+          100% { transform: scale(12); opacity: 0.9; }
+        }
+        @keyframes panelUp {
+          0% { transform: translateY(100%); }
+          100% { transform: translateY(0); }
+        }
+      `}</style>
+    </div>
+  );
 
   // activeTab에 따라 현재 단계 결정 (프로그래스바 색칠용)
   const getCurrentStepFromTab = () => {
@@ -918,9 +982,14 @@ export default function OnboardingPage() {
   ];
 
   return (
-    <ThemeWrapper>
-      <div className="min-h-screen bg-white">
-        <div className="max-w-2xl mx-auto px-6 py-16">
+    <>
+      {showSplash && splashOverlay}
+      <ThemeWrapper>
+        <div
+          className="min-h-screen bg-white transition-opacity duration-700"
+          style={{ opacity: contentVisible ? 1 : 0 }}
+        >
+          <div className="max-w-2xl mx-auto px-6 py-16">
           {/* 온보딩 진행 단계 표시 */}
           <div className="mb-16">
             <div className="flex items-center justify-center gap-2 mb-8">
@@ -1610,8 +1679,9 @@ export default function OnboardingPage() {
 
             </div>
           </div>
+          </div>
         </div>
-      </div>
-    </ThemeWrapper>
+      </ThemeWrapper>
+    </>
   );
 }

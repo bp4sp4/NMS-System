@@ -1007,13 +1007,13 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
             <h1 className={styles.title}>{contract.title}</h1>
             <div className={styles.metaInfo}>
               <span className={styles.contractNumber}>계약서 번호: {contract.contract_number}</span>
-              <span className={styles.contractType}>{contract.contract_type}</span>
-              <span className={styles.status}>{contract.status}</span>
-            </div>
-            <div className={styles.dateInfo}>
-              <span>생성일: {new Date(contract.created_at).toLocaleString()}</span>
+              <span className={styles.dateItem}>
+                생성일: {new Date(contract.created_at).toLocaleString()}
+              </span>
               {contract.updated_at !== contract.created_at && (
-                <span>수정일: {new Date(contract.updated_at).toLocaleString()}</span>
+                <span className={styles.dateItem}>
+                  수정일: {new Date(contract.updated_at).toLocaleString()}
+                </span>
               )}
             </div>
           </div>

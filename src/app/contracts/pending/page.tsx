@@ -229,7 +229,7 @@ export default function PendingContractsPage() {
                             e.stopPropagation();
                             handleViewDetail(contract, e);
                           }}
-                          style={{ marginRight: '0.5rem', backgroundColor: '#6b7280' }}
+                          
                         >
                           <Eye size={16} />
                           상세보기
@@ -323,7 +323,7 @@ export default function PendingContractsPage() {
                             e.stopPropagation();
                             handleViewDetail(contract, e);
                           }}
-                          style={{ marginRight: '0.5rem', backgroundColor: '#6b7280' }}
+                          
                         >
                           <Eye size={16} />
                           상세보기

@@ -250,6 +250,14 @@
   background: #f9fafb;
 }
 
+.clickableRow {
+  cursor: pointer;
+}
+
+.clickableRow:hover {
+  background: #f0f4ff;
+}
+
 .contractTitle {
   font-weight: 600;
   color: #1f2937;

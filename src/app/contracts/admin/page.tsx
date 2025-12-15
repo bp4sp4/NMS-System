@@ -5,7 +5,7 @@ import { useAuth } from "@/components/AuthContext";
 import { useRouter } from "next/navigation";
 import Header from "@/components/Navigation";
 import { logger } from "@/lib/logger";
-import { FileText, Download, Trash2, Eye, Search, Filter, Plus, ChevronDown } from "lucide-react";
+import { FileText, Download, Trash2, Search, Filter, Plus, ChevronDown } from "lucide-react";
 import { isManagementSupport, isAdmin } from "@/lib/contractPermissions";
 import styles from "./page.module.css";
 
@@ -363,7 +363,11 @@ export default function AdminContractsPage() {
                 </thead>
                 <tbody>
                   {filteredContracts.map((contract) => (
-                    <tr key={contract.id}>
+                    <tr
+                      key={contract.id}
+                      className={styles.clickableRow}
+                      onClick={() => router.push(`/contracts/${contract.id}`)}
+                    >
                       <td>
                         <div className={styles.contractTitle}>{contract.title}</div>
                         {contract.template && (
@@ -402,13 +406,6 @@ export default function AdminContractsPage() {
                       </td>
                       <td>
                         <div className={styles.actions}>
-                          <button
-                            className={styles.actionBtn}
-                            onClick={() => router.push(`/contracts/${contract.id}`)}
-                            title="상세보기"
-                          >
-                            <Eye size={16} />
-                          </button>
                           <button
                             className={styles.actionBtn}
                             onClick={() => handleDownload(contract)}

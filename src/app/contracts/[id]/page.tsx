@@ -55,6 +55,12 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
   
   const resolvedParams = use(params);
 
+  const isAdminUser =
+    user?.branch === "경영지원본부" ||
+    user?.is_admin === true ||
+    user?.is_super_admin === true ||
+    user?.name === "양병웅";
+
 
   const loadContract = useCallback(async () => {
     try {
@@ -930,11 +936,10 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
             <button 
               className={styles.backBtn}
               onClick={() => {
-                // pending 상태면 pending 페이지로, 아니면 contracts 페이지로
-                if (contract?.status === 'pending' || contract?.status === 'in_progress') {
-                  router.push('/contracts/pending');
+                if (isAdminUser) {
+                  router.push('/contracts/admin');
                 } else {
-                  router.push('/contracts');
+                  router.push('/contracts/pending');
                 }
               }}
             >
@@ -950,16 +955,6 @@ export default function ContractDetailPage({ params }: { params: Promise<{ id: s
                 >
                   <Edit size={16} />
                   수정하기
-                </button>
-              )}
-              {contract && canViewContract(user, contract) && !canEditContract(user, contract) && (
-                <button
-                  className={styles.viewBtn}
-                  onClick={() => router.push(`/contracts/${contract.id}`)}
-                  disabled={loading}
-                >
-                  <FileText size={16} />
-                  상세보기
                 </button>
               )}
               <button

@@ -95,6 +95,23 @@ export default function SalesConsultationsPage() {
     category: '',
     search: ''
   });
+  const [showStatusDropdown, setShowStatusDropdown] = useState(false);
+  const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
+  const statusOptions = [
+    { value: '', label: '전체 상태' },
+    { value: 'pending', label: '대기' },
+    { value: 'in_progress', label: '진행중' },
+    { value: 'completed', label: '완료' },
+    { value: 'closed', label: '종료' },
+  ];
+  const categoryOptions = [
+    { value: '', label: '전체 카테고리' },
+    { value: '영업', label: '영업' },
+    { value: '고객지원', label: '고객지원' },
+    { value: '기술', label: '기술' },
+    { value: '면담', label: '면담' },
+    { value: '기타', label: '기타' },
+  ];
   
   // 모달 상태
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -131,7 +148,6 @@ export default function SalesConsultationsPage() {
   
   // 상태 변경 관련 상태
   const [isChangingStatus, setIsChangingStatus] = useState(false);
-  const [showStatusDropdown, setShowStatusDropdown] = useState(false);
   
   // 수정 팝업 관련 상태
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -866,54 +882,98 @@ export default function SalesConsultationsPage() {
         <div className={styles.actionsSection}>
           <div className={styles.filters}>
             <div className={styles.filterGroup}>
-              <select
-                value={filters.status}
-                onChange={(e) => {
-                  setFilters({...filters, status: e.target.value});
-                  setPagination({...pagination, page: 1});
-                }}
-                className={styles.filterSelect}
-              >
-                <option value="">전체 상태</option>
-                <option value="pending">대기</option>
-                <option value="in_progress">진행중</option>
-                <option value="completed">완료</option>
-                <option value="closed">종료</option>
-              </select>
-              
-              <select
-                value={filters.category}
-                onChange={(e) => {
-                  setFilters({...filters, category: e.target.value});
-                  setPagination({...pagination, page: 1});
-                }}
-                className={styles.filterSelect}
-              >
-                <option value="">전체 카테고리</option>
-                <option value="영업">영업</option>
-                <option value="고객지원">고객지원</option>
-                <option value="기술">기술</option>
-                <option value="면담">면담</option>
-                <option value="기타">기타</option>
-              </select>
+              <div className={styles.dropdownWrapper}>
+                <button
+                  type="button"
+                  className={`${styles.filterButton} ${showStatusDropdown ? styles.filterButtonOpen : ""}`}
+                  onClick={() => {
+                    setShowStatusDropdown(!showStatusDropdown);
+                    setShowCategoryDropdown(false);
+                  }}
+                >
+                  {statusOptions.find((o) => o.value === filters.status)?.label || "전체 상태"}
+                  <span className={styles.chevron}>⌄</span>
+                </button>
+                {showStatusDropdown && (
+                  <div className={styles.filterDropdown}>
+                    {statusOptions.map((opt) => (
+                      <label
+                        key={opt.value || "all-status"}
+                        className={`${styles.dropdownOption} ${filters.status === opt.value ? styles.dropdownOptionActive : ""}`}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={filters.status === opt.value}
+                          onChange={() => {
+                            setFilters({ ...filters, status: opt.value });
+                            setPagination({ ...pagination, page: 1 });
+                            setShowStatusDropdown(false);
+                          }}
+                        />
+                        <span>{opt.label}</span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className={styles.dropdownWrapper}>
+                <button
+                  type="button"
+                  className={`${styles.filterButton} ${showCategoryDropdown ? styles.filterButtonOpen : ""}`}
+                  onClick={() => {
+                    setShowCategoryDropdown(!showCategoryDropdown);
+                    setShowStatusDropdown(false);
+                  }}
+                >
+                  {categoryOptions.find((o) => o.value === filters.category)?.label || "전체 카테고리"}
+                  <span className={styles.chevron}>⌄</span>
+                </button>
+                {showCategoryDropdown && (
+                  <div className={styles.filterDropdown}>
+                    {categoryOptions.map((opt) => (
+                      <label
+                        key={opt.value || "all-category"}
+                        className={`${styles.dropdownOption} ${filters.category === opt.value ? styles.dropdownOptionActive : ""}`}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={filters.category === opt.value}
+                          onChange={() => {
+                            setFilters({ ...filters, category: opt.value });
+                            setPagination({ ...pagination, page: 1 });
+                            setShowCategoryDropdown(false);
+                          }}
+                        />
+                        <span>{opt.label}</span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
             
             <div className={styles.searchGroup}>
-              <input
-                type="text"
-                placeholder="제목 또는 내용 검색..."
-                value={filters.search}
-                onChange={(e) => {
-                  setFilters({...filters, search: e.target.value});
-                  setPagination({...pagination, page: 1});
-                }}
-                className={styles.searchInput}
-              />
-              <button 
-                className={styles.searchBtn}
+              <div className={styles.searchWrapper}>
+                <Search size={18} className={styles.searchIcon} />
+                <input
+                  type="text"
+                  placeholder="제목 또는 내용 검색..."
+                  value={filters.search}
+                  onChange={(e) => {
+                    setFilters({ ...filters, search: e.target.value });
+                    setPagination({ ...pagination, page: 1 });
+                  }}
+                  className={styles.searchInput}
+                />
+              </div>
+              <button
+                className={styles.searchReset}
                 onClick={() => {
                   setFilters({ status: '', category: '', search: '' });
-                  setPagination({...pagination, page: 1});
+                  setPagination({ ...pagination, page: 1 });
                 }}
                 title="필터 초기화"
               >

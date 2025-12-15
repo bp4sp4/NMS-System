@@ -276,8 +276,8 @@ export default function WorkCooperationPage() {
     if (showEditModal && selectedRequest) {
       setEditRecipientSearch(selectedRequest.recipient_name || "");
       setEditBranchSearch(selectedRequest.department || "");
-      setShowEditRecipientDropdown(true);
-      setShowEditBranchDropdown(true);
+      setShowEditRecipientDropdown(false);
+      setShowEditBranchDropdown(false);
     }
   }, [showEditModal, selectedRequest]);
 
@@ -515,6 +515,8 @@ export default function WorkCooperationPage() {
     });
     setEditRecipientSearch(request.recipient_name || "");
     setEditBranchSearch(request.department || "");
+    setShowEditBranchDropdown(false);
+    setShowEditRecipientDropdown(false);
     setShowEditModal(true);
     setShowDetailModal(false);
   };

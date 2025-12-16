@@ -5,7 +5,7 @@ import { useAuth } from "@/components/AuthContext";
 import { useRouter } from "next/navigation";
 import Header from "@/components/Navigation";
 import { logger } from "@/lib/logger";
-import { FileText, Clock, CheckCircle, XCircle, ArrowRight, Eye } from "lucide-react";
+import { FileText, Clock, CheckCircle, XCircle, ArrowRight } from "lucide-react";
 import { isAdmin } from "@/lib/contractPermissions";
 import styles from "./page.module.css";
 
@@ -134,8 +134,7 @@ export default function PendingContractsPage() {
     router.push(`/contracts/${contract.id}/write`);
   };
 
-  const handleViewDetail = (contract: Contract, e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleViewDetail = (contract: Contract) => {
     router.push(`/contracts/${contract.id}`);
   };
 
@@ -189,7 +188,7 @@ export default function PendingContractsPage() {
                     <div
                       key={contract.id}
                       className={styles.contractCard}
-                      onClick={() => handleContractClick(contract)}
+                      onClick={() => handleViewDetail(contract)}
                     >
                       <div className={styles.contractHeader}>
                         <div className={styles.contractIcon}>
@@ -227,17 +226,6 @@ export default function PendingContractsPage() {
                           className={styles.actionBtn}
                           onClick={(e) => {
                             e.stopPropagation();
-                            handleViewDetail(contract, e);
-                          }}
-                          
-                        >
-                          <Eye size={16} />
-                          상세보기
-                        </button>
-                        <button
-                          className={styles.actionBtn}
-                          onClick={(e) => {
-                            e.stopPropagation();
                             handleContractClick(contract);
                           }}
                         >
@@ -268,7 +256,7 @@ export default function PendingContractsPage() {
                     <div
                       key={contract.id}
                       className={styles.contractCard}
-                      onClick={() => handleViewDetail(contract, {} as React.MouseEvent)}
+                      onClick={() => handleViewDetail(contract)}
                     >
                       <div className={styles.contractHeader}>
                         <div className={styles.contractIcon}>
@@ -317,17 +305,6 @@ export default function PendingContractsPage() {
                       </div>
 
                       <div className={styles.contractActions}>
-                        <button
-                          className={styles.actionBtn}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleViewDetail(contract, e);
-                          }}
-                          
-                        >
-                          <Eye size={16} />
-                          상세보기
-                        </button>
                         <button
                           className={styles.actionBtn}
                           onClick={(e) => {

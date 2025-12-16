@@ -97,6 +97,7 @@ export default function SalesConsultationsPage() {
   });
   const [showStatusDropdown, setShowStatusDropdown] = useState(false);
   const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
+  const [showDetailStatusDropdown, setShowDetailStatusDropdown] = useState(false);
   const statusOptions = [
     { value: '', label: '전체 상태' },
     { value: 'pending', label: '대기' },
@@ -126,7 +127,8 @@ export default function SalesConsultationsPage() {
     content: '',
     assigned_to: '',
     category: '',
-    tags: ''
+    tags: '',
+    is_public: true
   });
   
   // 파일 관련 상태
@@ -156,7 +158,8 @@ export default function SalesConsultationsPage() {
     content: '',
     assigned_to: '',
     category: '',
-    tags: ''
+    tags: '',
+    is_public: true
   });
   const [editSelectedFiles, setEditSelectedFiles] = useState<File[]>([]);
   const [editExistingFiles, setEditExistingFiles] = useState<any[]>([]);
@@ -358,7 +361,8 @@ export default function SalesConsultationsPage() {
         content: '',
         assigned_to: '',
         category: '',
-        tags: ''
+        tags: '',
+        is_public: true
       });
       setSelectedFiles([]);
       setFileCategories([]);
@@ -399,6 +403,7 @@ export default function SalesConsultationsPage() {
       setIsDetailModalOpen(false);
       setSelectedConsultation(null);
       setReplyContent('');
+      setShowDetailStatusDropdown(false);
     } catch (error) {
       console.error('상세 모달 닫기 오류:', error);
     }
@@ -466,8 +471,10 @@ export default function SalesConsultationsPage() {
         content: formData.content,
         assigned_to: formData.assigned_to || null,
         category: formData.category,
-        tags: formData.tags,
-        is_public: true,
+        tags: formData.tags
+          ? formData.tags.split(',').map(tag => tag.trim()).filter(Boolean)
+          : [],
+        is_public: formData.is_public,
         author_id: user.id,
         author_branch: user.branch,
         author_team: user.team
@@ -668,7 +675,7 @@ export default function SalesConsultationsPage() {
 
     try {
       setIsChangingStatus(true);
-      setShowStatusDropdown(false);
+      setShowDetailStatusDropdown(false);
 
       const response = await fetch(`/api/sales-consultations/${selectedConsultation.id}`, {
         method: 'PUT',
@@ -732,7 +739,8 @@ export default function SalesConsultationsPage() {
         content: consultation.content,
         assigned_to: consultation.assigned_user?.id || '',
         category: consultation.category || '',
-        tags: Array.isArray(consultation.tags) ? consultation.tags.join(', ') : (consultation.tags || '')
+        tags: Array.isArray(consultation.tags) ? consultation.tags.join(', ') : (consultation.tags || ''),
+        is_public: consultation.is_public !== undefined ? consultation.is_public : true
       });
       
       // 기존 파일 목록 설정
@@ -752,7 +760,8 @@ export default function SalesConsultationsPage() {
       content: '',
       assigned_to: '',
       category: '',
-      tags: ''
+      tags: '',
+      is_public: true
     });
     setEditSelectedFiles([]);
     setEditExistingFiles([]);
@@ -821,6 +830,7 @@ export default function SalesConsultationsPage() {
         assigned_to: editFormData.assigned_to || null,
         category: editFormData.category.trim() || null,
         tags: typeof editFormData.tags === 'string' ? editFormData.tags.trim() : editFormData.tags,
+        is_public: editFormData.is_public,
         files: finalFiles
       };
 
@@ -1012,7 +1022,11 @@ export default function SalesConsultationsPage() {
         ) : (
           <div className={styles.consultationsList}>
             {consultations.map((consultation) => (
-              <div key={consultation.id} className={styles.consultationCard}>
+              <div 
+                key={consultation.id} 
+                className={styles.consultationCard}
+                onClick={() => openDetailModal(consultation)}
+              >
                 <div className={styles.cardHeader}>
                   <div className={styles.cardTitle}>
                     <div className={styles.titleRow}>
@@ -1059,15 +1073,6 @@ export default function SalesConsultationsPage() {
                   
                   <p className={styles.description}>{consultation.content}</p>
                 </div>
-
-                <div className={styles.cardFooter}>
-                  <button
-                    className={styles.viewBtn}
-                    onClick={() => openDetailModal(consultation)}
-                  >
-                    상세보기
-                  </button>
-                </div>
               </div>
             ))}
           </div>
@@ -1109,7 +1114,9 @@ export default function SalesConsultationsPage() {
 
             <form onSubmit={handleSubmit} className={styles.modalForm}>
               <div className={styles.formGroup}>
-                <label className={styles.formLabel}>제목</label>
+                <label className={styles.formLabel}>
+                  제목 <span className={styles.required}>*</span>
+                </label>
                 <input
                   type="text"
                   value={formData.title}
@@ -1120,28 +1127,24 @@ export default function SalesConsultationsPage() {
                 />
               </div>
 
-              <div className={styles.formRow}>
-                <div className={styles.formGroup}>
-                  <label className={styles.formLabel}>카테고리</label>
-                  <select
-                    value={formData.category}
-                    onChange={(e) => setFormData({...formData, category: e.target.value})}
-                    className={styles.formSelect}
-                    required
-                  >
-                    <option value="">선택하세요</option>
-                    <option value="영업">영업</option>
-                    <option value="고객지원">고객지원</option>
-                    <option value="기술">기술</option>
-                    <option value="면담">면담</option>
-                    <option value="기타">기타</option>
-                  </select>
-                </div>
-
+              <div className={styles.formGroup}>
+                <label className={styles.formLabel}>
+                  내용 <span className={styles.required}>*</span>
+                </label>
+                <textarea
+                  value={formData.content}
+                  onChange={(e) => setFormData({...formData, content: e.target.value})}
+                  placeholder="상담 내용을 자세히 입력하세요"
+                  rows={8}
+                  className={styles.formTextarea}
+                  required
+                />
               </div>
 
               <div className={styles.formGroup}>
-                <label className={styles.formLabel}>담당자 지정</label>
+                <label className={styles.formLabel}>
+                  담당자 지정
+                </label>
                 <div className={styles.assigneeSearchContainer}>
                   <input
                     type="text"
@@ -1182,19 +1185,53 @@ export default function SalesConsultationsPage() {
                 </div>
               </div>
 
-              <div className={styles.formGroup}>
-                <label className={styles.formLabel}>태그</label>
-                <input
-                  type="text"
-                  value={formData.tags}
-                  onChange={(e) => setFormData({...formData, tags: e.target.value})}
-                  placeholder="태그를 입력하세요 (쉼표로 구분)"
-                  className={styles.formInput}
-                />
+              <div className={styles.formRow}>
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>
+                    카테고리
+                  </label>
+                  <select
+                    value={formData.category}
+                    onChange={(e) => setFormData({...formData, category: e.target.value})}
+                    className={styles.formSelect}
+                  >
+                    <option value="">카테고리 선택</option>
+                    <option value="영업">영업</option>
+                    <option value="고객지원">고객지원</option>
+                    <option value="기술">기술</option>
+                    <option value="면담">면담</option>
+                    <option value="기타">기타</option>
+                  </select>
+                </div>
+
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>
+                    태그 (쉼표로 구분)
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.tags}
+                    onChange={(e) => setFormData({...formData, tags: e.target.value})}
+                    placeholder="예: 긴급, 고객문의, 기술지원"
+                    className={styles.formInput}
+                  />
+                </div>
               </div>
 
               <div className={styles.formGroup}>
-                <label className={styles.formLabel}>파일 첨부</label>
+                <label className={styles.checkboxLabel}>
+                  <input
+                    type="checkbox"
+                    checked={formData.is_public}
+                    onChange={(e) => setFormData({ ...formData, is_public: e.target.checked })}
+                    className={styles.checkbox}
+                  />
+                  공개 게시물 (다른 사용자들이 볼 수 있음)
+                </label>
+              </div>
+
+              <div className={styles.formGroup}>
+                <label className={styles.formLabel}>첨부파일</label>
                 <div className={styles.fileUploadSection}>
                   <input
                     type="file"
@@ -1202,46 +1239,41 @@ export default function SalesConsultationsPage() {
                     multiple
                     onChange={handleFileChange}
                     className={styles.fileInput}
+                    accept="image/*,audio/*,.pdf,.doc,.docx,.txt,.mp3,.wav,.aac,.amr,.m4a"
                   />
                   <label htmlFor="fileInput" className={styles.fileUploadLabel}>
-                    <Upload size={16} />
-                    파일 선택
+                    <Upload size={20} />
+                    파일 선택 (다중 선택 가능)
                   </label>
+                  <p className={styles.fileUploadHint}>
+                    이미지, 오디오(MP3, WAV, AAC, AMR, M4A), PDF, 문서 파일을 업로드할 수 있습니다. (최대 10MB)
+                  </p>
                   
                   {selectedFiles.length > 0 && (
                     <div className={styles.selectedFiles}>
+                      <h4>선택된 파일 ({selectedFiles.length}개)</h4>
                       {selectedFiles.map((file, index) => (
                         <div key={index} className={styles.fileItem}>
                           <div className={styles.fileInfo}>
                             <span className={styles.fileName}>{file.name}</span>
                             <span className={styles.fileSize}>
-                              {(file.size / 1024 / 1024).toFixed(2)} MB
+                              {(file.size / 1024).toFixed(1)} KB
                             </span>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => removeFile(index)}
-                            className={styles.removeFileBtn}
-                          >
-                            <X size={14} />
-                          </button>
+                          <div className={styles.fileActions}>
+                            <button
+                              type="button"
+                              onClick={() => removeFile(index)}
+                              className={styles.removeFileBtn}
+                            >
+                              <XCircle size={16} />
+                            </button>
+                          </div>
                         </div>
                       ))}
                     </div>
                   )}
                 </div>
-              </div>
-
-              <div className={styles.formGroup}>
-                <label className={styles.formLabel}>상세 내용</label>
-                <textarea
-                  value={formData.content}
-                  onChange={(e) => setFormData({...formData, content: e.target.value})}
-                  placeholder="상담 내용을 상세히 입력해주세요"
-                  rows={5}
-                  className={styles.formTextarea}
-                  required
-                />
               </div>
 
               <div className={styles.modalFooter}>
@@ -1545,7 +1577,7 @@ export default function SalesConsultationsPage() {
                   <div className={styles.statusChangeWrapper}>
                     <button
                       className={styles.statusChangeBtn}
-                      onClick={() => setShowStatusDropdown(!showStatusDropdown)}
+                      onClick={() => setShowDetailStatusDropdown(!showDetailStatusDropdown)}
                       disabled={isChangingStatus}
                     >
                       {isChangingStatus ? (
@@ -1561,13 +1593,13 @@ export default function SalesConsultationsPage() {
                       )}
                     </button>
                     
-                    {showStatusDropdown && (
-                      <div className={styles.statusDropdown}>
+                    {showDetailStatusDropdown && (
+                      <div className={styles.statusDropdown} onClick={(e) => e.stopPropagation()}>
                         <div className={styles.statusDropdownHeader}>
                           <span>진행 상태 변경</span>
                           <button
                             className={styles.closeBtn}
-                            onClick={() => setShowStatusDropdown(false)}
+                            onClick={() => setShowDetailStatusDropdown(false)}
                           >
                             ×
                           </button>
@@ -1607,19 +1639,24 @@ export default function SalesConsultationsPage() {
 
       {/* 수정 팝업 */}
       {isEditModalOpen && (
-        <div className={styles.modalOverlay}>
-          <div className={styles.editModal}>
+        <div className={styles.modalOverlay} onClick={(e) => {
+          if (e.target === e.currentTarget) {
+            closeEditModal();
+          }
+        }}>
+          <div className={styles.editModal} onClick={(e) => e.stopPropagation()}>
             <div className={styles.modalHeader}>
               <h2 className={styles.modalTitle}>상담 수정</h2>
+              <p className={styles.modalSubtitle}>상담 내용을 수정하세요.</p>
               <button
-                className={styles.closeBtn}
+                className={styles.modalClose}
                 onClick={closeEditModal}
               >
                 <X size={20} />
               </button>
             </div>
 
-            <form onSubmit={handleEditSubmit} className={styles.editForm}>
+            <form onSubmit={handleEditSubmit} className={styles.modalForm}>
               <div className={styles.formGroup}>
                 <label className={styles.formLabel}>제목</label>
                 <input
@@ -1678,6 +1715,18 @@ export default function SalesConsultationsPage() {
                   className={styles.formInput}
                   placeholder="태그를 쉼표로 구분하여 입력하세요"
                 />
+              </div>
+
+              <div className={styles.formGroup}>
+                <label className={styles.checkboxLabel}>
+                  <input
+                    type="checkbox"
+                    checked={editFormData.is_public}
+                    onChange={(e) => setEditFormData({ ...editFormData, is_public: e.target.checked })}
+                    className={styles.checkbox}
+                  />
+                  공개 게시물 (다른 사용자들이 볼 수 있음)
+                </label>
               </div>
 
               {/* 기존 파일 목록 */}
@@ -1742,7 +1791,7 @@ export default function SalesConsultationsPage() {
                 )}
               </div>
 
-              <div className={styles.modalActions}>
+              <div className={styles.modalFooter}>
                 <button
                   type="button"
                   className={styles.cancelBtn}

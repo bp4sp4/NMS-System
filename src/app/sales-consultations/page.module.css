@@ -443,6 +443,7 @@
   display: flex;
   flex-direction: column;
   gap: 1rem;
+  cursor: pointer;
 }
 
 .consultationCard:hover {
@@ -732,6 +733,25 @@
   margin-bottom: 0.5rem;
 }
 
+.required {
+  color: #dc2626;
+}
+
+.checkboxLabel {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  font-size: 0.875rem;
+  color: #374151;
+}
+
+.checkbox {
+  width: 1rem;
+  height: 1rem;
+  accent-color: #3b82f6;
+}
+
 .formInput,
 .formSelect,
 .formTextarea {
@@ -757,15 +777,7 @@
 }
 
 .fileUploadSection {
-  border: 2px dashed #d1d5db;
-  border-radius: 0.5rem;
-  padding: 1rem;
-  text-align: center;
-  transition: border-color 0.2s;
-}
-
-.fileUploadSection:hover {
-  border-color: #3b82f6;
+  margin-bottom: 1.5rem;
 }
 
 .fileInput {
@@ -773,56 +785,75 @@
 }
 
 .fileUploadLabel {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.75rem 1rem;
+  padding: 1rem;
   background-color: #f8fafc;
-  color: #64748b;
+  border: 2px dashed #d1d5db;
   border-radius: 0.5rem;
   cursor: pointer;
-  transition: background-color 0.2s;
-  font-size: 0.875rem;
-  font-weight: 500;
+  transition: all 0.2s ease;
+  text-align: center;
+  justify-content: center;
 }
 
 .fileUploadLabel:hover {
   background-color: #f1f5f9;
+  border-color: #3b82f6;
+}
+
+.fileUploadHint {
+  margin-top: 0.5rem;
+  font-size: 0.8rem;
+  color: #6b7280;
+  text-align: center;
 }
 
 .selectedFiles {
   margin-top: 1rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
+}
+
+.selectedFiles h4 {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #374151;
+  margin-bottom: 0.75rem;
 }
 
 .fileItem {
   display: flex;
+  justify-content: space-between;
   align-items: center;
-  gap: 0.75rem;
   padding: 0.75rem;
   background-color: #f8fafc;
-  border-radius: 0.5rem;
   border: 1px solid #e5e7eb;
+  border-radius: 0.5rem;
+  margin-bottom: 0.5rem;
 }
 
 .fileInfo {
-  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+  flex: 1;
 }
 
 .fileName {
-  font-size: 0.875rem;
   font-weight: 500;
   color: #374151;
+  font-size: 0.875rem;
 }
 
 .fileSize {
   font-size: 0.75rem;
-  color: #64748b;
+  color: #6b7280;
+}
+
+.fileActions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .fileCategorySelect {
@@ -839,12 +870,12 @@
   justify-content: center;
   width: 2rem;
   height: 2rem;
-  background-color: #fee2e2;
+  background-color: #fef2f2;
   color: #dc2626;
   border: none;
-  border-radius: 0.375rem;
+  border-radius: 0.25rem;
   cursor: pointer;
-  transition: background-color 0.2s;
+  transition: background-color 0.2s ease;
 }
 
 .removeFileBtn:hover {
@@ -980,7 +1011,7 @@
   width: 2.5rem;
   height: 2.5rem;
   border-radius: 50%;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: #2b7fff;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1198,7 +1229,7 @@
 
 .replySubmitBtn {
   padding: 0.75rem 1.5rem;
-  background-color: #64748b;
+  background-color: #2b7fff;
   color: white;
   border: none;
   border-radius: 0.5rem;
@@ -1532,69 +1563,77 @@
 
 /* 수정 팝업 */
 .editModal {
-  background: white;
-  border-radius: 12px;
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  background-color: white;
+  border-radius: 0.75rem;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  width: 100%;
   max-width: 600px;
-  width: 90%;
   max-height: 90vh;
   overflow-y: auto;
-}
-
-.editForm {
-  padding: 24px;
+  position: relative;
+  z-index: 1001;
 }
 
 /* 기존 파일 목록 */
 .existingFilesList {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin-top: 8px;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
 }
 
 .existingFileItem {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 12px;
+  padding: 0.75rem;
   background: #f8fafc;
   border: 1px solid #e5e7eb;
-  border-radius: 6px;
+  border-radius: 0.5rem;
+  transition: all 0.2s ease;
+}
+
+.existingFileItem:hover {
+  background: #f1f5f9;
+  border-color: #d1d5db;
 }
 
 .fileInfo {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 0.5rem;
+  flex: 1;
+  min-width: 0;
 }
 
 .fileName {
-  font-size: 14px;
+  font-size: 0.875rem;
   color: #374151;
+  word-break: break-word;
 }
 
 .removeFileBtn {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
-  background: #ef4444;
-  color: white;
+  width: 2rem;
+  height: 2rem;
+  background: #fef2f2;
+  color: #dc2626;
   border: none;
-  border-radius: 4px;
+  border-radius: 0.375rem;
   cursor: pointer;
   transition: background-color 0.2s ease;
+  flex-shrink: 0;
 }
 
 .removeFileBtn:hover {
-  background: #dc2626;
+  background: #fecaca;
 }
 
 /* 파일 업로드 영역 */
 .fileUploadArea {
-  margin-top: 8px;
+  margin-top: 0.5rem;
 }
 
 .fileInput {
@@ -1602,91 +1641,49 @@
 }
 
 .fileUploadLabel {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 16px;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 1rem;
   background: #f8fafc;
   border: 2px dashed #d1d5db;
-  border-radius: 6px;
+  border-radius: 0.5rem;
   cursor: pointer;
   transition: all 0.2s ease;
-  font-size: 14px;
+  font-size: 0.875rem;
   color: #6b7280;
+  text-align: center;
 }
 
 .fileUploadLabel:hover {
   background: #f1f5f9;
-  border-color: #9ca3af;
+  border-color: #3b82f6;
 }
 
 .selectedFilesList {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin-top: 12px;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
 }
 
 .selectedFileItem {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 12px;
+  padding: 0.75rem;
   background: #f0f9ff;
   border: 1px solid #bae6fd;
-  border-radius: 6px;
-}
-
-/* 모달 액션 버튼 */
-.modalActions {
-  display: flex;
-  gap: 12px;
-  justify-content: flex-end;
-  margin-top: 24px;
-  padding-top: 20px;
-  border-top: 1px solid #e5e7eb;
-}
-
-.cancelBtn {
-  padding: 10px 20px;
-  background: #f8fafc;
-  color: #64748b;
-  border: 1px solid #e5e7eb;
-  border-radius: 6px;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
+  border-radius: 0.5rem;
   transition: all 0.2s ease;
 }
 
-.cancelBtn:hover {
-  background: #f1f5f9;
-  border-color: #d1d5db;
+.selectedFileItem:hover {
+  background: #e0f2fe;
+  border-color: #7dd3fc;
 }
 
-.submitBtn {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 20px;
-  background: #3b82f6;
-  color: white;
-  border: none;
-  border-radius: 6px;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background-color 0.2s ease;
-}
-
-.submitBtn:hover:not(:disabled) {
-  background: #2563eb;
-}
-
-.submitBtn:disabled {
-  background: #9ca3af;
-  cursor: not-allowed;
-}
 
 /* 답변 헤더 개선 */
 .replyHeader {
@@ -1811,7 +1808,7 @@
   align-items: center;
   gap: 6px;
   padding: 8px 16px;
-  background: #10b981;
+  background: #2b7fff;
   color: white;
   border: none;
   border-radius: 6px;

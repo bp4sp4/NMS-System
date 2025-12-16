@@ -577,7 +577,7 @@ export default function BulkUploadModal({
         // if (specialNote === "단체건" && inputPaymentAmount === 0 && subjectCount > 0) {
         //   paymentAmount = subjectCount * 60000;
         // }
-        let paymentAmount = inputPaymentAmount;
+        const paymentAmount = inputPaymentAmount;
         
         data.push({
           customerType: "계약고객",

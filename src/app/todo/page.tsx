@@ -246,7 +246,6 @@ export default function TodoBoardPage() {
           document.head.appendChild(style);
         }
         
-        // @ts-ignore
         const { driver } = await import('driver.js');
         
         // 가이드 단계 정의 (카드가 있을 때만 카드 설명 포함)
@@ -314,7 +313,6 @@ export default function TodoBoardPage() {
           }
         );
         
-        // @ts-ignore
         const driverObj: any = driver({
           showProgress: true,
           showButtons: ['next', 'previous', 'close'],

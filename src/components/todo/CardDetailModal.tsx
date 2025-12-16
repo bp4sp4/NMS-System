@@ -176,10 +176,8 @@ export default function CardDetailModal({ card, board, userId, onUpdate, onDelet
           document.head.appendChild(style);
         }
         
-        // @ts-ignore
         const { driver } = await import('driver.js');
         
-        // @ts-ignore
         const driverObj: any = driver({
           showProgress: true,
           showButtons: ['next', 'previous', 'close'],

@@ -420,6 +420,9 @@ export default function Navigation() {
                     </button>
                     {isWorkDropdownOpen && (
                       <div className={styles.dropdownMenu}>
+                        <Link href="/todo" className={styles.dropdownItem}>
+                          업무보드
+                        </Link>
                         <Link href="/board" className={styles.dropdownItem}>
                           게시판
                         </Link>
@@ -821,6 +824,9 @@ export default function Navigation() {
                 </button>
                 {isWorkDropdownOpen && (
                   <div className={styles.mobileDropdownMenu}>
+                    <Link href="/todo" className={styles.mobileDropdownItem}>
+                      업무보드
+                    </Link>
                     <Link href="/board" className={styles.mobileDropdownItem}>
                       게시판
                     </Link>

@@ -111,7 +111,9 @@ const REGIONS = [
   "경남",
   "제주",
 ];
-const SPECIAL_NOTES = ["-", "단체건", "누락", "국가유공자", "인수인계"];
+// TODO: 나중에 다시 활성화할 예정 - 단체건 옵션 임시 비활성화
+// const SPECIAL_NOTES = ["-", "단체건", "누락", "국가유공자", "인수인계"];
+const SPECIAL_NOTES = ["-", "누락", "국가유공자", "인수인계"];
 
 // Yup 스키마
 const schema = yup.object().shape({
@@ -581,38 +583,48 @@ export default function IndividualRegisterForm({
       const paymentAmountNum = parseInt(data.paymentAmount.replace(/,/g, ""));
       const subjectCountNum = parseInt(data.subjectCount);
 
-      // 특이사항이 "단체건"인 경우 별도 검증
+      // TODO: 나중에 다시 활성화할 예정 - 단체건 등록 임시 비활성화
+      // 단체건 입력 차단
       if (data.specialNote === "단체건") {
-        const expectedAmount = subjectCountNum * 60000;
-        if (paymentAmountNum !== expectedAmount) {
-          setError("paymentAmount", {
-            type: "manual",
-            message: `단체건은 1과목당 6만원입니다. ${subjectCountNum}과목이면 ${expectedAmount.toLocaleString()}원이어야 합니다.`,
-          });
-          return;
-        }
-      } else {
-        // 일반 검증
-        const validation = await validatePaymentAmount(
-          data.institution,
-          paymentAmountNum,
-          subjectCountNum,
-          data.specialNote
-        );
+        setError("specialNote", {
+          type: "manual",
+          message: "현재는 단체건 등록할 수 없는 상태입니다.",
+        });
+        return;
+      }
+      
+      // 특이사항이 "단체건"인 경우 별도 검증 - 주석 처리
+      // if (data.specialNote === "단체건") {
+      //   const expectedAmount = subjectCountNum * 60000;
+      //   if (paymentAmountNum !== expectedAmount) {
+      //     setError("paymentAmount", {
+      //       type: "manual",
+      //       message: `단체건은 1과목당 6만원입니다. ${subjectCountNum}과목이면 ${expectedAmount.toLocaleString()}원이어야 합니다.`,
+      //     });
+      //     return;
+      //   }
+      // }
+      
+      // 일반 검증
+      const validation = await validatePaymentAmount(
+        data.institution,
+        paymentAmountNum,
+        subjectCountNum,
+        data.specialNote
+      );
 
-        if (!validation.isValid) {
-          setError("paymentAmount", {
+      if (!validation.isValid) {
+        setError("paymentAmount", {
+          type: "manual",
+          message: validation.message || "결제금액 검증 실패",
+        });
+        if (validation.expectedSubjectCount) {
+          setError("subjectCount", {
             type: "manual",
-            message: validation.message || "결제금액 검증 실패",
+            message: `과목수는 ${validation.expectedSubjectCount}이어야 합니다.`,
           });
-          if (validation.expectedSubjectCount) {
-            setError("subjectCount", {
-              type: "manual",
-              message: `과목수는 ${validation.expectedSubjectCount}이어야 합니다.`,
-            });
-          }
-          return;
         }
+        return;
       }
 
       // 수수료 계산
@@ -1609,7 +1621,8 @@ export default function IndividualRegisterForm({
                       }`}
                     >
                       <option value="-">-</option>
-                      <option value="단체건">단체건</option>
+                      {/* TODO: 나중에 다시 활성화할 예정 - 단체건 옵션 임시 비활성화 */}
+                      {/* <option value="단체건">단체건</option> */}
                       <option value="누락">누락</option>
                       <option value="국가유공자">국가유공자</option>
                       <option value="인수인계">인수인계</option>
@@ -1617,7 +1630,8 @@ export default function IndividualRegisterForm({
                   )}
                 />
                 <p className="mt-1 text-xs text-gray-500">
-                  단체건 선택 시 기관 상관없이 1과목당 6만원으로 계산됩니다.
+                  {/* TODO: 나중에 다시 활성화할 예정 - 단체건 설명 텍스트 임시 비활성화 */}
+                  {/* 단체건 선택 시 기관 상관없이 1과목당 6만원으로 계산됩니다. */}
                 </p>
                 {errors.specialNote && (
                   <p className="mt-1 text-sm text-red-500">

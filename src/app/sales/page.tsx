@@ -3653,14 +3653,16 @@ useEffect(() => {
                 className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               >
                 <option value="-">-</option>
-                <option value="단체건">단체건</option>
+                {/* TODO: 나중에 다시 활성화할 예정 - 단체건 옵션 임시 비활성화 */}
+                {/* <option value="단체건">단체건</option> */}
                 <option value="누락">누락</option>
                 <option value="국가유공자">국가유공자</option>
                 <option value="인수인계">인수인계</option>
               </select>
-              <p className="mt-2 text-xs text-gray-500">
+              {/* TODO: 나중에 다시 활성화할 예정 - 단체건 설명 텍스트 임시 비활성화 */}
+              {/* <p className="mt-2 text-xs text-gray-500">
                 단체건 선택 시 기관 상관없이 1과목당 6만원으로 계산됩니다.
-              </p>
+              </p> */}
             </div>
 
             <div className="flex justify-end space-x-3">
@@ -3784,14 +3786,16 @@ useEffect(() => {
                 className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               >
                 <option value="-">-</option>
-                <option value="단체건">단체건</option>
+                {/* TODO: 나중에 다시 활성화할 예정 - 단체건 옵션 임시 비활성화 */}
+                {/* <option value="단체건">단체건</option> */}
                 <option value="누락">누락</option>
                 <option value="국가유공자">국가유공자</option>
                 <option value="인수인계">인수인계</option>
               </select>
-              <p className="mt-2 text-xs text-gray-500">
+              {/* TODO: 나중에 다시 활성화할 예정 - 단체건 설명 텍스트 임시 비활성화 */}
+              {/* <p className="mt-2 text-xs text-gray-500">
                 단체건 선택 시 기관 상관없이 1과목당 6만원으로 계산됩니다.
-              </p>
+              </p> */}
             </div>
 
             <div className="flex justify-end space-x-3">

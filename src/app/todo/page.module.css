@@ -1,0 +1,525 @@
+.container {
+  min-height: 100vh;
+  background: #101204;
+  color: #BFC1C4;
+  position: relative;
+}
+
+.loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  gap: 1rem;
+  color: #BFC1C4;
+}
+
+.spinner {
+  width: 40px;
+  height: 40px;
+  border: 4px solid rgba(255, 255, 255, 0.3);
+  border-top-color: #C0C0C0;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.boardContainer {
+  padding: 2rem;
+  width: 100%;
+  overflow-x: auto;
+}
+
+.boardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 2rem;
+  padding: 1rem 0;
+}
+
+.boardTitle {
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: #BFC1C4;
+  margin: 0;
+}
+
+.settingsBtn {
+  background: #252528;
+  border: 1px solid rgba(191, 193, 196, 0.1);
+  color: #BFC1C4;
+  padding: 0.5rem;
+  border-radius: 0.375rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.settingsBtn:hover {
+  background: #2d2d30;
+  border-color: rgba(191, 193, 196, 0.2);
+}
+
+.columnsContainer {
+  display: flex;
+  gap: 1rem;
+  overflow-x: auto;
+  padding-bottom: 1rem;
+  width: 100%;
+  min-width: fit-content;
+}
+
+.column {
+  width: 300px;
+  min-width: 300px;
+  flex-shrink: 0;
+  background: #101204;
+  border-radius: 0.5rem;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  align-self: flex-start;
+}
+
+.columnHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid rgba(191, 193, 196, 0.1);
+}
+
+.columnHeaderActions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.deleteColumnBtn {
+  background: transparent;
+  border: none;
+  color: #BFC1C4;
+  cursor: pointer;
+  padding: 0.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.25rem;
+  transition: all 0.2s;
+  opacity: 0;
+}
+
+.columnHeader:hover .deleteColumnBtn {
+  opacity: 0.7;
+}
+
+.deleteColumnBtn:hover {
+  background: rgba(239, 68, 68, 0.2);
+  color: #ef4444;
+  opacity: 1;
+}
+
+.columnTitle {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #BFC1C4;
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.cardCount {
+  background: rgba(191, 193, 196, 0.1);
+  color: #BFC1C4;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.cardsList {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.emptyColumn {
+  text-align: center;
+  padding: 2rem 1rem;
+  color: #BFC1C4 !important;
+  font-size: 0.875rem;
+  opacity: 0.7;
+}
+
+.emptyColumn p {
+  color: #BFC1C4 !important;
+  margin: 0;
+  opacity: 0.7;
+}
+
+.card {
+  background: #252528;
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  border: 1px solid rgba(191, 193, 196, 0.1);
+  position: relative;
+}
+
+.card:hover {
+  background: #2d2d30;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.cardCover {
+  width: 100%;
+  height: 120px;
+  border-radius: 0.375rem;
+  overflow: hidden;
+  margin-bottom: 0.75rem;
+}
+
+.cardCover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cardContent {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.cardTitle {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #BFC1C4;
+  margin: 0;
+  word-break: break-word;
+}
+
+.cardDescription {
+  font-size: 0.75rem;
+  color: #BFC1C4;
+  margin: 0;
+  line-height: 1.4;
+  word-break: break-word;
+  opacity: 0.8;
+}
+
+.cardMeta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.cardDate {
+  font-size: 0.75rem;
+  color: #BFC1C4;
+  opacity: 0.6;
+}
+
+.dragHandle {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  padding: 0.25rem;
+  cursor: grab;
+  color: #BFC1C4;
+  opacity: 0;
+  transition: opacity 0.2s;
+  z-index: 10;
+  pointer-events: auto;
+}
+
+.card:hover .dragHandle {
+  opacity: 1;
+}
+
+.dragHandle:active {
+  cursor: grabbing;
+}
+
+.dragHandle:hover {
+  color: #BFC1C4;
+  opacity: 1;
+}
+
+.cardPreview {
+  background: #252528;
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  border: 2px solid #C0C0C0;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  transform: rotate(5deg);
+  max-width: 300px;
+}
+
+.addCardButton {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.75rem;
+  background: transparent;
+  border: none;
+  color: #BFC1C4;
+  font-size: 0.875rem;
+  cursor: pointer;
+  border-radius: 0.375rem;
+  transition: all 0.2s;
+  margin-top: 0.5rem;
+  opacity: 0.7;
+}
+
+.addCardButton:hover {
+  background: rgba(191, 193, 196, 0.1);
+  color: #BFC1C4;
+  opacity: 1;
+}
+
+.addListButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-width: 300px;
+  width: 300px;
+  flex-shrink: 0;
+  padding: 0.75rem 1rem;
+  background: #252528;
+  border: 1px solid rgba(191, 193, 196, 0.1);
+  border-radius: 0.5rem;
+  color: #BFC1C4;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+  align-self: flex-start;
+}
+
+.addListButton:hover {
+  background: #2d2d30;
+  border-color: rgba(191, 193, 196, 0.2);
+  color: #BFC1C4;
+}
+
+.addListForm {
+  min-width: 300px;
+  width: 300px;
+  flex-shrink: 0;
+  background: #252528;
+  border: 1px solid rgba(191, 193, 196, 0.1);
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  align-self: flex-start;
+}
+
+.addListForm .listNameInput {
+  width: 100%;
+  padding: 0.625rem;
+  background: #ffffff;
+  border: 2px solid #C0C0C0;
+  border-radius: 0.375rem;
+  color: #1f2937;
+  font-size: 0.875rem;
+  outline: none;
+}
+
+.addListForm .listNameInput::placeholder {
+  color: #9ca3af;
+}
+
+.addListActions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.addListBtn {
+  padding: 0.5rem 0.75rem;
+  background: #C0C0C0;
+  color: #1f2937;
+  border: none;
+  border-radius: 0.375rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.addListBtn:hover {
+  background: #A8A8A8;
+}
+
+/* 버튼의 흰색 텍스트는 파란 배경이므로 유지 */
+
+.cancelListBtn {
+  background: transparent;
+  border: none;
+  color: #BFC1C4;
+  cursor: pointer;
+  padding: 0.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.25rem;
+  transition: all 0.2s;
+  opacity: 0.7;
+}
+
+.cancelListBtn:hover {
+  background: rgba(191, 193, 196, 0.1);
+  color: #BFC1C4;
+  opacity: 1;
+}
+
+.addCardForm {
+  background: #252528;
+  border: 1px solid rgba(191, 193, 196, 0.1);
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.cardInput {
+  width: 100%;
+  padding: 0.5rem;
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 0.375rem;
+  color: #1f2937 !important;
+  font-size: 0.875rem;
+  outline: none;
+}
+
+.cardInput:-webkit-autofill,
+.cardInput:-webkit-autofill:hover,
+.cardInput:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0px 1000px #ffffff inset !important;
+  -webkit-text-fill-color: #1f2937 !important;
+}
+
+.cardInput::placeholder {
+  color: #9ca3af;
+}
+
+.cardInput:focus {
+  border-color: #C0C0C0;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(192, 192, 192, 0.1);
+}
+
+.addCardActions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.addCardBtn {
+  padding: 0.5rem 1rem;
+  background: #C0C0C0;
+  color: #1f2937;
+  border: none;
+  border-radius: 0.375rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.addCardBtn:hover {
+  background: #A8A8A8;
+}
+
+.cancelBtn {
+  background: transparent;
+  border: none;
+  color: #C0C0C0;
+  cursor: pointer;
+  padding: 0.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.25rem;
+  transition: all 0.2s;
+}
+
+.cancelBtn:hover {
+  background: rgba(192, 192, 192, 0.1);
+  color: #E0E0E0;
+}
+
+/* 스크롤바 스타일 */
+.cardsList::-webkit-scrollbar {
+  width: 8px;
+}
+
+.cardsList::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 4px;
+}
+
+.cardsList::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+}
+
+.cardsList::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.columnsContainer::-webkit-scrollbar {
+  height: 8px;
+}
+
+.columnsContainer::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 4px;
+}
+
+.columnsContainer::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+}
+
+.columnsContainer::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+/* 모바일 반응형 */
+@media (max-width: 768px) {
+  .boardContainer {
+    padding: 1rem;
+  }
+
+  .columnsContainer {
+    flex-direction: row;
+    overflow-x: auto;
+  }
+
+  .column {
+    width: 280px;
+    min-width: 280px;
+  }
+}
+
+

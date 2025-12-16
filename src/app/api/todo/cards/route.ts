@@ -1,0 +1,251 @@
+import { NextRequest, NextResponse } from "next/server";
+import { supabaseAdmin, supabase } from "@/lib/supabase";
+
+export async function GET(request: NextRequest) {
+  try {
+    const userId = request.cookies.get("userId")?.value;
+    const boardId = request.nextUrl.searchParams.get("board_id");
+
+    if (!userId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    if (!boardId) {
+      return NextResponse.json(
+        { error: "board_id가 필요합니다." },
+        { status: 400 }
+      );
+    }
+
+    const client = supabaseAdmin || supabase;
+    if (!client) {
+      return NextResponse.json({ error: "Database client not available" }, { status: 500 });
+    }
+
+    // 보드 소유 확인
+    const { data: board, error: boardError } = await client
+      .from("todo_boards")
+      .select("id")
+      .eq("id", boardId)
+      .eq("user_id", userId)
+      .single();
+
+    if (boardError || !board) {
+      return NextResponse.json(
+        { error: "권한이 없습니다." },
+        { status: 403 }
+      );
+    }
+
+    const { data, error } = await client
+      .from("todo_cards")
+      .select("*")
+      .eq("board_id", boardId)
+      .order("position", { ascending: true });
+
+    if (error) throw error;
+
+    return NextResponse.json({ cards: data || [] });
+  } catch (error: any) {
+    console.error("카드 조회 오류:", error);
+    return NextResponse.json(
+      { error: error.message || "카드 조회에 실패했습니다." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const userId = request.cookies.get("userId")?.value;
+
+    if (!userId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const body = await request.json();
+    const { board_id, title, description, status, position } = body;
+
+    if (!board_id || !title) {
+      return NextResponse.json(
+        { error: "board_id와 title이 필요합니다." },
+        { status: 400 }
+      );
+    }
+
+    const client = supabaseAdmin || supabase;
+    if (!client) {
+      return NextResponse.json({ error: "Database client not available" }, { status: 500 });
+    }
+
+    // 보드 소유 확인
+    const { data: board, error: boardError } = await client
+      .from("todo_boards")
+      .select("id")
+      .eq("id", board_id)
+      .eq("user_id", userId)
+      .single();
+
+    if (boardError || !board) {
+      return NextResponse.json(
+        { error: "권한이 없습니다." },
+        { status: 403 }
+      );
+    }
+
+    const { data, error } = await client
+      .from("todo_cards")
+      .insert({
+        board_id,
+        title: title.trim(),
+        description: description || null,
+        status: status || "todo",
+        position: position ?? 0,
+      })
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    return NextResponse.json({ card: data });
+  } catch (error: any) {
+    console.error("카드 생성 오류:", error);
+    return NextResponse.json(
+      { error: error.message || "카드 생성에 실패했습니다." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PUT(request: NextRequest) {
+  try {
+    const userId = request.cookies.get("userId")?.value;
+
+    if (!userId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const body = await request.json();
+    const { id, title, description, status, position, cover_image } = body;
+
+    if (!id) {
+      return NextResponse.json(
+        { error: "카드 ID가 필요합니다." },
+        { status: 400 }
+      );
+    }
+
+    const client = supabaseAdmin || supabase;
+    if (!client) {
+      return NextResponse.json({ error: "Database client not available" }, { status: 500 });
+    }
+
+    // 카드 소유 확인 (보드를 통해)
+    const { data: card, error: cardError } = await client
+      .from("todo_cards")
+      .select("board_id, todo_boards!inner(user_id)")
+      .eq("id", id)
+      .single();
+
+    if (cardError || !card) {
+      return NextResponse.json(
+        { error: "카드를 찾을 수 없습니다." },
+        { status: 404 }
+      );
+    }
+
+    const board = card.todo_boards as any;
+    if (board.user_id !== userId) {
+      return NextResponse.json(
+        { error: "권한이 없습니다." },
+        { status: 403 }
+      );
+    }
+
+    const updateData: any = {
+      updated_at: new Date().toISOString(),
+    };
+
+    if (title !== undefined) updateData.title = title.trim();
+    if (description !== undefined) updateData.description = description || null;
+    if (status !== undefined) updateData.status = status;
+    if (position !== undefined) updateData.position = position;
+    if (cover_image !== undefined) updateData.cover_image = cover_image;
+
+    const { data, error } = await client
+      .from("todo_cards")
+      .update(updateData)
+      .eq("id", id)
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    return NextResponse.json({ card: data });
+  } catch (error: any) {
+    console.error("카드 업데이트 오류:", error);
+    return NextResponse.json(
+      { error: error.message || "카드 업데이트에 실패했습니다." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  try {
+    const userId = request.cookies.get("userId")?.value;
+    const id = request.nextUrl.searchParams.get("id");
+
+    if (!userId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    if (!id) {
+      return NextResponse.json(
+        { error: "카드 ID가 필요합니다." },
+        { status: 400 }
+      );
+    }
+
+    const client = supabaseAdmin || supabase;
+    if (!client) {
+      return NextResponse.json({ error: "Database client not available" }, { status: 500 });
+    }
+
+    // 카드 소유 확인
+    const { data: card, error: cardError } = await client
+      .from("todo_cards")
+      .select("board_id, todo_boards!inner(user_id)")
+      .eq("id", id)
+      .single();
+
+    if (cardError || !card) {
+      return NextResponse.json(
+        { error: "카드를 찾을 수 없습니다." },
+        { status: 404 }
+      );
+    }
+
+    const board = card.todo_boards as any;
+    if (board.user_id !== userId) {
+      return NextResponse.json(
+        { error: "권한이 없습니다." },
+        { status: 403 }
+      );
+    }
+
+    const { error } = await client.from("todo_cards").delete().eq("id", id);
+
+    if (error) throw error;
+
+    return NextResponse.json({ success: true });
+  } catch (error: any) {
+    console.error("카드 삭제 오류:", error);
+    return NextResponse.json(
+      { error: error.message || "카드 삭제에 실패했습니다." },
+      { status: 500 }
+    );
+  }
+}
+
+

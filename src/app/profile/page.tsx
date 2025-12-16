@@ -733,10 +733,14 @@ export default function ProfilePage() {
 
         <div className="max-w-4xl mx-auto px-4 py-8">
         <div className="mb-8">
-          <h1 className="text-2xl font-bold text-gray-900 mb-2">
-            개인정보 수정
-          </h1>
-          <p className="text-gray-600">프로필 정보와 비밀번호를 관리하세요</p>
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-2xl font-bold text-gray-900 mb-2">
+                개인정보 수정
+              </h1>
+              <p className="text-gray-600">프로필 정보와 비밀번호를 관리하세요</p>
+            </div>
+          </div>
         </div>
 
         {message.text && (

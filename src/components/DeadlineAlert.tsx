@@ -474,9 +474,12 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
     return;
     if ("Notification" in window && Notification.permission === "granted") {
       try {
-        const deadlineDate = request.deadline_end 
-          ? new Date(request.deadline_end).toLocaleDateString("ko-KR")
-          : (request.deadline ? new Date(request.deadline).toLocaleDateString("ko-KR") : "미정");
+        let deadlineDate = "미정";
+        if (request.deadline_end) {
+          deadlineDate = new Date(request.deadline_end).toLocaleDateString("ko-KR");
+        } else if (request.deadline) {
+          deadlineDate = new Date(request.deadline).toLocaleDateString("ko-KR");
+        }
         const requesterName = request.requester_name || "알 수 없는 사용자";
         const notification = new Notification("📨 새로운 업무협조요청", {
           body: `"${request.title}" - ${requesterName}님이 요청했습니다. (마감: ${deadlineDate})`,

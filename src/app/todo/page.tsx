@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import Header from "@/components/Navigation";
 import { ThemeWrapper } from "@/components/ThemeWrapper";
 import { logger } from "@/lib/logger";
-import { Plus, X, MoreVertical, Calendar } from "lucide-react";
+import { Plus, X, MoreVertical, Calendar, Tag } from "lucide-react";
 import styles from "./page.module.css";
 import BoardSetupModal from "@/components/todo/BoardSetupModal";
 import CardDetailModal from "@/components/todo/CardDetailModal";
@@ -25,6 +25,18 @@ interface Board {
   updated_at: string;
 }
 
+interface Label {
+  id: string;
+  name: string;
+  color: string;
+}
+
+interface ChecklistItem {
+  id: string;
+  text: string;
+  checked: boolean;
+}
+
 interface Card {
   id: string;
   board_id: string;
@@ -36,6 +48,8 @@ interface Card {
   updated_at: string;
   cover_image?: string | null;
   attachments?: Array<{ id: string; file_name: string; file_url: string; file_size: number; mime_type: string }>;
+  labels?: Label[];
+  checklist?: ChecklistItem[];
 }
 
 const DEFAULT_COLUMNS = [
@@ -62,6 +76,7 @@ export default function TodoBoardPage() {
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [showCalendar, setShowCalendar] = useState(false);
   const [calendarDate, setCalendarDate] = useState(new Date());
+  const [selectedLabels, setSelectedLabels] = useState<string[]>([]);
   const driverRef = useRef<any>(null);
   const exampleCardIdRef = useRef<string | null>(null);
   const calendarRef = useRef<HTMLDivElement>(null);
@@ -579,7 +594,40 @@ export default function TodoBoardPage() {
       });
     }
     
+    // 라벨 필터가 선택된 경우 해당 라벨이 있는 카드만 표시
+    if (selectedLabels.length > 0) {
+      filteredCards = filteredCards.filter(card => {
+        if (!card.labels || card.labels.length === 0) return false;
+        return selectedLabels.some(labelId => 
+          card.labels!.some(label => label.id === labelId)
+        );
+      });
+    }
+    
     return filteredCards.sort((a, b) => a.position - b.position);
+  };
+
+  // 모든 라벨 목록 가져오기
+  const getAllLabels = (): Label[] => {
+    const labelMap = new Map<string, Label>();
+    cards.forEach(card => {
+      if (card.labels) {
+        card.labels.forEach(label => {
+          if (!labelMap.has(label.id)) {
+            labelMap.set(label.id, label);
+          }
+        });
+      }
+    });
+    return Array.from(labelMap.values());
+  };
+
+  const handleLabelFilterToggle = (labelId: string) => {
+    setSelectedLabels(prev =>
+      prev.includes(labelId)
+        ? prev.filter(id => id !== labelId)
+        : [...prev, labelId]
+    );
   };
 
   // 로컬 타임존 기준으로 날짜 키 생성 (YYYY-MM-DD)
@@ -896,13 +944,47 @@ export default function TodoBoardPage() {
                     )}
                   </div>
                   
-                  <button
-                    className={styles.settingsBtn}
-                    data-driver="settings-btn"
-                    onClick={() => setShowSetupModal(true)}
-                  >
-                    <MoreVertical size={20} />
-                  </button>
+                  {/* 라벨 필터 */}
+                  {getAllLabels().length > 0 && (
+                    <div className={styles.labelFilterContainer}>
+                      <div className={styles.labelFilterList}>
+                        {getAllLabels().map((label) => (
+                          <button
+                            key={label.id}
+                            className={`${styles.labelFilterBtn} ${selectedLabels.includes(label.id) ? styles.labelFilterBtnActive : ''}`}
+                            onClick={() => handleLabelFilterToggle(label.id)}
+                            title={label.name}
+                          >
+                            <span
+                              className={styles.labelFilterColor}
+                              style={{ backgroundColor: label.color }}
+                            />
+                            <span className={styles.labelFilterName}>{label.name}</span>
+                            {selectedLabels.includes(label.id) && (
+                              <X size={12} className={styles.labelFilterClear} />
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                      {selectedLabels.length > 0 && (
+                        <button
+                          className={styles.labelFilterClearAll}
+                          onClick={() => setSelectedLabels([])}
+                          title="필터 초기화"
+                        >
+                          <X size={14} />
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  
+                <button
+                  className={styles.settingsBtn}
+                  data-driver="settings-btn"
+                  onClick={() => setShowSetupModal(true)}
+                >
+                  <MoreVertical size={20} />
+                </button>
                 </div>
               </div>
             )}
@@ -1161,7 +1243,7 @@ function SortableCard({ card, onClick }: { card: Card; onClick: () => void }) {
     >
       {/* 드래그 핸들 영역 */}
       <div {...listeners} className={styles.dragHandle} data-driver="drag-handle">
-        <MoreVertical size={16} />
+        <MoreVertical size={20} />
       </div>
       {card.cover_image && (
         <div className={styles.cardCover}>
@@ -1169,9 +1251,30 @@ function SortableCard({ card, onClick }: { card: Card; onClick: () => void }) {
         </div>
       )}
       <div className={styles.cardContent}>
+        {card.labels && card.labels.length > 0 && (
+          <div className={styles.cardLabels}>
+            {card.labels.map((label) => (
+              <span
+                key={label.id}
+                className={styles.cardLabel}
+                style={{ backgroundColor: label.color }}
+                title={label.name}
+              >
+                {label.name}
+              </span>
+            ))}
+          </div>
+        )}
         <h3 className={styles.cardTitle}>{card.title}</h3>
         {card.description && (
           <p className={styles.cardDescription}>{card.description}</p>
+        )}
+        {card.checklist && card.checklist.length > 0 && (
+          <div className={styles.cardChecklistInfo}>
+            <span className={styles.cardChecklistText}>
+              체크리스트 {card.checklist.filter(item => item.checked).length}/{card.checklist.length}
+            </span>
+          </div>
         )}
         <div className={styles.cardMeta}>
           <span className={styles.cardDate}>

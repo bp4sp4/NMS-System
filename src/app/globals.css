@@ -69,12 +69,27 @@ html:not(.dark) input:focus {
 }
 
 /* 라이트모드에서 모든 input 요소 강제 흰색 배경 - 최고 우선순위 */
-html:not(.dark) input[type="text"],
-html:not(.dark) input[type="date"],
-html:not(.dark) input[type="number"],
-html:not(.dark) select,
-html:not(.dark) textarea {
+/* 단, 모달 내부의 입력 필드는 제외 (다크 테마 모달용) - 모달은 z-index 1001 이상 */
+html:not(.dark) input[type="text"]:not([class*="CardDetailModal"]),
+html:not(.dark) input[type="date"]:not([class*="CardDetailModal"]),
+html:not(.dark) input[type="number"]:not([class*="CardDetailModal"]),
+html:not(.dark) select:not([class*="CardDetailModal"]),
+html:not(.dark) textarea:not([class*="CardDetailModal"]) {
   background-color: #ffffff !important;
+}
+
+/* 모달 내부의 입력 필드에 대한 예외 규칙 추가 (더 구체적인 선택자로 오버라이드) */
+html:not(.dark) [class*="overlay"] input[type="text"],
+html:not(.dark) [class*="overlay"] input[type="date"],
+html:not(.dark) [class*="overlay"] input[type="number"],
+html:not(.dark) [class*="overlay"] select,
+html:not(.dark) [class*="overlay"] textarea,
+html:not(.dark) [class*="modal"] input[type="text"],
+html:not(.dark) [class*="modal"] input[type="date"],
+html:not(.dark) [class*="modal"] input[type="number"],
+html:not(.dark) [class*="modal"] select,
+html:not(.dark) [class*="modal"] textarea {
+  background-color: transparent !important;
 }
 
 /* 더 구체적인 선택자로 강제 적용 */

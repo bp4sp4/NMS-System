@@ -657,6 +657,8 @@ export default function HomePage() {
 
   // 상담게시판 브라우저 알림 표시
   const showSalesConsultationNotification = (requests: any[]) => {
+    // 브라우저 알림 비활성화
+    return;
     console.log("🔔 알림 표시 시도 - 요청 개수:", requests.length);
     console.log("🔔 알림 권한 상태:", Notification.permission);
     console.log("🔔 Notification API 지원:", "Notification" in window);

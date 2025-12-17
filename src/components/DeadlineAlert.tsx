@@ -399,6 +399,8 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
     alert: WorkCooperationRequest,
     daysLeft: number
   ) => {
+    // 브라우저 알림 비활성화
+    return;
     if ("Notification" in window && Notification.permission === "granted") {
       logger.log("브라우저 알림 생성 중:", alert.title, `${daysLeft}일 남음`);
 
@@ -468,6 +470,8 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
 
   // 새 요청 알림 함수
   const showNewRequestNotification = (request: WorkCooperationRequest) => {
+    // 브라우저 알림 비활성화
+    return;
     if ("Notification" in window && Notification.permission === "granted") {
       try {
         const deadlineDate = request.deadline_end 
@@ -516,6 +520,8 @@ export default function DeadlineAlert({ userId }: DeadlineAlertProps) {
     status: string,
     action: string
   ) => {
+    // 브라우저 알림 비활성화
+    return;
     if ("Notification" in window && Notification.permission === "granted") {
       try {
         const statusEmojis: { [key: string]: string } = {

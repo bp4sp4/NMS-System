@@ -1,9 +1,21 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { X, Trash2, Paperclip, MessageSquare, MoreVertical, Image as ImageIcon, File } from "lucide-react";
+import { X, Trash2, Paperclip, MessageSquare, MoreVertical, Image as ImageIcon, File, CheckSquare, Tag, Plus as PlusIcon } from "lucide-react";
 import styles from "./CardDetailModal.module.css";
 import { logger } from "@/lib/logger";
+
+interface Label {
+  id: string;
+  name: string;
+  color: string;
+}
+
+interface ChecklistItem {
+  id: string;
+  text: string;
+  checked: boolean;
+}
 
 interface Card {
   id: string;
@@ -15,6 +27,8 @@ interface Card {
   created_at: string;
   updated_at: string;
   cover_image?: string | null;
+  labels?: Label[];
+  checklist?: ChecklistItem[];
 }
 
 interface Board {
@@ -44,7 +58,21 @@ export default function CardDetailModal({ card, board, userId, onUpdate, onDelet
   const [attachments, setAttachments] = useState<Array<{ id: string; file_name: string; file_url: string; file_size: number; mime_type: string }>>([]);
   const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
   const [showFileSizeError, setShowFileSizeError] = useState(false);
+  const [labels, setLabels] = useState<Label[]>(card.labels || []);
+  const [checklist, setChecklist] = useState<ChecklistItem[]>(card.checklist || []);
+  const [newChecklistItem, setNewChecklistItem] = useState('');
+  const [newLabelName, setNewLabelName] = useState('');
+  const [newLabelColor, setNewLabelColor] = useState('#6366f1');
+  const [isAddingLabel, setIsAddingLabel] = useState(false);
   const driverRef = useRef<any>(null);
+  const isAddingChecklistItemRef = useRef(false);
+  const isComposingRef = useRef(false);
+  
+  // 라벨 색상 옵션
+  const labelColors = [
+    '#6366f1', '#ef4444', '#f59e0b', '#10b981', '#3b82f6', 
+    '#8b5cf6', '#ec4899', '#06b6d4', '#84cc16', '#f97316'
+  ];
 
   const getAllStatusOptions = () => {
     const defaultOptions = [
@@ -64,6 +92,8 @@ export default function CardDetailModal({ card, board, userId, onUpdate, onDelet
     setDescription(card.description || '');
     setStatus(card.status);
     setCoverImage(card.cover_image);
+    setLabels(card.labels || []);
+    setChecklist(card.checklist || []);
     // 첨부파일 목록 로드 (카드에 attachments 필드가 있다면)
     let loadedAttachments: any[] = [];
     try {
@@ -277,15 +307,17 @@ export default function CardDetailModal({ card, board, userId, onUpdate, onDelet
 
   const handleSave = async () => {
     try {
-      const response = await fetch('/api/todo/cards', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const updateData: any = {
           id: card.id,
           title: title.trim(),
           description: description.trim() || null,
           status,
-        }),
+      };
+
+      const response = await fetch('/api/todo/cards', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updateData),
       });
 
       if (!response.ok) {
@@ -302,6 +334,191 @@ export default function CardDetailModal({ card, board, userId, onUpdate, onDelet
       alert('카드 업데이트에 실패했습니다.');
     }
   };
+
+  // 체크리스트 관련 함수들
+  const handleAddChecklistItem = async () => {
+    // 중복 실행 방지
+    if (isAddingChecklistItemRef.current) return;
+    
+    const trimmedText = newChecklistItem.trim();
+    if (!trimmedText) return;
+    
+    // 플래그 설정
+    isAddingChecklistItemRef.current = true;
+    
+    const newItem: ChecklistItem = {
+      id: Date.now().toString(),
+      text: trimmedText,
+      checked: false,
+    };
+    
+    const updatedChecklist = [...checklist, newItem];
+    setChecklist(updatedChecklist);
+    
+    // 입력 필드 비우기 (다음 틱에서 처리하여 IME 조합 완료 대기)
+    setTimeout(() => {
+      setNewChecklistItem('');
+    }, 0);
+    
+    // 즉시 저장
+    try {
+      const response = await fetch('/api/todo/cards', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: card.id,
+          checklist: updatedChecklist,
+        }),
+      });
+
+      if (response.ok) {
+        const { card: updatedCard } = await response.json();
+        onUpdate(updatedCard);
+      }
+    } catch (error) {
+      logger.error('체크리스트 업데이트 오류:', error);
+      // 오류 발생 시 입력 필드 복원
+      setNewChecklistItem(trimmedText);
+    } finally {
+      // 플래그 해제
+      isAddingChecklistItemRef.current = false;
+    }
+  };
+
+  const handleToggleChecklistItem = async (itemId: string) => {
+    const updatedChecklist = checklist.map(item =>
+      item.id === itemId ? { ...item, checked: !item.checked } : item
+    );
+    setChecklist(updatedChecklist);
+    
+    try {
+      const response = await fetch('/api/todo/cards', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: card.id,
+          checklist: updatedChecklist,
+        }),
+      });
+
+      if (response.ok) {
+        const { card: updatedCard } = await response.json();
+        onUpdate(updatedCard);
+      }
+    } catch (error) {
+      logger.error('체크리스트 업데이트 오류:', error);
+    }
+  };
+
+  const handleDeleteChecklistItem = async (itemId: string) => {
+    const updatedChecklist = checklist.filter(item => item.id !== itemId);
+    setChecklist(updatedChecklist);
+    
+    try {
+      const response = await fetch('/api/todo/cards', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: card.id,
+          checklist: updatedChecklist,
+        }),
+      });
+
+      if (response.ok) {
+        const { card: updatedCard } = await response.json();
+        onUpdate(updatedCard);
+      }
+    } catch (error) {
+      logger.error('체크리스트 업데이트 오류:', error);
+    }
+  };
+
+  const handleUpdateChecklistItemText = async (itemId: string, newText: string) => {
+    const updatedChecklist = checklist.map(item =>
+      item.id === itemId ? { ...item, text: newText } : item
+    );
+    setChecklist(updatedChecklist);
+    
+    try {
+      const response = await fetch('/api/todo/cards', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: card.id,
+          checklist: updatedChecklist,
+        }),
+      });
+
+      if (response.ok) {
+        const { card: updatedCard } = await response.json();
+        onUpdate(updatedCard);
+      }
+    } catch (error) {
+      logger.error('체크리스트 업데이트 오류:', error);
+    }
+  };
+
+  // 라벨 관련 함수들
+  const handleAddLabel = async () => {
+    if (!newLabelName.trim()) return;
+    
+    const newLabel: Label = {
+      id: Date.now().toString(),
+      name: newLabelName.trim(),
+      color: newLabelColor,
+    };
+    
+    const updatedLabels = [...labels, newLabel];
+    setLabels(updatedLabels);
+    setNewLabelName('');
+    setIsAddingLabel(false);
+    
+    try {
+      const response = await fetch('/api/todo/cards', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: card.id,
+          labels: updatedLabels,
+        }),
+      });
+
+      if (response.ok) {
+        const { card: updatedCard } = await response.json();
+        onUpdate(updatedCard);
+      }
+    } catch (error) {
+      logger.error('라벨 업데이트 오류:', error);
+    }
+  };
+
+  const handleDeleteLabel = async (labelId: string) => {
+    const updatedLabels = labels.filter(label => label.id !== labelId);
+    setLabels(updatedLabels);
+    
+    try {
+      const response = await fetch('/api/todo/cards', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: card.id,
+          labels: updatedLabels,
+        }),
+      });
+
+      if (response.ok) {
+        const { card: updatedCard } = await response.json();
+        onUpdate(updatedCard);
+      }
+    } catch (error) {
+      logger.error('라벨 업데이트 오류:', error);
+    }
+  };
+
+  // 체크리스트 진행률 계산
+  const checklistProgress = checklist.length > 0
+    ? Math.round((checklist.filter(item => item.checked).length / checklist.length) * 100)
+    : 0;
 
   const handleDelete = async () => {
     if (!confirm('정말로 이 카드를 삭제하시겠습니까?')) return;
@@ -508,8 +725,8 @@ export default function CardDetailModal({ card, board, userId, onUpdate, onDelet
         </div>
       )}
       
-      <div className={styles.overlay} onClick={onClose}>
-        <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
+    <div className={styles.overlay} onClick={onClose}>
+      <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
         {/* Status Dropdown */}
         <div className={styles.statusBar}>
           <div className={styles.statusDropdown}>
@@ -703,6 +920,163 @@ export default function CardDetailModal({ card, board, userId, onUpdate, onDelet
             )}
           </div>
 
+          {/* Labels */}
+          <div className={styles.section}>
+            <div className={styles.sectionHeader}>
+              <Tag size={18} className={styles.sectionIcon} />
+              <h3 className={styles.sectionTitle}>라벨</h3>
+            </div>
+            <div className={styles.labelsContainer}>
+              {labels.map((label) => (
+                <div key={label.id} className={styles.label}>
+                  <span
+                    className={styles.labelColor}
+                    style={{ backgroundColor: label.color }}
+                  ></span>
+                  <span className={styles.labelName}>{label.name}</span>
+                  <button
+                    className={styles.labelDelete}
+                    onClick={() => handleDeleteLabel(label.id)}
+                    title="라벨 삭제"
+                  >
+                    <X size={12} />
+                  </button>
+                </div>
+              ))}
+              {!isAddingLabel && (
+                <button
+                  className={styles.addLabelButton}
+                  onClick={() => setIsAddingLabel(true)}
+                >
+                  <PlusIcon size={14} />
+                  라벨 추가
+                </button>
+              )}
+              {isAddingLabel && (
+                <div className={styles.addLabelForm}>
+                  <input
+                    type="text"
+                    className={styles.labelInput}
+                    placeholder="라벨 이름"
+                    value={newLabelName}
+                    onChange={(e) => setNewLabelName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        handleAddLabel();
+                      } else if (e.key === 'Escape') {
+                        setIsAddingLabel(false);
+                        setNewLabelName('');
+                      }
+                    }}
+                    autoFocus
+                  />
+                  <div className={styles.labelColorPicker}>
+                    {labelColors.map((color) => (
+                      <button
+                        key={color}
+                        className={styles.colorOption}
+                        style={{ backgroundColor: color }}
+                        onClick={() => setNewLabelColor(color)}
+                        data-selected={newLabelColor === color}
+                      />
+                    ))}
+                  </div>
+                  <div className={styles.addLabelActions}>
+                    <button className={styles.addLabelConfirm} onClick={handleAddLabel}>
+                      추가
+                    </button>
+                    <button
+                      className={styles.addLabelCancel}
+                      onClick={() => {
+                        setIsAddingLabel(false);
+                        setNewLabelName('');
+                      }}
+                    >
+                      취소
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Checklist */}
+          <div className={styles.section}>
+            <div className={styles.sectionHeader}>
+              <CheckSquare size={18} className={styles.sectionIcon} />
+              <h3 className={styles.sectionTitle}>체크리스트</h3>
+              {checklist.length > 0 && (
+                <span className={styles.checklistProgress}>
+                  {checklistProgress}%
+                </span>
+              )}
+            </div>
+            {checklist.length > 0 && (
+              <div className={styles.checklistProgressBar}>
+                <div
+                  className={styles.checklistProgressFill}
+                  style={{ width: `${checklistProgress}%` }}
+                />
+              </div>
+            )}
+            <div className={styles.checklistContainer}>
+              {checklist.map((item) => (
+                <div key={item.id} className={styles.checklistItem}>
+                  <input
+                    type="checkbox"
+                    checked={item.checked}
+                    onChange={() => handleToggleChecklistItem(item.id)}
+                    className={styles.checkbox}
+                  />
+                  <input
+                    type="text"
+                    className={`${styles.checklistItemInput} ${item.checked ? styles.checked : ''}`}
+                    value={item.text}
+                    onChange={(e) => handleUpdateChecklistItemText(item.id, e.target.value)}
+                    onBlur={() => {
+                      if (!item.text.trim()) {
+                        handleDeleteChecklistItem(item.id);
+                      }
+                    }}
+                  />
+                  <button
+                    className={styles.checklistItemDelete}
+                    onClick={() => handleDeleteChecklistItem(item.id)}
+                    title="삭제"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              ))}
+              <div className={styles.addChecklistItem}>
+                <input
+                  type="text"
+                  className={styles.checklistInput}
+                  placeholder="체크리스트 항목 추가"
+                  value={newChecklistItem}
+                  onChange={(e) => setNewChecklistItem(e.target.value)}
+                  onCompositionStart={() => {
+                    isComposingRef.current = true;
+                  }}
+                  onCompositionEnd={() => {
+                    isComposingRef.current = false;
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      // IME 조합 중이면 처리하지 않음
+                      if (isComposingRef.current || (e.nativeEvent as any).isComposing) {
+                        return;
+                      }
+                      e.preventDefault();
+                      e.stopPropagation();
+                      handleAddChecklistItem();
+                    }
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+
           {/* Actions */}
           <div className={styles.actions}>
             <button className={styles.deleteButton} data-driver="card-delete" onClick={handleDelete}>
@@ -712,7 +1086,7 @@ export default function CardDetailModal({ card, board, userId, onUpdate, onDelet
           </div>
         </div>
       </div>
-      </div>
+    </div>
     </>
   );
 }

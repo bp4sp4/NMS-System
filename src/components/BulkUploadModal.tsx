@@ -738,18 +738,6 @@ export default function BulkUploadModal({
       const totalSubjects = Math.min(actualTotalSubjects, 8);
 
       if (status !== "학생관리") {
-        // TODO: 나중에 다시 활성화할 예정 - 단체건 등록 임시 비활성화
-        // 단체건 입력 차단
-        if (row.specialNote === "단체건") {
-          errors.push({
-            row: rowNum,
-            field: "특이사항",
-            message: "현재는 단체건 등록할 수 없는 상태입니다.",
-          });
-          // 단체건이면 다른 검증은 건너뛰기
-          continue;
-        }
-        
         // Sales 페이지에서는 엄격한 검증
         // 과목수 검증 (8개 초과 불가)
         if (actualTotalSubjects > 8) {
@@ -1122,13 +1110,6 @@ export default function BulkUploadModal({
               commissionError = `과목수를 확인해주세요: ${totalSubjects}개`;
             }
 
-            // TODO: 나중에 다시 활성화할 예정 - 단체건 등록 임시 비활성화
-          // 단체건 등록 차단
-          if (data.specialNote === "단체건") {
-            failedCount++;
-            errors.push(`${data.customerName}: 현재는 단체건 등록할 수 없는 상태입니다.`);
-            continue;
-          }
           
           // 결제금액이나 과목수 오류가 있는 경우에만 등록 차단
             if (commissionError) {
@@ -1137,13 +1118,6 @@ export default function BulkUploadModal({
               continue;
             }
           } else {
-            // TODO: 나중에 다시 활성화할 예정 - 단체건 등록 임시 비활성화
-            // CRM(학생관리)에서도 단체건 등록 차단
-            if (data.specialNote === "단체건") {
-              failedCount++;
-              errors.push(`${data.customerName}: 현재는 단체건 등록할 수 없는 상태입니다.`);
-              continue;
-            }
             
             // CRM(학생관리)에서는 검증 완화
             if (paymentAmount > 0 && totalSubjects > 0) {

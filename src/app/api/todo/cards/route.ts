@@ -126,7 +126,7 @@ export async function PUT(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { id, title, description, status, position, cover_image } = body;
+    const { id, title, description, status, position, cover_image, labels, checklist } = body;
 
     if (!id) {
       return NextResponse.json(
@@ -171,6 +171,8 @@ export async function PUT(request: NextRequest) {
     if (status !== undefined) updateData.status = status;
     if (position !== undefined) updateData.position = position;
     if (cover_image !== undefined) updateData.cover_image = cover_image;
+    if (labels !== undefined) updateData.labels = labels;
+    if (checklist !== undefined) updateData.checklist = checklist;
 
     const { data, error } = await client
       .from("todo_cards")

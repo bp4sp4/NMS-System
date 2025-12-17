@@ -1606,7 +1606,7 @@ export default function IndividualRegisterForm({
                   )}
                 />
                 <p className="mt-1 text-xs text-gray-500">
-                  단체건 선택 시 기관 상관없이 1과목당 6000원으로 계산됩니다.
+                  단체건 선택 시 기관 상관없이 1과목당 60000원으로 계산됩니다.
                 </p>
                 {errors.specialNote && (
                   <p className="mt-1 text-sm text-red-500">

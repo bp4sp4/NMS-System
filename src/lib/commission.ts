@@ -180,30 +180,30 @@ export async function validatePaymentAmount(
   message?: string;
   expectedSubjectCount?: number;
 }> {
-  // 특정 기관들은 6000원을 정상 금액으로 허용 (1과목당 6000원)
-  const allowed6000Institutions = ["해밀", "올티칭", "올패스", "서사평", "이젠에듀", "서사에"];
-  const isAllowed6000Institution = allowed6000Institutions.includes(institutionName);
-  
-  // 6000원 검증: 특정 6개 기관이 아닌 경우 6000원은 단체건으로 처리
-  if (paymentAmount === 6000 && !isAllowed6000Institution) {
-    return {
-      isValid: false,
-      message: `${institutionName} 기관은 6000원이 단체건입니다. 특이사항을 "단체건"으로 선택해주세요.`,
-    };
-  }
-  
-  // 특이사항이 "단체건"인 경우 1과목당 6000원으로 검증 통과
+  // 특이사항이 "단체건"인 경우 먼저 검증 (1과목당 60000원)
   if (specialNote === "단체건" && paymentAmount > 0 && subjectCount > 0) {
-    const expectedPaymentAmount = subjectCount * 6000;
+    const expectedPaymentAmount = subjectCount * 60000;
     if (paymentAmount === expectedPaymentAmount) {
       return { isValid: true };
     } else {
       return {
         isValid: false,
-        message: `단체건은 1과목당 6000원입니다. ${subjectCount}과목이면 ${expectedPaymentAmount.toLocaleString()}원이어야 합니다. (현재: ${paymentAmount.toLocaleString()}원)`,
-        expectedSubjectCount: Math.round(paymentAmount / 6000),
+        message: `단체건은 1과목당 60000원입니다. ${subjectCount}과목이면 ${expectedPaymentAmount.toLocaleString()}원이어야 합니다. (현재: ${paymentAmount.toLocaleString()}원)`,
+        expectedSubjectCount: Math.round(paymentAmount / 60000),
       };
     }
+  }
+  
+  // 특정 기관들은 60000원을 정상 금액으로 허용 (1과목당 60000원)
+  const allowed60000Institutions = ["해밀", "올티칭", "올패스", "서사평", "이젠에듀", "서사에"];
+  const isAllowed60000Institution = allowed60000Institutions.includes(institutionName);
+  
+  // 60000원 검증: 특정 6개 기관이 아닌 경우 60000원은 단체건으로 처리
+  if (paymentAmount === 60000 && !isAllowed60000Institution && subjectCount === 1) {
+    return {
+      isValid: false,
+      message: `${institutionName} 기관은 60000원이 단체건입니다. 특이사항을 "단체건"으로 선택해주세요.`,
+    };
   }
 
   const institutionAmounts = await getInstitutionBaseAmounts();
@@ -216,7 +216,7 @@ export async function validatePaymentAmount(
     };
   }
 
-  // 특정 기관들은 6000원도 허용 금액에 추가
+  // 특정 기관들은 60000원도 허용 금액에 추가
   const allowedAmounts: number[] = [];
   baseAmounts.forEach((baseAmount) => {
     for (let i = 1; i <= 8; i++) {
@@ -224,22 +224,22 @@ export async function validatePaymentAmount(
     }
   });
   
-  // 특정 기관들은 6000원도 허용 (1과목당 6000원)
-  if (isAllowed6000Institution && !allowedAmounts.includes(6000)) {
+  // 특정 기관들은 60000원도 허용 (1과목당 60000원)
+  if (isAllowed60000Institution && !allowedAmounts.includes(60000)) {
     for (let i = 1; i <= 8; i++) {
-      if (!allowedAmounts.includes(6000 * i)) {
-        allowedAmounts.push(6000 * i);
+      if (!allowedAmounts.includes(60000 * i)) {
+        allowedAmounts.push(60000 * i);
       }
     }
   }
 
   if (!allowedAmounts.includes(paymentAmount)) {
-    // 특정 기관들의 경우 6000원도 안내에 포함
+    // 특정 기관들의 경우 60000원도 안내에 포함
     const baseAmountStr = baseAmounts
       .map((amount) => amount.toLocaleString())
       .join(", ");
-    const allowedStr = isAllowed6000Institution 
-      ? `${baseAmountStr}원 또는 6000원의 1~8배 금액만 허용됩니다`
+    const allowedStr = isAllowed60000Institution 
+      ? `${baseAmountStr}원 또는 60000원의 1~8배 금액만 허용됩니다`
       : `${baseAmountStr}원의 1~8배 금액만 허용됩니다`;
     return {
       isValid: false,
@@ -264,10 +264,10 @@ export async function validatePaymentAmount(
     }
   });
   
-  // 특정 기관들은 6000원도 확인 (1과목당 6000원)
-  if (isAllowed6000Institution) {
+  // 특정 기관들은 60000원도 확인 (1과목당 60000원)
+  if (isAllowed60000Institution) {
     for (let i = 1; i <= 8; i++) {
-      if (paymentAmount === 6000 * i) {
+      if (paymentAmount === 60000 * i) {
         if (subjectCount === i) {
           isValidSubjectCount = true;
         }

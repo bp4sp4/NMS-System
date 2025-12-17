@@ -43,6 +43,7 @@ export default function CardDetailModal({ card, board, userId, onUpdate, onDelet
   const [coverImage, setCoverImage] = useState(card.cover_image);
   const [attachments, setAttachments] = useState<Array<{ id: string; file_name: string; file_url: string; file_size: number; mime_type: string }>>([]);
   const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
+  const [showFileSizeError, setShowFileSizeError] = useState(false);
   const driverRef = useRef<any>(null);
 
   const getAllStatusOptions = () => {
@@ -358,6 +359,14 @@ export default function CardDetailModal({ card, board, userId, onUpdate, onDelet
     const file = e.target.files?.[0];
     if (!file) return;
 
+    // 파일 크기 체크 (10MB)
+    const maxSize = 10 * 1024 * 1024;
+    if (file.size > maxSize) {
+      setShowFileSizeError(true);
+      e.target.value = '';
+      return;
+    }
+
     try {
       // FormData 생성
       const formData = new FormData();
@@ -405,6 +414,14 @@ export default function CardDetailModal({ card, board, userId, onUpdate, onDelet
   const handleAttachmentUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    // 파일 크기 체크 (10MB)
+    const maxSize = 10 * 1024 * 1024;
+    if (file.size > maxSize) {
+      setShowFileSizeError(true);
+      e.target.value = '';
+      return;
+    }
 
     try {
       setIsUploadingAttachment(true);
@@ -472,8 +489,27 @@ export default function CardDetailModal({ card, board, userId, onUpdate, onDelet
   };
 
   return (
-    <div className={styles.overlay} onClick={onClose}>
-      <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
+    <>
+      {/* 파일 크기 오류 팝업 */}
+      {showFileSizeError && (
+        <div className={styles.errorPopupOverlay} onClick={() => setShowFileSizeError(false)}>
+          <div className={styles.errorPopup} onClick={(e) => e.stopPropagation()}>
+            <h3 className={styles.errorPopupTitle}>파일 크기 제한</h3>
+            <p className={styles.errorPopupMessage}>
+              파일 크기는 10MB를 초과할 수 없습니다.
+            </p>
+            <button 
+              className={styles.errorPopupButton}
+              onClick={() => setShowFileSizeError(false)}
+            >
+              확인
+            </button>
+          </div>
+        </div>
+      )}
+      
+      <div className={styles.overlay} onClick={onClose}>
+        <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
         {/* Status Dropdown */}
         <div className={styles.statusBar}>
           <div className={styles.statusDropdown}>
@@ -571,8 +607,8 @@ export default function CardDetailModal({ card, board, userId, onUpdate, onDelet
           {/* Description */}
           <div className={styles.section}>
             <div className={styles.sectionHeader}>
-              <MessageSquare size={18} className={styles.sectionIcon} />
-              <h3 className={styles.sectionTitle}>Description</h3>
+            
+              <h3 className={styles.sectionTitle}>상세 설명</h3>
               {!isEditingDescription && (
                 <button
                   className={styles.editButton}
@@ -676,7 +712,8 @@ export default function CardDetailModal({ card, board, userId, onUpdate, onDelet
           </div>
         </div>
       </div>
-    </div>
+      </div>
+    </>
   );
 }
 

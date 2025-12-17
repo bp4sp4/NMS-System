@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import Header from "@/components/Navigation";
 import { ThemeWrapper } from "@/components/ThemeWrapper";
 import { logger } from "@/lib/logger";
-import { Plus, X, MoreVertical } from "lucide-react";
+import { Plus, X, MoreVertical, Calendar } from "lucide-react";
 import styles from "./page.module.css";
 import BoardSetupModal from "@/components/todo/BoardSetupModal";
 import CardDetailModal from "@/components/todo/CardDetailModal";
@@ -59,8 +59,28 @@ export default function TodoBoardPage() {
   const [newCardTitle, setNewCardTitle] = useState("");
   const [showAddListModal, setShowAddListModal] = useState(false);
   const [newListName, setNewListName] = useState("");
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [showCalendar, setShowCalendar] = useState(false);
+  const [calendarDate, setCalendarDate] = useState(new Date());
   const driverRef = useRef<any>(null);
   const exampleCardIdRef = useRef<string | null>(null);
+  const calendarRef = useRef<HTMLDivElement>(null);
+
+  // 달력 외부 클릭 시 닫기
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (calendarRef.current && !calendarRef.current.contains(event.target as Node)) {
+        setShowCalendar(false);
+      }
+    };
+
+    if (showCalendar) {
+      document.addEventListener('mousedown', handleClickOutside);
+      return () => {
+        document.removeEventListener('mousedown', handleClickOutside);
+      };
+    }
+  }, [showCalendar]);
 
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -549,9 +569,116 @@ export default function TodoBoardPage() {
   };
 
   const getCardsByStatus = (status: string) => {
-    return cards
-      .filter(c => c.status === status)
-      .sort((a, b) => a.position - b.position);
+    let filteredCards = cards.filter(c => c.status === status);
+    
+    // 날짜 필터가 선택된 경우 해당 날짜의 카드만 표시
+    if (selectedDate) {
+      filteredCards = filteredCards.filter(card => {
+        const cardDateKey = getDateKey(card.created_at);
+        return cardDateKey === selectedDate;
+      });
+    }
+    
+    return filteredCards.sort((a, b) => a.position - b.position);
+  };
+
+  // 로컬 타임존 기준으로 날짜 키 생성 (YYYY-MM-DD)
+  const getDateKey = (dateString: string): string => {
+    const date = new Date(dateString);
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
+
+  // 날짜 레이블을 반환하는 함수
+  const getDateLabel = (dateString: string): string => {
+    const date = new Date(dateString);
+    const today = new Date();
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
+    
+    // 로컬 타임존 기준으로 날짜 비교
+    const dateStr = getDateKey(dateString);
+    const todayStr = getDateKey(today.toISOString());
+    const yesterdayStr = getDateKey(yesterday.toISOString());
+    
+    if (dateStr === todayStr) {
+      return '오늘';
+    } else if (dateStr === yesterdayStr) {
+      return '어제';
+    } else {
+      return date.toLocaleDateString('ko-KR', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+        weekday: 'short'
+      });
+    }
+  };
+
+  // 달력 날짜 클릭 핸들러
+  const handleDateSelect = (date: Date) => {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    const dateKey = `${year}-${month}-${day}`;
+    setSelectedDate(selectedDate === dateKey ? null : dateKey);
+    setShowCalendar(false);
+  };
+
+  // 달력 날짜 포맷 (YYYY.MM.DD)
+  const formatDate = (date: Date): string => {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}.${month}.${day}`;
+  };
+
+  // 달력의 날짜 배열 생성
+  const getCalendarDays = () => {
+    const year = calendarDate.getFullYear();
+    const month = calendarDate.getMonth();
+    const firstDay = new Date(year, month, 1);
+    const lastDay = new Date(year, month + 1, 0);
+    const startDate = new Date(firstDay);
+    startDate.setDate(startDate.getDate() - firstDay.getDay());
+
+    const days: Array<{
+      date: Date;
+      isCurrentMonth: boolean;
+      isToday: boolean;
+      isSelected: boolean;
+      dateKey: string;
+    }> = [];
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const todayKey = getDateKey(today.toISOString());
+
+    for (let i = 0; i < 42; i++) {
+      const date = new Date(startDate);
+      date.setDate(startDate.getDate() + i);
+      const isCurrentMonth = date.getMonth() === month;
+      const dateKey = getDateKey(date.toISOString());
+      const isToday = dateKey === todayKey;
+      const isSelected = selectedDate === dateKey;
+
+      days.push({
+        date,
+        isCurrentMonth,
+        isToday,
+        isSelected,
+        dateKey,
+      });
+    }
+
+    return days;
+  };
+
+  // 해당 날짜에 카드가 있는지 확인
+  const hasCardsOnDate = (dateKey: string): boolean => {
+    return cards.some(card => getDateKey(card.created_at) === dateKey);
   };
 
   const getAllColumns = () => {
@@ -684,13 +811,99 @@ export default function TodoBoardPage() {
             {board && (
               <div className={styles.boardHeader}>
                 <h1 className={styles.boardTitle} data-driver="board-title">{board.name}</h1>
-                <button
-                  className={styles.settingsBtn}
-                  data-driver="settings-btn"
-                  onClick={() => setShowSetupModal(true)}
-                >
-                  <MoreVertical size={20} />
-                </button>
+                <div className={styles.boardHeaderActions}>
+                  {/* 날짜 필터 */}
+                  <div className={styles.dateFilterContainer} ref={calendarRef}>
+                    <button
+                      className={`${styles.dateFilterBtn} ${selectedDate ? styles.dateFilterBtnActive : ''}`}
+                      onClick={() => setShowCalendar(!showCalendar)}
+                      title={selectedDate ? `${formatDate(new Date(selectedDate + 'T00:00:00'))} 필터링 중` : "날짜 선택"}
+                    >
+                      <Calendar size={18} />
+                      <span>
+                        {selectedDate ? formatDate(new Date(selectedDate + 'T00:00:00')) : "날짜 선택"}
+                      </span>
+                      {selectedDate && (
+                        <X 
+                          size={14} 
+                          className={styles.dateFilterClear}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedDate(null);
+                          }}
+                        />
+                      )}
+                    </button>
+                    
+                    {showCalendar && (
+                      <div className={styles.calendarDropdown} onClick={(e) => e.stopPropagation()}>
+                        <div className={styles.calendarHeader}>
+                          <button
+                            className={styles.calendarNavBtn}
+                            onClick={() => setCalendarDate(new Date(calendarDate.getFullYear(), calendarDate.getMonth() - 1))}
+                          >
+                            ‹
+                          </button>
+                          <span className={styles.calendarMonth}>
+                            {calendarDate.getFullYear()}년 {calendarDate.getMonth() + 1}월
+                          </span>
+                          <button
+                            className={styles.calendarNavBtn}
+                            onClick={() => setCalendarDate(new Date(calendarDate.getFullYear(), calendarDate.getMonth() + 1))}
+                          >
+                            ›
+                          </button>
+                        </div>
+                        <div className={styles.calendarWeekdays}>
+                          {['일', '월', '화', '수', '목', '금', '토'].map(day => (
+                            <div key={day} className={styles.calendarWeekday}>{day}</div>
+                          ))}
+                        </div>
+                        <div className={styles.calendarDays}>
+                          {getCalendarDays().map((day, index) => (
+                            <button
+                              key={index}
+                              className={`
+                                ${styles.calendarDay}
+                                ${!day.isCurrentMonth ? styles.calendarDayOtherMonth : ''}
+                                ${day.isToday ? styles.calendarDayToday : ''}
+                                ${day.isSelected ? styles.calendarDaySelected : ''}
+                                ${hasCardsOnDate(day.dateKey) ? styles.calendarDayHasCards : ''}
+                              `}
+                              onClick={() => handleDateSelect(day.date)}
+                            >
+                              {day.date.getDate()}
+                              {hasCardsOnDate(day.dateKey) && (
+                                <span className={styles.calendarDayDot}></span>
+                              )}
+                            </button>
+                          ))}
+                        </div>
+                        {selectedDate && (
+                          <div className={styles.calendarFooter}>
+                            <button
+                              className={styles.calendarClearBtn}
+                              onClick={() => {
+                                setSelectedDate(null);
+                                setShowCalendar(false);
+                              }}
+                            >
+                              필터 해제
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  
+                  <button
+                    className={styles.settingsBtn}
+                    data-driver="settings-btn"
+                    onClick={() => setShowSetupModal(true)}
+                  >
+                    <MoreVertical size={20} />
+                  </button>
+                </div>
               </div>
             )}
 
@@ -917,8 +1130,11 @@ function SortableCard({ card, onClick }: { card: Card; onClick: () => void }) {
     isDragging,
   } = useSortable({ id: card.id });
 
+  // 회전 없이 이동만 적용
   const style = {
-    transform: CSS.Transform.toString(transform),
+    transform: transform
+      ? `translate3d(${transform.x || 0}px, ${transform.y || 0}px, 0)`
+      : undefined,
     transition,
     opacity: isDragging ? 0.5 : 1,
   };
@@ -940,6 +1156,7 @@ function SortableCard({ card, onClick }: { card: Card; onClick: () => void }) {
       {...attributes}
       className={styles.card}
       data-driver="card"
+      data-dragging={isDragging}
       onClick={handleCardClick}
     >
       {/* 드래그 핸들 영역 */}

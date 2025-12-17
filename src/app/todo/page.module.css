@@ -44,11 +44,229 @@
   padding: 1rem 0;
 }
 
+.boardHeaderActions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .boardTitle {
-  font-size: 1.5rem;
-  font-weight: 600;
+  font-size: 2rem;
+  font-weight: 900;
   color: #BFC1C4;
   margin: 0;
+}
+
+.toggleBtn {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: #252528;
+  border: 1px solid rgba(191, 193, 196, 0.1);
+  color: #BFC1C4;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.375rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-size: 0.875rem;
+}
+
+.toggleBtn:hover {
+  background: #2d2d30;
+  border-color: rgba(191, 193, 196, 0.2);
+}
+
+.toggleBtnActive {
+  background: rgba(192, 192, 192, 0.2);
+  border-color: #C0C0C0;
+  color: #C0C0C0;
+}
+
+.toggleBtnActive:hover {
+  background: rgba(192, 192, 192, 0.3);
+}
+
+/* 날짜 필터 스타일 */
+.dateFilterContainer {
+  position: relative;
+}
+
+.dateFilterBtn {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: #252528;
+  border: 1px solid rgba(191, 193, 196, 0.1);
+  color: #BFC1C4;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.375rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-size: 0.875rem;
+  position: relative;
+  font-weight: 800;
+}
+
+.dateFilterBtn:hover {
+  background: #2d2d30;
+  border-color: rgba(191, 193, 196, 0.2);
+}
+
+.dateFilterBtnActive {
+  background: rgba(192, 192, 192, 0.2);
+  border-color: #C0C0C0;
+  color: #C0C0C0;
+}
+
+.dateFilterClear {
+  margin-left: 0.25rem;
+  padding: 0.125rem;
+  border-radius: 0.125rem;
+  transition: background 0.2s;
+}
+
+.dateFilterClear:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* 달력 드롭다운 */
+.calendarDropdown {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  background: #252528;
+  border: 1px solid rgba(191, 193, 196, 0.2);
+  border-radius: 0.5rem;
+  padding: 1rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  z-index: 1000;
+  min-width: 280px;
+}
+
+.calendarHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+.calendarNavBtn {
+  background: transparent;
+  border: none;
+  color: #BFC1C4;
+  cursor: pointer;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.25rem;
+  font-size: 1.25rem;
+  transition: background 0.2s;
+}
+
+.calendarNavBtn:hover {
+  background: rgba(191, 193, 196, 0.1);
+}
+
+.calendarMonth {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #BFC1C4;
+}
+
+.calendarWeekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.25rem;
+  margin-bottom: 0.5rem;
+}
+
+.calendarWeekday {
+  text-align: center;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #BFC1C4;
+  opacity: 0.6;
+  padding: 0.5rem 0;
+}
+
+.calendarDays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.25rem;
+}
+
+.calendarDay {
+  aspect-ratio: 1;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 0.25rem;
+  color: #BFC1C4;
+  cursor: pointer;
+  font-size: 0.875rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  transition: all 0.2s;
+  padding: 0.25rem;
+}
+
+.calendarDay:hover {
+  background: rgba(191, 193, 196, 0.1);
+}
+
+.calendarDayOtherMonth {
+  opacity: 0.3;
+}
+
+.calendarDayToday {
+  border-color: #C0C0C0;
+  font-weight: 600;
+}
+
+.calendarDaySelected {
+  background: rgba(192, 192, 192, 0.3);
+  color: #C0C0C0;
+  font-weight: 600;
+  border-color: #C0C0C0;
+}
+
+.calendarDayHasCards {
+  position: relative;
+}
+
+.calendarDayDot {
+  position: absolute;
+  bottom: 0.25rem;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #C0C0C0;
+}
+
+.calendarDaySelected .calendarDayDot {
+  background: #ffffff;
+}
+
+.calendarFooter {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(191, 193, 196, 0.1);
+}
+
+.calendarClearBtn {
+  width: 100%;
+  padding: 0.5rem;
+  background: rgba(191, 193, 196, 0.1);
+  border: 1px solid rgba(191, 193, 196, 0.2);
+  border-radius: 0.375rem;
+  color: #BFC1C4;
+  cursor: pointer;
+  font-size: 0.875rem;
+  transition: all 0.2s;
+}
+
+.calendarClearBtn:hover {
+  background: rgba(191, 193, 196, 0.2);
 }
 
 .settingsBtn {
@@ -127,8 +345,8 @@
 }
 
 .columnTitle {
-  font-size: 1rem;
-  font-weight: 600;
+  font-size: 1.2rem;
+  font-weight: 800;
   color: #BFC1C4;
   margin: 0;
   text-transform: uppercase;
@@ -176,7 +394,7 @@
   position: relative;
 }
 
-.card:hover {
+.card:hover:not([data-dragging="true"]) {
   background: #2d2d30;
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
@@ -204,7 +422,7 @@
 
 .cardTitle {
   font-size: 0.875rem;
-  font-weight: 500;
+  font-weight: 800;
   color: #BFC1C4;
   margin: 0;
   word-break: break-word;
@@ -216,6 +434,7 @@
   margin: 0;
   line-height: 1.4;
   word-break: break-word;
+  white-space: pre-line;
   opacity: 0.8;
 }
 
@@ -264,7 +483,6 @@
   padding: 0.75rem;
   border: 2px solid #C0C0C0;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-  transform: rotate(5deg);
   max-width: 300px;
 }
 
@@ -283,6 +501,7 @@
   transition: all 0.2s;
   margin-top: 0.5rem;
   opacity: 0.7;
+  font-weight: 800;
 }
 
 .addCardButton:hover {
@@ -305,7 +524,7 @@
   border-radius: 0.5rem;
   color: #BFC1C4;
   font-size: 0.875rem;
-  font-weight: 500;
+  font-weight: 800;
   cursor: pointer;
   transition: all 0.2s;
   align-self: flex-start;
@@ -503,6 +722,34 @@
 
 .columnsContainer::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.3);
+}
+
+/* 날짜 구분선 스타일 */
+.dateDivider {
+  display: flex;
+  align-items: center;
+  margin: 1rem 0 0.75rem 0;
+  padding: 0.5rem 0;
+  position: relative;
+}
+
+.dateDivider::before {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: rgba(191, 193, 196, 0.2);
+  margin-right: 0.5rem;
+}
+
+.dateDividerLabel {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #BFC1C4;
+  opacity: 0.7;
+  white-space: nowrap;
+  padding: 0.25rem 0.5rem;
+  background: rgba(191, 193, 196, 0.05);
+  border-radius: 0.25rem;
 }
 
 /* 모바일 반응형 */

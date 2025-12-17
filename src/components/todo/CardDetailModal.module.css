@@ -270,7 +270,7 @@
 }
 
 .description {
-  padding: 0.75rem;
+  padding: 0.75rem 0;
   background: #101204;
   border-radius: 0.375rem;
   color: #BFC1C4;
@@ -424,6 +424,87 @@
 
 .modal::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.3);
+}
+
+/* 파일 크기 오류 팝업 */
+.errorPopupOverlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+  animation: fadeIn 0.2s ease-out;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.errorPopup {
+  background: #252528;
+  
+  border-radius: 0.75rem;
+  padding: 2rem;
+  max-width: 400px;
+  width: 90%;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  animation: slideUp 0.3s ease-out;
+}
+
+@keyframes slideUp {
+  from {
+    transform: translateY(20px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.errorPopupTitle {
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: #ef4444;
+  margin: 0 0 1rem 0;
+}
+
+.errorPopupMessage {
+  font-size: 0.875rem;
+  color: #BFC1C4;
+  margin: 0 0 1.5rem 0;
+  line-height: 1.6;
+}
+
+.errorPopupButton {
+  width: 100%;
+  padding: 0.75rem;
+  background: #ef4444;
+  color: #ffffff;
+  border: none;
+  border-radius: 0.375rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.errorPopupButton:hover {
+  background: #dc2626;
+}
+
+.errorPopupButton:active {
+  background: #b91c1c;
 }
 
 

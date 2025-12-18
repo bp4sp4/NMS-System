@@ -743,30 +743,59 @@ export default function CardDetailModal({ card, board, userId, onUpdate, onDelet
         <div className={styles.content}>
           {/* Title */}
           <div className={styles.titleSection}>
-            {isEditingTitle ? (
-              <div className={styles.titleEdit}>
-                <input
-                  type="text"
-                  className={styles.titleInput}
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  onBlur={handleSave}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      handleSave();
-                    } else if (e.key === 'Escape') {
-                      setIsEditingTitle(false);
-                      setTitle(card.title);
-                    }
-                  }}
-                  autoFocus
-                />
-              </div>
-            ) : (
-              <h2 className={styles.title} data-driver="card-title" onClick={() => setIsEditingTitle(true)}>
-                {title}
-              </h2>
-            )}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flex: 1 }}>
+              {isEditingTitle ? (
+                <div className={styles.titleEdit} style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                  <input
+                    type="text"
+                    className={styles.titleInput}
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        handleSave();
+                      } else if (e.key === 'Escape') {
+                        setIsEditingTitle(false);
+                        setTitle(card.title);
+                      }
+                    }}
+                    autoFocus
+                  />
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+                    <button
+                      className={styles.editButton}
+                      onClick={() => {
+                        setIsEditingTitle(false);
+                        setTitle(card.title);
+                      }}
+                    >
+                      취소
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <h2 className={styles.title} data-driver="card-title" onClick={() => setIsEditingTitle(true)} style={{ flex: 1, margin: 0 }}>
+                  {title}
+                </h2>
+              )}
+              {isEditingTitle ? (
+                <button
+                  className={styles.editButton}
+                  onClick={handleSave}
+                  title="저장"
+                >
+                  완료
+                </button>
+              ) : (
+                <button
+                  className={styles.editButton}
+                  onClick={() => setIsEditingTitle(true)}
+                  title="제목 수정"
+                >
+                  수정
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Description */}
@@ -774,12 +803,24 @@ export default function CardDetailModal({ card, board, userId, onUpdate, onDelet
             <div className={styles.sectionHeader}>
             
               <h3 className={styles.sectionTitle}>상세 설명</h3>
-              {!isEditingDescription && (
+              {isEditingDescription ? (
+                <button
+                  className={styles.editButton}
+                  onClick={() => {
+                    handleSave();
+                    setIsEditingDescription(false);
+                  }}
+                  title="저장"
+                >
+                  완료
+                </button>
+              ) : (
                 <button
                   className={styles.editButton}
                   onClick={() => setIsEditingDescription(true)}
+                  title="상세 설명 수정"
                 >
-                  Edit
+                  수정
                 </button>
               )}
             </div>
@@ -888,16 +929,50 @@ export default function CardDetailModal({ card, board, userId, onUpdate, onDelet
                       setDescription(card.description || '');
                     }
                   }}
-                  onBlur={handleSave}
                   rows={4}
                   autoFocus
                 />
+                <div style={{ marginTop: '0.5rem', display: 'flex', justifyContent: 'flex-end' }}>
+                  <button
+                    className={styles.editButton}
+                    onClick={() => {
+                      handleSave();
+                      setIsEditingDescription(false);
+                    }}
+                    style={{ marginRight: '0.5rem' }}
+                  >
+                    완료
+                  </button>
+                  <button
+                    className={styles.editButton}
+                    onClick={() => {
+                      setIsEditingDescription(false);
+                      setDescription(card.description || '');
+                    }}
+                  >
+                    취소
+                  </button>
+                </div>
               </div>
             ) : (
               <div
                 className={styles.description}
                 data-driver="card-description"
-                onClick={() => setIsEditingDescription(true)}
+                onClick={(e) => {
+                  // 내부 요소 클릭 시에도 편집 모드로 전환
+                  e.preventDefault();
+                  e.stopPropagation();
+                  // 약간의 딜레이를 주어 시각적 안정성 확보
+                  setTimeout(() => {
+                    setIsEditingDescription(true);
+                  }, 50);
+                }}
+                onMouseDown={(e) => {
+                  // 더블 클릭 방지
+                  if (e.detail > 1) {
+                    e.preventDefault();
+                  }
+                }}
                 dangerouslySetInnerHTML={{
                   __html: description
                     ? formatDescription(description)

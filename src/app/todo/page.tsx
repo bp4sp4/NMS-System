@@ -646,14 +646,22 @@ export default function TodoBoardPage() {
     return filteredCards.sort((a, b) => a.position - b.position);
   };
 
-  // 모든 라벨 목록 가져오기
+  // 모든 라벨 목록 가져오기 (중복 제거: 이름과 색상이 같으면 하나만 표시)
   const getAllLabels = (): Label[] => {
     const labelMap = new Map<string, Label>();
+    const seenLabels = new Map<string, Label>(); // 이름+색상 조합으로 중복 확인
+    
     cards.forEach(card => {
       if (card.labels) {
         card.labels.forEach(label => {
+          // ID로 먼저 확인 (기존 로직)
           if (!labelMap.has(label.id)) {
-            labelMap.set(label.id, label);
+            // 이름과 색상 조합으로 중복 확인
+            const key = `${label.name}|${label.color}`;
+            if (!seenLabels.has(key)) {
+              labelMap.set(label.id, label);
+              seenLabels.set(key, label);
+            }
           }
         });
       }

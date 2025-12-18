@@ -2290,6 +2290,60 @@ useEffect(() => {
         }
       }
 
+      // student_management에서도 삭제 (customer_name, contact, student_id로 매칭)
+      if (customersToDelete && customersToDelete.length > 0) {
+        let studentManagementDeleted = 0;
+        for (const customer of customersToDelete) {
+          // customer_name, contact, student_id를 기준으로 student_management에서 삭제
+          const deleteConditions: any = {};
+          
+          if (customer.customer_name) {
+            deleteConditions.customer_name = customer.customer_name;
+          }
+          if (customer.contact) {
+            deleteConditions.contact = customer.contact;
+          }
+          if (customer.student_id) {
+            deleteConditions.student_id = customer.student_id;
+          }
+
+          // 조건이 하나라도 있으면 삭제 시도
+          if (Object.keys(deleteConditions).length > 0) {
+            try {
+              let query = supabase.from("student_management").delete();
+              
+              // 모든 조건을 AND로 결합
+              if (deleteConditions.customer_name) {
+                query = query.eq("customer_name", deleteConditions.customer_name);
+              }
+              if (deleteConditions.contact) {
+                query = query.eq("contact", deleteConditions.contact);
+              }
+              if (deleteConditions.student_id) {
+                query = query.eq("student_id", deleteConditions.student_id);
+              }
+
+              const { error: studentDeleteError } = await query;
+
+              if (studentDeleteError) {
+                logger.error("student_management 삭제 오류:", studentDeleteError);
+                // student_management 삭제 실패해도 계속 진행 (경고만)
+                console.warn(`학생관리 삭제 실패 (${customer.customer_name}):`, studentDeleteError.message);
+              } else {
+                studentManagementDeleted++;
+              }
+            } catch (error) {
+              logger.error("student_management 삭제 예외:", error);
+              // 계속 진행
+            }
+          }
+        }
+        
+        if (studentManagementDeleted > 0) {
+          logger.log(`학생관리에서 ${studentManagementDeleted}건 삭제됨`);
+        }
+      }
+
       // 배치 크기 (한 번에 100개씩 삭제)
       const batchSize = 100;
       const batches: string[][] = [];

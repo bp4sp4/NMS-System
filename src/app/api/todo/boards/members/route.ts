@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
     // 보드 접근 권한 확인
     const { data: board, error: boardError } = await client
       .from("todo_boards")
-      .select("id, user_id")
+      .select("id, user_id, created_at")
       .eq("id", boardId)
       .single();
 

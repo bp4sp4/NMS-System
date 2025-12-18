@@ -58,6 +58,7 @@ export default function BoardSetupModal({ board, onClose, onComplete, onUpdate, 
   const [showUserList, setShowUserList] = useState(false);
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [hasExistingPersonalBoard, setHasExistingPersonalBoard] = useState(false);
+  const [hasMaxTeamBoards, setHasMaxTeamBoards] = useState(false);
 
   // 멤버 목록 로드
   const loadMembers = async (boardId?: string, boardType?: 'personal' | 'team') => {
@@ -139,7 +140,7 @@ export default function BoardSetupModal({ board, onClose, onComplete, onUpdate, 
     }
   }, [board, defaultType]);
 
-  // 기존 개인 보드 확인
+  // 기존 개인 보드 및 팀 보드 개수 확인
   const checkExistingPersonalBoard = async () => {
     try {
       const response = await fetch('/api/todo/boards');
@@ -147,9 +148,13 @@ export default function BoardSetupModal({ board, onClose, onComplete, onUpdate, 
         const { boards: existingBoards } = await response.json();
         const hasPersonal = existingBoards?.some((b: any) => b.type === 'personal');
         setHasExistingPersonalBoard(hasPersonal || false);
+        
+        // 팀 보드 개수 확인 (최대 3개)
+        const teamBoards = existingBoards?.filter((b: any) => b.type === 'team') || [];
+        setHasMaxTeamBoards(teamBoards.length >= 3);
       }
     } catch (error) {
-      logger.error('개인 보드 확인 오류:', error);
+      logger.error('보드 확인 오류:', error);
     }
   };
 
@@ -200,7 +205,7 @@ export default function BoardSetupModal({ board, onClose, onComplete, onUpdate, 
     
     // 보드 타입 체크 - 실제 저장된 board.type을 확인 (boardType은 UI 상태일 뿐)
     if (board.type !== 'team') {
-      alert('팀 보드만 멤버를 초대할 수 있습니다. 보드 타입을 팀 보드로 변경한 후 "저장" 버튼을 클릭해주세요.');
+      alert('팀 보드만 멤버를 초대할 수 있습니다. 보드 타입을 팀 보드로 변경한 후 &quot;저장&quot; 버튼을 클릭해주세요.');
       return;
     }
     
@@ -241,7 +246,7 @@ export default function BoardSetupModal({ board, onClose, onComplete, onUpdate, 
     
     // 보드 타입 체크 - 실제 저장된 board.type을 확인 (boardType은 UI 상태일 뿐)
     if (board.type !== 'team') {
-      alert('팀 보드만 멤버를 초대할 수 있습니다. 보드 타입을 팀 보드로 변경한 후 "저장" 버튼을 클릭해주세요.');
+      alert('팀 보드만 멤버를 초대할 수 있습니다. 보드 타입을 팀 보드로 변경한 후 &quot;저장&quot; 버튼을 클릭해주세요.');
       return;
     }
 
@@ -418,6 +423,24 @@ export default function BoardSetupModal({ board, onClose, onComplete, onUpdate, 
         }
       }
       
+      // 팀 보드인 경우 최대 3개 제한 확인
+      if (boardType === 'team') {
+        try {
+          const checkResponse = await fetch('/api/todo/boards');
+          if (checkResponse.ok) {
+            const { boards: existingBoards } = await checkResponse.json();
+            const teamBoards = existingBoards?.filter((b: any) => b.type === 'team') || [];
+            
+            if (teamBoards.length >= 3) {
+              alert('팀 보드는 최대 3개까지 생성할 수 있습니다. 기존 팀 보드를 삭제한 후 다시 시도해주세요.');
+              return;
+            }
+          }
+        } catch (error) {
+          logger.error('보드 확인 오류:', error);
+        }
+      }
+      
       // 팀 보드이고 선택된 멤버가 있으면 이메일 수집
       const memberEmails: string[] = [];
       if (boardType === 'team' && selectedUserIds.length > 0) {
@@ -500,16 +523,24 @@ export default function BoardSetupModal({ board, onClose, onComplete, onUpdate, 
               </button>
               <button
                 type="button"
-                className={`${styles.typeBtn} ${boardType === 'team' ? styles.active : ''}`}
+                className={`${styles.typeBtn} ${boardType === 'team' ? styles.active : ''} ${!board && hasMaxTeamBoards ? styles.typeBtnDisabled : ''}`}
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
-                  console.log('팀 보드 선택 클릭');
+                  if (!board && hasMaxTeamBoards) {
+                    alert('팀 보드는 최대 3개까지 생성할 수 있습니다. 기존 팀 보드를 삭제한 후 다시 시도해주세요.');
+                    return;
+                  }
                   setBoardType('team');
                 }}
+                disabled={!board && hasMaxTeamBoards}
+                title={!board && hasMaxTeamBoards ? '팀 보드는 최대 3개까지 생성할 수 있습니다' : ''}
               >
                 <Users size={20} />
                 <span>팀 보드</span>
+                {!board && hasMaxTeamBoards && (
+                  <span className={styles.typeBtnBadge}>3개 제한</span>
+                )}
               </button>
             </div>
             <p className={styles.helperText}>
@@ -729,7 +760,7 @@ export default function BoardSetupModal({ board, onClose, onComplete, onUpdate, 
                   {/* 보드 타입이 변경되었지만 아직 저장하지 않은 경우 안내 */}
                   {board && board.type !== 'team' && boardType === 'team' && (
                     <div className={styles.infoMessage}>
-                      보드 타입을 팀 보드로 변경하려면 먼저 "저장" 버튼을 클릭해주세요.
+                      보드 타입을 팀 보드로 변경하려면 먼저 &quot;저장&quot; 버튼을 클릭해주세요.
                     </div>
                   )}
                   {/* 멤버 초대 - 사용자 검색 및 선택 */}
@@ -831,7 +862,7 @@ export default function BoardSetupModal({ board, onClose, onComplete, onUpdate, 
                       
                       {board && board.type !== 'team' && boardType === 'team' && (
                         <div className={styles.infoMessage}>
-                          보드 타입을 팀 보드로 변경하려면 먼저 "저장" 버튼을 클릭해주세요.
+                          보드 타입을 팀 보드로 변경하려면 먼저 &quot;저장&quot; 버튼을 클릭해주세요.
                         </div>
                       )}
                     </div>

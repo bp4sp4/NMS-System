@@ -105,7 +105,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Database client not available" }, { status: 500 });
     }
 
-    // 개인 보드는 하나만 허용
+    // 개인 보드는 하나만 허용, 팀 보드는 3개로 제한
     const boardType = type || "personal";
     if (boardType === "personal") {
       const { data: existingPersonalBoard } = await client
@@ -118,6 +118,19 @@ export async function POST(request: NextRequest) {
       if (existingPersonalBoard) {
         return NextResponse.json(
           { error: "개인 보드는 하나만 가질 수 있습니다. 기존 개인 보드를 삭제하거나 팀 보드를 생성해주세요." },
+          { status: 400 }
+        );
+      }
+    } else if (boardType === "team") {
+      const { data: existingTeamBoards } = await client
+        .from("todo_boards")
+        .select("id")
+        .eq("user_id", userId)
+        .eq("type", "team");
+      
+      if (existingTeamBoards && existingTeamBoards.length >= 3) {
+        return NextResponse.json(
+          { error: "팀 보드는 최대 3개까지 생성할 수 있습니다. 기존 팀 보드를 삭제한 후 다시 시도해주세요." },
           { status: 400 }
         );
       }

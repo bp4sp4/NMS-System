@@ -564,9 +564,6 @@ export default function TodoBoardPage() {
         }
       }
       
-      setBoard(newBoard);
-      setShowSetupModal(false);
-      
       // 보드 타입에 따라 탭 설정
       if (newBoard.type) {
         setActiveTab(newBoard.type);
@@ -574,10 +571,13 @@ export default function TodoBoardPage() {
       
       // 보드 목록 새로고침
       await loadBoards();
+      
       // 새 보드로 전환
       if (newBoard.id) {
-        router.push(`/todo?board_id=${newBoard.id}`);
+        setShowSetupModal(false);
+        // 보드 로드 후 라우터 업데이트
         await loadBoard(newBoard.id);
+        router.push(`/todo?board_id=${newBoard.id}`);
       } else {
         // 보드 생성 실패 시 모달 유지
         setShowSetupModal(true);
@@ -1101,7 +1101,7 @@ export default function TodoBoardPage() {
                   </div>
                   
                   {/* 현재 탭의 보드 선택 드롭다운 */}
-                  {board && boards.filter(b => b.type === activeTab).length > 1 && (
+                  {board && boards.filter(b => b.type === activeTab).length >= 1 && (
                     <div className={styles.boardSelectorContainer} ref={boardSelectorRef}>
                       <button
                         className={styles.boardSelectorBtn}
@@ -1188,6 +1188,7 @@ export default function TodoBoardPage() {
                               className={styles.boardSelectorCreateBtn}
                               onClick={() => {
                                 setShowBoardSelector(false);
+                                setBoard(null);
                                 setShowSetupModal(true);
                               }}
                             >
@@ -1200,63 +1201,6 @@ export default function TodoBoardPage() {
                     </div>
                   )}
                   
-                  {/* 보드가 1개 이하인 경우 제목만 표시 */}
-                  {boards.filter(b => b.type === activeTab).length <= 1 && board && (
-                    <div className={styles.boardTitleWithActions}>
-                      <h1 className={styles.boardTitle} data-driver="board-title">
-                        {board.type === 'team' && <Users size={20} style={{ marginRight: '0.5rem', verticalAlign: 'middle' }} />}
-                        {board.type === 'personal' && <User size={20} style={{ marginRight: '0.5rem', verticalAlign: 'middle' }} />}
-                        {board.name}
-                      </h1>
-                      {/* 보드 삭제 버튼 (소유자만) */}
-                      {board.role === 'owner' && (
-                        <button
-                          className={styles.deleteBoardBtn}
-                          onClick={async () => {
-                            const boardTypeText = board.type === 'personal' ? '개인 보드' : '팀 보드';
-                            if (!confirm(`정말로 이 ${boardTypeText}를 삭제하시겠습니까? 보드의 모든 카드와 멤버 정보가 함께 삭제됩니다.`)) {
-                              return;
-                            }
-                            
-                            try {
-                              const response = await fetch(`/api/todo/board?id=${board.id}`, {
-                                method: 'DELETE',
-                              });
-                              
-                              if (!response.ok) {
-                                const errorData = await response.json();
-                                throw new Error(errorData.error || '보드 삭제 실패');
-                              }
-                              
-                              // 보드 목록 새로고침
-                              await loadBoards();
-                              
-                              // 보드가 없으면 초기 설정 모달 표시
-                              const boardsList = await loadBoards();
-                              if (boardsList.length === 0) {
-                                setShowSetupModal(true);
-                                setBoard(null);
-                              } else {
-                                // 활성 탭의 첫 번째 보드로 전환
-                                const tabBoards = boardsList.filter((b: any) => b.type === activeTab);
-                                if (tabBoards.length > 0) {
-                                  await loadBoard(tabBoards[0].id);
-                                } else {
-                                  await loadBoard(boardsList[0].id);
-                                }
-                              }
-                            } catch (error: any) {
-                              logger.error('보드 삭제 오류:', error);
-                              alert(error.message || '보드 삭제에 실패했습니다.');
-                            }
-                          }}
-                          title="보드 삭제"
-                        >
-                          <Trash2 size={16} />
-                        </button>
-                      )}
-                    </div>
-                  )}
                 </div>
                 {board && (
                 <div className={styles.boardHeaderActions}>
@@ -1391,7 +1335,10 @@ export default function TodoBoardPage() {
                 <button
                   className={styles.settingsBtn}
                   data-driver="settings-btn"
-                  onClick={() => setShowSetupModal(true)}
+                  onClick={() => {
+                    // 설정 버튼은 기존 보드 수정용이므로 board는 유지
+                    setShowSetupModal(true);
+                  }}
                 >
                   <MoreVertical size={20} />
                 </button>

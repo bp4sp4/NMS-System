@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import Header from "@/components/Navigation";
 import { ThemeWrapper } from "@/components/ThemeWrapper";
 import { logger } from "@/lib/logger";
-import { Plus, X, MoreVertical, Calendar, Tag } from "lucide-react";
+import { Plus, X, MoreVertical, Calendar, Tag, ChevronDown, User, Users, Trash2, Settings } from "lucide-react";
 import styles from "./page.module.css";
 import BoardSetupModal from "@/components/todo/BoardSetupModal";
 import CardDetailModal from "@/components/todo/CardDetailModal";
@@ -20,6 +20,8 @@ interface Board {
   user_id: string;
   background_type: 'image' | 'color';
   background_value: string;
+  type?: 'personal' | 'team';
+  role?: 'owner' | 'member';
   custom_columns?: Array<{ id: string; label: string; position: number }>;
   created_at: string;
   updated_at: string;
@@ -56,9 +58,11 @@ export default function TodoBoardPage() {
   const router = useRouter();
   
   const [board, setBoard] = useState<Board | null>(null);
+  const [boards, setBoards] = useState<Board[]>([]);
   const [cards, setCards] = useState<Card[]>([]);
   const [loading, setLoading] = useState(true);
   const [showSetupModal, setShowSetupModal] = useState(false);
+  const [showBoardSelector, setShowBoardSelector] = useState(false);
   const [showCardModal, setShowCardModal] = useState(false);
   const [selectedCard, setSelectedCard] = useState<Card | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -70,9 +74,11 @@ export default function TodoBoardPage() {
   const [showCalendar, setShowCalendar] = useState(false);
   const [calendarDate, setCalendarDate] = useState(new Date());
   const [selectedLabels, setSelectedLabels] = useState<string[]>([]);
+  const [activeTab, setActiveTab] = useState<'personal' | 'team'>('personal');
   const driverRef = useRef<any>(null);
   const exampleCardIdRef = useRef<string | null>(null);
   const calendarRef = useRef<HTMLDivElement>(null);
+  const boardSelectorRef = useRef<HTMLDivElement>(null);
 
   // 달력 외부 클릭 시 닫기
   useEffect(() => {
@@ -80,15 +86,18 @@ export default function TodoBoardPage() {
       if (calendarRef.current && !calendarRef.current.contains(event.target as Node)) {
         setShowCalendar(false);
       }
+      if (boardSelectorRef.current && !boardSelectorRef.current.contains(event.target as Node)) {
+        setShowBoardSelector(false);
+      }
     };
 
-    if (showCalendar) {
+    if (showCalendar || showBoardSelector) {
       document.addEventListener('mousedown', handleClickOutside);
       return () => {
         document.removeEventListener('mousedown', handleClickOutside);
       };
     }
-  }, [showCalendar]);
+  }, [showCalendar, showBoardSelector]);
 
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -97,7 +106,28 @@ export default function TodoBoardPage() {
     })
   );
 
-  const loadBoard = useCallback(async () => {
+  // 보드 목록 로드
+  const loadBoards = useCallback(async () => {
+    if (!user) return;
+    
+    try {
+      document.cookie = `userId=${encodeURIComponent(user.id)}; path=/; max-age=3600`;
+      
+      const response = await fetch('/api/todo/boards');
+      if (!response.ok) throw new Error('보드 목록 조회 실패');
+
+      const { boards: boardsData } = await response.json();
+      setBoards(boardsData || []);
+      
+      return boardsData || [];
+    } catch (error) {
+      logger.error('보드 목록 로드 오류:', error);
+      return [];
+    }
+  }, [user]);
+
+  // 특정 보드 로드
+  const loadBoard = useCallback(async (boardId?: string) => {
     if (!user) return;
     
     try {
@@ -106,8 +136,43 @@ export default function TodoBoardPage() {
       // 쿠키 설정
       document.cookie = `userId=${encodeURIComponent(user.id)}; path=/; max-age=3600`;
       
-      // 보드 조회
-      const boardResponse = await fetch('/api/todo/board');
+      // 보드 목록 먼저 로드
+      const boardsList = await loadBoards();
+      
+      // 보드 ID가 없으면 활성 탭의 첫 번째 보드 사용
+      let targetBoardId = boardId;
+      if (!targetBoardId && boardsList.length > 0) {
+        // 활성 탭에 맞는 보드 찾기
+        const tabBoards = boardsList.filter(b => b.type === activeTab);
+        if (tabBoards.length > 0) {
+          targetBoardId = tabBoards[0].id;
+        } else {
+          // 활성 탭에 보드가 없으면 보드 생성 모달 표시
+          setLoading(false);
+          setBoard(null);
+          setShowSetupModal(true);
+          return;
+        }
+      }
+      
+      // 보드 타입에 따라 탭 설정
+      if (targetBoardId) {
+        const selectedBoard = boardsList.find(b => b.id === targetBoardId);
+        if (selectedBoard?.type) {
+          setActiveTab(selectedBoard.type);
+        }
+      }
+      
+      if (!targetBoardId) {
+        // 보드가 없으면 초기 설정 모달 표시
+        setShowSetupModal(true);
+        setLoading(false);
+        setBoard(null);
+        return;
+      }
+      
+      // 특정 보드 조회
+      const boardResponse = await fetch(`/api/todo/board?id=${targetBoardId}`);
       if (!boardResponse.ok) {
         if (boardResponse.status === 404) {
           setShowSetupModal(true);
@@ -119,7 +184,6 @@ export default function TodoBoardPage() {
 
       const { board: boardData } = await boardResponse.json();
 
-      // 보드가 없으면 초기 설정 모달 표시
       if (!boardData) {
         setShowSetupModal(true);
         setLoading(false);
@@ -127,6 +191,11 @@ export default function TodoBoardPage() {
       }
 
       setBoard(boardData);
+      
+      // 보드 타입에 따라 탭 설정
+      if (boardData.type) {
+        setActiveTab(boardData.type);
+      }
 
       // 카드 조회
       const cardsResponse = await fetch(`/api/todo/cards?board_id=${boardData.id}`);
@@ -139,7 +208,7 @@ export default function TodoBoardPage() {
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [user, loadBoards]);
 
   // Driver.js 가이드 초기화
   useEffect(() => {
@@ -402,14 +471,32 @@ export default function TodoBoardPage() {
     if (!user && !isLoading) {
       router.push("/auth/login");
     } else if (user) {
-      loadBoard();
+      // URL에서 board_id 파라미터 확인
+      const urlParams = new URLSearchParams(window.location.search);
+      const boardId = urlParams.get('board_id');
+      loadBoard(boardId || undefined);
     }
   }, [user, isLoading, router, loadBoard]);
+  
+  // 보드 전환 핸들러
+  const handleBoardChange = (boardId: string) => {
+    // 보드 타입에 따라 탭 설정
+    const targetBoard = boards.find(b => b.id === boardId);
+    if (targetBoard?.type) {
+      setActiveTab(targetBoard.type);
+    }
+    
+    router.push(`/todo?board_id=${boardId}`);
+    loadBoard(boardId);
+    setShowBoardSelector(false);
+  };
 
   const handleSetupComplete = async (setupData: {
     name: string;
     backgroundType: 'image' | 'color';
     backgroundValue: string;
+    type?: 'personal' | 'team';
+    memberEmails?: string[];
   }) => {
     if (!user) return;
 
@@ -424,6 +511,7 @@ export default function TodoBoardPage() {
           name: setupData.name,
           background_type: setupData.backgroundType,
           background_value: setupData.backgroundValue,
+          type: setupData.type || 'personal',
         }),
       });
 
@@ -433,8 +521,67 @@ export default function TodoBoardPage() {
       }
 
       const { board: newBoard } = await response.json();
+      
+      // 팀 보드이고 멤버 이메일이 있으면 멤버 초대
+      if (newBoard.type === 'team' && setupData.memberEmails && setupData.memberEmails.length > 0) {
+        try {
+          const inviteResults = await Promise.allSettled(
+            setupData.memberEmails.map(async (email) => {
+              const inviteResponse = await fetch('/api/todo/boards/members', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  board_id: newBoard.id,
+                  user_email: email,
+                }),
+              });
+
+              if (!inviteResponse.ok) {
+                const errorData = await inviteResponse.json();
+                throw new Error(errorData.error || `멤버 초대 실패: ${email}`);
+              }
+
+              return inviteResponse.json();
+            })
+          );
+
+          // 초대 결과 확인
+          const errors = inviteResults
+            .filter((r): r is PromiseRejectedResult => r.status === 'rejected')
+            .map(r => r.reason?.message || '알 수 없는 오류');
+
+          if (errors.length > 0) {
+            const successCount = inviteResults.filter(r => r.status === 'fulfilled').length;
+            if (successCount > 0) {
+              alert(`${successCount}명의 멤버를 초대했습니다.\n일부 멤버 초대에 실패했습니다:\n${errors.join('\n')}`);
+            } else {
+              alert(`멤버 초대에 실패했습니다:\n${errors.join('\n')}`);
+            }
+          }
+        } catch (inviteError) {
+          logger.error('멤버 초대 오류:', inviteError);
+          // 멤버 초대 실패해도 보드 생성은 성공했으므로 계속 진행
+        }
+      }
+      
       setBoard(newBoard);
       setShowSetupModal(false);
+      
+      // 보드 타입에 따라 탭 설정
+      if (newBoard.type) {
+        setActiveTab(newBoard.type);
+      }
+      
+      // 보드 목록 새로고침
+      await loadBoards();
+      // 새 보드로 전환
+      if (newBoard.id) {
+        router.push(`/todo?board_id=${newBoard.id}`);
+        await loadBoard(newBoard.id);
+      } else {
+        // 보드 생성 실패 시 모달 유지
+        setShowSetupModal(true);
+      }
     } catch (error) {
       logger.error('보드 생성 오류:', error);
       alert('보드 생성에 실패했습니다.');
@@ -903,10 +1050,226 @@ export default function TodoBoardPage() {
           onDragEnd={handleDragEnd}
         >
           <div className={styles.boardContainer}>
-            {board && (
-              <div className={styles.boardHeader}>
-                <h1 className={styles.boardTitle} data-driver="board-title">{board.name}</h1>
+            <div className={styles.boardHeader}>
+                <div className={styles.boardTitleSection}>
+                  {/* 탭으로 보드 분류 */}
+                  <div className={styles.boardTabs}>
+                    <button
+                      className={`${styles.boardTab} ${activeTab === 'personal' ? styles.boardTabActive : ''}`}
+                      onClick={async () => {
+                        setActiveTab('personal');
+                        // 보드 목록 새로고침
+                        const boardsList = await loadBoards();
+                        const personalBoards = boardsList.filter((b: any) => b.type === 'personal');
+                        if (personalBoards.length > 0) {
+                          handleBoardChange(personalBoards[0].id);
+                        } else {
+                          // 개인 보드가 없으면 보드 생성 모달 표시
+                          setBoard(null);
+                          setShowSetupModal(true);
+                        }
+                      }}
+                    >
+                      <User size={16} />
+                      <span>개인 보드</span>
+                      {boards.filter(b => b.type === 'personal').length > 0 && (
+                        <span className={styles.boardTabCount}>{boards.filter(b => b.type === 'personal').length}</span>
+                      )}
+                    </button>
+                    <button
+                      className={`${styles.boardTab} ${activeTab === 'team' ? styles.boardTabActive : ''}`}
+                      onClick={async () => {
+                        setActiveTab('team');
+                        // 보드 목록 새로고침
+                        const boardsList = await loadBoards();
+                        const teamBoards = boardsList.filter((b: any) => b.type === 'team');
+                        if (teamBoards.length > 0) {
+                          handleBoardChange(teamBoards[0].id);
+                        } else {
+                          // 팀 보드가 없으면 보드 생성 모달 표시
+                          setBoard(null);
+                          setShowSetupModal(true);
+                        }
+                      }}
+                    >
+                      <Users size={16} />
+                      <span>팀 보드</span>
+                      {boards.filter(b => b.type === 'team').length > 0 && (
+                        <span className={styles.boardTabCount}>{boards.filter(b => b.type === 'team').length}</span>
+                      )}
+                    </button>
+                  </div>
+                  
+                  {/* 현재 탭의 보드 선택 드롭다운 */}
+                  {board && boards.filter(b => b.type === activeTab).length > 1 && (
+                    <div className={styles.boardSelectorContainer} ref={boardSelectorRef}>
+                      <button
+                        className={styles.boardSelectorBtn}
+                        onClick={() => {
+                          setShowBoardSelector(!showBoardSelector);
+                          if (!showBoardSelector) {
+                            loadBoards();
+                          }
+                        }}
+                      >
+                        {board.type === 'team' ? <Users size={16} /> : <User size={16} />}
+                        <span>{board.name}</span>
+                        <ChevronDown size={16} />
+                      </button>
+                      {showBoardSelector && (
+                        <div className={styles.boardSelectorDropdown}>
+                          {boards
+                            .filter(b => b.type === activeTab)
+                            .map(b => (
+                              <div key={b.id} className={styles.boardSelectorItemWrapper}>
+                                <button
+                                  className={`${styles.boardSelectorItem} ${board.id === b.id ? styles.boardSelectorItemActive : ''}`}
+                                  onClick={() => handleBoardChange(b.id)}
+                                >
+                                  {b.type === 'team' ? <Users size={14} /> : <User size={14} />}
+                                  <span>{b.name}</span>
+                                  {b.role === 'owner' && <span className={styles.boardRoleBadge}>소유자</span>}
+                                  {b.role === 'member' && <span className={styles.boardRoleBadge}>멤버</span>}
+                                </button>
+                                {/* 보드 삭제 버튼 (소유자만) */}
+                                {b.role === 'owner' && (
+                                  <button
+                                    className={styles.boardItemDeleteBtn}
+                                    onClick={async (e) => {
+                                      e.stopPropagation();
+                                      const boardTypeText = b.type === 'personal' ? '개인 보드' : '팀 보드';
+                                      if (!confirm(`정말로 이 ${boardTypeText}를 삭제하시겠습니까? 보드의 모든 카드와 멤버 정보가 함께 삭제됩니다.`)) {
+                                        return;
+                                      }
+                                      
+                                      try {
+                                        const response = await fetch(`/api/todo/board?id=${b.id}`, {
+                                          method: 'DELETE',
+                                        });
+                                        
+                                        if (!response.ok) {
+                                          const errorData = await response.json();
+                                          throw new Error(errorData.error || '보드 삭제 실패');
+                                        }
+                                        
+                                        setShowBoardSelector(false);
+                                        
+                                        // 보드 목록 새로고침
+                                        await loadBoards();
+                                        
+                                        // 보드가 없으면 초기 설정 모달 표시
+                                        const boardsList = await loadBoards();
+                                        if (boardsList.length === 0) {
+                                          setShowSetupModal(true);
+                                          setBoard(null);
+                                        } else {
+                                          // 활성 탭의 첫 번째 보드로 전환
+                                          const tabBoards = boardsList.filter((b: any) => b.type === activeTab);
+                                          if (tabBoards.length > 0) {
+                                            await loadBoard(tabBoards[0].id);
+                                          } else {
+                                            await loadBoard(boardsList[0].id);
+                                          }
+                                        }
+                                      } catch (error: any) {
+                                        logger.error('보드 삭제 오류:', error);
+                                        alert(error.message || '보드 삭제에 실패했습니다.');
+                                      }
+                                    }}
+                                    title="보드 삭제"
+                                  >
+                                    <Trash2 size={14} />
+                                  </button>
+                                )}
+                              </div>
+                            ))}
+                          <div className={styles.boardSelectorFooter}>
+                            <button
+                              className={styles.boardSelectorCreateBtn}
+                              onClick={() => {
+                                setShowBoardSelector(false);
+                                setShowSetupModal(true);
+                              }}
+                            >
+                              <Plus size={14} />
+                              새 보드 만들기
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  
+                  {/* 보드가 1개 이하인 경우 제목만 표시 */}
+                  {boards.filter(b => b.type === activeTab).length <= 1 && board && (
+                    <div className={styles.boardTitleWithActions}>
+                      <h1 className={styles.boardTitle} data-driver="board-title">
+                        {board.type === 'team' && <Users size={20} style={{ marginRight: '0.5rem', verticalAlign: 'middle' }} />}
+                        {board.type === 'personal' && <User size={20} style={{ marginRight: '0.5rem', verticalAlign: 'middle' }} />}
+                        {board.name}
+                      </h1>
+                      {/* 보드 삭제 버튼 (소유자만) */}
+                      {board.role === 'owner' && (
+                        <button
+                          className={styles.deleteBoardBtn}
+                          onClick={async () => {
+                            const boardTypeText = board.type === 'personal' ? '개인 보드' : '팀 보드';
+                            if (!confirm(`정말로 이 ${boardTypeText}를 삭제하시겠습니까? 보드의 모든 카드와 멤버 정보가 함께 삭제됩니다.`)) {
+                              return;
+                            }
+                            
+                            try {
+                              const response = await fetch(`/api/todo/board?id=${board.id}`, {
+                                method: 'DELETE',
+                              });
+                              
+                              if (!response.ok) {
+                                const errorData = await response.json();
+                                throw new Error(errorData.error || '보드 삭제 실패');
+                              }
+                              
+                              // 보드 목록 새로고침
+                              await loadBoards();
+                              
+                              // 보드가 없으면 초기 설정 모달 표시
+                              const boardsList = await loadBoards();
+                              if (boardsList.length === 0) {
+                                setShowSetupModal(true);
+                                setBoard(null);
+                              } else {
+                                // 활성 탭의 첫 번째 보드로 전환
+                                const tabBoards = boardsList.filter((b: any) => b.type === activeTab);
+                                if (tabBoards.length > 0) {
+                                  await loadBoard(tabBoards[0].id);
+                                } else {
+                                  await loadBoard(boardsList[0].id);
+                                }
+                              }
+                            } catch (error: any) {
+                              logger.error('보드 삭제 오류:', error);
+                              alert(error.message || '보드 삭제에 실패했습니다.');
+                            }
+                          }}
+                          title="보드 삭제"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+                {board && (
                 <div className={styles.boardHeaderActions}>
+                  {/* 보드 설정 버튼 (소유자인 경우) */}
+                  {board.role === 'owner' && (
+                    <button
+                      className={styles.boardSettingsBtn}
+                      onClick={() => setShowSetupModal(true)}
+                      title="보드 설정"
+                    >
+                      <Settings size={18} />
+                    </button>
+                  )}
                   {/* 날짜 필터 */}
                   <div className={styles.dateFilterContainer} ref={calendarRef}>
                     <button
@@ -1033,11 +1396,12 @@ export default function TodoBoardPage() {
                   <MoreVertical size={20} />
                 </button>
                 </div>
+                )}
               </div>
-            )}
 
-            <div className={styles.columnsContainer}>
-              {getAllColumns().map((column) => {
+            {board && (
+              <div className={styles.columnsContainer}>
+                {getAllColumns().map((column) => {
                 const columnCards = getCardsByStatus(column.id);
                 const isCustom = !DEFAULT_COLUMNS.find(c => c.id === column.id);
                 return (
@@ -1104,7 +1468,8 @@ export default function TodoBoardPage() {
                 리스트 추가
               </button>
               )}
-            </div>
+              </div>
+            )}
 
             <DragOverlay>
               {activeId ? (
@@ -1117,7 +1482,21 @@ export default function TodoBoardPage() {
         {showSetupModal && (
           <BoardSetupModal
             board={board}
-            onClose={() => setShowSetupModal(false)}
+            defaultType={activeTab}
+            onClose={() => {
+              setShowSetupModal(false);
+              // 모달 닫을 때 보드가 없으면 보드 목록 다시 확인
+              if (!board) {
+                loadBoards().then((boardsList) => {
+                  if (boardsList.length > 0) {
+                    const tabBoards = boardsList.filter((b: any) => b.type === activeTab);
+                    if (tabBoards.length > 0) {
+                      loadBoard(tabBoards[0].id);
+                    }
+                  }
+                });
+              }
+            }}
             onComplete={handleSetupComplete}
             onUpdate={loadBoard}
           />
@@ -1134,6 +1513,12 @@ export default function TodoBoardPage() {
             }}
             onUpdate={handleCardUpdate}
             onDelete={handleCardDelete}
+            onBoardChange={() => {
+              // 보드 변경 시 현재 보드 다시 로드
+              if (board?.id) {
+                loadBoard(board.id);
+              }
+            }}
           />
         )}
 
@@ -1389,4 +1774,3 @@ function CardPreview({ card }: { card: Card }) {
     </div>
   );
 }
-

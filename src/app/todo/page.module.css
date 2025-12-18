@@ -44,10 +44,161 @@
   padding: 1rem 0;
 }
 
+.boardTitleSection {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex: 1;
+}
+
+.boardTabs {
+  display: flex;
+  gap: 0.5rem;
+  background: #252528;
+  border: 1px solid rgba(191, 193, 196, 0.1);
+  border-radius: 0.5rem;
+  padding: 0.25rem;
+}
+
+.boardTab {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  background: transparent;
+  border: none;
+  color: #BFC1C4;
+  border-radius: 0.375rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-size: 0.875rem;
+  font-weight: 500;
+  position: relative;
+}
+
+.boardTab:hover {
+  background: rgba(191, 193, 196, 0.05);
+  color: #ffffff;
+}
+
+.boardTabActive {
+  background: #3b82f6;
+  color: #ffffff;
+}
+
+.boardTabActive:hover {
+  background: #2563eb;
+}
+
+.boardTabCount {
+  background: rgba(255, 255, 255, 0.2);
+  padding: 0.125rem 0.5rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.createBoardBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  background: #3b82f6;
+  border: none;
+  border-radius: 0.5rem;
+  color: #ffffff;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.createBoardBtn:hover {
+  background: #2563eb;
+  transform: scale(1.05);
+}
+
+.boardTitleWithActions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.deleteBoardBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  background: transparent;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: 0.375rem;
+  color: #ef4444;
+  cursor: pointer;
+  transition: all 0.2s;
+  padding: 0;
+}
+
+.deleteBoardBtn:hover {
+  background: rgba(239, 68, 68, 0.1);
+  border-color: #ef4444;
+}
+
+.boardSelectorItemWrapper {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  width: 100%;
+}
+
+.boardItemDeleteBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  background: transparent;
+  border: none;
+  border-radius: 0.25rem;
+  color: #ef4444;
+  cursor: pointer;
+  transition: all 0.2s;
+  opacity: 0;
+  padding: 0;
+}
+
+.boardSelectorItemWrapper:hover .boardItemDeleteBtn {
+  opacity: 1;
+}
+
+.boardItemDeleteBtn:hover {
+  background: rgba(239, 68, 68, 0.1);
+  color: #dc2626;
+}
+
 .boardHeaderActions {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+}
+
+.boardSettingsBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  background: #252528;
+  border: 1px solid rgba(191, 193, 196, 0.1);
+  border-radius: 0.5rem;
+  color: #BFC1C4;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.boardSettingsBtn:hover {
+  background: #2d2d30;
+  border-color: rgba(191, 193, 196, 0.2);
+  color: #ffffff;
 }
 
 .boardTitle {
@@ -55,6 +206,119 @@
   font-weight: 900;
   color: #BFC1C4;
   margin: 0;
+  display: flex;
+  align-items: center;
+}
+
+.boardSelectorContainer {
+  position: relative;
+}
+
+.boardSelectorBtn {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: #252528;
+  border: 1px solid rgba(191, 193, 196, 0.1);
+  color: #BFC1C4;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.boardSelectorBtn:hover {
+  background: #2d2d30;
+  border-color: rgba(191, 193, 196, 0.2);
+}
+
+.boardSelectorDropdown {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  left: 0;
+  background: #252528;
+  border: 1px solid rgba(191, 193, 196, 0.1);
+  border-radius: 0.5rem;
+  min-width: 280px;
+  max-width: 400px;
+  max-height: 500px;
+  overflow-y: auto;
+  z-index: 100;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+}
+
+.boardSelectorSection {
+  padding: 0.5rem 0;
+}
+
+.boardSelectorSectionTitle {
+  padding: 0.5rem 1rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #9ca3af;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.boardSelectorItem {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.75rem 1rem;
+  background: transparent;
+  border: none;
+  color: #BFC1C4;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s;
+  font-size: 0.875rem;
+}
+
+.boardSelectorItem:hover {
+  background: rgba(191, 193, 196, 0.1);
+}
+
+.boardSelectorItemActive {
+  background: rgba(192, 192, 192, 0.15);
+  color: #C0C0C0;
+  font-weight: 600;
+}
+
+.boardRoleBadge {
+  margin-left: auto;
+  padding: 0.25rem 0.5rem;
+  background: rgba(192, 192, 192, 0.2);
+  border-radius: 0.25rem;
+  font-size: 0.75rem;
+  color: #C0C0C0;
+}
+
+.boardSelectorFooter {
+  padding: 0.5rem;
+  border-top: 1px solid rgba(191, 193, 196, 0.1);
+}
+
+.boardSelectorCreateBtn {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.75rem 1rem;
+  background: rgba(192, 192, 192, 0.1);
+  border: 1px solid rgba(191, 193, 196, 0.2);
+  border-radius: 0.375rem;
+  color: #BFC1C4;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-size: 0.875rem;
+}
+
+.boardSelectorCreateBtn:hover {
+  background: rgba(192, 192, 192, 0.2);
+  border-color: rgba(191, 193, 196, 0.3);
 }
 
 .toggleBtn {
@@ -893,5 +1157,3 @@
     min-width: 280px;
   }
 }
-
-

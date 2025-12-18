@@ -23,6 +23,7 @@ const nextConfig: NextConfig = {
     ];
   },
   webpack: (config, { isServer }) => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const webpack = require('webpack');
     
     // 서버 사이드에서만 react-pdf와 pdfjs-dist 제외

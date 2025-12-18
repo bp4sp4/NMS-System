@@ -95,6 +95,26 @@
   background: #6366f1;
 }
 
+.statusOption:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.boardMenuSection {
+  padding: 0.5rem 0;
+}
+
+.boardMenuSectionTitle {
+  padding: 0.5rem 1rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #9ca3af;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  margin-bottom: 0.25rem;
+}
+
 .headerActions {
   display: flex;
   align-items: center;
@@ -912,5 +932,3 @@
 .checklistInput::placeholder {
   color: rgba(255, 255, 255, 0.5);
 }
-
-

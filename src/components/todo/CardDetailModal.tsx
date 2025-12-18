@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { X, Trash2, Paperclip, MessageSquare, MoreVertical, Image as ImageIcon, File, Tag, Plus as PlusIcon } from "lucide-react";
+import { X, Trash2, Paperclip, MessageSquare, MoreVertical, Image as ImageIcon, File, Tag, Plus as PlusIcon, Move, User, Users } from "lucide-react";
 import styles from "./CardDetailModal.module.css";
 import { logger } from "@/lib/logger";
 
@@ -30,6 +30,13 @@ interface Board {
   custom_columns?: Array<{ id: string; label: string; position: number }>;
 }
 
+interface BoardOption {
+  id: string;
+  name: string;
+  type?: 'personal' | 'team';
+  role?: 'owner' | 'member';
+}
+
 interface CardDetailModalProps {
   card: Card;
   board: Board;
@@ -37,10 +44,11 @@ interface CardDetailModalProps {
   onClose: () => void;
   onUpdate: (card: Card) => void;
   onDelete: (cardId: string) => void;
+  onBoardChange?: () => void; // 보드 변경 시 페이지 새로고침용
 }
 
 
-export default function CardDetailModal({ card, board, userId, onUpdate, onDelete, onClose }: CardDetailModalProps) {
+export default function CardDetailModal({ card, board, userId, onUpdate, onDelete, onClose, onBoardChange }: CardDetailModalProps) {
   const [title, setTitle] = useState(card.title);
   const [description, setDescription] = useState(card.description || '');
   const [status, setStatus] = useState(card.status);
@@ -55,6 +63,9 @@ export default function CardDetailModal({ card, board, userId, onUpdate, onDelet
   const [newLabelName, setNewLabelName] = useState('');
   const [newLabelColor, setNewLabelColor] = useState('#6366f1');
   const [isAddingLabel, setIsAddingLabel] = useState(false);
+  const [showBoardSelector, setShowBoardSelector] = useState(false);
+  const [availableBoards, setAvailableBoards] = useState<BoardOption[]>([]);
+  const [isMovingCard, setIsMovingCard] = useState(false);
   const driverRef = useRef<any>(null);
   const isComposingRef = useRef(false);
   
@@ -76,6 +87,22 @@ export default function CardDetailModal({ card, board, userId, onUpdate, onDelet
     }));
     return [...defaultOptions, ...customOptions];
   };
+
+  // 보드 목록 로드
+  useEffect(() => {
+    const loadBoards = async () => {
+      try {
+        const response = await fetch('/api/todo/boards');
+        if (response.ok) {
+          const { boards: boardsData } = await response.json();
+          setAvailableBoards(boardsData || []);
+        }
+      } catch (error) {
+        logger.error('보드 목록 로드 오류:', error);
+      }
+    };
+    loadBoards();
+  }, []);
 
   useEffect(() => {
     setTitle(card.title);
@@ -403,6 +430,58 @@ export default function CardDetailModal({ card, board, userId, onUpdate, onDelet
     }
   };
 
+  // 보드 이동 핸들러
+  const handleMoveToBoard = async (targetBoardId: string) => {
+    if (targetBoardId === board.id) {
+      setShowBoardSelector(false);
+      return;
+    }
+
+    try {
+      setIsMovingCard(true);
+      
+      // 타겟 보드의 최대 position 찾기
+      const cardsResponse = await fetch(`/api/todo/cards?board_id=${targetBoardId}`);
+      if (!cardsResponse.ok) throw new Error('카드 목록 조회 실패');
+      
+      const { cards: targetCards } = await cardsResponse.json();
+      const maxPosition = targetCards?.reduce((max: number, c: any) => Math.max(max, c.position), -1) ?? -1;
+
+      // 카드 이동 (board_id와 position 업데이트)
+      const response = await fetch('/api/todo/cards', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: card.id,
+          board_id: targetBoardId,
+          position: maxPosition + 1,
+        }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || '보드 이동 실패');
+      }
+
+      const { card: updatedCard } = await response.json();
+      
+      // 모달 닫고 페이지 새로고침
+      onClose();
+      if (onBoardChange) {
+        onBoardChange();
+      } else {
+        // 페이지 새로고침
+        window.location.reload();
+      }
+    } catch (error: any) {
+      logger.error('보드 이동 오류:', error);
+      alert(error.message || '보드 이동에 실패했습니다.');
+    } finally {
+      setIsMovingCard(false);
+      setShowBoardSelector(false);
+    }
+  };
+
   const handleStatusChange = async (newStatus: string) => {
     if (status === newStatus) {
       setShowStatusDropdown(false);
@@ -700,6 +779,62 @@ export default function CardDetailModal({ card, board, userId, onUpdate, onDelet
               </div>
             )}
           </div>
+
+          {/* 보드 이동 드롭다운 */}
+          {availableBoards.length > 1 && (
+            <div className={styles.statusDropdown} style={{ marginLeft: '0.5rem' }}>
+              <button
+                className={styles.statusButton}
+                onClick={() => setShowBoardSelector(!showBoardSelector)}
+                disabled={isMovingCard}
+                title="다른 보드로 이동"
+              >
+                <Move size={16} />
+                <span style={{ marginLeft: '0.25rem' }}>보드 이동</span>
+                <span className={styles.chevron}>⌄</span>
+              </button>
+              {showBoardSelector && (
+                <div className={styles.statusMenu} style={{ minWidth: '200px' }}>
+                  <div className={styles.boardMenuSection}>
+                    <div className={styles.boardMenuSectionTitle}>개인 보드</div>
+                    {availableBoards
+                      .filter(b => b.type === 'personal')
+                      .map((b) => (
+                        <button
+                          key={b.id}
+                          className={`${styles.statusOption} ${board.id === b.id ? styles.active : ''}`}
+                          onClick={() => handleMoveToBoard(b.id)}
+                          disabled={isMovingCard || board.id === b.id}
+                        >
+                          <User size={14} style={{ marginRight: '0.5rem' }} />
+                          {b.name}
+                          {board.id === b.id && <span style={{ marginLeft: 'auto' }}>현재</span>}
+                        </button>
+                      ))}
+                  </div>
+                  {availableBoards.some(b => b.type === 'team') && (
+                    <div className={styles.boardMenuSection}>
+                      <div className={styles.boardMenuSectionTitle}>팀 보드</div>
+                      {availableBoards
+                        .filter(b => b.type === 'team')
+                        .map((b) => (
+                          <button
+                            key={b.id}
+                            className={`${styles.statusOption} ${board.id === b.id ? styles.active : ''}`}
+                            onClick={() => handleMoveToBoard(b.id)}
+                            disabled={isMovingCard || board.id === b.id}
+                          >
+                            <Users size={14} style={{ marginRight: '0.5rem' }} />
+                            {b.name}
+                            {board.id === b.id && <span style={{ marginLeft: 'auto' }}>현재</span>}
+                          </button>
+                        ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           <div className={styles.headerActions}>
             <input
@@ -1152,4 +1287,3 @@ export default function CardDetailModal({ card, board, userId, onUpdate, onDelet
     </>
   );
 }
-

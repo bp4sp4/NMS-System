@@ -22,15 +22,32 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Database client not available" }, { status: 500 });
     }
 
-    // 보드 소유 확인
+    // 보드 접근 권한 확인 (소유자 또는 멤버)
     const { data: board, error: boardError } = await client
       .from("todo_boards")
-      .select("id")
+      .select("id, user_id")
       .eq("id", boardId)
-      .eq("user_id", userId)
       .single();
 
     if (boardError || !board) {
+      return NextResponse.json(
+        { error: "보드를 찾을 수 없습니다." },
+        { status: 404 }
+      );
+    }
+
+    // 소유자인지 확인
+    const isOwner = board.user_id === userId;
+    
+    // 멤버인지 확인
+    const { data: memberCheck } = await client
+      .from("todo_board_members")
+      .select("id")
+      .eq("board_id", boardId)
+      .eq("user_id", userId)
+      .single();
+
+    if (!isOwner && !memberCheck) {
       return NextResponse.json(
         { error: "권한이 없습니다." },
         { status: 403 }
@@ -78,15 +95,32 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Database client not available" }, { status: 500 });
     }
 
-    // 보드 소유 확인
+    // 보드 접근 권한 확인 (소유자 또는 멤버)
     const { data: board, error: boardError } = await client
       .from("todo_boards")
-      .select("id")
+      .select("id, user_id")
       .eq("id", board_id)
-      .eq("user_id", userId)
       .single();
 
     if (boardError || !board) {
+      return NextResponse.json(
+        { error: "보드를 찾을 수 없습니다." },
+        { status: 404 }
+      );
+    }
+
+    // 소유자인지 확인
+    const isOwner = board.user_id === userId;
+    
+    // 멤버인지 확인
+    const { data: memberCheck } = await client
+      .from("todo_board_members")
+      .select("id")
+      .eq("board_id", board_id)
+      .eq("user_id", userId)
+      .single();
+
+    if (!isOwner && !memberCheck) {
       return NextResponse.json(
         { error: "권한이 없습니다." },
         { status: 403 }
@@ -149,7 +183,7 @@ export async function PUT(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { id, title, description, status, position, cover_image, labels, checklist } = body;
+    const { id, title, description, status, position, cover_image, labels, checklist, board_id } = body;
 
     if (!id) {
       return NextResponse.json(
@@ -163,10 +197,10 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: "Database client not available" }, { status: 500 });
     }
 
-    // 카드 소유 확인 (보드를 통해)
+    // 카드 접근 권한 확인 (보드를 통해)
     const { data: card, error: cardError } = await client
       .from("todo_cards")
-      .select("board_id, todo_boards!inner(user_id)")
+      .select("board_id, todo_boards!inner(id, user_id)")
       .eq("id", id)
       .single();
 
@@ -178,7 +212,20 @@ export async function PUT(request: NextRequest) {
     }
 
     const board = card.todo_boards as any;
-    if (board.user_id !== userId) {
+    const boardId = board.id;
+    
+    // 소유자인지 확인
+    const isOwner = board.user_id === userId;
+    
+    // 멤버인지 확인
+    const { data: memberCheck } = await client
+      .from("todo_board_members")
+      .select("id")
+      .eq("board_id", boardId)
+      .eq("user_id", userId)
+      .single();
+
+    if (!isOwner && !memberCheck) {
       return NextResponse.json(
         { error: "권한이 없습니다." },
         { status: 403 }
@@ -196,6 +243,41 @@ export async function PUT(request: NextRequest) {
     if (cover_image !== undefined) updateData.cover_image = cover_image;
     if (labels !== undefined) updateData.labels = labels;
     if (checklist !== undefined) updateData.checklist = checklist;
+    
+    // board_id 변경 시 권한 확인
+    if (board_id !== undefined && board_id !== card.board_id) {
+      // 타겟 보드 접근 권한 확인
+      const { data: targetBoard, error: targetBoardError } = await client
+        .from("todo_boards")
+        .select("id, user_id")
+        .eq("id", board_id)
+        .single();
+
+      if (targetBoardError || !targetBoard) {
+        return NextResponse.json(
+          { error: "이동할 보드를 찾을 수 없습니다." },
+          { status: 404 }
+        );
+      }
+
+      // 타겟 보드 접근 권한 확인
+      const isTargetOwner = targetBoard.user_id === userId;
+      const { data: targetMemberCheck } = await client
+        .from("todo_board_members")
+        .select("id")
+        .eq("board_id", board_id)
+        .eq("user_id", userId)
+        .single();
+
+      if (!isTargetOwner && !targetMemberCheck) {
+        return NextResponse.json(
+          { error: "이동할 보드에 대한 권한이 없습니다." },
+          { status: 403 }
+        );
+      }
+
+      updateData.board_id = board_id;
+    }
 
     const { data, error } = await client
       .from("todo_cards")
@@ -237,10 +319,10 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: "Database client not available" }, { status: 500 });
     }
 
-    // 카드 소유 확인
+    // 카드 접근 권한 확인
     const { data: card, error: cardError } = await client
       .from("todo_cards")
-      .select("board_id, todo_boards!inner(user_id)")
+      .select("board_id, todo_boards!inner(id, user_id)")
       .eq("id", id)
       .single();
 
@@ -252,7 +334,20 @@ export async function DELETE(request: NextRequest) {
     }
 
     const board = card.todo_boards as any;
-    if (board.user_id !== userId) {
+    const boardId = board.id;
+    
+    // 소유자인지 확인
+    const isOwner = board.user_id === userId;
+    
+    // 멤버인지 확인
+    const { data: memberCheck } = await client
+      .from("todo_board_members")
+      .select("id")
+      .eq("board_id", boardId)
+      .eq("user_id", userId)
+      .single();
+
+    if (!isOwner && !memberCheck) {
       return NextResponse.json(
         { error: "권한이 없습니다." },
         { status: 403 }

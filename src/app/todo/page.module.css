@@ -546,6 +546,11 @@
   opacity: 0.8;
 }
 
+.cardDescription del {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+
 .cardMeta {
   display: flex;
   align-items: center;

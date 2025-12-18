@@ -93,14 +93,37 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // 상태에 따른 자동 라벨 생성
+    const getStatusLabel = (cardStatus: string) => {
+      const statusMap: { [key: string]: { name: string; color: string } } = {
+        todo: { name: "예정", color: "#ef4444" }, // 빨간색
+        doing: { name: "진행중", color: "#f59e0b" }, // 노란색
+        done: { name: "완료", color: "#10b981" }, // 초록색
+      };
+      return statusMap[cardStatus] || null;
+    };
+
+    const cardStatus = status || "todo";
+    const statusLabel = getStatusLabel(cardStatus);
+    const initialLabels = statusLabel
+      ? [
+          {
+            id: `status-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+            name: statusLabel.name,
+            color: statusLabel.color,
+          },
+        ]
+      : [];
+
     const { data, error } = await client
       .from("todo_cards")
       .insert({
         board_id,
         title: title.trim(),
         description: description || null,
-        status: status || "todo",
+        status: cardStatus,
         position: position ?? 0,
+        labels: initialLabels,
       })
       .select()
       .single();

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { X, Trash2, Paperclip, MessageSquare, MoreVertical, Image as ImageIcon, File, CheckSquare, Tag, Plus as PlusIcon } from "lucide-react";
+import { X, Trash2, Paperclip, MessageSquare, MoreVertical, Image as ImageIcon, File, Tag, Plus as PlusIcon } from "lucide-react";
 import styles from "./CardDetailModal.module.css";
 import { logger } from "@/lib/logger";
 
@@ -9,12 +9,6 @@ interface Label {
   id: string;
   name: string;
   color: string;
-}
-
-interface ChecklistItem {
-  id: string;
-  text: string;
-  checked: boolean;
 }
 
 interface Card {
@@ -28,7 +22,6 @@ interface Card {
   updated_at: string;
   cover_image?: string | null;
   labels?: Label[];
-  checklist?: ChecklistItem[];
 }
 
 interface Board {
@@ -59,13 +52,10 @@ export default function CardDetailModal({ card, board, userId, onUpdate, onDelet
   const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
   const [showFileSizeError, setShowFileSizeError] = useState(false);
   const [labels, setLabels] = useState<Label[]>(card.labels || []);
-  const [checklist, setChecklist] = useState<ChecklistItem[]>(card.checklist || []);
-  const [newChecklistItem, setNewChecklistItem] = useState('');
   const [newLabelName, setNewLabelName] = useState('');
   const [newLabelColor, setNewLabelColor] = useState('#6366f1');
   const [isAddingLabel, setIsAddingLabel] = useState(false);
   const driverRef = useRef<any>(null);
-  const isAddingChecklistItemRef = useRef(false);
   const isComposingRef = useRef(false);
   
   // 라벨 색상 옵션
@@ -93,7 +83,6 @@ export default function CardDetailModal({ card, board, userId, onUpdate, onDelet
     setStatus(card.status);
     setCoverImage(card.cover_image);
     setLabels(card.labels || []);
-    setChecklist(card.checklist || []);
     // 첨부파일 목록 로드 (카드에 attachments 필드가 있다면)
     let loadedAttachments: any[] = [];
     try {
@@ -335,129 +324,6 @@ export default function CardDetailModal({ card, board, userId, onUpdate, onDelet
     }
   };
 
-  // 체크리스트 관련 함수들
-  const handleAddChecklistItem = async () => {
-    // 중복 실행 방지
-    if (isAddingChecklistItemRef.current) return;
-    
-    const trimmedText = newChecklistItem.trim();
-    if (!trimmedText) return;
-    
-    // 플래그 설정
-    isAddingChecklistItemRef.current = true;
-    
-    const newItem: ChecklistItem = {
-      id: Date.now().toString(),
-      text: trimmedText,
-      checked: false,
-    };
-    
-    const updatedChecklist = [...checklist, newItem];
-    setChecklist(updatedChecklist);
-    
-    // 입력 필드 비우기 (다음 틱에서 처리하여 IME 조합 완료 대기)
-    setTimeout(() => {
-      setNewChecklistItem('');
-    }, 0);
-    
-    // 즉시 저장
-    try {
-      const response = await fetch('/api/todo/cards', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: card.id,
-          checklist: updatedChecklist,
-        }),
-      });
-
-      if (response.ok) {
-        const { card: updatedCard } = await response.json();
-        onUpdate(updatedCard);
-      }
-    } catch (error) {
-      logger.error('체크리스트 업데이트 오류:', error);
-      // 오류 발생 시 입력 필드 복원
-      setNewChecklistItem(trimmedText);
-    } finally {
-      // 플래그 해제
-      isAddingChecklistItemRef.current = false;
-    }
-  };
-
-  const handleToggleChecklistItem = async (itemId: string) => {
-    const updatedChecklist = checklist.map(item =>
-      item.id === itemId ? { ...item, checked: !item.checked } : item
-    );
-    setChecklist(updatedChecklist);
-    
-    try {
-      const response = await fetch('/api/todo/cards', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: card.id,
-          checklist: updatedChecklist,
-        }),
-      });
-
-      if (response.ok) {
-        const { card: updatedCard } = await response.json();
-        onUpdate(updatedCard);
-      }
-    } catch (error) {
-      logger.error('체크리스트 업데이트 오류:', error);
-    }
-  };
-
-  const handleDeleteChecklistItem = async (itemId: string) => {
-    const updatedChecklist = checklist.filter(item => item.id !== itemId);
-    setChecklist(updatedChecklist);
-    
-    try {
-      const response = await fetch('/api/todo/cards', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: card.id,
-          checklist: updatedChecklist,
-        }),
-      });
-
-      if (response.ok) {
-        const { card: updatedCard } = await response.json();
-        onUpdate(updatedCard);
-      }
-    } catch (error) {
-      logger.error('체크리스트 업데이트 오류:', error);
-    }
-  };
-
-  const handleUpdateChecklistItemText = async (itemId: string, newText: string) => {
-    const updatedChecklist = checklist.map(item =>
-      item.id === itemId ? { ...item, text: newText } : item
-    );
-    setChecklist(updatedChecklist);
-    
-    try {
-      const response = await fetch('/api/todo/cards', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: card.id,
-          checklist: updatedChecklist,
-        }),
-      });
-
-      if (response.ok) {
-        const { card: updatedCard } = await response.json();
-        onUpdate(updatedCard);
-      }
-    } catch (error) {
-      logger.error('체크리스트 업데이트 오류:', error);
-    }
-  };
-
   // 라벨 관련 함수들
   const handleAddLabel = async () => {
     if (!newLabelName.trim()) return;
@@ -515,10 +381,6 @@ export default function CardDetailModal({ card, board, userId, onUpdate, onDelet
     }
   };
 
-  // 체크리스트 진행률 계산
-  const checklistProgress = checklist.length > 0
-    ? Math.round((checklist.filter(item => item.checked).length / checklist.length) * 100)
-    : 0;
 
   const handleDelete = async () => {
     if (!confirm('정말로 이 카드를 삭제하시겠습니까?')) return;
@@ -548,12 +410,40 @@ export default function CardDetailModal({ card, board, userId, onUpdate, onDelet
     }
 
     try {
+      // 상태에 따른 라벨 매핑
+      const getStatusLabel = (cardStatus: string) => {
+        const statusMap: { [key: string]: { name: string; color: string } } = {
+          todo: { name: "예정", color: "#ef4444" }, // 빨간색
+          doing: { name: "진행중", color: "#f59e0b" }, // 노란색
+          done: { name: "완료", color: "#10b981" }, // 초록색
+        };
+        return statusMap[cardStatus] || null;
+      };
+
+      // 기존 라벨에서 상태 라벨 제거 ("예정", "진행중", "완료")
+      const statusLabelNames = ["예정", "진행중", "완료"];
+      const otherLabels = labels.filter(label => !statusLabelNames.includes(label.name));
+      
+      // 새로운 상태 라벨 추가
+      const newStatusLabel = getStatusLabel(newStatus);
+      const updatedLabels = newStatusLabel
+        ? [
+            ...otherLabels,
+            {
+              id: `status-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+              name: newStatusLabel.name,
+              color: newStatusLabel.color,
+            },
+          ]
+        : otherLabels;
+
       const response = await fetch('/api/todo/cards', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           id: card.id,
           status: newStatus,
+          labels: updatedLabels,
         }),
       });
 
@@ -564,6 +454,7 @@ export default function CardDetailModal({ card, board, userId, onUpdate, onDelet
 
       const { card: updatedCard } = await response.json();
       setStatus(newStatus);
+      setLabels(updatedLabels);
       onUpdate(updatedCard);
       setShowStatusDropdown(false);
     } catch (error) {
@@ -629,12 +520,14 @@ export default function CardDetailModal({ card, board, userId, onUpdate, onDelet
   };
 
   const handleAttachmentUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
 
-    // 파일 크기 체크 (10MB)
+    // 파일 크기 체크 (10MB) - 모든 파일 확인
     const maxSize = 10 * 1024 * 1024;
-    if (file.size > maxSize) {
+    const invalidFiles = Array.from(files).filter(file => file.size > maxSize);
+    
+    if (invalidFiles.length > 0) {
       setShowFileSizeError(true);
       e.target.value = '';
       return;
@@ -642,27 +535,44 @@ export default function CardDetailModal({ card, board, userId, onUpdate, onDelet
 
     try {
       setIsUploadingAttachment(true);
-      const formData = new FormData();
-      formData.append('file', file);
-      formData.append('userId', userId);
-      formData.append('cardId', card.id);
+      
+      // 모든 파일을 순차적으로 업로드
+      const uploadedAttachments: any[] = [];
+      
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('userId', userId);
+        formData.append('cardId', card.id);
 
-      const uploadResponse = await fetch('/api/todo/upload-attachment', {
-        method: 'POST',
-        body: formData,
-      });
+        const uploadResponse = await fetch('/api/todo/upload-attachment', {
+          method: 'POST',
+          body: formData,
+        });
 
-      if (!uploadResponse.ok) {
-        const errorData = await uploadResponse.json();
-        throw new Error(errorData.error || '첨부파일 업로드 실패');
+        if (!uploadResponse.ok) {
+          const errorData = await uploadResponse.json();
+          throw new Error(errorData.error || `첨부파일 업로드 실패: ${file.name}`);
+        }
+
+        const { attachment } = await uploadResponse.json();
+        uploadedAttachments.push(attachment);
       }
 
-      const { attachment } = await uploadResponse.json();
-      setAttachments(prev => [...prev, attachment]);
+      // 모든 업로드가 완료된 후 상태 업데이트
+      setAttachments(prev => {
+        return [...prev, ...uploadedAttachments];
+      });
       
       // 카드 정보도 업데이트하여 새로고침 시에도 유지되도록
-      const updatedCard = { ...card, attachments: [...attachments, attachment] };
-      onUpdate(updatedCard as Card);
+      // 상태 업데이트 후 useEffect에서 처리하도록 변경
+      const updatedAttachments = [...attachments, ...uploadedAttachments];
+      const updatedCard = { ...card, attachments: updatedAttachments };
+      // setTimeout을 사용하여 렌더링 완료 후 업데이트
+      setTimeout(() => {
+        onUpdate(updatedCard as Card);
+      }, 0);
       
       // 파일 입력 초기화
       e.target.value = '';
@@ -692,7 +602,10 @@ export default function CardDetailModal({ card, board, userId, onUpdate, onDelet
       
       // 카드 정보도 업데이트하여 새로고침 시에도 유지되도록
       const updatedCard = { ...card, attachments: updatedAttachments };
-      onUpdate(updatedCard as Card);
+      // setTimeout을 사용하여 렌더링 완료 후 업데이트
+      setTimeout(() => {
+        onUpdate(updatedCard as Card);
+      }, 0);
     } catch (error) {
       logger.error('첨부파일 삭제 오류:', error);
       alert('첨부파일 삭제에 실패했습니다.');
@@ -703,6 +616,41 @@ export default function CardDetailModal({ card, board, userId, onUpdate, onDelet
     if (bytes < 1024) return bytes + ' B';
     if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
     return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+  };
+
+  // 취소선 포맷팅 함수
+  const formatDescription = (text: string): string => {
+    if (!text) return '';
+    
+    // HTML 이스케이프 처리
+    const escapeHtml = (str: string) => {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    };
+    
+    // 줄 단위로 처리
+    const lines = text.split('\n');
+    const formattedLines = lines.map(line => {
+      let formattedLine = escapeHtml(line);
+      
+      // ~~텍스트~~ 형식 (양쪽 다 있는 경우) - 가장 우선순위
+      formattedLine = formattedLine.replace(/~~([^~]+?)~~/g, '<del>$1</del>');
+      
+      // ~~~텍스트 형식 (3개 이상 틸드로 시작, 줄 끝까지)
+      formattedLine = formattedLine.replace(/~~~+\s*([^~\n]*?)$/g, '<del>$1</del>');
+      
+      // 텍스트~~ 형식 (끝에 틸드 2개 이상, 시작 틸드 없는 경우)
+      formattedLine = formattedLine.replace(/([^~\n]+?)~~(?!~)/g, '<del>$1</del>');
+      
+      // ~~텍스트 형식 (시작에 틸드 2개, 끝 틸드 없는 경우)
+      formattedLine = formattedLine.replace(/~~([^~\n]+?)(?!~)/g, '<del>$1</del>');
+      
+      return formattedLine;
+    });
+    
+    // 줄바꿈으로 다시 합치기
+    return formattedLines.join('<br />');
   };
 
   return (
@@ -837,17 +785,110 @@ export default function CardDetailModal({ card, board, userId, onUpdate, onDelet
             </div>
             {isEditingDescription ? (
               <div className={styles.descriptionEdit}>
+                <div className={styles.descriptionToolbar}>
+                  <button
+                    type="button"
+                    className={styles.formatButton}
+                    onClick={() => {
+                      const textarea = document.querySelector(`.${styles.descriptionInput}`) as HTMLTextAreaElement;
+                      if (!textarea) return;
+                      
+                      const start = textarea.selectionStart;
+                      const end = textarea.selectionEnd;
+                      const selectedText = description.substring(start, end);
+                      
+                      if (selectedText) {
+                        // 선택된 텍스트가 이미 취소선인 경우 제거, 아닌 경우 추가
+                        let newText;
+                        if (selectedText.startsWith('~~') && selectedText.endsWith('~~')) {
+                          newText = selectedText.slice(2, -2);
+                        } else {
+                          newText = `~~${selectedText}~~`;
+                        }
+                        
+                        const newDescription = 
+                          description.substring(0, start) + 
+                          newText + 
+                          description.substring(end);
+                        setDescription(newDescription);
+                        
+                        // 커서 위치 조정
+                        setTimeout(() => {
+                          textarea.focus();
+                          const newCursorPos = start + newText.length;
+                          textarea.setSelectionRange(newCursorPos, newCursorPos);
+                        }, 0);
+                      } else {
+                        // 텍스트가 선택되지 않은 경우 커서 위치에 삽입
+                        const newDescription = 
+                          description.substring(0, start) + 
+                          '~~~~' + 
+                          description.substring(end);
+                        setDescription(newDescription);
+                        
+                        // 커서를 중간(~~|~~)에 위치
+                        setTimeout(() => {
+                          textarea.focus();
+                          textarea.setSelectionRange(start + 2, start + 2);
+                        }, 0);
+                      }
+                    }}
+                    title="취소선 (Ctrl+S)"
+                  >
+                    <s>S</s>
+                  </button>
+                </div>
                 <textarea
                   className={styles.descriptionInput}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  onBlur={handleSave}
                   onKeyDown={(e) => {
+                    // Ctrl+S로 취소선 추가/제거
+                    if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+                      e.preventDefault();
+                      const textarea = e.target as HTMLTextAreaElement;
+                      const start = textarea.selectionStart;
+                      const end = textarea.selectionEnd;
+                      const selectedText = description.substring(start, end);
+                      
+                      if (selectedText) {
+                        let newText;
+                        if (selectedText.startsWith('~~') && selectedText.endsWith('~~')) {
+                          newText = selectedText.slice(2, -2);
+                        } else {
+                          newText = `~~${selectedText}~~`;
+                        }
+                        
+                        const newDescription = 
+                          description.substring(0, start) + 
+                          newText + 
+                          description.substring(end);
+                        setDescription(newDescription);
+                        
+                        setTimeout(() => {
+                          textarea.focus();
+                          const newCursorPos = start + newText.length;
+                          textarea.setSelectionRange(newCursorPos, newCursorPos);
+                        }, 0);
+                      } else {
+                        const newDescription = 
+                          description.substring(0, start) + 
+                          '~~~~' + 
+                          description.substring(end);
+                        setDescription(newDescription);
+                        
+                        setTimeout(() => {
+                          textarea.focus();
+                          textarea.setSelectionRange(start + 2, start + 2);
+                        }, 0);
+                      }
+                    }
                     if (e.key === 'Escape') {
                       setIsEditingDescription(false);
                       setDescription(card.description || '');
                     }
                   }}
+                  onBlur={handleSave}
                   rows={4}
                   autoFocus
                 />
@@ -857,9 +898,12 @@ export default function CardDetailModal({ card, board, userId, onUpdate, onDelet
                 className={styles.description}
                 data-driver="card-description"
                 onClick={() => setIsEditingDescription(true)}
-              >
-                {description || '더 자세한 설명을 추가하세요...'}
-              </div>
+                dangerouslySetInnerHTML={{
+                  __html: description
+                    ? formatDescription(description)
+                    : '더 자세한 설명을 추가하세요...'
+                }}
+              />
             )}
           </div>
 
@@ -875,6 +919,7 @@ export default function CardDetailModal({ card, board, userId, onUpdate, onDelet
                 type="file"
                 id="attachment-file-input"
                 accept="*/*"
+                multiple
                 onChange={handleAttachmentUpload}
                 className={styles.hiddenInput}
                 style={{ display: 'none' }}
@@ -883,34 +928,53 @@ export default function CardDetailModal({ card, board, userId, onUpdate, onDelet
             </div>
             {attachments.length > 0 && (
               <div className={styles.attachmentsList}>
-                {attachments.map((attachment) => (
-                  <div key={attachment.id} className={styles.attachment}>
-                    <div className={styles.attachmentInfo}>
-                      <div className={styles.attachmentName}>{attachment.file_name}</div>
-                      <div className={styles.attachmentMeta}>
-                        {formatFileSize(attachment.file_size)} • {attachment.mime_type}
+                {attachments.map((attachment) => {
+                  const isImage = attachment.mime_type?.startsWith('image/') || false;
+                  return (
+                    <div key={attachment.id} className={styles.attachment}>
+                      {isImage && (
+                        <img
+                          src={attachment.file_url}
+                          alt={attachment.file_name}
+                          className={styles.attachmentThumbnail}
+                          onError={(e) => {
+                            // 이미지 로드 실패 시 썸네일 숨김
+                            (e.target as HTMLImageElement).style.display = 'none';
+                          }}
+                        />
+                      )}
+                      {!isImage && (
+                        <div className={styles.attachmentIcon}>
+                          <File size={24} />
+                        </div>
+                      )}
+                      <div className={styles.attachmentInfo}>
+                        <div className={styles.attachmentName}>{attachment.file_name}</div>
+                        <div className={styles.attachmentMeta}>
+                          {formatFileSize(attachment.file_size)} • {attachment.mime_type}
+                        </div>
+                      </div>
+                      <div className={styles.attachmentActions}>
+                        <a
+                          href={attachment.file_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={styles.attachmentButton}
+                          title="다운로드"
+                        >
+                          →
+                        </a>
+                        <button
+                          className={styles.attachmentButton}
+                          onClick={() => handleAttachmentDelete(attachment.id)}
+                          title="삭제"
+                        >
+                          <Trash2 size={16} />
+                        </button>
                       </div>
                     </div>
-                    <div className={styles.attachmentActions}>
-                      <a
-                        href={attachment.file_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={styles.attachmentButton}
-                        title="다운로드"
-                      >
-                        →
-                      </a>
-                      <button
-                        className={styles.attachmentButton}
-                        onClick={() => handleAttachmentDelete(attachment.id)}
-                        title="삭제"
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
             {attachments.length === 0 && (
@@ -997,83 +1061,6 @@ export default function CardDetailModal({ card, board, userId, onUpdate, onDelet
                   </div>
                 </div>
               )}
-            </div>
-          </div>
-
-          {/* Checklist */}
-          <div className={styles.section}>
-            <div className={styles.sectionHeader}>
-              <CheckSquare size={18} className={styles.sectionIcon} />
-              <h3 className={styles.sectionTitle}>체크리스트</h3>
-              {checklist.length > 0 && (
-                <span className={styles.checklistProgress}>
-                  {checklistProgress}%
-                </span>
-              )}
-            </div>
-            {checklist.length > 0 && (
-              <div className={styles.checklistProgressBar}>
-                <div
-                  className={styles.checklistProgressFill}
-                  style={{ width: `${checklistProgress}%` }}
-                />
-              </div>
-            )}
-            <div className={styles.checklistContainer}>
-              {checklist.map((item) => (
-                <div key={item.id} className={styles.checklistItem}>
-                  <input
-                    type="checkbox"
-                    checked={item.checked}
-                    onChange={() => handleToggleChecklistItem(item.id)}
-                    className={styles.checkbox}
-                  />
-                  <input
-                    type="text"
-                    className={`${styles.checklistItemInput} ${item.checked ? styles.checked : ''}`}
-                    value={item.text}
-                    onChange={(e) => handleUpdateChecklistItemText(item.id, e.target.value)}
-                    onBlur={() => {
-                      if (!item.text.trim()) {
-                        handleDeleteChecklistItem(item.id);
-                      }
-                    }}
-                  />
-                  <button
-                    className={styles.checklistItemDelete}
-                    onClick={() => handleDeleteChecklistItem(item.id)}
-                    title="삭제"
-                  >
-                    <X size={14} />
-                  </button>
-                </div>
-              ))}
-              <div className={styles.addChecklistItem}>
-                <input
-                  type="text"
-                  className={styles.checklistInput}
-                  placeholder="체크리스트 항목 추가"
-                  value={newChecklistItem}
-                  onChange={(e) => setNewChecklistItem(e.target.value)}
-                  onCompositionStart={() => {
-                    isComposingRef.current = true;
-                  }}
-                  onCompositionEnd={() => {
-                    isComposingRef.current = false;
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      // IME 조합 중이면 처리하지 않음
-                      if (isComposingRef.current || (e.nativeEvent as any).isComposing) {
-                        return;
-                      }
-                      e.preventDefault();
-                      e.stopPropagation();
-                      handleAddChecklistItem();
-                    }
-                  }}
-                />
-              </div>
             </div>
           </div>
 

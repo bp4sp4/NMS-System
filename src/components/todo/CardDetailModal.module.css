@@ -295,12 +295,49 @@
   opacity: 0.9;
 }
 
+.description del {
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+
 .description:hover {
   background: rgba(255, 255, 255, 0.05);
 }
 
 .descriptionEdit {
   margin-top: 0.5rem;
+}
+
+.descriptionToolbar {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  padding: 0.5rem;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 0.375rem;
+}
+
+.formatButton {
+  background: rgba(255, 255, 255, 0.1);
+  border: none;
+  border-radius: 0.25rem;
+  color: #FFFFFF;
+  padding: 0.375rem 0.75rem;
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: background 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.formatButton:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.formatButton s {
+  text-decoration: none;
 }
 
 .descriptionInput {
@@ -345,6 +382,25 @@
   border-radius: 0.375rem;
   object-fit: cover;
   flex-shrink: 0;
+  cursor: pointer;
+  transition: transform 0.2s;
+}
+
+.attachmentThumbnail:hover {
+  transform: scale(1.05);
+}
+
+.attachmentIcon {
+  width: 60px;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 0.375rem;
+  flex-shrink: 0;
+  color: #FFFFFF;
+  opacity: 0.7;
 }
 
 .attachmentInfo {

@@ -31,12 +31,6 @@ interface Label {
   color: string;
 }
 
-interface ChecklistItem {
-  id: string;
-  text: string;
-  checked: boolean;
-}
-
 interface Card {
   id: string;
   board_id: string;
@@ -49,7 +43,6 @@ interface Card {
   cover_image?: string | null;
   attachments?: Array<{ id: string; file_name: string; file_url: string; file_size: number; mime_type: string }>;
   labels?: Label[];
-  checklist?: ChecklistItem[];
 }
 
 const DEFAULT_COLUMNS = [
@@ -518,29 +511,42 @@ export default function TodoBoardPage() {
     
     // 같은 컬럼 내에서 이동 (카드 위에 드롭)
     if (activeCard.status === newStatus && !isColumn) {
-      const oldIndex = cards.findIndex(c => c.id === active.id);
-      const newIndex = cards.findIndex(c => c.id === over.id);
+      // 같은 상태의 카드들만 가져와서 정렬
+      const statusCards = cards.filter(c => c.status === newStatus).sort((a, b) => a.position - b.position);
+      const oldIndex = statusCards.findIndex(c => c.id === active.id);
+      const newIndex = statusCards.findIndex(c => c.id === over.id);
       
       if (oldIndex !== -1 && newIndex !== -1 && oldIndex !== newIndex) {
-        const reorderedCards = arrayMove(cards, oldIndex, newIndex);
-        setCards(reorderedCards);
+        const reorderedStatusCards = arrayMove(statusCards, oldIndex, newIndex);
         
-        // 위치 업데이트 - 같은 상태의 카드들만
-        const statusCards = reorderedCards.filter(c => c.status === newStatus);
+        // 새로운 position 할당
+        const updatedStatusCards = reorderedStatusCards.map((card, index) => ({
+          ...card,
+          position: index,
+        }));
+        
+        // 전체 카드 목록 업데이트
+        const otherCards = cards.filter(c => c.status !== newStatus);
+        const updatedAllCards = [...otherCards, ...updatedStatusCards];
+        setCards(updatedAllCards);
+        
         try {
           document.cookie = `userId=${encodeURIComponent(user.id)}; path=/; max-age=3600`;
           
           // 모든 카드의 position 업데이트
-          await Promise.all(statusCards.map((card, index) => 
+          await Promise.all(updatedStatusCards.map((card) => 
             fetch('/api/todo/cards', {
               method: 'PUT',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 id: card.id,
-                position: index,
+                position: card.position,
               }),
             })
           ));
+          
+          // 업데이트 완료 후 최신 데이터 다시 불러오기
+          await loadBoard();
         } catch (error) {
           logger.error('카드 위치 업데이트 오류:', error);
           loadBoard(); // 롤백
@@ -551,10 +557,42 @@ export default function TodoBoardPage() {
       const targetCards = cards.filter(c => c.status === newStatus && c.id !== active.id);
       const maxPosition = targetCards.reduce((max, card) => Math.max(max, card.position), -1);
       
+      // 상태에 따른 라벨 매핑
+      const getStatusLabel = (cardStatus: string) => {
+        const statusMap: { [key: string]: { name: string; color: string } } = {
+          todo: { name: "예정", color: "#ef4444" }, // 빨간색
+          doing: { name: "진행중", color: "#f59e0b" }, // 노란색
+          done: { name: "완료", color: "#10b981" }, // 초록색
+        };
+        return statusMap[cardStatus] || null;
+      };
+
+      // 기존 라벨에서 상태 라벨 제거 ("예정", "진행중", "완료")
+      const statusLabelNames = ["예정", "진행중", "완료"];
+      const existingLabels = activeCard.labels || [];
+      const otherLabels = existingLabels.filter((label: Label) => !statusLabelNames.includes(label.name));
+      
+      // 새로운 상태 라벨 추가 (기본 상태만: todo, doing, done)
+      let updatedLabels = [...otherLabels];
+      if (newStatus === 'todo' || newStatus === 'doing' || newStatus === 'done') {
+        const newStatusLabel = getStatusLabel(newStatus);
+        if (newStatusLabel) {
+          updatedLabels = [
+            ...otherLabels,
+            {
+              id: `status-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+              name: newStatusLabel.name,
+              color: newStatusLabel.color,
+            },
+          ];
+        }
+      }
+      
       const updatedCard = {
         ...activeCard,
         status: newStatus,
         position: maxPosition + 1,
+        labels: updatedLabels,
       };
 
       setCards(cards.map(c => c.id === active.id ? updatedCard : c));
@@ -569,6 +607,7 @@ export default function TodoBoardPage() {
             id: active.id,
             status: newStatus,
             position: maxPosition + 1,
+            labels: updatedLabels,
           }),
         });
 
@@ -1201,6 +1240,41 @@ function Column({
   );
 }
 
+// 취소선 포맷팅 함수
+const formatDescriptionWithStrikethrough = (text: string): string => {
+  if (!text) return '';
+  
+  // HTML 이스케이프 처리
+  const escapeHtml = (str: string) => {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  };
+  
+  // 줄 단위로 처리
+  const lines = text.split('\n');
+  const formattedLines = lines.map(line => {
+    let formattedLine = escapeHtml(line);
+    
+    // ~~텍스트~~ 형식 (양쪽 다 있는 경우) - 가장 우선순위
+    formattedLine = formattedLine.replace(/~~([^~]+?)~~/g, '<del>$1</del>');
+    
+    // ~~~텍스트 형식 (3개 이상 틸드로 시작, 줄 끝까지)
+    formattedLine = formattedLine.replace(/~~~+\s*([^~\n]*?)$/g, '<del>$1</del>');
+    
+    // 텍스트~~ 형식 (끝에 틸드 2개 이상, 시작 틸드 없는 경우)
+    formattedLine = formattedLine.replace(/([^~\n]+?)~~(?!~)/g, '<del>$1</del>');
+    
+    // ~~텍스트 형식 (시작에 틸드 2개, 끝 틸드 없는 경우)
+    formattedLine = formattedLine.replace(/~~([^~\n]+?)(?!~)/g, '<del>$1</del>');
+    
+    return formattedLine;
+  });
+  
+  // 줄바꿈으로 다시 합치기
+  return formattedLines.join('<br />');
+};
+
 // Sortable Card Component
 function SortableCard({ card, onClick }: { card: Card; onClick: () => void }) {
   const {
@@ -1267,14 +1341,12 @@ function SortableCard({ card, onClick }: { card: Card; onClick: () => void }) {
         )}
         <h3 className={styles.cardTitle}>{card.title}</h3>
         {card.description && (
-          <p className={styles.cardDescription}>{card.description}</p>
-        )}
-        {card.checklist && card.checklist.length > 0 && (
-          <div className={styles.cardChecklistInfo}>
-            <span className={styles.cardChecklistText}>
-              체크리스트 {card.checklist.filter(item => item.checked).length}/{card.checklist.length}
-            </span>
-          </div>
+          <p 
+            className={styles.cardDescription}
+            dangerouslySetInnerHTML={{
+              __html: formatDescriptionWithStrikethrough(card.description)
+            }}
+          />
         )}
         <div className={styles.cardMeta}>
           <span className={styles.cardDate}>
@@ -1298,7 +1370,12 @@ function CardPreview({ card }: { card: Card }) {
       <div className={styles.cardContent}>
         <h3 className={styles.cardTitle}>{card.title}</h3>
         {card.description && (
-          <p className={styles.cardDescription}>{card.description}</p>
+          <p 
+            className={styles.cardDescription}
+            dangerouslySetInnerHTML={{
+              __html: formatDescriptionWithStrikethrough(card.description)
+            }}
+          />
         )}
       </div>
     </div>

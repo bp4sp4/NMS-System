@@ -29,11 +29,6 @@ export default function ChatBot() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // 로그인 페이지에서는 챗봇 숨기기
-  if (pathname?.startsWith("/auth/login")) {
-    return null;
-  }
-
   // 메시지 추가 시 스크롤
   useEffect(() => {
     if (messagesEndRef.current) {
@@ -47,6 +42,11 @@ export default function ChatBot() {
       inputRef.current.focus();
     }
   }, [isOpen, isMinimized]);
+
+  // 로그인 페이지에서는 챗봇 숨기기
+  if (pathname?.startsWith("/auth/login")) {
+    return null;
+  }
 
   const handleSendMessage = async () => {
     if (!inputValue.trim() || isLoading) return;

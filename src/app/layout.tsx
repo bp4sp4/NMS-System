@@ -4,6 +4,7 @@ import { AuthProvider } from "@/components/AuthContext";
 import { ThemeProvider } from "@/components/ThemeContext";
 import PopupManager from "@/components/PopupManager";
 import InstitutionManagerGuard from "@/components/InstitutionManagerGuard";
+import ChatBot from "@/components/ChatBot";
 
 export const metadata: Metadata = {
   title: "한평생 eduvisor - 교육 관리 시스템",
@@ -43,6 +44,7 @@ export default function RootLayout({
             {children}
           </InstitutionManagerGuard>
           <PopupManager />
+          <ChatBot />
         </AuthProvider>
       </body>
     </html>

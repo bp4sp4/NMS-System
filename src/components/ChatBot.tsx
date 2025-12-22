@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { X, Send, Minimize2, Maximize2 } from "lucide-react";
+import { useAuth } from "@/components/AuthContext";
 import styles from "./ChatBot.module.css";
 
 interface Message {
@@ -14,18 +15,37 @@ interface Message {
 
 export default function ChatBot() {
   const pathname = usePathname();
+  const { user } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: "1",
-      role: "assistant",
-      content: "안녕하세요! 무엇을 도와드릴까요?",
-      timestamp: new Date(),
-    },
-  ]);
+  const initialMessage: Message = {
+    id: "1",
+    role: "assistant",
+    content: `안녕하세요! **에듀바이저스 어시스턴트**입니다. 👋
+
+NMS System의 모든 기능에 대해 도와드릴 수 있습니다. 아래와 같은 질문들을 해보세요:
+
+📝 **전자결재** 방법
+💰 **매출등록** 방법
+👥 **고객등록** 방법
+📋 **업무보드** 사용법
+📢 **게시판** 작성 방법
+🏆 **순위** 확인 방법
+🤝 **회의실** 예약 방법
+👤 **프로필** 수정 방법
+🤝 **업무협조** 요청 방법
+💬 **상담** 등록 방법
+👤 **가망고객** 등록 방법
+👤 **신입 권한** 확인
+
+어떤 기능에 대해 궁금하신가요?`,
+    timestamp: new Date(),
+  };
+  const [messages, setMessages] = useState<Message[]>([initialMessage]);
   const [inputValue, setInputValue] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -42,6 +62,91 @@ export default function ChatBot() {
       inputRef.current.focus();
     }
   }, [isOpen, isMinimized]);
+
+  // 챗봇이 열릴 때 최근 대화 불러오기
+  useEffect(() => {
+    const loadRecentConversation = async () => {
+      if (!isOpen || !user?.id) {
+        // 사용자가 없으면 초기 메시지만 표시
+        if (!user?.id) {
+          setMessages([initialMessage]);
+          setConversationId(null);
+        }
+        return;
+      }
+
+      try {
+        setIsLoadingHistory(true);
+        const response = await fetch("/api/chat/conversations", {
+          credentials: 'include', // 쿠키 포함
+        });
+        
+        if (response.ok) {
+          const data = await response.json();
+          const conversations = data.conversations || [];
+          
+          console.log("불러온 대화 목록:", conversations);
+          
+          // 가장 최근 대화 불러오기
+          if (conversations.length > 0) {
+            const recentConv = conversations[0];
+            console.log("최근 대화 ID:", recentConv.id);
+            
+            const messagesResponse = await fetch(`/api/chat/conversations/${recentConv.id}`, {
+              credentials: 'include', // 쿠키 포함
+            });
+            
+            if (messagesResponse.ok) {
+              const messagesData = await messagesResponse.json();
+              const loadedMessages = messagesData.messages || [];
+              
+              console.log("불러온 메시지 수:", loadedMessages.length);
+              
+              if (loadedMessages.length > 0) {
+                // 메시지를 Message 형식으로 변환
+                const formattedMessages: Message[] = loadedMessages.map((msg: any) => ({
+                  id: msg.id,
+                  role: msg.role as "user" | "assistant",
+                  content: msg.content,
+                  timestamp: new Date(msg.created_at),
+                }));
+                
+                console.log("포맷된 메시지:", formattedMessages);
+                setMessages(formattedMessages);
+                setConversationId(recentConv.id);
+                return; // 최근 대화를 불러왔으면 여기서 종료
+              } else {
+                console.log("메시지가 없습니다.");
+              }
+            } else {
+              const errorData = await messagesResponse.json().catch(() => ({}));
+              console.error("메시지 불러오기 실패:", errorData);
+            }
+          } else {
+            console.log("저장된 대화가 없습니다.");
+          }
+        } else {
+          const errorData = await response.json().catch(() => ({}));
+          console.error("대화 목록 불러오기 실패:", errorData);
+        }
+        
+        // 최근 대화가 없으면 초기 메시지 표시
+        setMessages([initialMessage]);
+        setConversationId(null);
+      } catch (error) {
+        console.error("대화 이력 불러오기 오류:", error);
+        // 오류가 나면 초기 메시지 표시
+        setMessages([initialMessage]);
+        setConversationId(null);
+      } finally {
+        setIsLoadingHistory(false);
+      }
+    };
+
+    if (isOpen && !isMinimized) {
+      loadRecentConversation();
+    }
+  }, [isOpen, user?.id]);
 
   // 로그인 페이지에서는 챗봇 숨기기
   if (pathname?.startsWith("/auth/login")) {
@@ -63,21 +168,33 @@ export default function ChatBot() {
     setIsLoading(true);
 
     try {
+      // 쿠키 명시적으로 설정 (다른 API와 동일한 방식)
+      if (user?.id) {
+        document.cookie = `userId=${encodeURIComponent(user.id)}; path=/; max-age=3600; sameSite=Lax`;
+      }
+
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
+        credentials: 'include', // 쿠키 포함
         body: JSON.stringify({
           messages: [...messages, userMessage].map((msg) => ({
             role: msg.role,
             content: msg.content,
           })),
+          conversationId: conversationId || undefined,
         }),
       });
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
+        
+        // 할당량 초과 에러 처리
+        if (response.status === 429 || errorData.code === "quota_exceeded") {
+          throw new Error(errorData.error || "무료 할당량을 초과했습니다. 잠시 후 다시 시도해주세요.");
+        }
         
         throw new Error(errorData.error || "응답을 받을 수 없습니다.");
       }
@@ -91,6 +208,11 @@ export default function ChatBot() {
       };
 
       setMessages((prev) => [...prev, assistantMessage]);
+      
+      // conversationId 업데이트 (새 대화인 경우)
+      if (data.conversationId && !conversationId) {
+        setConversationId(data.conversationId);
+      }
     } catch (error: any) {
       console.error("챗봇 오류:", error);
       const errorMessage: Message = {
@@ -117,6 +239,36 @@ export default function ChatBot() {
     if (!isOpen) {
       setIsMinimized(false);
     }
+  };
+
+  // 새 대화 시작
+  const startNewConversation = () => {
+    setMessages([
+      {
+        id: "1",
+        role: "assistant",
+        content: `안녕하세요! **에듀바이저스 어시스턴트**입니다. 👋
+
+NMS System의 모든 기능에 대해 도와드릴 수 있습니다. 아래와 같은 질문들을 해보세요:
+
+📝 **전자결재** 방법
+💰 **매출등록** 방법
+👥 **고객등록** 방법
+📋 **업무보드** 사용법
+📢 **게시판** 작성 방법
+🏆 **순위** 확인 방법
+🤝 **회의실** 예약 방법
+👤 **프로필** 수정 방법
+🤝 **업무협조** 요청 방법
+💬 **상담** 등록 방법
+👤 **가망고객** 등록 방법
+👤 **신입 권한** 확인
+
+어떤 기능에 대해 궁금하신가요?`,
+        timestamp: new Date(),
+      },
+    ]);
+    setConversationId(null);
   };
 
   const formatTime = (date: Date) => {
@@ -157,6 +309,18 @@ export default function ChatBot() {
               </div>
             </div>
             <div className={styles.chatHeaderActions}>
+              {messages.length > 1 && (
+                <button
+                  className={styles.headerButton}
+                  onClick={startNewConversation}
+                  aria-label="새 대화 시작"
+                  title="새 대화 시작"
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M3 12h18M3 6h18M3 18h18" />
+                  </svg>
+                </button>
+              )}
               <button
                 className={styles.headerButton}
                 onClick={() => setIsMinimized(!isMinimized)}

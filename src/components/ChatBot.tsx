@@ -142,7 +142,7 @@ NMS System의 모든 기능에 대해 도와드릴 수 있습니다. 아래와 �
         setIsLoadingHistory(false);
       }
     };
-
+ 
     if (isOpen && !isMinimized) {
       loadRecentConversation();
     }

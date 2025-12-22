@@ -53,7 +53,7 @@ export async function GET(
     // 대화 소유권 확인
     const { data: conversation, error: convError } = await supabaseAdmin
       .from('chat_conversations')
-      .select('id, user_id')
+      .select('id, user_id, title')
       .eq('id', conversationId)
       .single();
 

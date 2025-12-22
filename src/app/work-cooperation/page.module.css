@@ -733,6 +733,12 @@
     justify-content: flex-end;
 }
 
+.buttonGroup {
+    display: flex;
+    gap: 0.75rem;
+    width: 100%;
+}
+
 .cancelButton {
     flex: 1;
     padding: 0.75rem 1.5rem;
@@ -1183,31 +1189,52 @@
 
 /* 수정 버튼 스타일 */
 .editButton {
+    flex: 1;
     background: #3b82f6;
     color: white;
-    padding: 10px;
+    padding: 0.75rem 1.5rem;
     border: 1px solid #3b82f6;
-    border-radius: 16px;
-    font-size: 13px;
+    border-radius: 12px;
+    font-size: 0.875rem;
     font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
 }
 
 .editButton:hover {
     background: #2563eb;
     border-color: #2563eb;
+    transform: translateY(-1px);
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);
 }
 
 /* 수정완료 버튼 스타일 */
 .submitButton {
+    flex: 1;
     background: #3b82f6;
     color: white;
+    padding: 0.75rem 1.5rem;
     border: 1px solid #3b82f6;
-    border-radius: 2rem;
+    border-radius: 12px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
 }
 
 .submitButton:hover {
     background: #2563eb;
     border-color: #2563eb;
+    transform: translateY(-1px);
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);
 }
 
 /* 메인 탭 */

@@ -1426,7 +1426,7 @@ export default function WorkCooperationPage() {
                     </button>
                   )}
                   {(selectedRequest.status === "approved" || selectedRequest.response_message) && (
-                    <>
+                    <div className={styles.buttonGroup}>
                       <button
                         onClick={() => {
                           setShowDetailModal(false);
@@ -1438,7 +1438,6 @@ export default function WorkCooperationPage() {
                         }}
                         className={`${styles.modalButton} ${styles.editButton}`}
                       >
-                       
                         응답 수정
                       </button>
                       {selectedRequest.status !== "completed" && (
@@ -1450,7 +1449,7 @@ export default function WorkCooperationPage() {
                           완료 처리
                         </button>
                       )}
-                    </>
+                    </div>
                   )}
                 </>
               )}

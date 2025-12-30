@@ -16,30 +16,30 @@ import styles from "./BulkUploadModal.module.css";
 
 // 팀장 매핑
 const teamLeaderMap: Record<string, string> = {
-  "장은혜": "장은혜",
-  "서인식": "장은혜",
-  "신푸른": "장은혜",
-  "강도연": "장은혜",
-  "강보람": "장은혜",
-  "권성범": "장은혜",
-  "김정원": "장은혜",
-  "김하준": "장은혜",
-  "오상훈": "장은혜",
-  "윤수경": "장은혜",
-  "이재준": "장은혜",
-  "임주영": "장은혜",
-  "조상현": "장은혜",
-  "조성혁": "장은혜",
-  "홍성찬": "장은혜",
-  "이하은": "장은혜",
-  "이영조": "이하은",
-  "이준구": "이하은",
-  "배상욱": "이하은",
-  "박서연": "배상욱",
-  "장윤희": "배상욱",
-  "김채완": "장은혜",
-  "조민서": "김채완",
-  "김정현": "김채완",
+  장은혜: "장은혜",
+  서인식: "장은혜",
+  신푸른: "장은혜",
+  강도연: "장은혜",
+  강보람: "장은혜",
+  권성범: "장은혜",
+  김정원: "장은혜",
+  김하준: "장은혜",
+  오상훈: "장은혜",
+  윤수경: "장은혜",
+  이재준: "장은혜",
+  임주영: "장은혜",
+  조상현: "장은혜",
+  조성혁: "장은혜",
+  홍성찬: "장은혜",
+  이하은: "장은혜",
+  이영조: "이하은",
+  이준구: "이하은",
+  배상욱: "이하은",
+  박서연: "배상욱",
+  장윤희: "배상욱",
+  김채완: "장은혜",
+  조민서: "김채완",
+  김정현: "김채완",
 };
 
 const getTeamLeader = (manager: string): string => {
@@ -106,6 +106,7 @@ const VALID_OPTIONS = {
     "보육교사2급",
     "평생교육사2급",
     "한국어교원2급",
+    "정사서2급",
     "아동학사",
     "아동가족",
     "경영학사",
@@ -563,22 +564,22 @@ export default function BulkUploadModal({
         const subjectCount = parseInt(values[13]) || 0; // 과목수
         const specialNote = values[14]?.trim() || "-"; // 특이사항
         const notes = values[15]?.trim() || ""; // 기재사항
-        
+
         // 담당자: 항상 업로더로 설정 (CSV에 담당자 컬럼 없음)
         // 소속팀장: 항상 담당자 기반 매핑
         const manager = user?.name || "";
         const teamLeader = getTeamLeader(manager);
-        
+
         // TODO: 나중에 다시 활성화할 예정 - 단체건 등록 임시 비활성화
         // 단체건 행도 미리보기에 표시하되, 등록 시에만 차단
-        
+
         // 특이사항이 "단체건"이고 결제금액이 입력되지 않았으면 자동 계산 (1과목당 6만원) - 주석 처리
         // let paymentAmount = inputPaymentAmount;
         // if (specialNote === "단체건" && inputPaymentAmount === 0 && subjectCount > 0) {
         //   paymentAmount = subjectCount * 60000;
         // }
         const paymentAmount = inputPaymentAmount;
-        
+
         data.push({
           customerType: "계약고객",
           courseType: courseType,
@@ -641,7 +642,9 @@ export default function BulkUploadModal({
         errors.push({
           row: rowNum,
           field: "컬럼수",
-          message: `CSV 컬럼 수가 맞지 않습니다. 템플릿의 쉼표/빈 칸을 확인해주세요. (기대: 16개, 실제: ${row.originalColumnCount ?? 0}개)`,
+          message: `CSV 컬럼 수가 맞지 않습니다. 템플릿의 쉼표/빈 칸을 확인해주세요. (기대: 16개, 실제: ${
+            row.originalColumnCount ?? 0
+          }개)`,
         });
         continue;
       }
@@ -676,20 +679,25 @@ export default function BulkUploadModal({
           errors.push(...validateOption(row.course, "course", rowNum));
         }
       }
-      
+
       // 기관명 검증 (입력된 경우에만)
       if (row.institution && row.institution.trim() && status !== "학생관리") {
         errors.push(...validateOption(row.institution, "institution", rowNum));
       }
 
       // 개강반 검증 (입력된 경우에만)
-      if (row.classStartDate && row.classStartDate.trim() && status !== "학생관리") {
+      if (
+        row.classStartDate &&
+        row.classStartDate.trim() &&
+        status !== "학생관리"
+      ) {
         const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
         if (!dateRegex.test(row.classStartDate.trim())) {
           errors.push({
             row: rowNum,
             field: "개강반",
-            message: "개강반 형식을 확인해주세요 (YYYY-MM-DD 형식으로 입력해주세요)",
+            message:
+              "개강반 형식을 확인해주세요 (YYYY-MM-DD 형식으로 입력해주세요)",
           });
         } else {
           // 유효한 날짜인지 확인
@@ -720,21 +728,32 @@ export default function BulkUploadModal({
       }
 
       // 실습예정일 검증 (입력된 경우에만 형식 검증)
-      if (status !== "학생관리" && row.practiceScheduledDate && row.practiceScheduledDate.trim()) {
+      if (
+        status !== "학생관리" &&
+        row.practiceScheduledDate &&
+        row.practiceScheduledDate.trim()
+      ) {
         // YY년도 1,2학기 XX월 형식 검증
         const practiceDateRegex = /^\d{2}년도\s*[12]학기\s*\d{1,2}월$/;
         if (!practiceDateRegex.test(row.practiceScheduledDate.trim())) {
           errors.push({
             row: rowNum,
             field: "실습예정일",
-            message: "실습예정일 형식을 확인해주세요 (YY년도 1,2학기 XX월 형식으로 입력해주세요)",
+            message:
+              "실습예정일 형식을 확인해주세요 (YY년도 1,2학기 XX월 형식으로 입력해주세요)",
           });
         }
       }
 
       // 결제금액 및 과목수 검증
-      const rowPaymentAmount = typeof row.paymentAmount === 'number' ? row.paymentAmount : parseInt(String(row.paymentAmount).replace(/,/g, "")) || 0;
-      const actualTotalSubjects = (row.subjectTheoryCount || 0) + (row.subjectFaceToFaceCount || 0) + (row.subjectPracticeCount || 0);
+      const rowPaymentAmount =
+        typeof row.paymentAmount === "number"
+          ? row.paymentAmount
+          : parseInt(String(row.paymentAmount).replace(/,/g, "")) || 0;
+      const actualTotalSubjects =
+        (row.subjectTheoryCount || 0) +
+        (row.subjectFaceToFaceCount || 0) +
+        (row.subjectPracticeCount || 0);
       const totalSubjects = Math.min(actualTotalSubjects, 8);
 
       if (status !== "학생관리") {
@@ -775,8 +794,9 @@ export default function BulkUploadModal({
         );
 
         if (!validation.isValid) {
-          const errorMessage = validation.message || "결제금액과 과목수를 확인해주세요";
-          
+          const errorMessage =
+            validation.message || "결제금액과 과목수를 확인해주세요";
+
           // 과목수 불일치 오류인 경우 과목수와 기관 필드 둘 다에 오류 추가
           if (validation.expectedSubjectCount) {
             errors.push({
@@ -864,7 +884,8 @@ export default function BulkUploadModal({
           errors.push({
             row: rowNum,
             field: "결제일자",
-            message: "결제일자 형식을 확인해주세요 (YYYY-MM-DD 형식으로 입력해주세요)",
+            message:
+              "결제일자 형식을 확인해주세요 (YYYY-MM-DD 형식으로 입력해주세요)",
           });
         } else {
           // 유효한 날짜인지 확인
@@ -1070,12 +1091,20 @@ export default function BulkUploadModal({
           currentItem: data.customerName,
         });
         try {
-          const paymentAmount = typeof data.paymentAmount === 'number' ? data.paymentAmount : parseInt(String(data.paymentAmount).replace(/,/g, "")) || 0;
+          const paymentAmount =
+            typeof data.paymentAmount === "number"
+              ? data.paymentAmount
+              : parseInt(String(data.paymentAmount).replace(/,/g, "")) || 0;
 
           // 수당 계산 (Sales 페이지에서는 엄격한 검증)
           let commission = 0;
           let commissionError: string | null = null;
-          const totalSubjects = Math.min((data.subjectTheoryCount || 0) + (data.subjectFaceToFaceCount || 0) + (data.subjectPracticeCount || 0), 8);
+          const totalSubjects = Math.min(
+            (data.subjectTheoryCount || 0) +
+              (data.subjectFaceToFaceCount || 0) +
+              (data.subjectPracticeCount || 0),
+            8
+          );
 
           if (status !== "학생관리") {
             // Sales 페이지에서는 엄격한 검증
@@ -1088,7 +1117,8 @@ export default function BulkUploadModal({
             );
 
             if (!validation.isValid) {
-              commissionError = validation.message || "금액 검증에 실패했습니다";
+              commissionError =
+                validation.message || "금액 검증에 실패했습니다";
             }
 
             // 수수료 계산 시도 (실패해도 등록은 진행)
@@ -1100,7 +1130,10 @@ export default function BulkUploadModal({
                 data.specialNote
               );
 
-              if (commissionResult.commission !== null && commissionResult.commission > 0) {
+              if (
+                commissionResult.commission !== null &&
+                commissionResult.commission > 0
+              ) {
                 commission = commissionResult.commission;
               }
               // 수수료 계산 실패해도 commission은 0으로 유지하고 등록은 진행
@@ -1110,15 +1143,13 @@ export default function BulkUploadModal({
               commissionError = `과목수를 확인해주세요: ${totalSubjects}개`;
             }
 
-          
-          // 결제금액이나 과목수 오류가 있는 경우에만 등록 차단
+            // 결제금액이나 과목수 오류가 있는 경우에만 등록 차단
             if (commissionError) {
               failedCount++;
               errors.push(`${data.customerName}: ${commissionError}`);
               continue;
             }
           } else {
-            
             // CRM(학생관리)에서는 검증 완화
             if (paymentAmount > 0 && totalSubjects > 0) {
               try {
@@ -1129,7 +1160,10 @@ export default function BulkUploadModal({
                   data.specialNote
                 );
 
-                if (commissionResult.commission !== null && commissionResult.commission > 0) {
+                if (
+                  commissionResult.commission !== null &&
+                  commissionResult.commission > 0
+                ) {
                   commission = commissionResult.commission;
                 }
               } catch (error) {
@@ -1142,12 +1176,18 @@ export default function BulkUploadModal({
           const adjustedPaymentDate = data.paymentDate || null;
           let adjustedCreatedAt: string | undefined = undefined;
           if (i === 0) {
-            logger.log("일괄등록 - 전월처리 확인:", { isPreviousMonth, rowIndex: i });
+            logger.log("일괄등록 - 전월처리 확인:", {
+              isPreviousMonth,
+              rowIndex: i,
+            });
           }
           if (isPreviousMonth) {
             const targetMonth = await getActivePreviousMonth();
             if (i === 0) {
-              logger.log("일괄등록 - 전월처리 설정:", { targetMonth, rowIndex: i });
+              logger.log("일괄등록 - 전월처리 설정:", {
+                targetMonth,
+                rowIndex: i,
+              });
             }
             if (targetMonth !== null) {
               // payment_date는 입력한 날짜 그대로 유지 (변경하지 않음)
@@ -1157,17 +1197,25 @@ export default function BulkUploadModal({
               const currentYear = now.getFullYear();
               const currentMonth = now.getMonth() + 1;
               // 전월처리 설정된 달이 현재 달보다 크면 전년도 처리
-              const targetYear = targetMonth > currentMonth ? currentYear - 1 : currentYear;
-              const lastDayOfMonth = new Date(targetYear, targetMonth, 0).getDate();
-              const createdDate = `${targetYear}-${String(targetMonth).padStart(2, '0')}-${String(lastDayOfMonth).padStart(2, '0')}`;
+              const targetYear =
+                targetMonth > currentMonth ? currentYear - 1 : currentYear;
+              const lastDayOfMonth = new Date(
+                targetYear,
+                targetMonth,
+                0
+              ).getDate();
+              const createdDate = `${targetYear}-${String(targetMonth).padStart(
+                2,
+                "0"
+              )}-${String(lastDayOfMonth).padStart(2, "0")}`;
               adjustedCreatedAt = `${createdDate}T23:59:59.000Z`;
               if (i === 0) {
-                logger.log("일괄등록 - created_at 설정:", { 
-                  targetYear, 
-                  targetMonth, 
+                logger.log("일괄등록 - created_at 설정:", {
+                  targetYear,
+                  targetMonth,
                   adjustedCreatedAt,
                   paymentDate: adjustedPaymentDate,
-                  rowIndex: i
+                  rowIndex: i,
                 });
               }
             } else {
@@ -1179,7 +1227,7 @@ export default function BulkUploadModal({
 
           // status가 명시적으로 전달되지 않았을 경우를 대비해 기본값 처리
           const finalStatus = status || "등록완료"; // prop이 없으면 기본값 사용
-          
+
           const insertData: any = {
             branch: user.branch || "",
             team: user.team || "",
@@ -1212,33 +1260,39 @@ export default function BulkUploadModal({
           if (adjustedCreatedAt) {
             insertData.created_at = adjustedCreatedAt;
             if (i === 0) {
-              logger.log("일괄등록 - created_at 설정됨:", { 
+              logger.log("일괄등록 - created_at 설정됨:", {
                 adjustedCreatedAt,
                 insertDataCreatedAt: insertData.created_at,
                 isPreviousMonth,
-                rowIndex: i
+                rowIndex: i,
               });
             }
           } else {
             if (i === 0) {
-              logger.log("일괄등록 - created_at 설정 안됨:", { 
+              logger.log("일괄등록 - created_at 설정 안됨:", {
                 adjustedCreatedAt,
                 isPreviousMonth,
-                rowIndex: i
+                rowIndex: i,
               });
             }
           }
 
           // CRM에서는 student_management 테이블만, sales에서는 customers와 student_management 둘 다 저장
           let insertedData: any[] = [];
-          
+
           if (finalStatus === "학생관리") {
             // CRM: student_management만 저장
             if (i === 0) {
-              logger.log("일괄등록 - student_management 저장:", { insertData, rowIndex: i });
+              logger.log("일괄등록 - student_management 저장:", {
+                insertData,
+                rowIndex: i,
+              });
             }
-            const { data: insertedStudentData, error } = await supabase.from("student_management").insert(insertData).select("*");
-            
+            const { data: insertedStudentData, error } = await supabase
+              .from("student_management")
+              .insert(insertData)
+              .select("*");
+
             if (error) {
               failedCount++;
               errors.push(`${data.customerName}: ${error.message}`);
@@ -1246,10 +1300,10 @@ export default function BulkUploadModal({
               successCount++;
               insertedData = insertedStudentData || [];
               if (i === 0) {
-                logger.log("일괄등록 - 저장된 데이터:", { 
+                logger.log("일괄등록 - 저장된 데이터:", {
                   created_at: insertedData[0]?.created_at,
                   customer_name: insertedData[0]?.customer_name,
-                  rowIndex: i
+                  rowIndex: i,
                 });
               }
               // student_management 테이블에 저장된 데이터는 customers_activity_logs 외래키 제약조건 때문에 활동 로그 기록하지 않음
@@ -1258,16 +1312,14 @@ export default function BulkUploadModal({
             // Sales: customers와 student_management 둘 다 저장
             // customers에 저장
             if (i === 0) {
-              logger.log("일괄등록 - customers 저장:", { 
+              logger.log("일괄등록 - customers 저장:", {
                 insertData,
                 created_at: insertData.created_at,
-                rowIndex: i
+                rowIndex: i,
               });
             }
-            const { data: customersData, error: customersError } = await supabase
-              .from("customers")
-              .insert(insertData)
-              .select("*");
+            const { data: customersData, error: customersError } =
+              await supabase.from("customers").insert(insertData).select("*");
 
             if (customersError) {
               failedCount++;
@@ -1275,35 +1327,38 @@ export default function BulkUploadModal({
             } else {
               successCount++;
               insertedData = customersData || [];
-              
+
               if (i === 0) {
-                logger.log("일괄등록 - 저장된 데이터 확인:", { 
+                logger.log("일괄등록 - 저장된 데이터 확인:", {
                   created_at: insertedData[0]?.created_at,
                   customer_name: insertedData[0]?.customer_name,
                   student_id: insertedData[0]?.student_id,
                   payment_date: insertedData[0]?.payment_date,
                   expectedCreatedAt: adjustedCreatedAt,
-                  rowIndex: i
+                  rowIndex: i,
                 });
               }
-              
+
               // 전월처리 시 created_at이 올바르게 저장되지 않았으면 수정
               if (adjustedCreatedAt && insertedData[0]?.created_at) {
                 // 시간대 문제를 피하기 위해 문자열에서 직접 년/월 추출
                 const savedDateStr = insertedData[0].created_at;
                 const expectedDateStr = adjustedCreatedAt;
-                
+
                 // YYYY-MM-DD 형식에서 년/월 추출
                 const savedMatch = savedDateStr.match(/^(\d{4})-(\d{2})/);
                 const expectedMatch = expectedDateStr.match(/^(\d{4})-(\d{2})/);
-                
+
                 if (savedMatch && expectedMatch) {
                   const savedYear = parseInt(savedMatch[1]);
                   const savedMonth = parseInt(savedMatch[2]);
                   const expectedYear = parseInt(expectedMatch[1]);
                   const expectedMonth = parseInt(expectedMatch[2]);
-                  
-                  if (savedYear !== expectedYear || savedMonth !== expectedMonth) {
+
+                  if (
+                    savedYear !== expectedYear ||
+                    savedMonth !== expectedMonth
+                  ) {
                     console.log("🔧 [일괄등록] created_at 수정 필요:", {
                       savedDateStr,
                       expectedDateStr,
@@ -1311,7 +1366,7 @@ export default function BulkUploadModal({
                       savedMonth,
                       expectedYear,
                       expectedMonth,
-                      rowIndex: i
+                      rowIndex: i,
                     });
                     logger.log("일괄등록 - created_at 수정 필요:", {
                       savedCreatedAt: insertedData[0].created_at,
@@ -1320,28 +1375,31 @@ export default function BulkUploadModal({
                       savedMonth,
                       expectedYear,
                       expectedMonth,
-                      rowIndex: i
+                      rowIndex: i,
                     });
-                    
+
                     // created_at 수정
                     const { error: updateError } = await supabase
                       .from("customers")
                       .update({ created_at: adjustedCreatedAt })
                       .eq("id", insertedData[0].id);
-                    
+
                     if (updateError) {
-                      console.error("❌ [일괄등록] created_at 수정 오류:", updateError);
+                      console.error(
+                        "❌ [일괄등록] created_at 수정 오류:",
+                        updateError
+                      );
                       logger.error("created_at 수정 오류:", updateError);
                     } else {
-                      console.log("✅ [일괄등록] created_at 수정 완료:", { 
+                      console.log("✅ [일괄등록] created_at 수정 완료:", {
                         id: insertedData[0].id,
                         newCreatedAt: adjustedCreatedAt,
-                        rowIndex: i
+                        rowIndex: i,
                       });
-                      logger.log("created_at 수정 완료:", { 
+                      logger.log("created_at 수정 완료:", {
                         id: insertedData[0].id,
                         newCreatedAt: adjustedCreatedAt,
-                        rowIndex: i
+                        rowIndex: i,
                       });
                       // 수정된 데이터로 업데이트
                       insertedData[0].created_at = adjustedCreatedAt;
@@ -1352,7 +1410,7 @@ export default function BulkUploadModal({
                         savedYear,
                         savedMonth,
                         expectedYear,
-                        expectedMonth
+                        expectedMonth,
                       });
                     }
                   }
@@ -1360,28 +1418,34 @@ export default function BulkUploadModal({
                   if (i === 0) {
                     console.warn("⚠️ [일괄등록] 날짜 형식 파싱 실패:", {
                       savedDateStr,
-                      expectedDateStr
+                      expectedDateStr,
                     });
                   }
                 }
               }
-              
+
               // student_management에도 저장 (status 필드 제거)
               if (insertedData && insertedData.length > 0) {
                 const studentManagementData = { ...insertedData[0] };
                 delete studentManagementData.status;
-                
+
                 const { error: studentManagementError } = await supabase
                   .from("student_management")
                   .insert(studentManagementData);
 
                 if (studentManagementError) {
-                  logger.error("student_management 저장 오류:", studentManagementError);
+                  logger.error(
+                    "student_management 저장 오류:",
+                    studentManagementError
+                  );
                   // student_management 저장 실패해도 customers는 저장되었으므로 경고만 표시
-                  console.warn(`CRM 동기화 실패 (${data.customerName}):`, studentManagementError.message);
+                  console.warn(
+                    `CRM 동기화 실패 (${data.customerName}):`,
+                    studentManagementError.message
+                  );
                 }
               }
-              
+
               // 활동 로그 기록
               if (insertedData && insertedData.length > 0 && user) {
                 try {
@@ -1413,10 +1477,15 @@ export default function BulkUploadModal({
             const now = new Date();
             const currentYear = now.getFullYear();
             const currentMonth = now.getMonth() + 1;
-            const targetYear = targetMonth > currentMonth ? currentYear - 1 : currentYear;
-            
-            logger.log("전월처리 일괄등록 완료 - 랭킹 스냅샷 업데이트:", { targetYear, targetMonth, successCount });
-            
+            const targetYear =
+              targetMonth > currentMonth ? currentYear - 1 : currentYear;
+
+            logger.log("전월처리 일괄등록 완료 - 랭킹 스냅샷 업데이트:", {
+              targetYear,
+              targetMonth,
+              successCount,
+            });
+
             // 랭킹 스냅샷 업데이트 API 호출
             const response = await fetch("/api/ranking/update-snapshot", {
               method: "POST",
@@ -1615,17 +1684,17 @@ export default function BulkUploadModal({
       link.href = "/guides/일괄등록_가이드.pdf";
       link.download = "일괄등록_가이드.pdf";
       link.style.display = "none";
-      
+
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      
+
       // 가이드라인 다운로드 완료 플래그 설정
       setGuideDownloaded(true);
       if (typeof window !== "undefined") {
         localStorage.setItem("bulkUploadGuideDownloaded", "true");
       }
-      
+
       logger.log("가이드라인 다운로드 완료");
     } catch (error) {
       logger.error("가이드라인 다운로드 오류:", error);
@@ -1682,10 +1751,16 @@ export default function BulkUploadModal({
                 <p>고객 등록을 위한 CSV 템플릿을 다운로드하세요.</p>
                 <div className={styles.templateButtons}>
                   <button
-                    className={`${styles.templateButton} ${!guideDownloaded ? styles.disabledButton : ""}`}
+                    className={`${styles.templateButton} ${
+                      !guideDownloaded ? styles.disabledButton : ""
+                    }`}
                     onClick={() => downloadTemplate()}
                     disabled={!guideDownloaded}
-                    title={!guideDownloaded ? "먼저 가이드라인을 다운로드해주세요" : ""}
+                    title={
+                      !guideDownloaded
+                        ? "먼저 가이드라인을 다운로드해주세요"
+                        : ""
+                    }
                   >
                     CSV 템플릿 다운로드
                   </button>
@@ -1698,11 +1773,10 @@ export default function BulkUploadModal({
                 </div>
                 {!guideDownloaded && (
                   <p className={styles.guideRequiredMessage}>
-                    💡 CSV 템플릿을 다운로드하려면 먼저 가이드라인을 다운로드해주세요.
+                    💡 CSV 템플릿을 다운로드하려면 먼저 가이드라인을
+                    다운로드해주세요.
                   </p>
                 )}
-          
-
               </div>
             </div>
           )}
@@ -1765,62 +1839,147 @@ export default function BulkUploadModal({
                     {uploadedData.map((row, index) => {
                       // 행 번호는 헤더 포함하여 index + 2
                       const rowNum = index + 2;
-                      
+
                       // 각 필드에 해당하는 오류 확인 함수
                       const hasFieldError = (fieldName: string) => {
                         return validationErrors.some(
-                          error => error.row === rowNum && error.field === fieldName
+                          (error) =>
+                            error.row === rowNum && error.field === fieldName
                         );
                       };
-                      
+
                       return (
-                      <tr key={index}>
-                        <td className={styles.rowNumber}>{rowNum}</td>
-                        <td className={hasFieldError("고객명") ? styles.errorCell : ""}>{row.customerName}</td>
-                        <td className={hasFieldError("연락처") ? styles.errorCell : ""}>{row.contact}</td>
-                        <td className={hasFieldError("과정분류") ? styles.errorCell : ""}>{row.courseType}</td>
-                        <td className={hasFieldError("세부과정") ? styles.errorCell : ""}>{row.course}</td>
-                        <td className={hasFieldError("기관") ? styles.errorCell : ""}>{row.institution}</td>
-                        <td className={hasFieldError("최종학력") ? styles.errorCell : ""}>{row.education}</td>
-                        <td className={hasFieldError("지역") ? styles.errorCell : ""}>{row.region}</td>
-                        <td className={hasFieldError("세부지역") ? styles.errorCell : ""}>{row.subRegion}</td>
-                        {isPreviousMonth && (
-                          <td>{row.manager || user.name}</td>
-                        )}
-                        {isPreviousMonth && (
-                          <td>{row.teamLeader || getTeamLeader(row.manager || user.name)}</td>
-                        )}
-                        <td className={hasFieldError("결제일자") ? styles.errorCell : ""}>{row.paymentDate || "-"}</td>
-                        <td className={hasFieldError("결제금액") ? styles.errorCell : ""}>
-                          {row.paymentAmount ? (
-                            <span className={styles.paymentInfo}>
-                              {(typeof row.paymentAmount === 'number' ? row.paymentAmount : parseInt(String(row.paymentAmount).replace(/,/g, "")) || 0).toLocaleString()}원
-                            </span>
-                          ) : (
-                            "-"
+                        <tr key={index}>
+                          <td className={styles.rowNumber}>{rowNum}</td>
+                          <td
+                            className={
+                              hasFieldError("고객명") ? styles.errorCell : ""
+                            }
+                          >
+                            {row.customerName}
+                          </td>
+                          <td
+                            className={
+                              hasFieldError("연락처") ? styles.errorCell : ""
+                            }
+                          >
+                            {row.contact}
+                          </td>
+                          <td
+                            className={
+                              hasFieldError("과정분류") ? styles.errorCell : ""
+                            }
+                          >
+                            {row.courseType}
+                          </td>
+                          <td
+                            className={
+                              hasFieldError("세부과정") ? styles.errorCell : ""
+                            }
+                          >
+                            {row.course}
+                          </td>
+                          <td
+                            className={
+                              hasFieldError("기관") ? styles.errorCell : ""
+                            }
+                          >
+                            {row.institution}
+                          </td>
+                          <td
+                            className={
+                              hasFieldError("최종학력") ? styles.errorCell : ""
+                            }
+                          >
+                            {row.education}
+                          </td>
+                          <td
+                            className={
+                              hasFieldError("지역") ? styles.errorCell : ""
+                            }
+                          >
+                            {row.region}
+                          </td>
+                          <td
+                            className={
+                              hasFieldError("세부지역") ? styles.errorCell : ""
+                            }
+                          >
+                            {row.subRegion}
+                          </td>
+                          {isPreviousMonth && (
+                            <td>{row.manager || user.name}</td>
                           )}
-                        </td>
-                        <td className={hasFieldError("과목수") ? styles.errorCell : ""}>
-                          <span className={styles.subjectCount}>
-                            {((row.subjectTheoryCount || 0) + (row.subjectFaceToFaceCount || 0) + (row.subjectPracticeCount || 0))}개
-                          </span>
-                        </td>
-                        <td className={hasFieldError("학생아이디") || hasFieldError("개강반") ? styles.errorCell : ""}>
-                          <span className={styles.studentId}>
-                            {row.studentId || "-"}
+                          {isPreviousMonth && (
+                            <td>
+                              {row.teamLeader ||
+                                getTeamLeader(row.manager || user.name)}
+                            </td>
+                          )}
+                          <td
+                            className={
+                              hasFieldError("결제일자") ? styles.errorCell : ""
+                            }
+                          >
+                            {row.paymentDate || "-"}
+                          </td>
+                          <td
+                            className={
+                              hasFieldError("결제금액") ? styles.errorCell : ""
+                            }
+                          >
+                            {row.paymentAmount ? (
+                              <span className={styles.paymentInfo}>
+                                {(typeof row.paymentAmount === "number"
+                                  ? row.paymentAmount
+                                  : parseInt(
+                                      String(row.paymentAmount).replace(
+                                        /,/g,
+                                        ""
+                                      )
+                                    ) || 0
+                                ).toLocaleString()}
+                                원
+                              </span>
+                            ) : (
+                              "-"
+                            )}
+                          </td>
+                          <td
+                            className={
+                              hasFieldError("과목수") ? styles.errorCell : ""
+                            }
+                          >
+                            <span className={styles.subjectCount}>
+                              {(row.subjectTheoryCount || 0) +
+                                (row.subjectFaceToFaceCount || 0) +
+                                (row.subjectPracticeCount || 0)}
+                              개
                             </span>
-                        </td>
-                        <td>
-                          <span className={styles.notes}>
-                            {row.specialNote || "-"}
-                          </span>
-                        </td>
-                        <td>
-                          <span className={styles.notes}>
-                            {row.notes || "-"}
-                          </span>
-                        </td>
-                      </tr>
+                          </td>
+                          <td
+                            className={
+                              hasFieldError("학생아이디") ||
+                              hasFieldError("개강반")
+                                ? styles.errorCell
+                                : ""
+                            }
+                          >
+                            <span className={styles.studentId}>
+                              {row.studentId || "-"}
+                            </span>
+                          </td>
+                          <td>
+                            <span className={styles.notes}>
+                              {row.specialNote || "-"}
+                            </span>
+                          </td>
+                          <td>
+                            <span className={styles.notes}>
+                              {row.notes || "-"}
+                            </span>
+                          </td>
+                        </tr>
                       );
                     })}
                   </tbody>

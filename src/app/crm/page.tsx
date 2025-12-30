@@ -1524,6 +1524,7 @@ export default function CRMDBPage() {
           "보육교사2급",
           "평생교육사2급",
           "한국어교원2급",
+          "정사서2급",
           "아동학",
           "아동가족",
         ];
@@ -1536,6 +1537,7 @@ export default function CRMDBPage() {
           "보육교사2급",
           "평생교육사2급",
           "한국어교원2급",
+          "정사서2급",
         ];
       case "인터넷강의":
         return [
@@ -1543,6 +1545,7 @@ export default function CRMDBPage() {
           "보육교사2급",
           "평생교육사2급",
           "한국어교원2급",
+          "정사서2급",
           "컴퓨터공학과",
           "정보통신공학과",
         ];

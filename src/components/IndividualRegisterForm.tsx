@@ -56,6 +56,7 @@ const COURSES = [
   "보육교사2급",
   "평생교육사2급",
   "한국어교원2급",
+  "정사서2급",
   "아동학사",
   "아동가족",
   "경영학사",
@@ -181,7 +182,10 @@ const schema = yup.object().shape({
       return !isNaN(num) && num >= 1 && num <= 8;
     }),
   specialNote: yup.string().nullable().default("-"),
-  notes: yup.string().nullable().transform((value) => (value === "" ? null : value)),
+  notes: yup
+    .string()
+    .nullable()
+    .transform((value) => (value === "" ? null : value)),
 });
 
 export default function IndividualRegisterForm({
@@ -327,10 +331,7 @@ export default function IndividualRegisterForm({
       }));
     } else if (e.key === "Enter" && state.selectedIndex >= 0) {
       e.preventDefault();
-      handleAutocompleteSelect(
-        fieldName,
-        state.filtered[state.selectedIndex]
-      );
+      handleAutocompleteSelect(fieldName, state.filtered[state.selectedIndex]);
     } else if (e.key === "Escape") {
       setAutocompleteStates((prev) => ({
         ...prev,
@@ -362,13 +363,13 @@ export default function IndividualRegisterForm({
       setValue("practiceScheduledDate", "");
       return;
     }
-    
+
     const prevValue = practiceDatePrevValueRef.current;
     const prevHasMonth = prevValue.includes("월");
     const prevHasSemester = prevValue.includes("학기");
     const currentHasMonth = value.includes("월");
     const currentHasSemester = value.includes("학기");
-    
+
     // "월"이 삭제되었으면 월 부분(숫자 포함) 제거
     if (prevHasMonth && !currentHasMonth) {
       // 숫자만 추출하여 월 부분 제거
@@ -384,7 +385,7 @@ export default function IndividualRegisterForm({
         }
       }
     }
-    
+
     // "기"가 삭제되었으면 학기 부분(숫자 포함) 제거
     if (prevHasSemester && !currentHasSemester) {
       // 숫자만 추출하여 학기 부분 제거
@@ -396,11 +397,11 @@ export default function IndividualRegisterForm({
         return;
       }
     }
-    
+
     // 기존 포맷된 값에서 숫자만 추출한 것과 비교하여 삭제 여부 판단
     const prevNumbers = prevValue.replace(/\D/g, "");
     const currentNumbers = value.replace(/\D/g, "");
-    
+
     // 숫자가 줄어들면 삭제 중으로 판단
     if (currentNumbers.length < prevNumbers.length) {
       // 삭제 중일 때는 포맷팅을 다시 적용
@@ -472,10 +473,10 @@ export default function IndividualRegisterForm({
         return;
       }
     }
-    
+
     // 숫자만 추출
     const numbers = value.replace(/\D/g, "");
-    
+
     // 5자리 초과는 무시하고 최대 5자리만 사용
     if (numbers.length > 5) {
       const year = numbers.slice(0, 2);
@@ -497,13 +498,13 @@ export default function IndividualRegisterForm({
       }
       return;
     }
-    
+
     if (numbers.length === 0) {
       practiceDatePrevValueRef.current = "";
       setValue("practiceScheduledDate", "");
       return;
     }
-    
+
     if (numbers.length <= 2) {
       // 연도만 입력 (YY)
       practiceDatePrevValueRef.current = numbers;
@@ -526,7 +527,7 @@ export default function IndividualRegisterForm({
       const year = numbers.slice(0, 2);
       const semester = numbers.slice(2, 3);
       const month = numbers.slice(3);
-      
+
       if (semester === "1" || semester === "2") {
         if (month.length === 0) {
           const formatted = `${year}년도 ${semester}학기`;
@@ -581,7 +582,6 @@ export default function IndividualRegisterForm({
       const paymentAmountNum = parseInt(data.paymentAmount.replace(/,/g, ""));
       const subjectCountNum = parseInt(data.subjectCount);
 
-      
       // 일반 검증
       const validation = await validatePaymentAmount(
         data.institution,
@@ -615,7 +615,10 @@ export default function IndividualRegisterForm({
       // 전월처리 로직: payment_date는 입력한 날짜 그대로 유지, created_at만 설정된 달로 조정
       const adjustedPaymentDate = data.paymentDate || null;
       let adjustedCreatedAt: string | undefined = undefined;
-      console.log("🔍 [개별등록] 전월처리 확인:", { isPreviousMonth, prop: isPreviousMonth });
+      console.log("🔍 [개별등록] 전월처리 확인:", {
+        isPreviousMonth,
+        prop: isPreviousMonth,
+      });
       logger.log("개별등록 - 전월처리 확인:", { isPreviousMonth });
       if (isPreviousMonth) {
         console.log("✅ [개별등록] 전월처리 활성화됨");
@@ -631,21 +634,25 @@ export default function IndividualRegisterForm({
           const currentYear = now.getFullYear();
           const currentMonth = now.getMonth() + 1;
           // 전월처리 설정된 달이 현재 달보다 크면 전년도 처리
-          const targetYear = targetMonth > currentMonth ? currentYear - 1 : currentYear;
+          const targetYear =
+            targetMonth > currentMonth ? currentYear - 1 : currentYear;
           const lastDayOfMonth = new Date(targetYear, targetMonth, 0).getDate();
-          const createdDate = `${targetYear}-${String(targetMonth).padStart(2, '0')}-${String(lastDayOfMonth).padStart(2, '0')}`;
+          const createdDate = `${targetYear}-${String(targetMonth).padStart(
+            2,
+            "0"
+          )}-${String(lastDayOfMonth).padStart(2, "0")}`;
           adjustedCreatedAt = `${createdDate}T23:59:59.000Z`;
-          console.log("📝 [개별등록] created_at 계산 완료:", { 
-            targetYear, 
-            targetMonth, 
+          console.log("📝 [개별등록] created_at 계산 완료:", {
+            targetYear,
+            targetMonth,
             adjustedCreatedAt,
-            paymentDate: adjustedPaymentDate
+            paymentDate: adjustedPaymentDate,
           });
-          logger.log("개별등록 - created_at 설정:", { 
-            targetYear, 
-            targetMonth, 
+          logger.log("개별등록 - created_at 설정:", {
+            targetYear,
+            targetMonth,
             adjustedCreatedAt,
-            paymentDate: adjustedPaymentDate
+            paymentDate: adjustedPaymentDate,
           });
         } else {
           logger.warn("개별등록 - 전월처리 설정이 활성화되어 있지 않음");
@@ -682,37 +689,37 @@ export default function IndividualRegisterForm({
       };
 
       // 전월처리 시 created_at 명시적으로 설정
-      console.log("🔧 [개별등록] created_at 설정 시도:", { 
+      console.log("🔧 [개별등록] created_at 설정 시도:", {
         adjustedCreatedAt,
         isPreviousMonth,
-        hasAdjustedCreatedAt: !!adjustedCreatedAt
+        hasAdjustedCreatedAt: !!adjustedCreatedAt,
       });
       if (adjustedCreatedAt) {
         insertData.created_at = adjustedCreatedAt;
-        console.log("✅ [개별등록] created_at insertData에 설정됨:", { 
+        console.log("✅ [개별등록] created_at insertData에 설정됨:", {
           adjustedCreatedAt,
           insertDataCreatedAt: insertData.created_at,
-          isPreviousMonth
+          isPreviousMonth,
         });
-        logger.log("개별등록 - created_at 설정됨:", { 
+        logger.log("개별등록 - created_at 설정됨:", {
           adjustedCreatedAt,
           insertDataCreatedAt: insertData.created_at,
-          isPreviousMonth
+          isPreviousMonth,
         });
       } else {
-        console.warn("⚠️ [개별등록] created_at 설정 안됨:", { 
+        console.warn("⚠️ [개별등록] created_at 설정 안됨:", {
           adjustedCreatedAt,
-          isPreviousMonth
+          isPreviousMonth,
         });
-        logger.log("개별등록 - created_at 설정 안됨:", { 
+        logger.log("개별등록 - created_at 설정 안됨:", {
           adjustedCreatedAt,
-          isPreviousMonth
+          isPreviousMonth,
         });
       }
 
       // CRM에서는 student_management 테이블만, sales에서는 customers와 student_management 둘 다 저장
       let insertedData: any[] = [];
-      
+
       if (status === "학생관리") {
         // CRM: student_management만 저장
         logger.log("개별등록 - student_management 저장:", { insertData });
@@ -727,16 +734,16 @@ export default function IndividualRegisterForm({
           return;
         }
         insertedData = data || [];
-        logger.log("개별등록 - 저장된 데이터:", { 
+        logger.log("개별등록 - 저장된 데이터:", {
           created_at: insertedData[0]?.created_at,
-          customer_name: insertedData[0]?.customer_name
+          customer_name: insertedData[0]?.customer_name,
         });
       } else {
         // Sales: customers와 student_management 둘 다 저장
         // customers에 저장
-        logger.log("개별등록 - customers 저장:", { 
+        logger.log("개별등록 - customers 저장:", {
           insertData,
-          created_at: insertData.created_at
+          created_at: insertData.created_at,
         });
         const { data: customersData, error: customersError } = await supabase
           .from("customers")
@@ -749,46 +756,46 @@ export default function IndividualRegisterForm({
           return;
         }
         insertedData = customersData || [];
-        console.log("💾 [개별등록] 저장된 데이터 확인:", { 
+        console.log("💾 [개별등록] 저장된 데이터 확인:", {
           created_at: insertedData[0]?.created_at,
           customer_name: insertedData[0]?.customer_name,
           student_id: insertedData[0]?.student_id,
           payment_date: insertedData[0]?.payment_date,
-          expectedCreatedAt: adjustedCreatedAt
+          expectedCreatedAt: adjustedCreatedAt,
         });
-        logger.log("개별등록 - 저장된 데이터 확인:", { 
+        logger.log("개별등록 - 저장된 데이터 확인:", {
           created_at: insertedData[0]?.created_at,
           customer_name: insertedData[0]?.customer_name,
           student_id: insertedData[0]?.student_id,
           payment_date: insertedData[0]?.payment_date,
-          expectedCreatedAt: adjustedCreatedAt
+          expectedCreatedAt: adjustedCreatedAt,
         });
-        
+
         // 전월처리 시 created_at이 올바르게 저장되지 않았으면 수정
         if (adjustedCreatedAt && insertedData[0]?.created_at) {
           // 시간대 문제를 피하기 위해 문자열에서 직접 년/월 추출
           const savedDateStr = insertedData[0].created_at;
           const expectedDateStr = adjustedCreatedAt;
-          
+
           // YYYY-MM-DD 형식에서 년/월 추출
           const savedMatch = savedDateStr.match(/^(\d{4})-(\d{2})/);
           const expectedMatch = expectedDateStr.match(/^(\d{4})-(\d{2})/);
-          
+
           if (savedMatch && expectedMatch) {
             const savedYear = parseInt(savedMatch[1]);
             const savedMonth = parseInt(savedMatch[2]);
             const expectedYear = parseInt(expectedMatch[1]);
             const expectedMonth = parseInt(expectedMatch[2]);
-            
+
             console.log("🔍 [개별등록] 월 비교 (문자열 기반):", {
               savedDateStr,
               expectedDateStr,
               savedYear,
               savedMonth,
               expectedYear,
-              expectedMonth
+              expectedMonth,
             });
-            
+
             if (savedYear !== expectedYear || savedMonth !== expectedMonth) {
               console.log("🔧 [개별등록] created_at 수정 필요:", {
                 savedDateStr: insertedData[0].created_at,
@@ -796,7 +803,7 @@ export default function IndividualRegisterForm({
                 savedYear,
                 savedMonth,
                 expectedYear,
-                expectedMonth
+                expectedMonth,
               });
               logger.log("개별등록 - created_at 수정 필요:", {
                 savedCreatedAt: insertedData[0].created_at,
@@ -804,26 +811,29 @@ export default function IndividualRegisterForm({
                 savedYear,
                 savedMonth,
                 expectedYear,
-                expectedMonth
+                expectedMonth,
               });
-              
+
               // created_at 수정
               const { error: updateError } = await supabase
                 .from("customers")
                 .update({ created_at: adjustedCreatedAt })
                 .eq("id", insertedData[0].id);
-              
+
               if (updateError) {
-                console.error("❌ [개별등록] created_at 수정 오류:", updateError);
+                console.error(
+                  "❌ [개별등록] created_at 수정 오류:",
+                  updateError
+                );
                 logger.error("created_at 수정 오류:", updateError);
               } else {
-                console.log("✅ [개별등록] created_at 수정 완료:", { 
+                console.log("✅ [개별등록] created_at 수정 완료:", {
                   id: insertedData[0].id,
-                  newCreatedAt: adjustedCreatedAt
+                  newCreatedAt: adjustedCreatedAt,
                 });
-                logger.log("created_at 수정 완료:", { 
+                logger.log("created_at 수정 완료:", {
                   id: insertedData[0].id,
-                  newCreatedAt: adjustedCreatedAt
+                  newCreatedAt: adjustedCreatedAt,
                 });
                 // 수정된 데이터로 업데이트
                 insertedData[0].created_at = adjustedCreatedAt;
@@ -833,21 +843,21 @@ export default function IndividualRegisterForm({
                 savedYear,
                 savedMonth,
                 expectedYear,
-                expectedMonth
+                expectedMonth,
               });
             }
           } else {
             console.warn("⚠️ [개별등록] 날짜 형식 파싱 실패:", {
               savedDateStr,
-              expectedDateStr
+              expectedDateStr,
             });
           }
         }
-        
+
         // student_management에도 저장 (status 필드 제거)
         const studentManagementData = { ...insertData };
         delete studentManagementData.status;
-        
+
         const { error: studentManagementError } = await supabase
           .from("student_management")
           .insert(studentManagementData);
@@ -861,7 +871,12 @@ export default function IndividualRegisterForm({
 
       // 활동 로그 기록 (customers 테이블에 저장된 경우에만 기록)
       // student_management 테이블에 저장된 데이터는 customers_activity_logs 외래키 제약조건 때문에 활동 로그 기록하지 않음
-      if (status !== "학생관리" && insertedData && insertedData.length > 0 && user) {
+      if (
+        status !== "학생관리" &&
+        insertedData &&
+        insertedData.length > 0 &&
+        user
+      ) {
         try {
           await logCustomerCreate(
             insertedData[0].id,
@@ -885,11 +900,18 @@ export default function IndividualRegisterForm({
             const now = new Date();
             const currentYear = now.getFullYear();
             const currentMonth = now.getMonth() + 1;
-            const targetYear = targetMonth > currentMonth ? currentYear - 1 : currentYear;
-            
-            console.log("🔄 [개별등록] 랭킹 스냅샷 업데이트 호출:", { targetYear, targetMonth });
-            logger.log("전월처리 등록 완료 - 랭킹 스냅샷 업데이트:", { targetYear, targetMonth });
-            
+            const targetYear =
+              targetMonth > currentMonth ? currentYear - 1 : currentYear;
+
+            console.log("🔄 [개별등록] 랭킹 스냅샷 업데이트 호출:", {
+              targetYear,
+              targetMonth,
+            });
+            logger.log("전월처리 등록 완료 - 랭킹 스냅샷 업데이트:", {
+              targetYear,
+              targetMonth,
+            });
+
             // 랭킹 스냅샷 업데이트 API 호출
             const response = await fetch("/api/ranking/update-snapshot", {
               method: "POST",
@@ -908,12 +930,18 @@ export default function IndividualRegisterForm({
               logger.log("랭킹 스냅샷 업데이트 완료", result);
             } else {
               const errorText = await response.text();
-              console.error("❌ [개별등록] 랭킹 스냅샷 업데이트 실패:", errorText);
+              console.error(
+                "❌ [개별등록] 랭킹 스냅샷 업데이트 실패:",
+                errorText
+              );
               logger.error("랭킹 스냅샷 업데이트 실패:", errorText);
             }
           }
         } catch (snapshotError) {
-          console.error("❌ [개별등록] 랭킹 스냅샷 업데이트 오류:", snapshotError);
+          console.error(
+            "❌ [개별등록] 랭킹 스냅샷 업데이트 오류:",
+            snapshotError
+          );
           logger.error("랭킹 스냅샷 업데이트 오류:", snapshotError);
           // 스냅샷 업데이트 실패해도 등록은 성공으로 처리
         }
@@ -974,7 +1002,7 @@ export default function IndividualRegisterForm({
                       <input
                         {...field}
                         type="text"
-                        style={{ backgroundColor: '#fafafa', color: '#000000' }}
+                        style={{ backgroundColor: "#fafafa", color: "#000000" }}
                         className={`w-full px-3 py-2 border rounded-lg placeholder:text-gray-400 ${
                           errors.courseType
                             ? "border-red-500"
@@ -982,7 +1010,11 @@ export default function IndividualRegisterForm({
                         }`}
                         placeholder="학점은행제"
                         onFocus={() => {
-                          handleAutocompleteChange("courseType", field.value || "", COURSE_TYPES);
+                          handleAutocompleteChange(
+                            "courseType",
+                            field.value || "",
+                            COURSE_TYPES
+                          );
                         }}
                         onChange={(e) => {
                           field.onChange(e);
@@ -1003,7 +1035,11 @@ export default function IndividualRegisterForm({
                           setTimeout(() => {
                             setAutocompleteStates((prev) => ({
                               ...prev,
-                              courseType: { show: false, filtered: [], selectedIndex: -1 },
+                              courseType: {
+                                show: false,
+                                filtered: [],
+                                selectedIndex: -1,
+                              },
                             }));
                           }, 200);
                         }}
@@ -1022,7 +1058,10 @@ export default function IndividualRegisterForm({
                                       : ""
                                   }`}
                                   onClick={() =>
-                                    handleAutocompleteSelect("courseType", option)
+                                    handleAutocompleteSelect(
+                                      "courseType",
+                                      option
+                                    )
                                   }
                                 >
                                   {option}
@@ -1055,7 +1094,7 @@ export default function IndividualRegisterForm({
                         {...field}
                         type="text"
                         value={field.value || ""}
-                        style={{ backgroundColor: '#fafafa', color: '#000000' }}
+                        style={{ backgroundColor: "#fafafa", color: "#000000" }}
                         className={`w-full px-3 py-2 border rounded-lg placeholder:text-gray-400 ${
                           errors.course
                             ? "border-red-500"
@@ -1063,11 +1102,19 @@ export default function IndividualRegisterForm({
                         }`}
                         placeholder="사회복지사2급"
                         onFocus={() => {
-                          handleAutocompleteChange("course", field.value || "", COURSES);
+                          handleAutocompleteChange(
+                            "course",
+                            field.value || "",
+                            COURSES
+                          );
                         }}
                         onChange={(e) => {
                           field.onChange(e);
-                          handleAutocompleteChange("course", e.target.value, COURSES);
+                          handleAutocompleteChange(
+                            "course",
+                            e.target.value,
+                            COURSES
+                          );
                         }}
                         onKeyDown={(e) =>
                           handleAutocompleteKeyDown(e, "course", COURSES)
@@ -1076,7 +1123,11 @@ export default function IndividualRegisterForm({
                           setTimeout(() => {
                             setAutocompleteStates((prev) => ({
                               ...prev,
-                              course: { show: false, filtered: [], selectedIndex: -1 },
+                              course: {
+                                show: false,
+                                filtered: [],
+                                selectedIndex: -1,
+                              },
                             }));
                           }, 200);
                         }}
@@ -1089,7 +1140,8 @@ export default function IndividualRegisterForm({
                                 <div
                                   key={idx}
                                   className={`px-3 py-2 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-600 ${
-                                    idx === autocompleteStates.course.selectedIndex
+                                    idx ===
+                                    autocompleteStates.course.selectedIndex
                                       ? "bg-gray-100 dark:bg-gray-600"
                                       : ""
                                   }`}
@@ -1127,7 +1179,7 @@ export default function IndividualRegisterForm({
                         {...field}
                         type="text"
                         value={field.value || ""}
-                        style={{ backgroundColor: '#fafafa', color: '#000000' }}
+                        style={{ backgroundColor: "#fafafa", color: "#000000" }}
                         className={`w-full px-3 py-2 border rounded-lg placeholder:text-gray-400 ${
                           errors.institution
                             ? "border-red-500"
@@ -1135,7 +1187,11 @@ export default function IndividualRegisterForm({
                         }`}
                         placeholder="서사평"
                         onFocus={() => {
-                          handleAutocompleteChange("institution", field.value || "", INSTITUTIONS);
+                          handleAutocompleteChange(
+                            "institution",
+                            field.value || "",
+                            INSTITUTIONS
+                          );
                         }}
                         onChange={(e) => {
                           field.onChange(e);
@@ -1146,13 +1202,21 @@ export default function IndividualRegisterForm({
                           );
                         }}
                         onKeyDown={(e) =>
-                          handleAutocompleteKeyDown(e, "institution", INSTITUTIONS)
+                          handleAutocompleteKeyDown(
+                            e,
+                            "institution",
+                            INSTITUTIONS
+                          )
                         }
                         onBlur={() => {
                           setTimeout(() => {
                             setAutocompleteStates((prev) => ({
                               ...prev,
-                              institution: { show: false, filtered: [], selectedIndex: -1 },
+                              institution: {
+                                show: false,
+                                filtered: [],
+                                selectedIndex: -1,
+                              },
                             }));
                           }, 200);
                         }}
@@ -1171,7 +1235,10 @@ export default function IndividualRegisterForm({
                                       : ""
                                   }`}
                                   onClick={() =>
-                                    handleAutocompleteSelect("institution", option)
+                                    handleAutocompleteSelect(
+                                      "institution",
+                                      option
+                                    )
                                   }
                                 >
                                   {option}
@@ -1198,7 +1265,7 @@ export default function IndividualRegisterForm({
                 <input
                   {...register("classStartDate")}
                   type="date"
-                  style={{ backgroundColor: '#fafafa', color: '#000000' }}
+                  style={{ backgroundColor: "#fafafa", color: "#000000" }}
                   className={`w-full px-3 py-2 border rounded-lg placeholder:text-gray-400 ${
                     errors.classStartDate
                       ? "border-red-500"
@@ -1220,7 +1287,7 @@ export default function IndividualRegisterForm({
                 <input
                   {...register("studentId")}
                   type="text"
-                  style={{ backgroundColor: '#fafafa', color: '#000000' }}
+                  style={{ backgroundColor: "#fafafa", color: "#000000" }}
                   className={`w-full px-3 py-2 border rounded-lg placeholder:text-gray-400 ${
                     errors.studentId
                       ? "border-red-500"
@@ -1243,7 +1310,7 @@ export default function IndividualRegisterForm({
                   <input
                     {...register("customerName")}
                     type="text"
-                    style={{ backgroundColor: '#fafafa', color: '#000000' }}
+                    style={{ backgroundColor: "#fafafa", color: "#000000" }}
                     className={`w-full px-3 py-2 border rounded-lg placeholder:text-gray-400 ${
                       errors.customerName
                         ? "border-red-500"
@@ -1268,7 +1335,7 @@ export default function IndividualRegisterForm({
                         {...field}
                         type="text"
                         value={field.value || ""}
-                        style={{ backgroundColor: '#fafafa', color: '#000000' }}
+                        style={{ backgroundColor: "#fafafa", color: "#000000" }}
                         className={`w-full px-3 py-2 border rounded-lg placeholder:text-gray-400 ${
                           errors.contact
                             ? "border-red-500"
@@ -1301,7 +1368,7 @@ export default function IndividualRegisterForm({
                         {...field}
                         type="text"
                         value={field.value || ""}
-                        style={{ backgroundColor: '#fafafa', color: '#000000' }}
+                        style={{ backgroundColor: "#fafafa", color: "#000000" }}
                         className={`w-full px-3 py-2 border rounded-lg placeholder:text-gray-400 ${
                           errors.education
                             ? "border-red-500"
@@ -1309,7 +1376,11 @@ export default function IndividualRegisterForm({
                         }`}
                         placeholder="고등학교 졸업"
                         onFocus={() => {
-                          handleAutocompleteChange("education", field.value || "", EDUCATION_OPTIONS);
+                          handleAutocompleteChange(
+                            "education",
+                            field.value || "",
+                            EDUCATION_OPTIONS
+                          );
                         }}
                         onChange={(e) => {
                           field.onChange(e);
@@ -1330,7 +1401,11 @@ export default function IndividualRegisterForm({
                           setTimeout(() => {
                             setAutocompleteStates((prev) => ({
                               ...prev,
-                              education: { show: false, filtered: [], selectedIndex: -1 },
+                              education: {
+                                show: false,
+                                filtered: [],
+                                selectedIndex: -1,
+                              },
                             }));
                           }, 200);
                         }}
@@ -1349,7 +1424,10 @@ export default function IndividualRegisterForm({
                                       : ""
                                   }`}
                                   onClick={() =>
-                                    handleAutocompleteSelect("education", option)
+                                    handleAutocompleteSelect(
+                                      "education",
+                                      option
+                                    )
                                   }
                                 >
                                   {option}
@@ -1383,7 +1461,10 @@ export default function IndividualRegisterForm({
                           {...field}
                           type="text"
                           value={field.value || ""}
-                          style={{ backgroundColor: '#fafafa', color: '#000000' }}
+                          style={{
+                            backgroundColor: "#fafafa",
+                            color: "#000000",
+                          }}
                           className={`w-full px-3 py-2 border rounded-lg placeholder:text-gray-400 ${
                             errors.region
                               ? "border-red-500"
@@ -1391,11 +1472,19 @@ export default function IndividualRegisterForm({
                           }`}
                           placeholder="서울"
                           onFocus={() => {
-                            handleAutocompleteChange("region", field.value || "", REGIONS);
+                            handleAutocompleteChange(
+                              "region",
+                              field.value || "",
+                              REGIONS
+                            );
                           }}
                           onChange={(e) => {
                             field.onChange(e);
-                            handleAutocompleteChange("region", e.target.value, REGIONS);
+                            handleAutocompleteChange(
+                              "region",
+                              e.target.value,
+                              REGIONS
+                            );
                           }}
                           onKeyDown={(e) =>
                             handleAutocompleteKeyDown(e, "region", REGIONS)
@@ -1404,7 +1493,11 @@ export default function IndividualRegisterForm({
                             setTimeout(() => {
                               setAutocompleteStates((prev) => ({
                                 ...prev,
-                                region: { show: false, filtered: [], selectedIndex: -1 },
+                                region: {
+                                  show: false,
+                                  filtered: [],
+                                  selectedIndex: -1,
+                                },
                               }));
                             }, 200);
                           }}
@@ -1417,7 +1510,8 @@ export default function IndividualRegisterForm({
                                   <div
                                     key={idx}
                                     className={`px-3 py-2 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-600 ${
-                                      idx === autocompleteStates.region.selectedIndex
+                                      idx ===
+                                      autocompleteStates.region.selectedIndex
                                         ? "bg-gray-100 dark:bg-gray-600"
                                         : ""
                                     }`}
@@ -1447,7 +1541,7 @@ export default function IndividualRegisterForm({
                   <input
                     {...register("subRegion")}
                     type="text"
-                    style={{ backgroundColor: '#fafafa', color: '#000000' }}
+                    style={{ backgroundColor: "#fafafa", color: "#000000" }}
                     className={`w-full px-3 py-2 border rounded-lg placeholder:text-gray-400 ${
                       errors.subRegion
                         ? "border-red-500"
@@ -1476,7 +1570,7 @@ export default function IndividualRegisterForm({
                       {...field}
                       type="text"
                       value={field.value || ""}
-                      style={{ backgroundColor: '#fafafa', color: '#000000' }}
+                      style={{ backgroundColor: "#fafafa", color: "#000000" }}
                       className={`w-full px-3 py-2 border rounded-lg placeholder:text-gray-400 ${
                         errors.practiceScheduledDate
                           ? "border-red-500"
@@ -1490,7 +1584,8 @@ export default function IndividualRegisterForm({
                   )}
                 />
                 <p className="mt-1 text-xs text-gray-500">
-                  숫자만 입력하세요: YY(연도) + N(1 또는 2) + MM(월, 1-12만 가능) 예: 25103 → 25년도 1학기 03월
+                  숫자만 입력하세요: YY(연도) + N(1 또는 2) + MM(월, 1-12만
+                  가능) 예: 25103 → 25년도 1학기 03월
                 </p>
                 {errors.practiceScheduledDate && (
                   <p className="mt-1 text-sm text-red-500">
@@ -1507,7 +1602,7 @@ export default function IndividualRegisterForm({
                 <input
                   {...register("paymentDate")}
                   type="date"
-                  style={{ backgroundColor: '#fafafa', color: '#000000' }}
+                  style={{ backgroundColor: "#fafafa", color: "#000000" }}
                   className={`w-full px-3 py-2 border rounded-lg placeholder:text-gray-400 ${
                     errors.paymentDate
                       ? "border-red-500"
@@ -1535,7 +1630,7 @@ export default function IndividualRegisterForm({
                         {...field}
                         type="text"
                         value={field.value || ""}
-                        style={{ backgroundColor: '#fafafa', color: '#000000' }}
+                        style={{ backgroundColor: "#fafafa", color: "#000000" }}
                         className={`w-full px-3 py-2 border rounded-lg placeholder:text-gray-400 ${
                           errors.paymentAmount
                             ? "border-red-500"
@@ -1563,7 +1658,7 @@ export default function IndividualRegisterForm({
                     type="number"
                     min="1"
                     max="8"
-                    style={{ backgroundColor: '#fafafa', color: '#000000' }}
+                    style={{ backgroundColor: "#fafafa", color: "#000000" }}
                     className={`w-full px-3 py-2 border rounded-lg placeholder:text-gray-400 ${
                       errors.subjectCount
                         ? "border-red-500"
@@ -1590,7 +1685,7 @@ export default function IndividualRegisterForm({
                     <select
                       {...field}
                       value={field.value || "-"}
-                      style={{ backgroundColor: '#fafafa', color: '#000000' }}
+                      style={{ backgroundColor: "#fafafa", color: "#000000" }}
                       className={`w-full px-3 py-2 border rounded-lg ${
                         errors.specialNote
                           ? "border-red-500"
@@ -1623,7 +1718,7 @@ export default function IndividualRegisterForm({
                 <textarea
                   {...register("notes")}
                   rows={3}
-                  style={{ backgroundColor: '#fafafa', color: '#000000' }}
+                  style={{ backgroundColor: "#fafafa", color: "#000000" }}
                   className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg placeholder:text-gray-400"
                 />
               </div>
@@ -1652,4 +1747,3 @@ export default function IndividualRegisterForm({
     </>
   );
 }
-

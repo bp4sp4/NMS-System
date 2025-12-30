@@ -967,11 +967,15 @@ export default function IndividualRegisterForm({
     <>
       {/* 오버레이 */}
       <div
-        className="fixed inset-0 bg-[#00000070] bg-opacity-50 z-40 transition-opacity"
+        className="fixed inset-0 bg-[#00000070] bg-opacity-50 transition-opacity"
+        style={{ zIndex: 10000 }}
         onClick={onClose}
       />
       {/* 사이드 패널 */}
-      <div className="fixed right-0 top-0 h-full w-full max-w-xl bg-white dark:bg-gray-800 shadow-xl z-50 transform transition-transform overflow-y-auto">
+      <div
+        className="fixed right-0 top-0 h-full w-full max-w-xl bg-white dark:bg-gray-800 shadow-xl transform transition-transform overflow-y-auto"
+        style={{ zIndex: 10001 }}
+      >
         <div className="p-6">
           {/* 헤더 */}
           <div className="flex justify-between items-center mb-6">

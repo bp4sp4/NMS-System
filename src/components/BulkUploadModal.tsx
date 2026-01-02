@@ -11,7 +11,7 @@ import {
   getAllInstitutions,
 } from "@/lib/commission";
 import { logCustomerCreate } from "@/lib/customerActivityLog";
-import { getActivePreviousMonth } from "@/lib/previousMonthSettings";
+import { getActivePreviousMonthWithYear } from "@/lib/previousMonthSettings";
 import styles from "./BulkUploadModal.module.css";
 
 // 팀장 매핑
@@ -1182,37 +1182,29 @@ export default function BulkUploadModal({
             });
           }
           if (isPreviousMonth) {
-            const targetMonth = await getActivePreviousMonth();
+            const activeSetting = await getActivePreviousMonthWithYear();
             if (i === 0) {
               logger.log("일괄등록 - 전월처리 설정:", {
-                targetMonth,
+                activeSetting,
                 rowIndex: i,
               });
             }
-            if (targetMonth !== null) {
+            if (activeSetting) {
               // payment_date는 입력한 날짜 그대로 유지 (변경하지 않음)
               // created_at만 전월처리 설정된 달의 마지막 날짜로 설정
-              // 현재 연도 사용 (payment_date의 연도가 아닌)
-              const now = new Date();
-              const currentYear = now.getFullYear();
-              const currentMonth = now.getMonth() + 1;
-              // 전월처리 설정된 달이 현재 달보다 크면 전년도 처리
-              const targetYear =
-                targetMonth > currentMonth ? currentYear - 1 : currentYear;
               const lastDayOfMonth = new Date(
-                targetYear,
-                targetMonth,
+                activeSetting.year,
+                activeSetting.month,
                 0
               ).getDate();
-              const createdDate = `${targetYear}-${String(targetMonth).padStart(
-                2,
-                "0"
-              )}-${String(lastDayOfMonth).padStart(2, "0")}`;
+              const createdDate = `${activeSetting.year}-${String(
+                activeSetting.month
+              ).padStart(2, "0")}-${String(lastDayOfMonth).padStart(2, "0")}`;
               adjustedCreatedAt = `${createdDate}T23:59:59.000Z`;
               if (i === 0) {
                 logger.log("일괄등록 - created_at 설정:", {
-                  targetYear,
-                  targetMonth,
+                  targetYear: activeSetting.year,
+                  targetMonth: activeSetting.month,
                   adjustedCreatedAt,
                   paymentDate: adjustedPaymentDate,
                   rowIndex: i,
@@ -1472,17 +1464,11 @@ export default function BulkUploadModal({
       // 전월처리로 등록된 경우 해당 달의 랭킹 스냅샷 업데이트
       if (isPreviousMonth && successCount > 0) {
         try {
-          const targetMonth = await getActivePreviousMonth();
-          if (targetMonth !== null) {
-            const now = new Date();
-            const currentYear = now.getFullYear();
-            const currentMonth = now.getMonth() + 1;
-            const targetYear =
-              targetMonth > currentMonth ? currentYear - 1 : currentYear;
-
+          const activeSetting = await getActivePreviousMonthWithYear();
+          if (activeSetting) {
             logger.log("전월처리 일괄등록 완료 - 랭킹 스냅샷 업데이트:", {
-              targetYear,
-              targetMonth,
+              targetYear: activeSetting.year,
+              targetMonth: activeSetting.month,
               successCount,
             });
 
@@ -1493,8 +1479,8 @@ export default function BulkUploadModal({
                 "Content-Type": "application/json",
               },
               body: JSON.stringify({
-                year: targetYear,
-                month: targetMonth,
+                year: activeSetting.year,
+                month: activeSetting.month,
               }),
             });
 

@@ -38,7 +38,7 @@ import CustomerDetailModal from "@/components/CustomerDetailModal";
 import DateRangePickerModal from "@/components/DateRangePickerModal";
 import {
   getPreviousMonthSetting,
-  getActivePreviousMonth,
+  getActivePreviousMonthWithYear,
 } from "@/lib/previousMonthSettings";
 
 const teamLeaderMap: Record<string, string> = {
@@ -185,8 +185,6 @@ export default function CRMPage() {
   //   checkOnboarding();
   // }, [user, isLoading, router]);
   const [filters, setFilters] = useState({
-    years: [] as string[], // 다중 연도 선택
-    months: [] as string[], // 다중 월 선택
     managers: [] as string[], // 다중 담당자 선택
   });
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
@@ -225,8 +223,17 @@ export default function CRMPage() {
   );
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const { MaintenanceGuard } = useMaintenanceCheck();
-  const [isDateRangeModalOpen, setIsDateRangeModalOpen] = useState(false);
-  const [dateRange, setDateRange] = useState<{
+  const [
+    isRegistrationDateRangeModalOpen,
+    setIsRegistrationDateRangeModalOpen,
+  ] = useState(false);
+  const [registrationDateRange, setRegistrationDateRange] = useState<{
+    start: string;
+    end: string;
+  } | null>(null);
+  const [isPaymentDateRangeModalOpen, setIsPaymentDateRangeModalOpen] =
+    useState(false);
+  const [paymentDateRange, setPaymentDateRange] = useState<{
     start: string;
     end: string;
   } | null>(null);
@@ -488,8 +495,6 @@ export default function CRMPage() {
   const [pageSize, setPageSize] = useState(10);
 
   // 다중 선택 상태 관리
-  const [isYearDropdownOpen, setIsYearDropdownOpen] = useState(false);
-  const [isMonthDropdownOpen, setIsMonthDropdownOpen] = useState(false);
   const [isManagerDropdownOpen, setIsManagerDropdownOpen] = useState(false);
 
   // 전역 스크롤 위치 저장 (모든 드롭다운이 공유)
@@ -599,35 +604,7 @@ export default function CRMPage() {
     };
   }, [persistScrollPosition]);
 
-  // 드롭다운 토글 함수들 - 하나가 열릴 때 다른 것들 닫기
-  const toggleYearDropdown = () => {
-    // localStorage에서 최신 스크롤 위치 확인
-    const saved = localStorage.getItem("scrollPosition");
-    if (saved) {
-      const savedNum = parseInt(saved, 10);
-      if (savedNum > 0) {
-        globalScrollPositionRef.current = savedNum;
-      }
-    }
-    setIsYearDropdownOpen(!isYearDropdownOpen);
-    setIsMonthDropdownOpen(false);
-    setIsManagerDropdownOpen(false);
-  };
-
-  const toggleMonthDropdown = () => {
-    // localStorage에서 최신 스크롤 위치 확인
-    const saved = localStorage.getItem("scrollPosition");
-    if (saved) {
-      const savedNum = parseInt(saved, 10);
-      if (savedNum > 0) {
-        globalScrollPositionRef.current = savedNum;
-      }
-    }
-    setIsMonthDropdownOpen(!isMonthDropdownOpen);
-    setIsYearDropdownOpen(false);
-    setIsManagerDropdownOpen(false);
-  };
-
+  // 드롭다운 토글 함수들
   const toggleManagerDropdown = () => {
     // localStorage에서 최신 스크롤 위치 확인
     const saved = localStorage.getItem("scrollPosition");
@@ -638,8 +615,6 @@ export default function CRMPage() {
       }
     }
     setIsManagerDropdownOpen(!isManagerDropdownOpen);
-    setIsYearDropdownOpen(false);
-    setIsMonthDropdownOpen(false);
   };
 
   // 필터 조작 여부 (사용자가 필터를 한번이라도 조작했는지)
@@ -650,8 +625,6 @@ export default function CRMPage() {
     const handleClickOutside = (event: MouseEvent) => {
       const target = event.target as HTMLElement;
       if (!target.closest(".relative")) {
-        setIsYearDropdownOpen(false);
-        setIsMonthDropdownOpen(false);
         setIsManagerDropdownOpen(false);
       }
     };
@@ -827,9 +800,11 @@ export default function CRMPage() {
 
     return (
       <div className="flex items-center space-x-2">
-        <label className="text-sm font-medium text-gray-700 dark:text-gray-300 whitespace-nowrap">
-          {label}:
-        </label>
+        {label && (
+          <label className="text-sm font-medium text-gray-700 dark:text-gray-300 whitespace-nowrap">
+            {label}:
+          </label>
+        )}
         <div className="relative" ref={containerRef}>
           <div
             ref={buttonRef}
@@ -890,7 +865,7 @@ export default function CRMPage() {
                   dropdownScrollPositionRef.current = el.scrollTop;
                 }
               }}
-              className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg max-h-60 overflow-y-auto"
+              className="absolute z-50 w-full mt-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg max-h-60 overflow-y-auto"
               onClick={(e) => e.stopPropagation()}
               onMouseDown={(e) => e.preventDefault()}
               onFocus={(e) => {
@@ -917,7 +892,7 @@ export default function CRMPage() {
               tabIndex={-1}
             >
               {/* 모두 선택 버튼 */}
-              <div className="sticky top-0 bg-white dark:bg-gray-700  dark:border-gray-600 z-10">
+              <div className="sticky top-0 bg-white dark:bg-gray-700  dark:border-gray-600 z-50">
                 <button
                   type="button"
                   onMouseDown={(e) => {
@@ -1102,12 +1077,11 @@ export default function CRMPage() {
   // 필터 초기화 함수
   const resetFilters = () => {
     setFilters({
-      years: [],
-      months: [],
       managers: [],
     });
     setSearchTerm("");
-    setDateRange(null);
+    setRegistrationDateRange(null);
+    setPaymentDateRange(null);
     setHasFilterInteraction(false);
   };
 
@@ -1266,6 +1240,19 @@ export default function CRMPage() {
     return itemMonth < currentMonth;
   };
 
+  // 현재 년월 데이터인지 확인
+  const isCurrentMonth = (item: CRMData) => {
+    const currentDate = new Date();
+    const currentYear = currentDate.getFullYear();
+    const currentMonth = currentDate.getMonth() + 1;
+
+    const itemDate = new Date(item.registrationDate);
+    const itemYear = itemDate.getFullYear();
+    const itemMonth = itemDate.getMonth() + 1;
+
+    return itemYear === currentYear && itemMonth === currentMonth;
+  };
+
   // 선택된 항목들 중 수정/삭제 가능한 항목들 필터링
   const getEditableItems = () => {
     return selectedItems.filter((itemId) => {
@@ -1329,9 +1316,9 @@ export default function CRMPage() {
       // 필터가 적용된 경우 전체 데이터에서 필터링
       if (
         hasFilterInteraction ||
-        filters.years.length > 0 ||
-        filters.months.length > 0 ||
-        filters.managers.length > 0
+        filters.managers.length > 0 ||
+        registrationDateRange ||
+        paymentDateRange
       ) {
         return allCrmData;
       }
@@ -1342,9 +1329,9 @@ export default function CRMPage() {
     // 필터가 적용된 경우(또는 조작 후 전체로 되돌린 경우) 권한별 소스 사용
     if (
       hasFilterInteraction ||
-      filters.years.length > 0 ||
-      filters.months.length > 0 ||
-      filters.managers.length > 0
+      filters.managers.length > 0 ||
+      registrationDateRange ||
+      paymentDateRange
     ) {
       // 권한 체크를 위해 user_permissions 테이블의 권한 사용 (기본값 처리)
       if (userPermission === "master_admin") {
@@ -1461,6 +1448,20 @@ export default function CRMPage() {
 
   const filteredDataSource = getFilteredDataSource();
   const filteredData = filteredDataSource.filter((item) => {
+    // 필터가 적용되지 않은 경우 현재 년월 데이터만 표시
+    const hasActiveFilters =
+      hasFilterInteraction ||
+      filters.managers.length > 0 ||
+      registrationDateRange ||
+      paymentDateRange;
+
+    // 필터가 없으면 현재 년월 데이터만 표시
+    if (!hasActiveFilters) {
+      if (!isCurrentMonth(item)) {
+        return false;
+      }
+    }
+
     // 검색 필터링
     const normalizeContact = (contact: string) => contact.replace(/[-\s]/g, "");
     const normalizeSearchTerm = searchTerm.replace(/[-\s]/g, "");
@@ -1478,35 +1479,35 @@ export default function CRMPage() {
         .toLowerCase()
         .includes(searchTerm.toLowerCase());
 
-    // 날짜 필터링 - 등록일자(created_at) 기준
-    const referenceDateString = item.registrationDate || item.paymentDate;
-    const referenceDate = referenceDateString
-      ? new Date(referenceDateString)
-      : new Date();
-    const itemYear = referenceDate.getFullYear().toString();
-    const itemMonth = referenceDate.getMonth() + 1;
-
-    // 기간선택 필터링 (등록일자 기준)
-    let dateRangeMatch = true;
-    if (dateRange) {
-      const itemDate = new Date(referenceDateString || new Date());
-      const startDate = new Date(dateRange.start);
-      const endDate = new Date(dateRange.end);
+    // 등록기간선택 필터링 (데이터 등록일 기준)
+    let registrationDateRangeMatch = true;
+    if (registrationDateRange) {
+      const itemRegistrationDate = new Date(
+        item.registrationDate || new Date()
+      );
+      const startDate = new Date(registrationDateRange.start);
+      const endDate = new Date(registrationDateRange.end);
       // 시간을 00:00:00으로 설정하여 날짜만 비교
       startDate.setHours(0, 0, 0, 0);
       endDate.setHours(23, 59, 59, 999);
-      itemDate.setHours(0, 0, 0, 0);
-      dateRangeMatch = itemDate >= startDate && itemDate <= endDate;
+      itemRegistrationDate.setHours(0, 0, 0, 0);
+      registrationDateRangeMatch =
+        itemRegistrationDate >= startDate && itemRegistrationDate <= endDate;
     }
 
-    // 연도 필터링 (다중 선택)
-    const yearMatch =
-      filters.years.length === 0 || filters.years.includes(itemYear);
-
-    // 월 필터링 (다중 선택)
-    const monthMatch =
-      filters.months.length === 0 ||
-      filters.months.includes(itemMonth.toString());
+    // 결제일자기준 등록기간선택 필터링
+    let paymentDateRangeMatch = true;
+    if (paymentDateRange) {
+      const itemPaymentDate = new Date(item.paymentDate || new Date());
+      const startDate = new Date(paymentDateRange.start);
+      const endDate = new Date(paymentDateRange.end);
+      // 시간을 00:00:00으로 설정하여 날짜만 비교
+      startDate.setHours(0, 0, 0, 0);
+      endDate.setHours(23, 59, 59, 999);
+      itemPaymentDate.setHours(0, 0, 0, 0);
+      paymentDateRangeMatch =
+        itemPaymentDate >= startDate && itemPaymentDate <= endDate;
+    }
 
     // 담당자 필터링 (다중 선택)
     // getFilteredDataSource()에서 이미 권한에 따라 데이터를 필터링했으므로,
@@ -1536,7 +1537,10 @@ export default function CRMPage() {
     // 필터가 없는 경우, getFilteredDataSource()에서 이미 필터링된 데이터를 그대로 사용
 
     return (
-      searchMatch && dateRangeMatch && yearMatch && monthMatch && managerMatch
+      searchMatch &&
+      registrationDateRangeMatch &&
+      paymentDateRangeMatch &&
+      managerMatch
     );
   });
 
@@ -1553,8 +1557,26 @@ export default function CRMPage() {
       if (!aHasModificationRequest && bHasModificationRequest) {
         return 1; // b를 앞으로
       }
-      // 둘 다 수정요청이 있거나 없으면 기존 순서 유지 (등록일 기준 내림차순)
-      return 0;
+      // 둘 다 수정요청이 있거나 없으면 등록일자 기준 내림차순 (최신순)
+      const regDateA = a.registrationDate
+        ? new Date(a.registrationDate).getTime()
+        : 0;
+      const regDateB = b.registrationDate
+        ? new Date(b.registrationDate).getTime()
+        : 0;
+
+      if (regDateA === 0 && regDateB === 0) {
+        // 등록일자가 모두 없으면 id로 정렬
+        return (b.id || "").localeCompare(a.id || "");
+      }
+      if (regDateA === 0) return 1; // 등록일자가 없는 항목은 뒤로
+      if (regDateB === 0) return -1; // 등록일자가 없는 항목은 뒤로
+
+      if (regDateB !== regDateA) {
+        return regDateB - regDateA; // 최신순 (내림차순)
+      }
+      // 등록일자가 같으면 id로 정렬
+      return (b.id || "").localeCompare(a.id || "");
     });
   }, [filteredData]);
 
@@ -1598,8 +1620,13 @@ export default function CRMPage() {
           ? getFilteredDataSource()
           : crmData;
 
+        // 필터가 없을 때는 현재 년월 데이터만 사용
+        const dataForCalculation = hasFilterInteraction
+          ? currentData
+          : currentData.filter((item) => isCurrentMonth(item));
+
         // 개인 매출 (모든 사용자 공통)
-        const personalData = currentData.filter(
+        const personalData = dataForCalculation.filter(
           (item) => item.manager === user.name
         );
         const personalCommission = personalData.reduce(
@@ -1617,11 +1644,13 @@ export default function CRMPage() {
 
         if (dataAccess.canViewAll) {
           // Master Admin - 전체 데이터
-          teamData = currentData;
+          teamData = dataForCalculation;
           showTeamData = true;
         } else if (dataAccess.canViewBranch) {
           // Branch Manager - 같은 지점(branch) 데이터만 표시
-          teamData = currentData.filter((item) => item.branch === user.branch);
+          teamData = dataForCalculation.filter(
+            (item) => item.branch === user.branch
+          );
           showTeamData = true;
         } else if (
           dataAccess.canViewTeam ||
@@ -1632,7 +1661,7 @@ export default function CRMPage() {
 
           // 권한 관리에서 설정한 담당자들의 매출도 포함
           if (accessibleManagerNames.length > 0) {
-            const assignedManagerData = currentData.filter((item) =>
+            const assignedManagerData = dataForCalculation.filter((item) =>
               accessibleManagerNames.includes(item.manager)
             );
             teamDataList = [...teamDataList, ...assignedManagerData];
@@ -1642,7 +1671,9 @@ export default function CRMPage() {
           const personalIds = new Set(personalData.map((d) => d.id));
           const teamIds = new Set(teamDataList.map((d) => d.id));
           const combinedIds = new Set([...personalIds, ...teamIds]);
-          teamData = currentData.filter((item) => combinedIds.has(item.id));
+          teamData = dataForCalculation.filter((item) =>
+            combinedIds.has(item.id)
+          );
 
           // 권한 관리에서 설정한 담당자 데이터는 보이지만 팀 매출 합계는 표시하지 않음
           showTeamData = false;
@@ -1673,9 +1704,9 @@ export default function CRMPage() {
         });
       } catch (error) {
         logger.error("권한 기반 매출 계산 오류:", error);
-        // 오류 시 개인 데이터만 표시
+        // 오류 시 개인 데이터만 표시 (현재 년월만)
         const personalData = crmData.filter(
-          (item) => item.manager === user.name
+          (item) => item.manager === user.name && isCurrentMonth(item)
         );
         setPersonalSummaryData({
           personalCommission: personalData.reduce(
@@ -1699,11 +1730,11 @@ export default function CRMPage() {
   }, [
     crmData,
     user,
-    filters.years,
-    filters.months,
     filters.managers,
     hasFilterInteraction,
     accessibleManagerNames,
+    registrationDateRange,
+    paymentDateRange,
   ]);
 
   // 총 수당과 매출 계산 (필터링된 데이터 기준)
@@ -1739,7 +1770,13 @@ export default function CRMPage() {
   // 페이지 변경 시 첫 페이지로 이동
   useEffect(() => {
     setCurrentPage(1);
-  }, [pageSize, searchTerm, filters.years, filters.months, filters.managers]);
+  }, [
+    pageSize,
+    searchTerm,
+    filters.managers,
+    registrationDateRange,
+    paymentDateRange,
+  ]);
 
   // 드롭다운 열림/닫힘에 따른 body 스크롤 고정 제거됨
   // 스크롤 고정 기능이 없으므로 body 스타일 복원 및 스크롤 위치 복원 불필요
@@ -2770,8 +2807,6 @@ export default function CRMPage() {
   // 컴포넌트 마운트 시 현재 날짜로 필터 초기화
   useEffect(() => {
     setFilters({
-      years: [],
-      months: [],
       managers: [],
     });
   }, []);
@@ -2785,6 +2820,7 @@ export default function CRMPage() {
 
   // 전월처리 설정 확인
   const [activeMonth, setActiveMonth] = useState<number | null>(null);
+  const [activeYear, setActiveYear] = useState<number | null>(null);
   useEffect(() => {
     const checkPreviousMonthSetting = async () => {
       try {
@@ -2792,14 +2828,18 @@ export default function CRMPage() {
         if (result.success && result.data && result.data.is_active) {
           setIsPreviousMonthEnabled(true);
           setActiveMonth(result.data.target_month);
+          // target_year가 있으면 사용, 없으면 null (자동 계산)
+          setActiveYear(result.data.target_year);
         } else {
           setIsPreviousMonthEnabled(false);
           setActiveMonth(null);
+          setActiveYear(null);
         }
       } catch (error) {
         logger.error("전월처리 설정 확인 오류:", error);
         setIsPreviousMonthEnabled(false);
         setActiveMonth(null);
+        setActiveYear(null);
       }
     };
 
@@ -3353,7 +3393,9 @@ export default function CRMPage() {
                   {isPreviousMonthEnabled && activeMonth && (
                     <div className="flex items-center gap-2 px-3 py-1.5 bg-blue-100 border border-blue-300 text-blue-800 rounded-lg">
                       <span className="text-sm font-medium">
-                        전월처리 활성화 중 ({activeMonth}월)
+                        전월처리 활성화 중{" "}
+                        {activeYear ? `${activeYear}년 ` : ""}
+                        {activeMonth}월
                       </span>
                     </div>
                   )}
@@ -3450,6 +3492,7 @@ export default function CRMPage() {
 
                         // 열 너비 자동 조정
                         const colWidths = [
+                          { wch: 15 }, // 등록일자
                           { wch: 12 }, // 소속팀장
                           { wch: 10 }, // 담당자
                           { wch: 12 }, // 과정분류
@@ -3492,64 +3535,56 @@ export default function CRMPage() {
               {/* 두 번째 줄: 필터들 - 왼쪽 정렬 */}
               <div className="flex items-center mb-6">
                 <div className="flex items-center space-x-4">
+                  <button
+                    onClick={() => setIsRegistrationDateRangeModalOpen(true)}
+                    className="px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-sm hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors flex items-center gap-2"
+                  >
+                    <svg
+                      className="w-4 h-4"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+                      />
+                    </svg>
+                    {registrationDateRange
+                      ? `${registrationDateRange.start.replace(
+                          /-/g,
+                          "."
+                        )} ~ ${registrationDateRange.end.replace(/-/g, ".")}`
+                      : "등록기간선택"}
+                  </button>
+                  <button
+                    onClick={() => setIsPaymentDateRangeModalOpen(true)}
+                    className="px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-sm hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors flex items-center gap-2"
+                  >
+                    <svg
+                      className="w-4 h-4"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+                      />
+                    </svg>
+                    {paymentDateRange
+                      ? `${paymentDateRange.start.replace(
+                          /-/g,
+                          "."
+                        )} ~ ${paymentDateRange.end.replace(/-/g, ".")}`
+                      : "결제기간선택"}
+                  </button>
                   <MultiSelectDropdown
-                    label="연도"
-                    options={[
-                      { value: "2023", label: "2023년" },
-                      { value: "2024", label: "2024년" },
-                      { value: "2025", label: "2025년" },
-                      { value: "2026", label: "2026년" },
-                    ]}
-                    selectedValues={filters.years}
-                    onSelectionChange={(years) => {
-                      // 필터 변경 전에 스크롤 위치 저장
-                      const scroll =
-                        window.scrollY ||
-                        window.pageYOffset ||
-                        document.documentElement.scrollTop;
-                      if (scroll > 0) {
-                        localStorage.setItem(
-                          "scrollPosition",
-                          scroll.toString()
-                        );
-                      }
-
-                      setFilters((prev) => ({ ...prev, years }));
-                      setHasFilterInteraction(true);
-                    }}
-                    isOpen={isYearDropdownOpen}
-                    onToggle={toggleYearDropdown}
-                    placeholder="연도 선택"
-                  />
-                  <MultiSelectDropdown
-                    label="월"
-                    options={Array.from({ length: 12 }, (_, i) => ({
-                      value: (i + 1).toString(),
-                      label: `${i + 1}월`,
-                    }))}
-                    selectedValues={filters.months}
-                    onSelectionChange={(months) => {
-                      // 필터 변경 전에 스크롤 위치 저장
-                      const scroll =
-                        window.scrollY ||
-                        window.pageYOffset ||
-                        document.documentElement.scrollTop;
-                      if (scroll > 0) {
-                        localStorage.setItem(
-                          "scrollPosition",
-                          scroll.toString()
-                        );
-                      }
-
-                      setFilters((prev) => ({ ...prev, months }));
-                      setHasFilterInteraction(true);
-                    }}
-                    isOpen={isMonthDropdownOpen}
-                    onToggle={toggleMonthDropdown}
-                    placeholder="월 선택"
-                  />
-                  <MultiSelectDropdown
-                    label="담당자"
+                    label=""
                     options={managerDropdownOptions}
                     selectedValues={filters.managers}
                     onSelectionChange={(managers) => {
@@ -3572,30 +3607,6 @@ export default function CRMPage() {
                     onToggle={toggleManagerDropdown}
                     placeholder="담당자 선택"
                   />
-                  <button
-                    onClick={() => setIsDateRangeModalOpen(true)}
-                    className="px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-sm hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors flex items-center gap-2"
-                  >
-                    <svg
-                      className="w-4 h-4"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
-                      />
-                    </svg>
-                    {dateRange
-                      ? `${dateRange.start.replace(
-                          /-/g,
-                          "."
-                        )} ~ ${dateRange.end.replace(/-/g, ".")}`
-                      : "기간 선택"}
-                  </button>
                 </div>
 
                 <div className="flex items-center space-x-6 px-6">
@@ -3773,6 +3784,12 @@ export default function CRMPage() {
                       </th>
                       <th
                         className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap"
+                        style={{ width: "120px" }}
+                      >
+                        등록일자
+                      </th>
+                      <th
+                        className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap"
                         style={{ width: "100px" }}
                       >
                         소속팀장
@@ -3922,6 +3939,11 @@ export default function CRMPage() {
                                 : ""
                             }`}
                           />
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
+                          {item.registrationDate
+                            ? item.registrationDate.split("T")[0]
+                            : "-"}
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
                           {highlightSearchTerm(
@@ -5084,33 +5106,27 @@ export default function CRMPage() {
                       setIsSubmitting(true);
                       try {
                         // 전월처리 설정 확인
-                        const activeMonth = await getActivePreviousMonth();
+                        const activeSetting =
+                          await getActivePreviousMonthWithYear();
                         let adjustedCreatedAt: string | undefined = undefined;
 
-                        if (activeMonth) {
+                        if (activeSetting) {
                           // 전월처리 활성화 시 created_at을 전월처리된 달의 마지막 날짜로 설정
-                          const now = new Date();
-                          const currentYear = now.getFullYear();
-                          const currentMonth = now.getMonth() + 1;
-                          const targetYear =
-                            activeMonth > currentMonth
-                              ? currentYear - 1
-                              : currentYear;
                           const lastDayOfMonth = new Date(
-                            targetYear,
-                            activeMonth,
+                            activeSetting.year,
+                            activeSetting.month,
                             0
                           ).getDate();
-                          const createdDate = `${targetYear}-${String(
-                            activeMonth
+                          const createdDate = `${activeSetting.year}-${String(
+                            activeSetting.month
                           ).padStart(2, "0")}-${String(lastDayOfMonth).padStart(
                             2,
                             "0"
                           )}`;
                           adjustedCreatedAt = `${createdDate}T23:59:59.000Z`;
                           logger.log("전월처리 활성화 - created_at 설정:", {
-                            targetYear,
-                            activeMonth,
+                            targetYear: activeSetting.year,
+                            activeMonth: activeSetting.month,
                             adjustedCreatedAt,
                           });
                         }
@@ -5552,14 +5568,22 @@ export default function CRMPage() {
         )}
       </ThemeWrapper>
       <DateRangePickerModal
-        isOpen={isDateRangeModalOpen}
-        onClose={() => setIsDateRangeModalOpen(false)}
+        isOpen={isRegistrationDateRangeModalOpen}
+        onClose={() => setIsRegistrationDateRangeModalOpen(false)}
         onConfirm={(start, end) => {
-          setDateRange({ start, end });
-          // 날짜 범위를 필터에 적용할 수 있음
+          setRegistrationDateRange({ start, end });
         }}
-        initialStartDate={dateRange?.start}
-        initialEndDate={dateRange?.end}
+        initialStartDate={registrationDateRange?.start}
+        initialEndDate={registrationDateRange?.end}
+      />
+      <DateRangePickerModal
+        isOpen={isPaymentDateRangeModalOpen}
+        onClose={() => setIsPaymentDateRangeModalOpen(false)}
+        onConfirm={(start, end) => {
+          setPaymentDateRange({ start, end });
+        }}
+        initialStartDate={paymentDateRange?.start}
+        initialEndDate={paymentDateRange?.end}
       />
     </MaintenanceGuard>
   );

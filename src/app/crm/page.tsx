@@ -7,7 +7,6 @@ import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import Header from "@/components/Navigation";
 import BulkUploadModal from "@/components/BulkUploadModal";
 import IndividualRegisterForm from "@/components/IndividualRegisterForm";
-import PreviousMonthModal from "@/components/PreviousMonthModal";
 import { getPreviousMonthSetting } from "@/lib/previousMonthSettings";
 import { supabase } from "@/lib/supabase";
 import {
@@ -103,8 +102,7 @@ export default function CRMDBPage() {
   const router = useRouter();
   const { MaintenanceGuard } = useMaintenanceCheck();
   const [filters, setFilters] = useState({
-    year: "", // 전체 연도
-    month: "전체", // 전체 월
+    managers: [] as string[], // 다중 담당자 선택
   });
   const itemsPerPage = 10; // 페이지당 항목 수 고정
   const [currentPage, setCurrentPage] = useState(1); // 현재 페이지
@@ -114,8 +112,6 @@ export default function CRMDBPage() {
   const [editingItem, setEditingItem] = useState<string | null>(null);
   const [isBulkUploadOpen, setIsBulkUploadOpen] = useState(false);
   const [isIndividualRegisterOpen, setIsIndividualRegisterOpen] =
-    useState(false);
-  const [isPreviousMonthModalOpen, setIsPreviousMonthModalOpen] =
     useState(false);
   const [isPreviousMonthEnabled, setIsPreviousMonthEnabled] = useState(false);
   const [selectedNotesItem, setSelectedNotesItem] = useState<CRMDBData | null>(
@@ -129,11 +125,21 @@ export default function CRMDBPage() {
     useState(false);
   const [bulkSpecialNoteValue, setBulkSpecialNoteValue] = useState<string>("-");
   const [userPermission, setUserPermission] = useState<string | null>(null);
-  const [isDateRangeModalOpen, setIsDateRangeModalOpen] = useState(false);
-  const [dateRange, setDateRange] = useState<{
+  const [
+    isRegistrationDateRangeModalOpen,
+    setIsRegistrationDateRangeModalOpen,
+  ] = useState(false);
+  const [registrationDateRange, setRegistrationDateRange] = useState<{
     start: string;
     end: string;
   } | null>(null);
+  const [isPaymentDateRangeModalOpen, setIsPaymentDateRangeModalOpen] =
+    useState(false);
+  const [paymentDateRange, setPaymentDateRange] = useState<{
+    start: string;
+    end: string;
+  } | null>(null);
+  const [isManagerDropdownOpen, setIsManagerDropdownOpen] = useState(false);
 
   // 등록 모달 상태
   const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
@@ -337,56 +343,80 @@ export default function CRMDBPage() {
       const itemYear = registrationDate.getFullYear().toString();
       const itemMonth = registrationDate.getMonth() + 1;
 
-      // 기간선택 필터링 (등록일자 기준)
-      let dateRangeMatch = true;
-      if (dateRange) {
-        const itemDate = new Date(item.registrationDate);
-        const startDate = new Date(dateRange.start);
-        const endDate = new Date(dateRange.end);
+      // 등록기간선택 필터링 (데이터 등록일 기준)
+      let registrationDateRangeMatch = true;
+      if (registrationDateRange) {
+        const itemRegistrationDate = new Date(
+          item.registrationDate || new Date()
+        );
+        const startDate = new Date(registrationDateRange.start);
+        const endDate = new Date(registrationDateRange.end);
         // 시간을 00:00:00으로 설정하여 날짜만 비교
         startDate.setHours(0, 0, 0, 0);
         endDate.setHours(23, 59, 59, 999);
-        itemDate.setHours(0, 0, 0, 0);
+        itemRegistrationDate.setHours(0, 0, 0, 0);
         // 유효한 날짜인지 확인
-        if (!isNaN(itemDate.getTime())) {
-          dateRangeMatch = itemDate >= startDate && itemDate <= endDate;
+        if (!isNaN(itemRegistrationDate.getTime())) {
+          registrationDateRangeMatch =
+            itemRegistrationDate >= startDate &&
+            itemRegistrationDate <= endDate;
         } else {
-          dateRangeMatch = false;
+          registrationDateRangeMatch = false;
         }
       }
 
-      const yearMatch = filters.year === "" || itemYear === filters.year;
-      const monthMatch =
-        filters.month === "전체" ||
-        (filters.month !== "전체" && itemMonth === parseInt(filters.month));
+      // 결제일자기준 등록기간선택 필터링
+      let paymentDateRangeMatch = true;
+      if (paymentDateRange) {
+        const itemPaymentDate = new Date(item.paymentDate || new Date());
+        const startDate = new Date(paymentDateRange.start);
+        const endDate = new Date(paymentDateRange.end);
+        // 시간을 00:00:00으로 설정하여 날짜만 비교
+        startDate.setHours(0, 0, 0, 0);
+        endDate.setHours(23, 59, 59, 999);
+        itemPaymentDate.setHours(0, 0, 0, 0);
+        // 유효한 날짜인지 확인
+        if (!isNaN(itemPaymentDate.getTime())) {
+          paymentDateRangeMatch =
+            itemPaymentDate >= startDate && itemPaymentDate <= endDate;
+        } else {
+          paymentDateRangeMatch = false;
+        }
+      }
 
-      return searchMatch && dateRangeMatch && yearMatch && monthMatch;
+      // 담당자 필터링
+      let managerMatch = true;
+      if (filters.managers.length > 0) {
+        managerMatch = filters.managers.includes(item.manager);
+      }
+
+      return (
+        searchMatch &&
+        registrationDateRangeMatch &&
+        paymentDateRangeMatch &&
+        managerMatch
+      );
     })
     .sort((a, b) => {
-      // 결제일자 기준 최신순 정렬 (내림차순)
-      const dateA = a.paymentDate ? new Date(a.paymentDate).getTime() : 0;
-      const dateB = b.paymentDate ? new Date(b.paymentDate).getTime() : 0;
-      // 결제일자가 모두 있으면 결제일자 기준 정렬
-      if (dateA > 0 && dateB > 0) {
-        if (dateB !== dateA) {
-          return dateB - dateA; // 최신순 (내림차순)
-        }
-        // 결제일자가 같으면 id로 정렬 (동시 입력 대비)
+      // 등록일자 기준 최신순 정렬 (내림차순)
+      const regDateA = a.registrationDate
+        ? new Date(a.registrationDate).getTime()
+        : 0;
+      const regDateB = b.registrationDate
+        ? new Date(b.registrationDate).getTime()
+        : 0;
+
+      if (regDateA === 0 && regDateB === 0) {
+        // 등록일자가 모두 없으면 id로 정렬
         return (b.id || "").localeCompare(a.id || "");
       }
-      // 결제일자가 없는 경우는 등록일자 기준으로 정렬
-      const regDateA = new Date(a.registrationDate).getTime();
-      const regDateB = new Date(b.registrationDate).getTime();
-      if (isNaN(regDateA) && isNaN(regDateB)) {
-        // 날짜가 모두 유효하지 않으면 id로 정렬
-        return (b.id || "").localeCompare(a.id || "");
-      }
-      if (isNaN(regDateA)) return 1;
-      if (isNaN(regDateB)) return -1;
+      if (regDateA === 0) return 1; // 등록일자가 없는 항목은 뒤로
+      if (regDateB === 0) return -1; // 등록일자가 없는 항목은 뒤로
+
       if (regDateB !== regDateA) {
         return regDateB - regDateA; // 최신순 (내림차순)
       }
-      // 등록일자도 같으면 id로 정렬
+      // 등록일자가 같으면 id로 정렬
       return (b.id || "").localeCompare(a.id || "");
     });
 
@@ -418,7 +448,7 @@ export default function CRMDBPage() {
   // 페이지 변경 시 첫 페이지로 이동
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchTerm, filters.year, filters.month]);
+  }, [searchTerm, filters.managers, registrationDateRange, paymentDateRange]);
 
   // 개별 선택 기능
   const handleItemSelect = (itemId: string, checked: boolean) => {
@@ -434,7 +464,7 @@ export default function CRMDBPage() {
   useEffect(() => {
     setSelectedItems([]);
     setSelectAll(false);
-  }, [searchTerm, filters.year, filters.month]);
+  }, [searchTerm, filters.managers, registrationDateRange, paymentDateRange]);
 
   // 데이터베이스에서 CRM 데이터 가져오기
   const fetchCRMData = useCallback(async () => {
@@ -690,6 +720,176 @@ export default function CRMDBPage() {
       const item = crmData.find((data) => data.id === itemId);
       return item ? canEditOrDelete(item) : false;
     });
+  };
+
+  // 커스텀 다중 선택 컴포넌트
+  const MultiSelectDropdown = ({
+    label,
+    options,
+    selectedValues,
+    onSelectionChange,
+    isOpen,
+    onToggle,
+    placeholder = "선택하세요",
+  }: {
+    label: string;
+    options: { value: string; label: string }[];
+    selectedValues: string[];
+    onSelectionChange: (values: string[]) => void;
+    isOpen: boolean;
+    onToggle: () => void;
+    placeholder?: string;
+  }) => {
+    const buttonRef = useRef<HTMLDivElement>(null);
+    const containerRef = useRef<HTMLDivElement>(null);
+    const dropdownScrollRef = useRef<HTMLDivElement>(null);
+    const dropdownScrollPositionRef = useRef<number>(0);
+
+    const handleOptionClick = (value: string, e?: React.MouseEvent) => {
+      if (e) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+
+      // 옵션 선택 처리
+      if (selectedValues.includes(value)) {
+        onSelectionChange(selectedValues.filter((v) => v !== value));
+      } else {
+        onSelectionChange([...selectedValues, value]);
+      }
+    };
+
+    const handleSelectAll = (e: React.MouseEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (selectedValues.length === options.length) {
+        // 모두 선택되어 있으면 모두 해제
+        onSelectionChange([]);
+      } else {
+        // 모두 선택
+        onSelectionChange(options.map((opt) => opt.value));
+      }
+    };
+
+    const handleToggle = (e: React.MouseEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      e.nativeEvent.stopImmediatePropagation();
+      onToggle();
+    };
+
+    return (
+      <div className="flex items-center space-x-2">
+        {label && (
+          <label className="text-sm font-medium text-gray-700 dark:text-gray-300 whitespace-nowrap">
+            {label}:
+          </label>
+        )}
+        <div className="relative" ref={containerRef}>
+          <div
+            ref={buttonRef}
+            role="button"
+            onClick={handleToggle}
+            tabIndex={-1}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                handleToggle(e as any);
+              }
+            }}
+            className="px-3 py-2 text-left bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-600 text-sm min-w-[120px] select-none"
+            style={{
+              userSelect: "none",
+              WebkitUserSelect: "none",
+              outline: "none",
+            }}
+          >
+            <span className="block truncate">
+              {selectedValues.length === 0
+                ? placeholder
+                : selectedValues.length === 1
+                ? options.find((opt) => opt.value === selectedValues[0])?.label
+                : `${selectedValues.length}개 선택됨`}
+            </span>
+            <span className="absolute inset-y-0 right-0 flex items-center pr-2 pointer-events-none">
+              <svg
+                className={`w-4 h-4 text-gray-400 transition-transform ${
+                  isOpen ? "rotate-180" : ""
+                }`}
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M19 9l-7 7-7-7"
+                />
+              </svg>
+            </span>
+          </div>
+
+          {isOpen && (
+            <div
+              ref={dropdownScrollRef}
+              className="absolute z-50 w-full mt-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg max-h-60 overflow-y-auto"
+              onClick={(e) => e.stopPropagation()}
+              onMouseDown={(e) => e.preventDefault()}
+              tabIndex={-1}
+            >
+              {/* 모두 선택 버튼 */}
+              <div className="sticky top-0 bg-white dark:bg-gray-700 dark:border-gray-600 z-50">
+                <button
+                  type="button"
+                  onClick={handleSelectAll}
+                  className="w-full px-3 py-2 text-sm text-left dark:text-gray-700 hover:bg-gray-100 dark:hover:bg-gray-600 font-medium"
+                >
+                  모두 선택
+                </button>
+              </div>
+
+              {options.map((option) => (
+                <div
+                  key={option.value}
+                  className={`px-3 py-2 text-sm cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-600 flex items-center ${
+                    selectedValues.includes(option.value)
+                      ? "bg-blue-50 dark:bg-blue-900 text-blue-700 dark:text-blue-300"
+                      : "text-gray-900 dark:text-gray-200"
+                  }`}
+                  onClick={(e) => handleOptionClick(option.value, e)}
+                >
+                  <div className="flex items-center">
+                    <div
+                      className={`w-4 h-4 border rounded mr-2 flex items-center justify-center ${
+                        selectedValues.includes(option.value)
+                          ? "bg-blue-600 border-blue-600"
+                          : "border-gray-300 dark:border-gray-500"
+                      }`}
+                    >
+                      {selectedValues.includes(option.value) && (
+                        <svg
+                          className="w-3 h-3 text-white"
+                          fill="currentColor"
+                          viewBox="0 0 20 20"
+                        >
+                          <path
+                            fillRule="evenodd"
+                            d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                            clipRule="evenodd"
+                          />
+                        </svg>
+                      )}
+                    </div>
+                    <span>{option.label}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
   };
 
   // 등록/수정 처리
@@ -1047,18 +1247,26 @@ export default function CRMDBPage() {
   }, [fetchCRMData]);
 
   // 전월처리 설정 확인
+  const [activeMonth, setActiveMonth] = useState<number | null>(null);
+  const [activeYear, setActiveYear] = useState<number | null>(null);
   useEffect(() => {
     const checkPreviousMonthSetting = async () => {
       try {
         const result = await getPreviousMonthSetting();
         if (result.success && result.data && result.data.is_active) {
           setIsPreviousMonthEnabled(true);
+          setActiveMonth(result.data.target_month);
+          setActiveYear(result.data.target_year);
         } else {
           setIsPreviousMonthEnabled(false);
+          setActiveMonth(null);
+          setActiveYear(null);
         }
       } catch (error) {
         logger.error("전월처리 설정 확인 오류:", error);
         setIsPreviousMonthEnabled(false);
+        setActiveMonth(null);
+        setActiveYear(null);
       }
     };
 
@@ -1864,6 +2072,9 @@ export default function CRMDBPage() {
     try {
       // 필터링된 전체 데이터를 엑셀 형식으로 변환 (화면 표시 순서와 동일)
       const excelData = filteredData.map((item) => ({
+        등록일자: item.registrationDate
+          ? item.registrationDate.split("T")[0]
+          : "-",
         소속팀장: getTeamLeader(item.manager),
         담당자: item.manager,
         과정분류: item.courseType || "-",
@@ -1895,6 +2106,7 @@ export default function CRMDBPage() {
 
       // 열 너비 자동 조정
       const colWidths = [
+        { wch: 15 }, // 등록일자
         { wch: 12 }, // 소속팀장
         { wch: 10 }, // 담당자
         { wch: 12 }, // 과정분류
@@ -1967,21 +2179,21 @@ export default function CRMDBPage() {
             {/* 헤더 */}
             <div className="mb-6">
               <div className="flex justify-between items-center mb-6">
-                <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
-                  학생관리
-                </h2>
-                <div className="flex space-x-3">
-                  {isPreviousMonthEnabled && (
-                    <button
-                      onClick={() => {
-                        setIsPreviousMonthModalOpen(true);
-                      }}
-                      className="!bg-orange-600 dark:!bg-orange-700 text-white px-6 py-2 rounded-lg hover:!bg-orange-700 dark:hover:!bg-orange-800 transition-all font-semibold shadow-sm"
-                    >
-                      전월처리
-                    </button>
+                <div className="flex items-center gap-4">
+                  <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
+                    학생관리
+                  </h2>
+                  {isPreviousMonthEnabled && activeMonth && (
+                    <div className="flex items-center gap-2 px-3 py-1.5 bg-blue-100 border border-blue-300 text-blue-800 rounded-lg">
+                      <span className="text-sm font-medium">
+                        전월처리 활성화 중{" "}
+                        {activeYear ? `${activeYear}년 ` : ""}
+                        {activeMonth}월
+                      </span>
+                    </div>
                   )}
                 </div>
+                <div className="flex space-x-3"></div>
               </div>
 
               {/* 첫 번째 줄: 검색(왼쪽) + 액션 버튼들(오른쪽) */}
@@ -2020,9 +2232,10 @@ export default function CRMDBPage() {
                 <div className="flex items-center space-x-3">
                   <button
                     onClick={() => {
-                      setFilters({ year: "", month: "전체" });
+                      setFilters({ managers: [] });
                       setSearchTerm("");
-                      setDateRange(null);
+                      setRegistrationDateRange(null);
+                      setPaymentDateRange(null);
                     }}
                     className="px-4 py-2 bg-gray-500 hover:bg-gray-600 text-white rounded-lg text-sm font-medium transition-colors"
                   >
@@ -2040,56 +2253,8 @@ export default function CRMDBPage() {
               {/* 두 번째 줄: 필터들 - 왼쪽 정렬 */}
               <div className="flex items-center mb-6">
                 <div className="flex items-center space-x-4">
-                  <div className="flex items-center space-x-2">
-                    <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                      연도:
-                    </label>
-                    <select
-                      className="px-3 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 dark:text-gray-100 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      value={filters.year}
-                      onChange={(e) =>
-                        setFilters({ ...filters, year: e.target.value })
-                      }
-                    >
-                      <option value="">연도 선택</option>
-                      <option value="2020">2020</option>
-                      <option value="2021">2021</option>
-                      <option value="2022">2022</option>
-                      <option value="2023">2023</option>
-                      <option value="2024">2024</option>
-                      <option value="2025">2025</option>
-                      <option value="2026">2026</option>
-                      <option value="2027">2027</option>
-                    </select>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                      월:
-                    </label>
-                    <select
-                      className="px-3 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 dark:text-gray-100 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      value={filters.month}
-                      onChange={(e) =>
-                        setFilters({ ...filters, month: e.target.value })
-                      }
-                    >
-                      <option value="전체">월 선택</option>
-                      <option value="1월">1월</option>
-                      <option value="2월">2월</option>
-                      <option value="3월">3월</option>
-                      <option value="4월">4월</option>
-                      <option value="5월">5월</option>
-                      <option value="6월">6월</option>
-                      <option value="7월">7월</option>
-                      <option value="8월">8월</option>
-                      <option value="9월">9월</option>
-                      <option value="10월">10월</option>
-                      <option value="11월">11월</option>
-                      <option value="12월">12월</option>
-                    </select>
-                  </div>
                   <button
-                    onClick={() => setIsDateRangeModalOpen(true)}
+                    onClick={() => setIsRegistrationDateRangeModalOpen(true)}
                     className="px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-sm hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors flex items-center gap-2"
                   >
                     <svg
@@ -2105,17 +2270,60 @@ export default function CRMDBPage() {
                         d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
                       />
                     </svg>
-                    {dateRange
-                      ? `${dateRange.start.replace(
+                    {registrationDateRange
+                      ? `${registrationDateRange.start.replace(
                           /-/g,
                           "."
-                        )} ~ ${dateRange.end.replace(/-/g, ".")}`
-                      : filters.year && filters.month !== "전체"
-                      ? `${filters.year}년 ${filters.month}`
-                      : filters.year
-                      ? `${filters.year}년`
-                      : "기간 선택"}
+                        )} ~ ${registrationDateRange.end.replace(/-/g, ".")}`
+                      : "등록기간선택"}
                   </button>
+                  <button
+                    onClick={() => setIsPaymentDateRangeModalOpen(true)}
+                    className="px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-sm hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors flex items-center gap-2"
+                  >
+                    <svg
+                      className="w-4 h-4"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+                      />
+                    </svg>
+                    {paymentDateRange
+                      ? `${paymentDateRange.start.replace(
+                          /-/g,
+                          "."
+                        )} ~ ${paymentDateRange.end.replace(/-/g, ".")}`
+                      : "결제일자선택"}
+                  </button>
+                  <MultiSelectDropdown
+                    label=""
+                    options={(() => {
+                      const managers = new Set<string>();
+                      allCrmData.forEach((item) => {
+                        if (item.manager && item.manager.trim()) {
+                          managers.add(item.manager.trim());
+                        }
+                      });
+                      return Array.from(managers)
+                        .sort()
+                        .map((name) => ({ value: name, label: name }));
+                    })()}
+                    selectedValues={filters.managers}
+                    onSelectionChange={(managers) => {
+                      setFilters((prev) => ({ ...prev, managers }));
+                    }}
+                    isOpen={isManagerDropdownOpen}
+                    onToggle={() =>
+                      setIsManagerDropdownOpen(!isManagerDropdownOpen)
+                    }
+                    placeholder="담당자 선택"
+                  />
                 </div>
 
                 <div className="flex items-center space-x-6 px-6">
@@ -2220,6 +2428,12 @@ export default function CRMDBPage() {
                           }}
                           className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                         />
+                      </th>
+                      <th
+                        className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap"
+                        style={{ width: "120px" }}
+                      >
+                        등록일자
                       </th>
                       <th
                         className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap"
@@ -2364,6 +2578,11 @@ export default function CRMDBPage() {
                           />
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 text-center">
+                          {item.registrationDate
+                            ? item.registrationDate.split("T")[0]
+                            : "-"}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 text-center">
                           <div>
                             {highlightSearchTerm(
                               getTeamLeader(item.manager),
@@ -2472,13 +2691,6 @@ export default function CRMDBPage() {
               />
             </div>
           </div>
-
-          <PreviousMonthModal
-            isOpen={isPreviousMonthModalOpen}
-            onClose={() => setIsPreviousMonthModalOpen(false)}
-            onSuccess={fetchCRMData}
-            user={user!}
-          />
 
           {/* 특이사항 일괄 수정 모달 */}
           {isBulkSpecialNoteModalOpen && (
@@ -3456,20 +3668,22 @@ export default function CRMDBPage() {
         </div>
       </ThemeWrapper>
       <DateRangePickerModal
-        isOpen={isDateRangeModalOpen}
-        onClose={() => setIsDateRangeModalOpen(false)}
+        isOpen={isRegistrationDateRangeModalOpen}
+        onClose={() => setIsRegistrationDateRangeModalOpen(false)}
         onConfirm={(start, end) => {
-          setDateRange({ start, end });
-          // 날짜 범위를 필터에 적용
-          const startDate = new Date(start);
-          const endDate = new Date(end);
-          setFilters({
-            year: startDate.getFullYear().toString(),
-            month: `${startDate.getMonth() + 1}월`,
-          });
+          setRegistrationDateRange({ start, end });
         }}
-        initialStartDate={dateRange?.start}
-        initialEndDate={dateRange?.end}
+        initialStartDate={registrationDateRange?.start}
+        initialEndDate={registrationDateRange?.end}
+      />
+      <DateRangePickerModal
+        isOpen={isPaymentDateRangeModalOpen}
+        onClose={() => setIsPaymentDateRangeModalOpen(false)}
+        onConfirm={(start, end) => {
+          setPaymentDateRange({ start, end });
+        }}
+        initialStartDate={paymentDateRange?.start}
+        initialEndDate={paymentDateRange?.end}
       />
     </MaintenanceGuard>
   );

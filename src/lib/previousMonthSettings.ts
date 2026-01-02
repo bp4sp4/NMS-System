@@ -1,8 +1,14 @@
 import { supabase } from "./supabase";
 import { logger } from "./logger";
 
+export interface PreviousMonthWithYear {
+  year: number;
+  month: number;
+}
+
 export interface PreviousMonthSetting {
   id: string;
+  target_year: number | null; // 대상 년도 (null이면 자동 계산)
   target_month: number; // 1-12 (1월부터 12월까지)
   is_active: boolean;
   created_at: string;
@@ -37,7 +43,9 @@ export async function getPreviousMonthSetting(): Promise<{
     return {
       success: false,
       error:
-        error instanceof Error ? error.message : "알 수 없는 오류가 발생했습니다",
+        error instanceof Error
+          ? error.message
+          : "알 수 없는 오류가 발생했습니다",
     };
   }
 }
@@ -46,6 +54,7 @@ export async function getPreviousMonthSetting(): Promise<{
  * 전월처리 설정을 저장합니다 (어드민용)
  */
 export async function setPreviousMonthSetting(
+  targetYear: number | null,
   targetMonth: number,
   isActive: boolean,
   userId?: string
@@ -57,6 +66,7 @@ export async function setPreviousMonthSetting(
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
+        targetYear,
         targetMonth,
         isActive,
         userId,
@@ -78,7 +88,9 @@ export async function setPreviousMonthSetting(
     return {
       success: false,
       error:
-        error instanceof Error ? error.message : "알 수 없는 오류가 발생했습니다",
+        error instanceof Error
+          ? error.message
+          : "알 수 없는 오류가 발생했습니다",
     };
   }
 }
@@ -99,4 +111,30 @@ export async function getActivePreviousMonth(): Promise<number | null> {
   }
 }
 
-
+/**
+ * 현재 활성화된 전월처리 설정의 년도와 월을 반환합니다
+ * target_year가 설정되어 있을 때만 반환합니다 (자동 계산하지 않음)
+ */
+export async function getActivePreviousMonthWithYear(): Promise<{
+  year: number;
+  month: number;
+} | null> {
+  try {
+    const result = await getPreviousMonthSetting();
+    if (
+      result.success &&
+      result.data &&
+      result.data.is_active &&
+      result.data.target_year !== null
+    ) {
+      return {
+        year: result.data.target_year,
+        month: result.data.target_month,
+      };
+    }
+    return null;
+  } catch (error) {
+    logger.error("전월처리 설정 확인 오류:", error);
+    return null;
+  }
+}

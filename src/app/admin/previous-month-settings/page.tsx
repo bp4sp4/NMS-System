@@ -33,6 +33,7 @@ export default function PreviousMonthSettingsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [setting, setSetting] = useState<PreviousMonthSetting | null>(null);
+  const [targetYear, setTargetYear] = useState<number | null>(null);
   const [targetMonth, setTargetMonth] = useState<number>(11);
   const [isActive, setIsActive] = useState(false);
   const [message, setMessage] = useState<{
@@ -62,8 +63,14 @@ export default function PreviousMonthSettingsPage() {
       const result = await getPreviousMonthSetting();
       if (result.success && result.data) {
         setSetting(result.data);
+        setTargetYear(result.data.target_year);
         setTargetMonth(result.data.target_month);
         setIsActive(result.data.is_active);
+      } else {
+        // 기본값 설정
+        const currentYear = new Date().getFullYear();
+        setTargetYear(currentYear);
+        setTargetMonth(11);
       }
     } catch (error) {
       logger.error("전월처리 설정 로드 오류:", error);
@@ -80,6 +87,7 @@ export default function PreviousMonthSettingsPage() {
       setMessage(null);
 
       const result = await setPreviousMonthSetting(
+        targetYear,
         targetMonth,
         isActive,
         user.id
@@ -89,7 +97,7 @@ export default function PreviousMonthSettingsPage() {
         setMessage({
           type: "success",
           text: isActive
-            ? `${targetMonth}월로 전월처리 설정이 활성화되었습니다.`
+            ? `${targetYear}년 ${targetMonth}월로 전월처리 설정이 활성화되었습니다.`
             : "전월처리 설정이 비활성화되었습니다.",
         });
         await loadSetting();
@@ -165,7 +173,35 @@ export default function PreviousMonthSettingsPage() {
                 </label>
               </div>
               <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
-                활성화 시, 전월처리 버튼을 통해 등록된 매출이 설정된 월에 등록됩니다.
+                활성화 시, 전월처리 버튼을 통해 등록된 매출이 설정된 월에
+                등록됩니다.
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                대상 년도
+              </label>
+              <select
+                value={targetYear || ""}
+                onChange={(e) =>
+                  setTargetYear(e.target.value ? Number(e.target.value) : null)
+                }
+                className="w-full px-2 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              >
+                <option value="">자동 계산 (현재 년도 기준)</option>
+                {Array.from({ length: 5 }, (_, i) => {
+                  const year = new Date().getFullYear() - 2 + i;
+                  return (
+                    <option key={year} value={year}>
+                      {year}년
+                    </option>
+                  );
+                })}
+              </select>
+              <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                전월처리로 등록된 매출이 이 년도에 등록됩니다. 비워두면 현재
+                년도를 기준으로 자동 계산됩니다.
               </p>
             </div>
 
@@ -185,7 +221,8 @@ export default function PreviousMonthSettingsPage() {
                 ))}
               </select>
               <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
-                전월처리로 등록된 매출이 이 월에 등록됩니다. (예: 12월 매출을 11월에 등록하려면 11월 선택)
+                전월처리로 등록된 매출이 이 월에 등록됩니다. (예: 12월 매출을
+                11월에 등록하려면 11월 선택)
               </p>
             </div>
 
@@ -196,14 +233,15 @@ export default function PreviousMonthSettingsPage() {
                 </h3>
                 <div className="text-sm text-gray-600 dark:text-gray-400">
                   <p>
-                    대상 월: {setting.target_month}월
+                    대상:{" "}
+                    {setting.target_year ? `${setting.target_year}년 ` : ""}
+                    {setting.target_month}월
                   </p>
-                  <p>
-                    상태: {setting.is_active ? "활성화" : "비활성화"}
-                  </p>
+                  <p>상태: {setting.is_active ? "활성화" : "비활성화"}</p>
                   {setting.updated_at && (
                     <p>
-                      마지막 업데이트: {new Date(setting.updated_at).toLocaleString("ko-KR")}
+                      마지막 업데이트:{" "}
+                      {new Date(setting.updated_at).toLocaleString("ko-KR")}
                     </p>
                   )}
                 </div>
@@ -226,4 +264,3 @@ export default function PreviousMonthSettingsPage() {
     </div>
   );
 }
-

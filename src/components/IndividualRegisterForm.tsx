@@ -14,7 +14,7 @@ import {
 } from "@/lib/commission";
 import { logCustomerCreate } from "@/lib/customerActivityLog";
 import { X } from "lucide-react";
-import { getActivePreviousMonth } from "@/lib/previousMonthSettings";
+import { getActivePreviousMonthWithYear } from "@/lib/previousMonthSettings";
 
 interface IndividualRegisterFormProps {
   isOpen: boolean;
@@ -622,35 +622,31 @@ export default function IndividualRegisterForm({
       logger.log("개별등록 - 전월처리 확인:", { isPreviousMonth });
       if (isPreviousMonth) {
         console.log("✅ [개별등록] 전월처리 활성화됨");
-        const targetMonth = await getActivePreviousMonth();
-        console.log("📅 [개별등록] 전월처리 설정:", { targetMonth });
-        logger.log("개별등록 - 전월처리 설정:", { targetMonth });
-        if (targetMonth !== null) {
-          console.log("✅ [개별등록] targetMonth 존재:", targetMonth);
+        const activeSetting = await getActivePreviousMonthWithYear();
+        console.log("📅 [개별등록] 전월처리 설정:", { activeSetting });
+        logger.log("개별등록 - 전월처리 설정:", { activeSetting });
+        if (activeSetting) {
+          console.log("✅ [개별등록] activeSetting 존재:", activeSetting);
           // payment_date는 입력한 날짜 그대로 유지 (변경하지 않음)
           // created_at만 전월처리 설정된 달의 마지막 날짜로 설정
-          // 현재 연도 사용 (payment_date의 연도가 아닌)
-          const now = new Date();
-          const currentYear = now.getFullYear();
-          const currentMonth = now.getMonth() + 1;
-          // 전월처리 설정된 달이 현재 달보다 크면 전년도 처리
-          const targetYear =
-            targetMonth > currentMonth ? currentYear - 1 : currentYear;
-          const lastDayOfMonth = new Date(targetYear, targetMonth, 0).getDate();
-          const createdDate = `${targetYear}-${String(targetMonth).padStart(
-            2,
-            "0"
-          )}-${String(lastDayOfMonth).padStart(2, "0")}`;
+          const lastDayOfMonth = new Date(
+            activeSetting.year,
+            activeSetting.month,
+            0
+          ).getDate();
+          const createdDate = `${activeSetting.year}-${String(
+            activeSetting.month
+          ).padStart(2, "0")}-${String(lastDayOfMonth).padStart(2, "0")}`;
           adjustedCreatedAt = `${createdDate}T23:59:59.000Z`;
           console.log("📝 [개별등록] created_at 계산 완료:", {
-            targetYear,
-            targetMonth,
+            targetYear: activeSetting.year,
+            targetMonth: activeSetting.month,
             adjustedCreatedAt,
             paymentDate: adjustedPaymentDate,
           });
           logger.log("개별등록 - created_at 설정:", {
-            targetYear,
-            targetMonth,
+            targetYear: activeSetting.year,
+            targetMonth: activeSetting.month,
             adjustedCreatedAt,
             paymentDate: adjustedPaymentDate,
           });
@@ -895,21 +891,15 @@ export default function IndividualRegisterForm({
       // 전월처리로 등록된 경우 해당 달의 랭킹 스냅샷 업데이트
       if (isPreviousMonth && adjustedCreatedAt) {
         try {
-          const targetMonth = await getActivePreviousMonth();
-          if (targetMonth !== null) {
-            const now = new Date();
-            const currentYear = now.getFullYear();
-            const currentMonth = now.getMonth() + 1;
-            const targetYear =
-              targetMonth > currentMonth ? currentYear - 1 : currentYear;
-
+          const activeSetting = await getActivePreviousMonthWithYear();
+          if (activeSetting) {
             console.log("🔄 [개별등록] 랭킹 스냅샷 업데이트 호출:", {
-              targetYear,
-              targetMonth,
+              targetYear: activeSetting.year,
+              targetMonth: activeSetting.month,
             });
             logger.log("전월처리 등록 완료 - 랭킹 스냅샷 업데이트:", {
-              targetYear,
-              targetMonth,
+              targetYear: activeSetting.year,
+              targetMonth: activeSetting.month,
             });
 
             // 랭킹 스냅샷 업데이트 API 호출
@@ -919,8 +909,8 @@ export default function IndividualRegisterForm({
                 "Content-Type": "application/json",
               },
               body: JSON.stringify({
-                year: targetYear,
-                month: targetMonth,
+                year: activeSetting.year,
+                month: activeSetting.month,
               }),
             });
 

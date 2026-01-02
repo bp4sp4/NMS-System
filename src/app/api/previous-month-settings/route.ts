@@ -46,7 +46,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { targetMonth, isActive, userId } = body;
+    const { targetYear, targetMonth, isActive, userId } = body;
 
     if (targetMonth === undefined || typeof isActive !== "boolean") {
       return NextResponse.json(
@@ -60,6 +60,16 @@ export async function POST(request: NextRequest) {
         { error: "대상 월은 1월부터 12월까지입니다." },
         { status: 400 }
       );
+    }
+
+    if (targetYear !== null && targetYear !== undefined) {
+      const currentYear = new Date().getFullYear();
+      if (targetYear < currentYear - 2 || targetYear > currentYear + 2) {
+        return NextResponse.json(
+          { error: "대상 년도는 현재 년도 기준 ±2년 이내여야 합니다." },
+          { status: 400 }
+        );
+      }
     }
 
     // 사용자 권한 확인 (masteradmin만 허용)
@@ -98,9 +108,11 @@ export async function POST(request: NextRequest) {
       .from("previous_month_settings")
       .select("id")
       .eq("target_month", targetMonth)
+      .eq("target_year", targetYear ?? null)
       .single();
 
     const settingData = {
+      target_year: targetYear,
       target_month: targetMonth,
       is_active: isActive,
       updated_at: new Date().toISOString(),
@@ -121,6 +133,7 @@ export async function POST(request: NextRequest) {
         .from("previous_month_settings")
         .update(settingData)
         .eq("target_month", targetMonth)
+        .eq("target_year", targetYear ?? null)
         .select()
         .single();
       result = { data, error };
@@ -145,21 +158,3 @@ export async function POST(request: NextRequest) {
     );
   }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

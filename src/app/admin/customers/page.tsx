@@ -63,7 +63,9 @@ export default function SuperAdminCustomersPage() {
   const [isLoadingData, setIsLoadingData] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const ITEMS_PER_PAGE = 10;
-  const [selectedCustomer, setSelectedCustomer] = useState<CustomerData | null>(null);
+  const [selectedCustomer, setSelectedCustomer] = useState<CustomerData | null>(
+    null
+  );
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
 
   // 환불처리 함수
@@ -93,7 +95,10 @@ export default function SuperAdminCustomersPage() {
   };
 
   // 환불처리 취소 함수
-  const handleCancelRefund = async (customerId: string, customerName: string) => {
+  const handleCancelRefund = async (
+    customerId: string,
+    customerName: string
+  ) => {
     if (confirm(`${customerName}님의 환불처리를 취소하시겠습니까?`)) {
       try {
         const { error } = await supabase
@@ -117,7 +122,10 @@ export default function SuperAdminCustomersPage() {
   };
 
   // 수정요청 함수
-  const handleModificationRequest = async (customerId: string, customerName: string) => {
+  const handleModificationRequest = async (
+    customerId: string,
+    customerName: string
+  ) => {
     if (confirm(`${customerName}님의 수정요청을 처리하시겠습니까?`)) {
       try {
         // 해당 고객의 수정요청 상태를 요청으로 업데이트
@@ -143,12 +151,71 @@ export default function SuperAdminCustomersPage() {
   };
 
   // 수정요청 취소 함수 (비교 UI 먼저 표시)
-  const handleCancelModificationRequest = async (customerId: string, customerName: string) => {
+  const handleCancelModificationRequest = async (
+    customerId: string,
+    customerName: string
+  ) => {
     // 먼저 고객 데이터를 찾아서 모달 열기
     const customer = customersData.find((item) => item.id === customerId);
     if (customer) {
       setSelectedCustomer(customer);
       setIsDetailModalOpen(true);
+    }
+  };
+
+  // 삭제 함수
+  const handleDelete = async (customerIds: string[]) => {
+    if (customerIds.length === 0) {
+      alert("삭제할 고객을 선택해주세요.");
+      return;
+    }
+
+    const selectedCustomers = customersData.filter((item) =>
+      customerIds.includes(item.id)
+    );
+    const customerNames = selectedCustomers
+      .map((item) => item.customerName)
+      .join(", ");
+
+    if (
+      !confirm(
+        `선택된 ${customerIds.length}명의 고객(${customerNames})을 삭제하시겠습니까?\n\n이 작업은 되돌릴 수 없습니다.`
+      )
+    ) {
+      return;
+    }
+
+    try {
+      // customers 테이블에서 삭제
+      const { error: customersError } = await supabase
+        .from("customers")
+        .delete()
+        .in("id", customerIds);
+
+      if (customersError) {
+        logger.error("고객 삭제 오류:", customersError);
+        alert("고객 삭제 중 오류가 발생했습니다.");
+        return;
+      }
+
+      // student_management 테이블에서도 삭제 (있는 경우)
+      const { error: studentManagementError } = await supabase
+        .from("student_management")
+        .delete()
+        .in("id", customerIds);
+
+      if (studentManagementError) {
+        // student_management 삭제 실패는 경고만 표시 (없을 수도 있음)
+        logger.warn("student_management 삭제 오류:", studentManagementError);
+      }
+
+      alert(`${customerIds.length}명의 고객이 삭제되었습니다.`);
+      fetchCustomersData();
+      setSelectedItems([]);
+      setSelectAll(false);
+    } catch (error) {
+      logger.error("고객 삭제 오류:", error);
+      alert("고객 삭제 중 오류가 발생했습니다.");
     }
   };
 
@@ -535,7 +602,10 @@ export default function SuperAdminCustomersPage() {
   const handleExcelDownload = () => {
     try {
       const excelData = sortedCustomersData.map((item) => {
-        const totalSubjects = item.subjectTheoryCount + item.subjectFaceToFaceCount + item.subjectPracticeCount;
+        const totalSubjects =
+          item.subjectTheoryCount +
+          item.subjectFaceToFaceCount +
+          item.subjectPracticeCount;
         return {
           소속팀장: getTeamLeader(item.manager),
           등록기관: item.institution,
@@ -545,6 +615,7 @@ export default function SuperAdminCustomersPage() {
           연락처: item.contact,
           결제금액: item.paymentAmount,
           결제일: item.paymentDate || "",
+          등록일자: item.registrationDate || "",
           과목수: totalSubjects > 0 ? totalSubjects : 0,
           담당자: item.manager,
           특이사항: item.specialNote || "-",
@@ -563,6 +634,7 @@ export default function SuperAdminCustomersPage() {
         { wch: 15 }, // 연락처
         { wch: 12 }, // 결제금액
         { wch: 12 }, // 결제일
+        { wch: 12 }, // 등록일자
         { wch: 10 }, // 과목수
         { wch: 12 }, // 담당자
         { wch: 12 }, // 특이사항
@@ -575,7 +647,7 @@ export default function SuperAdminCustomersPage() {
 
       const now = new Date();
       const dateString = now.toISOString().split("T")[0];
-      
+
       // 파일명에 필터 정보 포함
       let fileName = `전체고객관리_${dateString}`;
       if (filters.year && filters.year !== "전체") {
@@ -651,7 +723,6 @@ export default function SuperAdminCustomersPage() {
               <div className="text-sm text-gray-600">총 결제금액</div>
             </div>
           </div>
-
 
           {/* 필터 및 검색 */}
           <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 mb-6">
@@ -782,7 +853,7 @@ export default function SuperAdminCustomersPage() {
                     alert("수정요청할 고객을 선택해주세요.");
                     return;
                   }
-                  
+
                   const selectedCustomers = customersData.filter((item) =>
                     selectedItems.includes(item.id)
                   );
@@ -808,22 +879,24 @@ export default function SuperAdminCustomersPage() {
                             .from("customers")
                             .update({ modification_request: "none" })
                             .eq("id", customerId);
-                          
+
                           if (error) {
                             logger.error("수정요청 취소 오류:", error);
                             throw error;
                           }
                         })
                       )
-                      .then(() => {
-                        alert(`${selectedItems.length}명의 고객 수정요청이 취소되었습니다.`);
-                        fetchCustomersData();
-                        setSelectedItems([]);
-                        setSelectAll(false);
-                      })
-                      .catch(() => {
-                        alert("수정요청 취소 중 오류가 발생했습니다.");
-                      });
+                        .then(() => {
+                          alert(
+                            `${selectedItems.length}명의 고객 수정요청이 취소되었습니다.`
+                          );
+                          fetchCustomersData();
+                          setSelectedItems([]);
+                          setSelectAll(false);
+                        })
+                        .catch(() => {
+                          alert("수정요청 취소 중 오류가 발생했습니다.");
+                        });
                     }
                   } else {
                     // 수정요청 미완료 상태면 처리
@@ -838,22 +911,24 @@ export default function SuperAdminCustomersPage() {
                             .from("customers")
                             .update({ modification_request: "requested" })
                             .eq("id", customerId);
-                          
+
                           if (error) {
                             logger.error("수정요청 오류:", error);
                             throw error;
                           }
                         })
                       )
-                      .then(() => {
-                        alert(`${selectedItems.length}명의 고객 수정요청이 등록되었습니다.`);
-                        fetchCustomersData();
-                        setSelectedItems([]);
-                        setSelectAll(false);
-                      })
-                      .catch(() => {
-                        alert("수정요청 중 오류가 발생했습니다.");
-                      });
+                        .then(() => {
+                          alert(
+                            `${selectedItems.length}명의 고객 수정요청이 등록되었습니다.`
+                          );
+                          fetchCustomersData();
+                          setSelectedItems([]);
+                          setSelectAll(false);
+                        })
+                        .catch(() => {
+                          alert("수정요청 중 오류가 발생했습니다.");
+                        });
                     }
                   }
                 }}
@@ -877,7 +952,19 @@ export default function SuperAdminCustomersPage() {
                     : "bg-blue-500 text-white border-blue-500 hover:bg-blue-600"
                 }`}
               >
-                {areAllSelectedNormal ? "정상 취소" : "정상"} ({selectedItems.length})
+                {areAllSelectedNormal ? "정상 취소" : "정상"} (
+                {selectedItems.length})
+              </button>
+              <button
+                onClick={() => handleDelete(selectedItems)}
+                disabled={selectedItems.length === 0}
+                className={`px-4 py-2 rounded-lg transition-all font-semibold shadow-sm ${
+                  selectedItems.length === 0
+                    ? "bg-gray-300 text-gray-500 cursor-not-allowed"
+                    : "bg-red-600 text-white hover:bg-red-700"
+                }`}
+              >
+                삭제 ({selectedItems.length})
               </button>
             </div>
             <div className="mt-4 text-sm text-gray-600">
@@ -913,6 +1000,9 @@ export default function SuperAdminCustomersPage() {
                             onChange={handleSelectAll}
                             className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                           />
+                        </th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          등록일자
                         </th>
                         <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                           소속팀장
@@ -951,7 +1041,10 @@ export default function SuperAdminCustomersPage() {
                     </thead>
                     <tbody className="bg-white divide-y divide-gray-200">
                       {paginatedData.map((item) => {
-                        const totalSubjects = item.subjectTheoryCount + item.subjectFaceToFaceCount + item.subjectPracticeCount;
+                        const totalSubjects =
+                          item.subjectTheoryCount +
+                          item.subjectFaceToFaceCount +
+                          item.subjectPracticeCount;
                         return (
                           <tr
                             key={item.id}
@@ -972,6 +1065,9 @@ export default function SuperAdminCustomersPage() {
                                 onChange={() => handleSelectItem(item.id)}
                                 className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                               />
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                              {item.registrationDate || "-"}
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                               {getTeamLeader(item.manager)}
@@ -1008,10 +1104,10 @@ export default function SuperAdminCustomersPage() {
                               </div>
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                              {item.studentId 
-                                ? (item.studentId.length > 15 
-                                    ? `${item.studentId.substring(0, 15)}...` 
-                                    : item.studentId)
+                              {item.studentId
+                                ? item.studentId.length > 15
+                                  ? `${item.studentId.substring(0, 15)}...`
+                                  : item.studentId
                                 : "-"}
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
@@ -1039,7 +1135,9 @@ export default function SuperAdminCustomersPage() {
                               {highlightSearchTerm(item.manager, searchTerm)}
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                              {item.specialNote && item.specialNote !== "-" ? item.specialNote : "-"}
+                              {item.specialNote && item.specialNote !== "-"
+                                ? item.specialNote
+                                : "-"}
                             </td>
                           </tr>
                         );

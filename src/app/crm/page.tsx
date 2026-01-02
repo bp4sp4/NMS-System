@@ -106,7 +106,7 @@ export default function CRMDBPage() {
   const [filters, setFilters] = useState({
     managers: [] as string[], // 다중 담당자 선택
   });
-  const itemsPerPage = 10; // 페이지당 항목 수 고정
+  const [itemsPerPage, setItemsPerPage] = useState(10); // 페이지당 항목 수
   const [currentPage, setCurrentPage] = useState(1); // 현재 페이지
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
   const [selectAll, setSelectAll] = useState(false);
@@ -448,6 +448,11 @@ export default function CRMDBPage() {
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
   const displayData = filteredData.slice(startIndex, endIndex);
+
+  // 페이지 크기 변경 시 첫 페이지로 이동
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [itemsPerPage]);
 
   // 페이지 변경 시 첫 페이지로 이동
   useEffect(() => {
@@ -1068,6 +1073,48 @@ export default function CRMDBPage() {
     } catch (error) {
       logger.error("수정 오류:", error);
       alert("수정 중 오류가 발생했습니다.");
+    }
+  };
+
+  // 개별 삭제 처리
+  const handleDelete = async (itemId: string) => {
+    if (!user?.name) return;
+
+    const item = crmData.find((data) => data.id === itemId);
+    if (!item) return;
+
+    if (!canEditOrDelete(item)) {
+      alert("삭제 권한이 없습니다. 현재 년월의 본인 데이터만 삭제 가능합니다.");
+      return;
+    }
+
+    if (
+      !confirm(
+        `${item.customerName}님의 데이터를 삭제하시겠습니까?\n\n이 작업은 되돌릴 수 없습니다.`
+      )
+    ) {
+      return;
+    }
+
+    try {
+      const { error } = await supabase
+        .from("student_management")
+        .delete()
+        .eq("id", itemId);
+
+      if (error) {
+        logger.error("삭제 오류:", error);
+        alert("삭제 중 오류가 발생했습니다.");
+        return;
+      }
+
+      alert("데이터가 성공적으로 삭제되었습니다.");
+      fetchCRMData();
+      setSelectedItems([]);
+      setSelectAll(false);
+    } catch (error) {
+      logger.error("삭제 오류:", error);
+      alert("삭제 중 오류가 발생했습니다.");
     }
   };
 
@@ -2547,6 +2594,12 @@ export default function CRMDBPage() {
                       >
                         기재사항
                       </th>
+                      <th
+                        className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap"
+                        style={{ width: "80px" }}
+                      >
+                        작업
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-200">
@@ -2678,6 +2731,25 @@ export default function CRMDBPage() {
                         >
                           {item.notes ? "📝" : "➕"}
                         </td>
+                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 text-center">
+                          {canEditOrDelete(item) && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (
+                                  confirm(
+                                    `${item.customerName}님의 데이터를 삭제하시겠습니까?\n\n이 작업은 되돌릴 수 없습니다.`
+                                  )
+                                ) {
+                                  handleDelete(item.id);
+                                }
+                              }}
+                              className="px-3 py-1 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors text-xs font-semibold"
+                            >
+                              삭제
+                            </button>
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -2689,8 +2761,11 @@ export default function CRMDBPage() {
                 currentPage={currentPage}
                 totalPages={totalPages}
                 totalCount={filteredData.length}
-                pageSize={10}
+                pageSize={itemsPerPage}
                 onPageChange={setCurrentPage}
+                onPageSizeChange={setItemsPerPage}
+                pageSizeOptions={[50, 100, 500, 1000]}
+                showPageSizeSelector={true}
                 className="mt-4"
               />
             </div>

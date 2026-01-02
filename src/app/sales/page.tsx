@@ -1194,7 +1194,7 @@ export default function CRMPage() {
       return true;
     }
 
-    // 본부장 - 현재 년월 데이터만 수정/삭제 가능
+    // 본부장 - 현재 년월 및 미래 데이터 수정/삭제 가능
     if (userPermission === "branch_manager") {
       if (isPastMonth(item)) {
         return false;
@@ -1202,20 +1202,21 @@ export default function CRMPage() {
       return true;
     }
 
-    // 팀장, 사원, 프리랜서 - 현재 년월 데이터만 개인 데이터 수정/삭제 가능
+    // 팀장, 사원, 프리랜서 - 현재 년월 및 미래 데이터 중 개인 데이터 수정/삭제 가능
     if (
       userPermission === "team_leader" ||
       userPermission === "employee" ||
       userPermission === "freelancer"
     ) {
-      // 현재 년월이 지나간 데이터는 수정/삭제 불가
+      // 과거 데이터는 수정/삭제 불가
       if (isPastMonth(item)) {
         return false;
       }
+      // 현재 년월 또는 미래 데이터 중 본인이 등록한 데이터만 수정/삭제 가능
       return item.manager === user.name;
     }
 
-    // 기본적으로 현재 년월 데이터만 자신의 것 수정/삭제 가능
+    // 기본적으로 현재 년월 및 미래 데이터 중 자신의 것 수정/삭제 가능
     if (isPastMonth(item)) {
       return false;
     }
@@ -3917,6 +3918,12 @@ export default function CRMPage() {
                       >
                         기재사항
                       </th>
+                      <th
+                        className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap"
+                        style={{ width: "80px" }}
+                      >
+                        작업
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-200">
@@ -4058,6 +4065,25 @@ export default function CRMPage() {
                         >
                           {item.notes ? "📝" : "➕"}
                         </td>
+                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
+                          {canEditOrDelete(item) && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (
+                                  confirm(
+                                    `${item.customerName}님의 데이터를 삭제하시겠습니까?\n\n이 작업은 되돌릴 수 없습니다.`
+                                  )
+                                ) {
+                                  handleDelete([item.id]);
+                                }
+                              }}
+                              className="px-3 py-1 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors text-xs font-semibold"
+                            >
+                              삭제
+                            </button>
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -4072,8 +4098,8 @@ export default function CRMPage() {
                 pageSize={pageSize}
                 onPageChange={setCurrentPage}
                 onPageSizeChange={setPageSize}
-                pageSizeOptions={[10, 20, 50, 100]}
-                showPageSizeSelector={false}
+                pageSizeOptions={[50, 100, 500, 1000]}
+                showPageSizeSelector={true}
                 className="mt-4"
               />
             </div>

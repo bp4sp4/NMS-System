@@ -87,8 +87,14 @@ export default function Pagination({
             <select
               className={styles.pageSizeSelect}
               value={pageSize}
-              onChange={(e) => onPageSizeChange(Number(e.target.value))}
+              onChange={(e) => {
+                const value = e.target.value;
+                if (value !== "") {
+                  onPageSizeChange(Number(value));
+                }
+              }}
             >
+              <option value="">선택하세요</option>
               {pageSizeOptions.map((size) => (
                 <option key={size} value={size}>
                   {size}개씩
@@ -168,8 +174,14 @@ export default function Pagination({
           <select
             className={styles.pageSizeSelect}
             value={pageSize}
-            onChange={(e) => onPageSizeChange(Number(e.target.value))}
+            onChange={(e) => {
+              const value = e.target.value;
+              if (value !== "") {
+                onPageSizeChange(Number(value));
+              }
+            }}
           >
+            <option value="">선택하세요</option>
             {pageSizeOptions.map((size) => (
               <option key={size} value={size}>
                 {size}개씩

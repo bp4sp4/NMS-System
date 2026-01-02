@@ -62,7 +62,7 @@ export default function SuperAdminCustomersPage() {
   const [customersData, setCustomersData] = useState<CustomerData[]>([]);
   const [isLoadingData, setIsLoadingData] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
-  const ITEMS_PER_PAGE = 10;
+  const [itemsPerPage, setItemsPerPage] = useState(10);
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerData | null>(
     null
   );
@@ -547,13 +547,20 @@ export default function SuperAdminCustomersPage() {
   };
 
   // 페이지네이션
-  const totalPages = Math.ceil(sortedCustomersData.length / ITEMS_PER_PAGE);
-  const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
-  const endIndex = startIndex + ITEMS_PER_PAGE;
+  const totalPages = Math.ceil(sortedCustomersData.length / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = startIndex + itemsPerPage;
   const paginatedData = sortedCustomersData.slice(startIndex, endIndex);
 
   const handlePageChange = (page: number) => {
     setCurrentPage(page);
+    setSelectedItems([]);
+    setSelectAll(false);
+  };
+
+  const handlePageSizeChange = (newPageSize: number) => {
+    setItemsPerPage(newPageSize);
+    setCurrentPage(1);
     setSelectedItems([]);
     setSelectAll(false);
   };
@@ -968,7 +975,7 @@ export default function SuperAdminCustomersPage() {
               </button>
             </div>
             <div className="mt-4 text-sm text-gray-600">
-              페이지당 {ITEMS_PER_PAGE}건씩 표시됩니다.
+              페이지당 {itemsPerPage}건씩 표시됩니다.
             </div>
           </div>
 
@@ -1152,9 +1159,11 @@ export default function SuperAdminCustomersPage() {
                     currentPage={currentPage}
                     totalPages={totalPages}
                     totalCount={sortedCustomersData.length}
-                    pageSize={ITEMS_PER_PAGE}
+                    pageSize={itemsPerPage}
                     onPageChange={handlePageChange}
-                    showPageSizeSelector={false}
+                    onPageSizeChange={handlePageSizeChange}
+                    pageSizeOptions={[50, 100, 500, 1000]}
+                    showPageSizeSelector={true}
                   />
                 </div>
               </>

@@ -29,6 +29,8 @@ import { useMaintenanceCheck } from "@/utils/maintenanceCheck";
 import styles from "./page.module.css";
 import DateRangePickerModal from "@/components/DateRangePickerModal";
 
+const SPECIAL_MASTER_BRANCH = "경영지원본부";
+
 const teamLeaderMap: Record<string, string> = {
   장은혜: "장은혜",
   서인식: "장은혜",
@@ -310,19 +312,21 @@ export default function CRMDBPage() {
     .filter((item) => {
       // 검색 필터링
       const normalizeContact = (contact: string) =>
-        contact.replace(/[-\s]/g, "");
+        (contact || "").replace(/[-\s]/g, "");
       const normalizeSearchTerm = searchTerm.replace(/[-\s]/g, "");
 
       const searchMatch =
         searchTerm === "" ||
-        item.customerName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        normalizeContact(item.contact).includes(normalizeSearchTerm) ||
-        item.institution
+        (item.customerName || "")
+          .toLowerCase()
+          .includes(searchTerm.toLowerCase()) ||
+        normalizeContact(item.contact || "").includes(normalizeSearchTerm) ||
+        (item.institution || "")
           .replace(/\s+/g, "")
           .toLowerCase()
           .includes(searchTerm.toLowerCase()) ||
-        item.manager.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        getTeamLeader(item.manager)
+        (item.manager || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+        getTeamLeader(item.manager || "")
           .toLowerCase()
           .includes(searchTerm.toLowerCase());
 

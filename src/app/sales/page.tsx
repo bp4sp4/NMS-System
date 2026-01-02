@@ -1392,7 +1392,6 @@ export default function CRMPage() {
     }
 
     // 필터가 없을 때 권한에 따라 데이터 반환
-    // 경영지원본부 본부장은 필터가 없어도 전체 데이터 볼 수 있어야 함
     if (userPermission === "master_admin") {
       return allCrmData;
     } else if (
@@ -1448,6 +1447,12 @@ export default function CRMPage() {
 
   const filteredDataSource = getFilteredDataSource();
   const filteredData = filteredDataSource.filter((item) => {
+    // 마스터 어드민만 모든 데이터 표시 (현재년월 필터 제외)
+    const isMasterAdmin =
+      user?.is_super_admin ||
+      user?.name === "유현모" ||
+      userPermission === "master_admin";
+
     // 필터가 적용되지 않은 경우 현재 년월 데이터만 표시
     const hasActiveFilters =
       hasFilterInteraction ||
@@ -1455,27 +1460,30 @@ export default function CRMPage() {
       registrationDateRange ||
       paymentDateRange;
 
-    // 필터가 없으면 현재 년월 데이터만 표시
-    if (!hasActiveFilters) {
+    // 필터가 없으면 현재 년월 데이터만 표시 (단, 마스터 어드민은 제외)
+    if (!hasActiveFilters && !isMasterAdmin) {
       if (!isCurrentMonth(item)) {
         return false;
       }
     }
 
     // 검색 필터링
-    const normalizeContact = (contact: string) => contact.replace(/[-\s]/g, "");
+    const normalizeContact = (contact: string) =>
+      (contact || "").replace(/[-\s]/g, "");
     const normalizeSearchTerm = searchTerm.replace(/[-\s]/g, "");
 
     const searchMatch =
       searchTerm === "" ||
-      item.customerName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      normalizeContact(item.contact).includes(normalizeSearchTerm) ||
-      item.institution
+      (item.customerName || "")
+        .toLowerCase()
+        .includes(searchTerm.toLowerCase()) ||
+      normalizeContact(item.contact || "").includes(normalizeSearchTerm) ||
+      (item.institution || "")
         .replace(/\s+/g, "")
         .toLowerCase()
         .includes(searchTerm.toLowerCase()) ||
-      item.manager.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      getTeamLeader(item.manager)
+      (item.manager || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+      getTeamLeader(item.manager || "")
         .toLowerCase()
         .includes(searchTerm.toLowerCase());
 
@@ -1620,10 +1628,17 @@ export default function CRMPage() {
           ? getFilteredDataSource()
           : crmData;
 
-        // 필터가 없을 때는 현재 년월 데이터만 사용
-        const dataForCalculation = hasFilterInteraction
-          ? currentData
-          : currentData.filter((item) => isCurrentMonth(item));
+        // 마스터 어드민만 모든 데이터 사용
+        const isMasterAdmin =
+          user.is_super_admin ||
+          user.name === "유현모" ||
+          userPermission === "master_admin";
+
+        // 필터가 없을 때는 현재 년월 데이터만 사용 (단, 마스터 어드민은 제외)
+        const dataForCalculation =
+          hasFilterInteraction || isMasterAdmin
+            ? currentData
+            : currentData.filter((item) => isCurrentMonth(item));
 
         // 개인 매출 (모든 사용자 공통)
         const personalData = dataForCalculation.filter(

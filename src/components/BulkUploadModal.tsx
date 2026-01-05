@@ -1216,7 +1216,7 @@ export default function BulkUploadModal({
                 alert(
                   "⚠️ 전월처리 설정이 올바르게 구성되지 않았습니다.\n\n어드민 페이지에서 전월처리 설정의 '대상 년도'를 확인해주세요.\n\n등록이 취소되었습니다."
                 );
-                setIsSubmitting(false);
+                setStep("preview"); // preview 단계로 되돌림
                 return; // 등록 중단
               }
             }

@@ -1213,6 +1213,11 @@ export default function BulkUploadModal({
             } else {
               if (i === 0) {
                 logger.warn("일괄등록 - 전월처리 설정이 활성화되어 있지 않음");
+                alert(
+                  "⚠️ 전월처리 설정이 올바르게 구성되지 않았습니다.\n\n어드민 페이지에서 전월처리 설정의 '대상 년도'를 확인해주세요.\n\n등록이 취소되었습니다."
+                );
+                setIsSubmitting(false);
+                return; // 등록 중단
               }
             }
           }

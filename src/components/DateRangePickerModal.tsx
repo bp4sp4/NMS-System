@@ -25,17 +25,28 @@ export default function DateRangePickerModal({
 
   useEffect(() => {
     if (isOpen) {
+      // 초기값이 없으면 시작일은 현재 월의 1일, 종료일은 오늘 날짜로 설정
       const today = new Date();
+      const firstDayOfMonth = new Date(
+        today.getFullYear(),
+        today.getMonth(),
+        1
+      );
+      const firstDayStr = formatDate(firstDayOfMonth);
       const todayStr = formatDate(today);
-      
-      setStartDate(initialStartDate || todayStr);
+
+      setStartDate(initialStartDate || firstDayStr);
       setEndDate(initialEndDate || todayStr);
-      
+
       if (initialStartDate) {
-        setStartCalendarDate(new Date(initialStartDate));
+        setStartCalendarDate(new Date(initialStartDate.replace(/\./g, "-")));
+      } else {
+        setStartCalendarDate(firstDayOfMonth);
       }
       if (initialEndDate) {
-        setEndCalendarDate(new Date(initialEndDate));
+        setEndCalendarDate(new Date(initialEndDate.replace(/\./g, "-")));
+      } else {
+        setEndCalendarDate(today);
       }
     }
   }, [isOpen, initialStartDate, initialEndDate]);
@@ -54,7 +65,6 @@ export default function DateRangePickerModal({
   const formatDateFromInput = (dateStr: string): string => {
     return dateStr.replace(/-/g, ".");
   };
-
 
   const getCalendarDays = (calendarDate: Date) => {
     const year = calendarDate.getFullYear();
@@ -91,7 +101,11 @@ export default function DateRangePickerModal({
     return days;
   };
 
-  const navigateMonth = (calendarDate: Date, setCalendarDate: (date: Date) => void, direction: "prev" | "next") => {
+  const navigateMonth = (
+    calendarDate: Date,
+    setCalendarDate: (date: Date) => void,
+    direction: "prev" | "next"
+  ) => {
     const newDate = new Date(calendarDate);
     if (direction === "prev") {
       newDate.setMonth(newDate.getMonth() - 1);
@@ -101,7 +115,11 @@ export default function DateRangePickerModal({
     setCalendarDate(newDate);
   };
 
-  const navigateYear = (calendarDate: Date, setCalendarDate: (date: Date) => void, direction: "prev" | "next") => {
+  const navigateYear = (
+    calendarDate: Date,
+    setCalendarDate: (date: Date) => void,
+    direction: "prev" | "next"
+  ) => {
     const newDate = new Date(calendarDate);
     if (direction === "prev") {
       newDate.setFullYear(newDate.getFullYear() - 1);
@@ -138,7 +156,9 @@ export default function DateRangePickerModal({
       <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-[90%] max-w-5xl max-h-[90vh] overflow-y-auto">
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-700">
-          <h2 className="text-xl font-bold text-gray-900 dark:text-white">기간선택</h2>
+          <h2 className="text-xl font-bold text-gray-900 dark:text-white">
+            기간선택
+          </h2>
           <button
             onClick={onClose}
             className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
@@ -166,11 +186,13 @@ export default function DateRangePickerModal({
                   }}
                   className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
                 >
-                  {Array.from({ length: 20 }, (_, i) => 2020 + i).map((year) => (
-                    <option key={year} value={year}>
-                      {year}년
-                    </option>
-                  ))}
+                  {Array.from({ length: 20 }, (_, i) => 2020 + i).map(
+                    (year) => (
+                      <option key={year} value={year}>
+                        {year}년
+                      </option>
+                    )
+                  )}
                 </select>
               </div>
               <div>
@@ -223,30 +245,55 @@ export default function DateRangePickerModal({
                   <div className="flex items-center justify-between mb-2">
                     <div className="flex items-center gap-2">
                       <button
-                        onClick={() => navigateYear(startCalendarDate, setStartCalendarDate, "prev")}
+                        onClick={() =>
+                          navigateYear(
+                            startCalendarDate,
+                            setStartCalendarDate,
+                            "prev"
+                          )
+                        }
                         className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded"
                       >
                         {"<<"}
                       </button>
                       <button
-                        onClick={() => navigateMonth(startCalendarDate, setStartCalendarDate, "prev")}
+                        onClick={() =>
+                          navigateMonth(
+                            startCalendarDate,
+                            setStartCalendarDate,
+                            "prev"
+                          )
+                        }
                         className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded"
                       >
                         {"<"}
                       </button>
                     </div>
                     <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                      {startCalendarDate.getFullYear()}년 {startCalendarDate.getMonth() + 1}월
+                      {startCalendarDate.getFullYear()}년{" "}
+                      {startCalendarDate.getMonth() + 1}월
                     </span>
                     <div className="flex items-center gap-2">
                       <button
-                        onClick={() => navigateMonth(startCalendarDate, setStartCalendarDate, "next")}
+                        onClick={() =>
+                          navigateMonth(
+                            startCalendarDate,
+                            setStartCalendarDate,
+                            "next"
+                          )
+                        }
                         className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded"
                       >
                         {">"}
                       </button>
                       <button
-                        onClick={() => navigateYear(startCalendarDate, setStartCalendarDate, "next")}
+                        onClick={() =>
+                          navigateYear(
+                            startCalendarDate,
+                            setStartCalendarDate,
+                            "next"
+                          )
+                        }
                         className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded"
                       >
                         {">>"}
@@ -258,7 +305,11 @@ export default function DateRangePickerModal({
                       <div
                         key={day}
                         className={`text-center text-xs font-medium py-1 ${
-                          day === "일" ? "text-red-500" : day === "토" ? "text-blue-500" : "text-gray-600 dark:text-gray-400"
+                          day === "일"
+                            ? "text-red-500"
+                            : day === "토"
+                            ? "text-blue-500"
+                            : "text-gray-600 dark:text-gray-400"
                         }`}
                       >
                         {day}
@@ -279,7 +330,11 @@ export default function DateRangePickerModal({
                             ? "bg-blue-200 dark:bg-blue-800 text-blue-900 dark:text-blue-100 font-bold"
                             : "hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300"
                         } ${
-                          day.date.getDay() === 0 ? "text-red-500" : day.date.getDay() === 6 ? "text-blue-500" : ""
+                          day.date.getDay() === 0
+                            ? "text-red-500"
+                            : day.date.getDay() === 6
+                            ? "text-blue-500"
+                            : ""
                         }`}
                       >
                         {day.date.getDate()}
@@ -296,30 +351,55 @@ export default function DateRangePickerModal({
                   <div className="flex items-center justify-between mb-2">
                     <div className="flex items-center gap-2">
                       <button
-                        onClick={() => navigateYear(endCalendarDate, setEndCalendarDate, "prev")}
+                        onClick={() =>
+                          navigateYear(
+                            endCalendarDate,
+                            setEndCalendarDate,
+                            "prev"
+                          )
+                        }
                         className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded"
                       >
                         {"<<"}
                       </button>
                       <button
-                        onClick={() => navigateMonth(endCalendarDate, setEndCalendarDate, "prev")}
+                        onClick={() =>
+                          navigateMonth(
+                            endCalendarDate,
+                            setEndCalendarDate,
+                            "prev"
+                          )
+                        }
                         className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded"
                       >
                         {"<"}
                       </button>
                     </div>
                     <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                      {endCalendarDate.getFullYear()}년 {endCalendarDate.getMonth() + 1}월
+                      {endCalendarDate.getFullYear()}년{" "}
+                      {endCalendarDate.getMonth() + 1}월
                     </span>
                     <div className="flex items-center gap-2">
                       <button
-                        onClick={() => navigateMonth(endCalendarDate, setEndCalendarDate, "next")}
+                        onClick={() =>
+                          navigateMonth(
+                            endCalendarDate,
+                            setEndCalendarDate,
+                            "next"
+                          )
+                        }
                         className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded"
                       >
                         {">"}
                       </button>
                       <button
-                        onClick={() => navigateYear(endCalendarDate, setEndCalendarDate, "next")}
+                        onClick={() =>
+                          navigateYear(
+                            endCalendarDate,
+                            setEndCalendarDate,
+                            "next"
+                          )
+                        }
                         className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded"
                       >
                         {">>"}
@@ -331,7 +411,11 @@ export default function DateRangePickerModal({
                       <div
                         key={day}
                         className={`text-center text-xs font-medium py-1 ${
-                          day === "일" ? "text-red-500" : day === "토" ? "text-blue-500" : "text-gray-600 dark:text-gray-400"
+                          day === "일"
+                            ? "text-red-500"
+                            : day === "토"
+                            ? "text-blue-500"
+                            : "text-gray-600 dark:text-gray-400"
                         }`}
                       >
                         {day}
@@ -352,7 +436,11 @@ export default function DateRangePickerModal({
                             ? "bg-blue-200 dark:bg-blue-800 text-blue-900 dark:text-blue-100 font-bold"
                             : "hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300"
                         } ${
-                          day.date.getDay() === 0 ? "text-red-500" : day.date.getDay() === 6 ? "text-blue-500" : ""
+                          day.date.getDay() === 0
+                            ? "text-red-500"
+                            : day.date.getDay() === 6
+                            ? "text-blue-500"
+                            : ""
                         }`}
                       >
                         {day.date.getDate()}
@@ -381,4 +469,3 @@ export default function DateRangePickerModal({
     </div>
   );
 }
-

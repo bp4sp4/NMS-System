@@ -67,6 +67,12 @@ export default function SuperAdminCustomersPage() {
     null
   );
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
+  const [isRegistrationDateModalOpen, setIsRegistrationDateModalOpen] =
+    useState(false);
+  const [editingCustomerId, setEditingCustomerId] = useState<string | null>(
+    null
+  );
+  const [editingRegistrationDate, setEditingRegistrationDate] = useState("");
 
   // 환불처리 함수
   const handleRefund = async (customerId: string, customerName: string) => {
@@ -358,7 +364,29 @@ export default function SuperAdminCustomersPage() {
           education: item.education || "",
           region: item.region || "",
           status: item.status || "미확인",
-          registrationDate: item.created_at?.split("T")[0] || "",
+          registrationDate: item.created_at
+            ? (() => {
+                // UTC로 저장된 날짜를 한국 시간대로 변환하여 표시
+                try {
+                  const date = new Date(item.created_at);
+                  if (!isNaN(date.getTime())) {
+                    // 한국 시간대 오프셋(9시간)을 더해서 한국 시간으로 변환
+                    const kstOffset = 9 * 60 * 60 * 1000; // 9시간을 밀리초로
+                    const kstDate = new Date(date.getTime() + kstOffset);
+                    const year = kstDate.getUTCFullYear();
+                    const month = String(kstDate.getUTCMonth() + 1).padStart(
+                      2,
+                      "0"
+                    );
+                    const day = String(kstDate.getUTCDate()).padStart(2, "0");
+                    return `${year}-${month}-${day}`;
+                  }
+                } catch (err) {
+                  // 에러 발생 시 원본 문자열 사용
+                }
+                return item.created_at?.split("T")[0] || "";
+              })()
+            : "",
           paymentDate: item.payment_date || "",
           paymentAmount: item.payment_amount || 0,
           commission: item.commission || 0,
@@ -1074,7 +1102,24 @@ export default function SuperAdminCustomersPage() {
                               />
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                              {item.registrationDate || "-"}
+                              <div className="flex items-center gap-2">
+                                <span>{item.registrationDate || "-"}</span>
+                                {user?.is_super_admin && (
+                                  <button
+                                    onClick={() => {
+                                      setEditingCustomerId(item.id);
+                                      setEditingRegistrationDate(
+                                        item.registrationDate || ""
+                                      );
+                                      setIsRegistrationDateModalOpen(true);
+                                    }}
+                                    className="px-2 py-1 text-xs bg-blue-500 text-white rounded hover:bg-blue-600 transition-colors"
+                                    title="등록일자 수정"
+                                  >
+                                    수정
+                                  </button>
+                                )}
+                              </div>
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                               {getTeamLeader(item.manager)}
@@ -1186,6 +1231,89 @@ export default function SuperAdminCustomersPage() {
             fetchCustomersData();
           }}
         />
+      )}
+
+      {/* 등록일자 수정 모달 */}
+      {isRegistrationDateModalOpen && editingCustomerId && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-md p-6">
+            <h3 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-4">
+              등록일자 수정
+            </h3>
+            <div className="mb-4">
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                등록일자 (YYYY-MM-DD)
+              </label>
+              <input
+                type="date"
+                value={editingRegistrationDate}
+                onChange={(e) => setEditingRegistrationDate(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+              />
+            </div>
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={async () => {
+                  if (!editingCustomerId) return;
+
+                  try {
+                    // YYYY-MM-DD 형식을 ISO 형식으로 변환 (한국 시간대 기준)
+                    const dateParts = editingRegistrationDate.split("-");
+                    if (dateParts.length === 3) {
+                      const year = parseInt(dateParts[0]);
+                      const month = parseInt(dateParts[1]) - 1; // 월은 0부터 시작
+                      const day = parseInt(dateParts[2]);
+
+                      // 한국 시간대(KST, UTC+9) 기준으로 날짜 생성
+                      // 사용자가 입력한 날짜를 그대로 UTC 00:00:00으로 저장
+                      // 예: "2025-12-30" 입력 → UTC "2025-12-30 00:00:00 UTC"로 저장
+                      // 이렇게 하면 한국 시간으로 표시할 때 "2025-12-30 09:00:00 KST"가 되어 같은 날짜가 됨
+                      const date = new Date(
+                        Date.UTC(year, month, day, 0, 0, 0, 0)
+                      );
+                      const isoDate = date.toISOString();
+
+                      const { error } = await supabase
+                        .from("customers")
+                        .update({ created_at: isoDate })
+                        .eq("id", editingCustomerId);
+
+                      if (error) {
+                        logger.error("등록일자 수정 오류:", error);
+                        alert("등록일자 수정 중 오류가 발생했습니다.");
+                        return;
+                      }
+
+                      alert("등록일자가 성공적으로 수정되었습니다.");
+                      setIsRegistrationDateModalOpen(false);
+                      setEditingCustomerId(null);
+                      setEditingRegistrationDate("");
+                      fetchCustomersData();
+                    } else {
+                      alert("올바른 날짜 형식이 아닙니다. (YYYY-MM-DD)");
+                    }
+                  } catch (error) {
+                    logger.error("등록일자 수정 오류:", error);
+                    alert("등록일자 수정 중 오류가 발생했습니다.");
+                  }
+                }}
+                className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium"
+              >
+                저장
+              </button>
+              <button
+                onClick={() => {
+                  setIsRegistrationDateModalOpen(false);
+                  setEditingCustomerId(null);
+                  setEditingRegistrationDate("");
+                }}
+                className="px-6 py-2 bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors font-medium"
+              >
+                취소
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

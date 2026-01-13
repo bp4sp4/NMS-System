@@ -320,6 +320,7 @@ export default function CRMPage() {
     inflowPath: "기타",
     specialNote: "-", // 특이사항
     notes: "", // 기타사항/특이사항
+    registrationDate: "", // 등록일자 (마스터 어드민만 수정 가능)
   });
 
   // 기관별 기본 금액을 초기 로드 및 변경 시 갱신
@@ -1125,6 +1126,7 @@ export default function CRMPage() {
       inflowPath: "기타",
       specialNote: "-",
       notes: "",
+      registrationDate: "",
     });
     setCalculatedCommission(null);
     setInstitutionSearchTerm("");
@@ -1447,6 +1449,36 @@ export default function CRMPage() {
   };
 
   const filteredDataSource = getFilteredDataSource();
+
+  // 디버깅: 데이터 확인용 로그 (개발자 도구에서 확인 가능)
+  useEffect(() => {
+    if (process.env.NODE_ENV === "development") {
+      console.log("🔍 [매출등록] 데이터 확인:", {
+        filteredDataSourceCount: filteredDataSource.length,
+        userPermission,
+        userName: user?.name,
+        hasActiveFilters:
+          hasFilterInteraction ||
+          filters.managers.length > 0 ||
+          registrationDateRange ||
+          paymentDateRange,
+        registrationDateRange,
+        paymentDateRange,
+        selectedManagers: filters.managers,
+        searchTerm,
+      });
+    }
+  }, [
+    filteredDataSource.length,
+    userPermission,
+    user?.name,
+    hasFilterInteraction,
+    filters.managers,
+    registrationDateRange,
+    paymentDateRange,
+    searchTerm,
+  ]);
+
   const filteredData = filteredDataSource.filter((item) => {
     // 마스터 어드민만 모든 데이터 표시 (현재년월 필터 제외)
     const isMasterAdmin =
@@ -2437,6 +2469,7 @@ export default function CRMPage() {
         inflowPath: "기타",
         specialNote: "-",
         notes: "",
+        registrationDate: "",
       });
 
       // 데이터 새로고침
@@ -2484,7 +2517,7 @@ export default function CRMPage() {
         .eq("id", itemId)
         .single();
 
-      const newData = {
+      const newData: any = {
         course_type: formData.courseType?.trim() || "학점은행제",
         detail_course: formData.course?.trim() || "미지정",
         institution: formData.institution?.trim() || "미지정",
@@ -2504,6 +2537,23 @@ export default function CRMPage() {
         inflow_path: formData.inflowPath?.trim() || "기타",
         notes: formData.notes?.trim() || null,
       };
+
+      // 마스터 어드민이고 등록일자가 입력된 경우 created_at 업데이트
+      if (userPermission === "master_admin" && formData.registrationDate) {
+        const registrationDateStr = formData.registrationDate.trim();
+        if (registrationDateStr) {
+          // YYYY-MM-DD 형식을 ISO 형식으로 변환
+          const dateParts = registrationDateStr.split("-");
+          if (dateParts.length === 3) {
+            const year = parseInt(dateParts[0]);
+            const month = parseInt(dateParts[1]) - 1; // 월은 0부터 시작
+            const day = parseInt(dateParts[2]);
+            // UTC 시간으로 날짜 생성 (시간대 문제 방지)
+            const date = new Date(Date.UTC(year, month, day, 0, 0, 0, 0));
+            newData.created_at = date.toISOString();
+          }
+        }
+      }
 
       const { error } = await supabase
         .from("customers")
@@ -2566,6 +2616,7 @@ export default function CRMPage() {
         inflowPath: "기타",
         specialNote: "-",
         notes: "",
+        registrationDate: "",
       });
 
       // 자동완성 검색어 초기화
@@ -2759,7 +2810,16 @@ export default function CRMPage() {
       subjectPracticeCount: item.subjectPracticeCount || 0,
       specialNote: item.specialNote || "-",
       notes: item.notes || "",
+      registrationDate: item.registrationDate || "",
     };
+
+    // formData에도 등록일자 설정 (마스터 어드민용)
+    if (userPermission === "master_admin") {
+      setFormData((prev) => ({
+        ...prev,
+        registrationDate: item.registrationDate || "",
+      }));
+    }
 
     setEditRow(editRowData);
     setEditingItemId(itemId);
@@ -4642,7 +4702,7 @@ export default function CRMPage() {
                         const calculatedCommission =
                           commissionResult.commission || 0;
 
-                        const updateData = {
+                        const updateData: any = {
                           course_type:
                             editRow.courseType?.trim() || "학점은행제",
                           detail_course: editRow.course?.trim() || "미지정",
@@ -4667,6 +4727,66 @@ export default function CRMPage() {
                             editRow.subjectPracticeCount || 0,
                           notes: editRow.notes?.trim() || null,
                         };
+
+                        // 마스터 어드민이고 등록일자가 입력된 경우 created_at 업데이트
+                        if (userPermission === "master_admin") {
+                          console.log("🔍 [등록일자 수정] editRow:", editRow);
+                          console.log(
+                            "🔍 [등록일자 수정] editRow.registrationDate:",
+                            editRow.registrationDate
+                          );
+                          const registrationDateStr = editRow.registrationDate
+                            ? (editRow.registrationDate as string).trim()
+                            : "";
+                          console.log(
+                            "🔍 [등록일자 수정] registrationDateStr:",
+                            registrationDateStr
+                          );
+                          if (registrationDateStr) {
+                            // YYYY-MM-DD 형식을 ISO 형식으로 변환
+                            const dateParts = registrationDateStr.split("-");
+                            if (dateParts.length === 3) {
+                              const year = parseInt(dateParts[0]);
+                              const month = parseInt(dateParts[1]) - 1; // 월은 0부터 시작
+                              const day = parseInt(dateParts[2]);
+                              if (
+                                !isNaN(year) &&
+                                !isNaN(month) &&
+                                !isNaN(day) &&
+                                year > 1900 &&
+                                year < 2100 &&
+                                month >= 0 &&
+                                month < 12 &&
+                                day > 0 &&
+                                day <= 31
+                              ) {
+                                // UTC 시간으로 날짜 생성 (시간대 문제 방지)
+                                // 한국 시간 00:00:00 = UTC 15:00:00 (전날)이 되지 않도록
+                                // UTC로 직접 날짜 생성
+                                const date = new Date(
+                                  Date.UTC(year, month, day, 0, 0, 0, 0)
+                                );
+                                updateData.created_at = date.toISOString();
+                                console.log(
+                                  "🔍 [등록일자 수정] created_at 업데이트:",
+                                  updateData.created_at
+                                );
+                              } else {
+                                alert(
+                                  "올바른 날짜 형식이 아닙니다. (YYYY-MM-DD)"
+                                );
+                                setIsSubmitting(false);
+                                return;
+                              }
+                            } else {
+                              alert(
+                                "올바른 날짜 형식이 아닙니다. (YYYY-MM-DD)"
+                              );
+                              setIsSubmitting(false);
+                              return;
+                            }
+                          }
+                        }
 
                         const { error } = await supabase
                           .from("customers")
@@ -4821,6 +4941,7 @@ export default function CRMPage() {
                     }
                   }}
                   user={user}
+                  userPermission={userPermission}
                 />
               </div>
             </div>
@@ -5553,6 +5674,7 @@ export default function CRMPage() {
                   rows={registerRows}
                   setRows={setRegisterRows}
                   user={user}
+                  userPermission={userPermission}
                   showCheckboxes={true}
                   onDeleteRows={(rowIndices) => {
                     // 선택된 행 삭제

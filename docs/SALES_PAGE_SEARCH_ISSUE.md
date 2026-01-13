@@ -352,11 +352,35 @@ const searchMatch =
 1. 등록기간 또는 결제기간 필터를 설정한 후 검색
 2. 담당자 필터를 사용하여 특정 담당자 데이터 확인
 
-**개발자 복구:**
+**개발자 복구 (기술 지원 시):**
 
-- 필터 상태 초기화
-- 검색어 초기화
-- 페이지 새로고침
+1. **브라우저 개발자 도구 확인**
+
+   - F12 키를 눌러 개발자 도구 열기
+   - Console 탭에서 에러 메시지 확인
+   - `filteredDataSource.length` 값 확인하여 필터링된 데이터 개수 확인
+
+2. **필터 상태 확인 및 초기화**
+
+   - React DevTools를 사용하여 컴포넌트 상태 확인
+   - `registrationDateRange`, `paymentDateRange`, `filters.managers` 상태 확인
+   - 필요시 상태 초기화 코드 실행
+
+3. **사용자 권한 확인**
+
+   - `userPermission` 값 확인
+   - `getFilteredDataSource()` 함수의 반환값 확인
+   - 권한별 데이터 소스가 올바른지 확인
+
+4. **데이터 확인**
+
+   - 검색 대상 데이터의 `registrationDate` 확인
+   - `isCurrentMonth()` 함수 결과 확인
+   - `hasActiveFilters` 상태 확인
+
+5. **페이지 새로고침**
+   - 필터 상태가 이상할 때 시도
+   - 브라우저 캐시 문제일 수 있음
 
 ---
 

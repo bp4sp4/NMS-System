@@ -9,6 +9,7 @@ interface ExcelTableProps {
   onDeleteRows?: (rowIndices: number[]) => void;
   showCheckboxes?: boolean;
   teamLeaderMap?: Record<string, string>;
+  userPermission?: string | null;
 }
 
 const ExcelTable: React.FC<ExcelTableProps> = ({
@@ -18,6 +19,7 @@ const ExcelTable: React.FC<ExcelTableProps> = ({
   onDeleteRows,
   showCheckboxes = false,
   teamLeaderMap = {},
+  userPermission = null,
 }) => {
   const [selectedCell, setSelectedCell] = useState<{
     row: number;
@@ -392,6 +394,10 @@ const ExcelTable: React.FC<ExcelTableProps> = ({
 
   // 컬럼 정의
   const columns = [
+    // 등록일자는 마스터 어드민일 때 맨 앞에 표시
+    ...(userPermission === "master_admin"
+      ? [{ key: "registrationDate", label: "등록일자", type: "text", width: 130 }]
+      : []),
     ...(hasTeamLeaderMap
       ? [
           { key: "manager", label: "담당자", type: "text", width: 120 },
@@ -445,6 +451,28 @@ const ExcelTable: React.FC<ExcelTableProps> = ({
     if (colKey === "teamLeader") {
       // teamLeader는 manager에서 자동 계산
       return getTeamLeader(row.manager as string);
+    }
+    if (colKey === "registrationDate") {
+      // 등록일자는 한글 형식으로 표시 (YYYY년 MM월 DD일)
+      if (row.registrationDate) {
+        const dateStr = row.registrationDate as string;
+        // YYYY-MM-DD 형식인 경우 한글 형식으로 변환
+        if (dateStr.match(/^\d{4}-\d{2}-\d{2}$/)) {
+          const [year, month, day] = dateStr.split("-");
+          return `${year}년 ${parseInt(month)}월 ${parseInt(day)}일`;
+        }
+        // 이미 한글 형식인 경우 그대로 반환
+        return dateStr;
+      }
+      // created_at이 있으면 변환 (UTC 시간 사용)
+      if ((row as any).created_at) {
+        const date = new Date((row as any).created_at);
+        const year = date.getUTCFullYear();
+        const month = date.getUTCMonth() + 1;
+        const day = date.getUTCDate();
+        return `${year}년 ${month}월 ${day}일`;
+      }
+      return "";
     }
     return (row[colKey] as string) || "";
   };
@@ -522,6 +550,26 @@ const ExcelTable: React.FC<ExcelTableProps> = ({
     } else if (colKey === "paymentDate" || colKey === "classStartDate") {
       // 날짜 포맷팅 (20nn-nn-nn)
       row[colKey] = formatDate(trimmedValue);
+    } else if (colKey === "registrationDate") {
+      // 등록일자는 한글 형식(YYYY년 MM월 DD일)을 YYYY-MM-DD로 변환하여 저장
+      if (trimmedValue) {
+        // 한글 형식인 경우 (예: "2025년 12월 30일")
+        const koreanMatch = trimmedValue.match(/(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일/);
+        if (koreanMatch) {
+          const year = koreanMatch[1];
+          const month = koreanMatch[2].padStart(2, "0");
+          const day = koreanMatch[3].padStart(2, "0");
+          row[colKey] = `${year}-${month}-${day}`;
+        } else if (trimmedValue.match(/^\d{4}-\d{2}-\d{2}$/)) {
+          // 이미 YYYY-MM-DD 형식인 경우 그대로 저장
+          row[colKey] = trimmedValue;
+        } else {
+          // 형식이 맞지 않으면 그대로 저장 (나중에 검증)
+          row[colKey] = trimmedValue;
+        }
+      } else {
+        row[colKey] = "";
+      }
     } else if (colKey === "specialNote") {
       // 특이사항은 셀렉트박스 값 그대로 저장
       (row as any)[colKey] = trimmedValue || "-";
@@ -604,6 +652,8 @@ const ExcelTable: React.FC<ExcelTableProps> = ({
   ) => {
     if (columns[colIndex].key === "save") return;
     if (columns[colIndex].key === "teamLeader") return; // teamLeader는 편집 불가
+    // 등록일자는 마스터 어드민만 편집 가능
+    if (columns[colIndex].key === "registrationDate" && userPermission !== "master_admin") return;
 
     // 다른 셀을 클릭할 때 현재 편집 중인 셀의 값을 먼저 저장
     if (
@@ -748,6 +798,8 @@ const ExcelTable: React.FC<ExcelTableProps> = ({
   const startEditing = (rowIndex: number, colIndex: number) => {
     if (columns[colIndex].key === "save") return;
     if (columns[colIndex].key === "teamLeader") return; // teamLeader는 편집 불가
+    // 등록일자는 마스터 어드민만 편집 가능
+    if (columns[colIndex].key === "registrationDate" && userPermission !== "master_admin") return;
     setEditingCell({ row: rowIndex, col: colIndex });
     const colKey = columns[colIndex].key;
     const cellValue = getCellValue(rows[rowIndex], colKey);
@@ -1637,6 +1689,8 @@ const ExcelTable: React.FC<ExcelTableProps> = ({
                                 ? "25년도 1학기 03월"
                                 : col.key === "paymentDate"
                                 ? "2025-01-01"
+                                : col.key === "registrationDate"
+                                ? "2025년 1월 1일"
                                 : col.key === "paymentAmount"
                                 ? "금액 입력"
                                 : col.key === "subjectCount"
@@ -1854,7 +1908,7 @@ const ExcelTable: React.FC<ExcelTableProps> = ({
                             ) {
                               // 숫자만 추출
                               const numbers = value.replace(/[^0-9]/g, "");
-                              // 자동 포맷팅 (20nn-nn-nn)
+                              // 자동 포맷팅 (YYYY-MM-DD)
                               if (numbers.length <= 4) {
                                 value = numbers;
                               } else if (numbers.length <= 6) {
@@ -1866,6 +1920,24 @@ const ExcelTable: React.FC<ExcelTableProps> = ({
                                   4,
                                   6
                                 )}-${numbers.slice(6, 8)}`;
+                              }
+                            }
+                            // 등록일자 필드 처리 (한글 형식: YYYY년 MM월 DD일)
+                            else if (col.key === "registrationDate") {
+                              // 숫자만 추출
+                              const numbers = value.replace(/[^0-9]/g, "");
+                              // 자동 포맷팅 (YYYY년 MM월 DD일)
+                              if (numbers.length <= 4) {
+                                value = numbers;
+                              } else if (numbers.length <= 6) {
+                                const year = numbers.slice(0, 4);
+                                const month = parseInt(numbers.slice(4));
+                                value = `${year}년 ${month}월`;
+                              } else if (numbers.length <= 8) {
+                                const year = numbers.slice(0, 4);
+                                const month = parseInt(numbers.slice(4, 6));
+                                const day = parseInt(numbers.slice(6));
+                                value = `${year}년 ${month}월 ${day}일`;
                               }
                             }
                             // 연락처 필드 처리

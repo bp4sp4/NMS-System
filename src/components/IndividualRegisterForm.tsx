@@ -578,31 +578,9 @@ export default function IndividualRegisterForm({
   // 제출 처리
   const onSubmit = async (data: RegisterFormData) => {
     try {
-      // 결제금액과 과목수 검증
+      // 결제금액/과목수 일치 검증 제한 해제 (등록 차단 X)
       const paymentAmountNum = parseInt(data.paymentAmount.replace(/,/g, ""));
       const subjectCountNum = parseInt(data.subjectCount);
-
-      // 일반 검증
-      const validation = await validatePaymentAmount(
-        data.institution,
-        paymentAmountNum,
-        subjectCountNum,
-        data.specialNote
-      );
-
-      if (!validation.isValid) {
-        setError("paymentAmount", {
-          type: "manual",
-          message: validation.message || "결제금액 검증 실패",
-        });
-        if (validation.expectedSubjectCount) {
-          setError("subjectCount", {
-            type: "manual",
-            message: `과목수는 ${validation.expectedSubjectCount}이어야 합니다.`,
-          });
-        }
-        return;
-      }
 
       // 수수료 계산
       const commissionResult = await calculateCommission(

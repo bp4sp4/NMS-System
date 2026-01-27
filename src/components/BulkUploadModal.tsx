@@ -757,102 +757,21 @@ export default function BulkUploadModal({
       const totalSubjects = Math.min(actualTotalSubjects, 8);
 
       if (status !== "학생관리") {
-        // Sales 페이지에서는 엄격한 검증
-        // 과목수 검증 (8개 초과 불가)
-        if (actualTotalSubjects > 8) {
-          const errorMessage = `과목수는 8개를 초과할 수 없습니다. (현재: ${actualTotalSubjects}개)`;
-          errors.push({
-            row: rowNum,
-            field: "과목수",
-            message: errorMessage,
-          });
-        }
-
-        // 특이사항이 "단체건"인 경우 결제금액과 과목수 검증 (1과목당 6만원) - 주석 처리
-        // if (row.specialNote === "단체건" && rowPaymentAmount > 0 && totalSubjects > 0) {
-        //   const expectedPaymentAmount = totalSubjects * 60000;
-        //   if (rowPaymentAmount !== expectedPaymentAmount) {
-        //     errors.push({
-        //       row: rowNum,
-        //       field: "결제금액",
-        //       message: `단체건은 1과목당 6만원입니다. ${totalSubjects}과목이면 ${expectedPaymentAmount.toLocaleString()}원이어야 합니다. (현재: ${rowPaymentAmount.toLocaleString()}원)`,
-        //     });
-        //     errors.push({
-        //       row: rowNum,
-        //       field: "과목수",
-        //       message: `단체건은 1과목당 6만원입니다. 결제금액 ${rowPaymentAmount.toLocaleString()}원이면 ${Math.round(rowPaymentAmount / 60000)}과목이어야 합니다. (현재: ${totalSubjects}과목)`,
-        //     });
-        //   }
-        // }
-
-        // 데이터베이스에서 기관별 금액 규칙 검증
-        const validation = await validatePaymentAmount(
-          row.institution,
-          rowPaymentAmount,
-          totalSubjects,
-          row.specialNote
-        );
-
-        if (!validation.isValid) {
-          const errorMessage =
-            validation.message || "결제금액과 과목수를 확인해주세요";
-
-          // 과목수 불일치 오류인 경우 과목수와 기관 필드 둘 다에 오류 추가
-          if (validation.expectedSubjectCount) {
-            errors.push({
-              row: rowNum,
-              field: "과목수",
-              message: errorMessage,
-            });
-            errors.push({
-              row: rowNum,
-              field: "기관",
-              message: errorMessage,
-            });
-          } else {
-            // 금액 규칙 위반인 경우 결제금액과 기관 필드 둘 다에 오류 추가
-            errors.push({
-              row: rowNum,
-              field: "결제금액",
-              message: errorMessage,
-            });
-            errors.push({
-              row: rowNum,
-              field: "기관",
-              message: errorMessage,
-            });
-          }
-        }
-
-        // validatePaymentAmount가 성공한 경우에만 수수료 계산 시도
-        if (validation.isValid && rowPaymentAmount > 0 && totalSubjects > 0) {
+        // Sales 페이지: 결제금액/과목수 일치 검증 제한 해제 (등록 차단 X)
+        // 수수료 계산만 시도 (등록 차단 없음)
+        if (rowPaymentAmount > 0 && totalSubjects > 0) {
           const commissionResult = await calculateCommission(
             row.institution,
             rowPaymentAmount,
             totalSubjects,
             row.specialNote
           );
-
           if (
             commissionResult.commission !== null &&
             commissionResult.commission > 0
           ) {
-            // 수수료 계산 성공 시 결과 저장
             commissionResults[index] = commissionResult.commission;
           }
-          // 수수료 계산 실패해도 오류로 표시하지 않음
-        } else if (rowPaymentAmount <= 0) {
-          errors.push({
-            row: rowNum,
-            field: "결제금액",
-            message: "결제금액을 확인해주세요 (0원보다 커야 합니다)",
-          });
-        } else if (totalSubjects <= 0) {
-          errors.push({
-            row: rowNum,
-            field: "과목수",
-            message: "과목수를 확인해주세요 (1개 이상이어야 합니다)",
-          });
         }
       } else {
         // CRM(학생관리)에서는 검증 완화
@@ -1107,47 +1026,26 @@ export default function BulkUploadModal({
           );
 
           if (status !== "학생관리") {
-            // Sales 페이지에서는 엄격한 검증
-            // 데이터베이스에서 기관별 금액 규칙 검증
-            const validation = await validatePaymentAmount(
-              data.institution,
-              paymentAmount,
-              totalSubjects,
-              data.specialNote
-            );
+            // Sales 페이지: 결제금액/과목수 일치 검증 제한 해제 (등록 차단 X)
+            // 수수료 계산만 시도 (등록 차단 없음)
+            if (paymentAmount > 0 && totalSubjects > 0) {
+              try {
+                const commissionResult = await calculateCommission(
+                  data.institution,
+                  paymentAmount,
+                  totalSubjects,
+                  data.specialNote
+                );
 
-            if (!validation.isValid) {
-              commissionError =
-                validation.message || "금액 검증에 실패했습니다";
-            }
-
-            // 수수료 계산 시도 (실패해도 등록은 진행)
-            if (!commissionError && paymentAmount > 0 && totalSubjects > 0) {
-              const commissionResult = await calculateCommission(
-                data.institution,
-                paymentAmount,
-                totalSubjects,
-                data.specialNote
-              );
-
-              if (
-                commissionResult.commission !== null &&
-                commissionResult.commission > 0
-              ) {
-                commission = commissionResult.commission;
+                if (
+                  commissionResult.commission !== null &&
+                  commissionResult.commission > 0
+                ) {
+                  commission = commissionResult.commission;
+                }
+              } catch (error) {
+                logger.warn(`수수료 계산 실패 (${data.customerName}):`, error);
               }
-              // 수수료 계산 실패해도 commission은 0으로 유지하고 등록은 진행
-            } else if (paymentAmount <= 0) {
-              commissionError = `결제금액을 확인해주세요: ${paymentAmount}원`;
-            } else if (totalSubjects <= 0) {
-              commissionError = `과목수를 확인해주세요: ${totalSubjects}개`;
-            }
-
-            // 결제금액이나 과목수 오류가 있는 경우에만 등록 차단
-            if (commissionError) {
-              failedCount++;
-              errors.push(`${data.customerName}: ${commissionError}`);
-              continue;
             }
           } else {
             // CRM(학생관리)에서는 검증 완화

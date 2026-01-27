@@ -2490,27 +2490,7 @@ export default function CRMPage() {
       const paymentAmountNum =
         parseInt(formData.paymentAmount.replace(/,/g, "")) || 0;
 
-      const actualTotalSubjects =
-        formData.subjectTheoryCount +
-        formData.subjectFaceToFaceCount +
-        formData.subjectPracticeCount;
-      const totalSubjects = Math.min(actualTotalSubjects, 8);
-
-      // 간단한 검증: 기관명과 과목수만 체크
-      if (!formData.institution || formData.institution.trim() === "") {
-        alert("기관명을 입력해주세요.");
-        return;
-      }
-
-      if (actualTotalSubjects > 8) {
-        const errorMessage =
-          formData.specialNote === "단체건"
-            ? `단체건은 최대 8과목입니다. (현재: ${actualTotalSubjects}개)`
-            : `과목수는 8개를 초과할 수 없습니다. (현재: ${actualTotalSubjects}개)`;
-        alert(errorMessage);
-        return;
-      }
-
+      // 수정 전 기존 데이터 조회 (로그 기록용)
       const { data: oldData } = await supabase
         .from("customers")
         .select("*")
@@ -2518,7 +2498,6 @@ export default function CRMPage() {
         .single();
 
       const newData: any = {
-        course_type: formData.courseType?.trim() || "학점은행제",
         detail_course: formData.course?.trim() || "미지정",
         institution: formData.institution?.trim() || "미지정",
         customer_name: formData.customerName?.trim() || "미지정",

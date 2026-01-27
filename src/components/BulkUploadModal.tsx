@@ -1015,9 +1015,8 @@ export default function BulkUploadModal({
               ? data.paymentAmount
               : parseInt(String(data.paymentAmount).replace(/,/g, "")) || 0;
 
-          // 수당 계산 (Sales 페이지에서는 엄격한 검증)
+          // 수당 계산
           let commission = 0;
-          let commissionError: string | null = null;
           const totalSubjects = Math.min(
             (data.subjectTheoryCount || 0) +
               (data.subjectFaceToFaceCount || 0) +

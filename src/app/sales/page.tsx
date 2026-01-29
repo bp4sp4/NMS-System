@@ -1859,8 +1859,8 @@ export default function CRMPage() {
       availableInstitutions = getInstitutionsByCourseType(formData.courseType);
     }
 
-    // 제외할 기관 목록
-    const excludedInstitutions = ["드림미용", "드림원격", "드림한국어"];
+    // 제외할 기관 목록 (비워서 모든 기관을 선택 가능하게 함)
+    const excludedInstitutions: string[] = [];
     availableInstitutions = availableInstitutions.filter(
       (institution) => !excludedInstitutions.includes(institution)
     );

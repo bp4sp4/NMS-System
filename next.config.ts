@@ -1,6 +1,4 @@
-import type { NextConfig } from "next";
-
-const nextConfig: NextConfig = {
+const nextConfig = {
   // 기본 설정만 사용
   typescript: {
     ignoreBuildErrors: false,
@@ -56,10 +54,6 @@ const nextConfig: NextConfig = {
     
     return config;
   },
-};
-
-export default nextConfig;
-
   // Turbopack 설정 추가 (Vercel 오류 방지)
   turbopack: {},
 };

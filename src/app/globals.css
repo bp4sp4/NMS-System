@@ -1,5 +1,5 @@
 @import url("https://fonts.googleapis.com/css2?family=Cardo:ital,wght@0,400;0,700;1,400&family=Roboto+Serif:ital,opsz,wght@0,8..144,100..900;1,8..144,100..900&display=swap");
-@import "tailwindcss";
+
 
 @theme inline {
   --color-background: var(--background);
@@ -93,13 +93,6 @@ html:not(.dark) [class*="modal"] textarea {
 }
 
 /* 더 구체적인 선택자로 강제 적용 */
-html:not(.dark) .w-full.bg-white.dark\\:bg-gray-700 {
-  background-color: #ffffff !important;
-}
-
-html:not(.dark) .w-full.bg-white.dark\\:bg-gray-700:hover {
-  background-color: #ffffff !important;
-}
 
 /* 최종 강제 적용 - 모든 가능한 경우 커버 */
 html:not(.dark) *[class*="bg-white"] {

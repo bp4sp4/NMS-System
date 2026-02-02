@@ -59,3 +59,9 @@ const nextConfig: NextConfig = {
 };
 
 export default nextConfig;
+
+  // Turbopack 설정 추가 (Vercel 오류 방지)
+  turbopack: {},
+};
+
+export default nextConfig;

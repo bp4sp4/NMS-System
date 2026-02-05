@@ -1350,7 +1350,12 @@ export default function CRMDBPage() {
   const loadInstitutions = async () => {
     try {
       const institutions = await getAllInstitutions();
-      setInstitutionList(institutions);
+      // 드림 기관들을 항상 포함
+      const additionalInstitutions = ["드림원격", "드림한국어", "드림미용"];
+      const allInstitutions = [
+        ...new Set([...institutions, ...additionalInstitutions]),
+      ];
+      setInstitutionList(allInstitutions);
     } catch (error) {
       logger.error("기관 목록 로드 오류:", error);
       // 오류 시 기본 목록 사용
@@ -1829,8 +1834,8 @@ export default function CRMDBPage() {
       availableInstitutions = getInstitutionsByCourseType(formData.courseType);
     }
 
-    // 제외할 기관 목록
-    const excludedInstitutions = ["드림미용", "드림원격", "드림한국어"];
+    // 제외할 기관 목록 (더 이상 제외할 기관 없음)
+    const excludedInstitutions: string[] = [];
     availableInstitutions = availableInstitutions.filter(
       (institution) => !excludedInstitutions.includes(institution)
     );
@@ -2395,6 +2400,7 @@ export default function CRMDBPage() {
                             : "bg-gray-300 text-gray-500 cursor-not-allowed"
                         }`}
                         disabled={getEditableItems().length === 0}
+                        style={{ display: user?.is_super_admin ? 'inline-block' : 'none' }}
                       >
                         삭제 ({getEditableItems().length})
                       </button>
@@ -3370,6 +3376,10 @@ export default function CRMDBPage() {
                           "올패스",
                           "라인원격",
                           "케이스터디",
+                          "케이스원격",
+                          "드림원격",
+                          "드림한국어",
+                          "드림미용",
                           "에이스",
                           "뉴엠경찰",
                           "뉴엠소방",

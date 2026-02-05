@@ -1191,6 +1191,11 @@ export default function CRMPage() {
   const canEditOrDelete = (item: CRMData) => {
     if (!user) return false;
 
+    // 정상 처리된 항목(modification_request === "completed")은 어드민만 수정/삭제 가능
+    if (item.modification_request === "completed") {
+      return userPermission === "master_admin";
+    }
+
     // 마스터 어드민 - 모든 데이터 수정/삭제 가능 (과거 데이터 포함)
     if (userPermission === "master_admin") {
       return true;
@@ -4620,6 +4625,9 @@ export default function CRMPage() {
                           "라인원격",
                           "케이스터디",
                           "케이스원격",
+                          "드림원격",
+                          "드림한국어",
+                          "드림미용",
                           "에이스",
                           "뉴엠경찰",
                           "뉴엠소방",
@@ -5094,6 +5102,10 @@ export default function CRMPage() {
                         "올패스",
                         "라인원격",
                         "케이스터디",
+                        "케이스원격",
+                        "드림원격",
+                        "드림한국어",
+                        "드림미용",
                         "에이스",
                         "뉴엠경찰",
                         "뉴엠소방",

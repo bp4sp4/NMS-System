@@ -990,17 +990,19 @@ export default function SuperAdminCustomersPage() {
                 {areAllSelectedNormal ? "정상 취소" : "정상"} (
                 {selectedItems.length})
               </button>
-              <button
-                onClick={() => handleDelete(selectedItems)}
-                disabled={selectedItems.length === 0}
-                className={`px-4 py-2 rounded-lg transition-all font-semibold shadow-sm ${
-                  selectedItems.length === 0
-                    ? "bg-gray-300 text-gray-500 cursor-not-allowed"
-                    : "bg-red-600 text-white hover:bg-red-700"
-                }`}
-              >
-                삭제 ({selectedItems.length})
-              </button>
+              {user?.is_super_admin && (
+                <button
+                  onClick={() => handleDelete(selectedItems)}
+                  disabled={selectedItems.length === 0}
+                  className={`px-4 py-2 rounded-lg transition-all font-semibold shadow-sm ${
+                    selectedItems.length === 0
+                      ? "bg-gray-300 text-gray-500 cursor-not-allowed"
+                      : "bg-red-600 text-white hover:bg-red-700"
+                  }`}
+                >
+                  삭제 ({selectedItems.length})
+                </button>
+              )}
             </div>
             <div className="mt-4 text-sm text-gray-600">
               페이지당 {itemsPerPage}건씩 표시됩니다.

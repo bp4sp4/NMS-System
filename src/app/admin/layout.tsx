@@ -72,7 +72,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
         title: "고객 · 매출",
         items: [
           {
-            name: "전체 고객 관리",
+            name: "전체 학생 관리",
             href: "/admin/customers",
             description: "모든 지점 고객 조회",
             adminOnly: false,

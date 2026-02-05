@@ -2126,7 +2126,6 @@ export default function CRMDBPage() {
         등록일자: item.registrationDate
           ? item.registrationDate.split("T")[0]
           : "-",
-        소속팀장: getTeamLeader(item.manager),
         담당자: item.manager,
         과정분류: item.courseType || "-",
         세부과정: item.course || "-",
@@ -2158,7 +2157,6 @@ export default function CRMDBPage() {
       // 열 너비 자동 조정
       const colWidths = [
         { wch: 15 }, // 등록일자
-        { wch: 12 }, // 소속팀장
         { wch: 10 }, // 담당자
         { wch: 12 }, // 과정분류
         { wch: 15 }, // 세부과정
@@ -2490,12 +2488,6 @@ export default function CRMDBPage() {
                         className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap"
                         style={{ width: "100px" }}
                       >
-                        소속팀장
-                      </th>
-                      <th
-                        className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap"
-                        style={{ width: "100px" }}
-                      >
                         담당자
                       </th>
                       <th
@@ -2638,14 +2630,6 @@ export default function CRMDBPage() {
                           {item.registrationDate
                             ? item.registrationDate.split("T")[0]
                             : "-"}
-                        </td>
-                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 text-center">
-                          <div>
-                            {highlightSearchTerm(
-                              getTeamLeader(item.manager),
-                              searchTerm
-                            )}
-                          </div>
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 text-center">
                           <div>

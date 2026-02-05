@@ -49,8 +49,8 @@ export default function SuperAdminCustomersPage() {
   const { user, isLoading } = useAuth();
   const router = useRouter();
   const [filters, setFilters] = useState({
-    year: "2025",
-    month: "전체",
+    year: "2026",
+    month: "2",
     team: "전체",
     manager: "전체",
     institution: "전체",
@@ -536,7 +536,7 @@ export default function SuperAdminCustomersPage() {
 
   const areAllSelectedNormal =
     selectedCustomerEntities.length > 0 &&
-    selectedCustomerEntities.every((item) => item.status === "정상");
+    selectedCustomerEntities.every((item) => item.modification_request === "completed");
 
   // 통계 계산
   const totalCustomers = sortedCustomersData.length;
@@ -599,7 +599,7 @@ export default function SuperAdminCustomersPage() {
       return;
     }
 
-    const targetStatus = areAllSelectedNormal ? "미확인" : "정상";
+    const targetModificationRequest = areAllSelectedNormal ? "none" : "completed";
     const confirmMessage = areAllSelectedNormal
       ? `선택된 ${selectedItems.length}명의 고객 정상처리를 취소하시겠습니까?`
       : `선택된 ${selectedItems.length}명의 고객을 정상처리하시겠습니까?`;
@@ -612,9 +612,11 @@ export default function SuperAdminCustomersPage() {
     }
 
     try {
+      // 정상 처리는 modification_request를 "completed"로 설정
+      // status는 "등록완료"를 유지하여 sales 페이지에서 계속 표시되도록 함
       const { error } = await supabase
         .from("customers")
-        .update({ status: targetStatus })
+        .update({ modification_request: targetModificationRequest })
         .in("id", selectedItems);
 
       if (error) {
@@ -642,7 +644,6 @@ export default function SuperAdminCustomersPage() {
           item.subjectFaceToFaceCount +
           item.subjectPracticeCount;
         return {
-          소속팀장: getTeamLeader(item.manager),
           등록기관: item.institution,
           개강일: item.classStartDate || "",
           고객명: item.customerName,
@@ -661,7 +662,6 @@ export default function SuperAdminCustomersPage() {
       const ws = XLSX.utils.json_to_sheet(excelData);
 
       const colWidths = [
-        { wch: 12 }, // 소속팀장
         { wch: 15 }, // 등록기관
         { wch: 12 }, // 개강일
         { wch: 12 }, // 고객명
@@ -736,7 +736,7 @@ export default function SuperAdminCustomersPage() {
           {/* 헤더 */}
           <div className="mb-8">
             <h1 className="text-3xl font-bold text-gray-900 mb-2">
-              전체 고객 관리
+              전체 학생 관리
             </h1>
             <p className="text-gray-600">
               모든 지점의 고객 데이터를 조회하고 관리할 수 있습니다.
@@ -1039,9 +1039,7 @@ export default function SuperAdminCustomersPage() {
                         <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                           등록일자
                         </th>
-                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                          소속팀장
-                        </th>
+                        {/* 소속팀장 컬럼 제거 */}
                         <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                           등록기관
                         </th>
@@ -1088,7 +1086,7 @@ export default function SuperAdminCustomersPage() {
                                 ? "bg-red-50 hover:bg-red-100"
                                 : item.modification_request === "requested"
                                 ? "bg-yellow-50 hover:bg-yellow-100"
-                                : item.status === "정상"
+                                : item.modification_request === "completed"
                                 ? "bg-blue-50 hover:bg-blue-100"
                                 : "hover:bg-gray-50"
                             }`}
@@ -1121,9 +1119,7 @@ export default function SuperAdminCustomersPage() {
                                 )}
                               </div>
                             </td>
-                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                              {getTeamLeader(item.manager)}
-                            </td>
+                            {/* 소속팀장 데이터 셀 제거 */}
                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                               <div
                                 className={`${

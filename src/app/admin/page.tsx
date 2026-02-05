@@ -196,8 +196,8 @@ export default function AdminDashboard() {
 
   const quickActions = [
     {
-      title: "전체 고객 관리",
-      description: "모든 지점의 고객 데이터 조회 및 관리",
+      title: "전체 학생 관리",
+      description: "모든 학생 데이터 조회 및 관리",
       href: "/admin/customers",
       icon: "👥",
       color: "bg-blue-500 hover:bg-blue-600",

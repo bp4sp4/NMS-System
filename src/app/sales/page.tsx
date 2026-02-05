@@ -1588,17 +1588,7 @@ export default function CRMPage() {
   // 수정요청이 있는 항목을 최상단에 배치하기 위한 정렬
   const sortedFilteredData = useMemo(() => {
     return [...filteredData].sort((a, b) => {
-      // 수정요청이 "requested"인 항목을 최상단에 배치
-      const aHasModificationRequest = a.modification_request === "requested";
-      const bHasModificationRequest = b.modification_request === "requested";
-
-      if (aHasModificationRequest && !bHasModificationRequest) {
-        return -1; // a를 앞으로
-      }
-      if (!aHasModificationRequest && bHasModificationRequest) {
-        return 1; // b를 앞으로
-      }
-      // 둘 다 수정요청이 있거나 없으면 등록일자 기준 내림차순 (최신순)
+      // 1차 정렬: 등록일자 기준 최신순 (내림차순)
       const regDateA = a.registrationDate
         ? new Date(a.registrationDate).getTime()
         : 0;
@@ -1616,7 +1606,19 @@ export default function CRMPage() {
       if (regDateB !== regDateA) {
         return regDateB - regDateA; // 최신순 (내림차순)
       }
-      // 등록일자가 같으면 id로 정렬
+
+      // 2차 정렬: 등록일자가 같으면 수정요청 항목을 우선
+      const aHasModificationRequest = a.modification_request === "requested";
+      const bHasModificationRequest = b.modification_request === "requested";
+
+      if (aHasModificationRequest && !bHasModificationRequest) {
+        return -1; // a를 앞으로
+      }
+      if (!aHasModificationRequest && bHasModificationRequest) {
+        return 1; // b를 앞으로
+      }
+
+      // 3차 정렬: 등록일자가 같으면 id로 정렬
       return (b.id || "").localeCompare(a.id || "");
     });
   }, [filteredData]);
@@ -2171,7 +2173,6 @@ export default function CRMPage() {
           .from("customers")
           .select("*")
           .eq("customer_type", "계약고객") // 계약고객만 표시
-          .eq("status", "등록완료") // Sales 페이지에서는 매출등록(status="등록완료")만 표시
           .order("created_at", { ascending: false })
           .range(from, from + batchSize - 1);
 
@@ -3517,7 +3518,6 @@ export default function CRMPage() {
                       // 엑셀 다운로드 로직 - 필터링된 전체 데이터 다운로드
                       const exportToExcel = () => {
                         const dataToExport = sortedFilteredData.map((item) => ({
-                          소속팀장: getTeamLeader(item.manager),
                           담당자: item.manager,
                           과정분류: item.courseType || "-",
                           세부과정: item.course || "-",
@@ -3548,7 +3548,6 @@ export default function CRMPage() {
                         // 열 너비 자동 조정
                         const colWidths = [
                           { wch: 15 }, // 등록일자
-                          { wch: 12 }, // 소속팀장
                           { wch: 10 }, // 담당자
                           { wch: 12 }, // 과정분류
                           { wch: 15 }, // 세부과정
@@ -3847,12 +3846,6 @@ export default function CRMPage() {
                         className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap"
                         style={{ width: "100px" }}
                       >
-                        소속팀장
-                      </th>
-                      <th
-                        className="px-4 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap"
-                        style={{ width: "100px" }}
-                      >
                         담당자
                       </th>
                       <th
@@ -3974,8 +3967,6 @@ export default function CRMPage() {
                             ? "bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/30"
                             : item.modification_request === "requested"
                             ? "bg-yellow-50 hover:bg-yellow-100 dark:bg-yellow-300/20 dark:hover:bg-yellow-500/30"
-                            : item.status === "정상"
-                            ? "bg-blue-50 hover:bg-blue-100 dark:bg-blue-900/20 dark:hover:bg-blue-900/30"
                             : "hover:bg-gray-50 dark:hover:bg-gray-700"
                         }`}
                       >
@@ -4005,12 +3996,6 @@ export default function CRMPage() {
                           {item.registrationDate
                             ? item.registrationDate.split("T")[0]
                             : "-"}
-                        </td>
-                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
-                          {highlightSearchTerm(
-                            getTeamLeader(item.manager),
-                            searchTerm
-                          )}
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200 text-center">
                           {highlightSearchTerm(item.manager, searchTerm)}

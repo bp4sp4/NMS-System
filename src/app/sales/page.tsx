@@ -1196,37 +1196,26 @@ export default function CRMPage() {
       return userPermission === "master_admin";
     }
 
-    // 마스터 어드민 - 모든 데이터 수정/삭제 가능 (과거 데이터 포함)
+    // 마스터 어드민 - 모든 데이터 수정/삭제 가능
     if (userPermission === "master_admin") {
       return true;
     }
 
-    // 본부장 - 현재 년월 및 미래 데이터 수정/삭제 가능
+    // 본부장 - 모든 데이터 수정/삭제 가능
     if (userPermission === "branch_manager") {
-      if (isPastMonth(item)) {
-        return false;
-      }
       return true;
     }
 
-    // 팀장, 사원, 프리랜서 - 현재 년월 및 미래 데이터 중 개인 데이터 수정/삭제 가능
+    // 팀장, 사원, 프리랜서 - 본인이 등록한 데이터만 수정/삭제 가능
     if (
       userPermission === "team_leader" ||
       userPermission === "employee" ||
       userPermission === "freelancer"
     ) {
-      // 과거 데이터는 수정/삭제 불가
-      if (isPastMonth(item)) {
-        return false;
-      }
-      // 현재 년월 또는 미래 데이터 중 본인이 등록한 데이터만 수정/삭제 가능
       return item.manager === user.name;
     }
 
-    // 기본적으로 현재 년월 및 미래 데이터 중 자신의 것 수정/삭제 가능
-    if (isPastMonth(item)) {
-      return false;
-    }
+    // 기본적으로 자신의 것만 수정/삭제 가능
     return item.manager === user.name;
   };
 

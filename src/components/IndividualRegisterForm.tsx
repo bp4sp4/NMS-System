@@ -180,10 +180,10 @@ const schema = yup.object().shape({
   subjectCount: yup
     .string()
     .nullable()
-    .test("is-number", "1~8 사이의 숫자를 입력해주세요", (value) => {
+    .test("is-number", "1 이상의 숫자를 입력해주세요", (value) => {
       if (!value || value === "") return true; // 빈 값은 허용
       const num = parseInt(value);
-      return !isNaN(num) && num >= 1 && num <= 8;
+      return !isNaN(num) && num >= 1;
     }),
   specialNote: yup.string().nullable().default("-"),
   notes: yup
@@ -1240,7 +1240,7 @@ export default function IndividualRegisterForm({
               {/* 개강반 */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  개강반 <span className="text-red-500">*</span>
+                  개강반
                 </label>
                 <input
                   {...register("classStartDate")}
@@ -1637,7 +1637,6 @@ export default function IndividualRegisterForm({
                     {...register("subjectCount")}
                     type="number"
                     min="1"
-                    max="8"
                     style={{ backgroundColor: "#fafafa", color: "#000000" }}
                     className={`w-full px-3 py-2 border rounded-lg placeholder:text-gray-400 ${
                       errors.subjectCount

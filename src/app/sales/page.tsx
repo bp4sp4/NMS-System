@@ -2813,13 +2813,11 @@ export default function CRMPage() {
           ? parseInt(formData.paymentAmount.replace(/,/g, "")) || 0
           : 0;
 
-        // 과목 수 계산 (최대 8개)
-        const totalSubjects = Math.min(
+        // 과목 수 계산
+        const totalSubjects =
           formData.subjectTheoryCount +
-            formData.subjectFaceToFaceCount +
-            formData.subjectPracticeCount,
-          8
-        );
+          formData.subjectFaceToFaceCount +
+          formData.subjectPracticeCount;
 
         // 데이터베이스에서 수수료 계산 및 검증
         const commissionResult = await calculateCommission(
@@ -4594,14 +4592,6 @@ export default function CRMPage() {
                           (editRow.subjectTheoryCount || 0) +
                           (editRow.subjectFaceToFaceCount || 0) +
                           (editRow.subjectPracticeCount || 0);
-                        if (totalSubjects > 8) {
-                          const errorMessage =
-                            editRow.specialNote === "단체건"
-                              ? `단체건은 최대 8과목입니다. (현재: ${totalSubjects}개)`
-                              : `과목수는 8개를 초과할 수 없습니다. (현재: ${totalSubjects}개)`;
-                          alert(errorMessage);
-                          return;
-                        }
 
                         // 허용된 기관명 목록
                         const allowedInstitutions = [
@@ -5208,22 +5198,7 @@ export default function CRMPage() {
                           }
                         }
 
-                        // 과목수 검증
-                        const totalSubjects =
-                          (row.subjectTheoryCount || 0) +
-                          (row.subjectFaceToFaceCount || 0) +
-                          (row.subjectPracticeCount || 0);
-                        if (totalSubjects > 8) {
-                          const errorMessage =
-                            row.specialNote === "단체건"
-                              ? `${
-                                  i + 1
-                                }번째 행: 단체건은 최대 8과목입니다. (현재: ${totalSubjects}개)`
-                              : `${
-                                  i + 1
-                                }번째 행: 과목수는 8개를 초과할 수 없습니다. (현재: ${totalSubjects}개)`;
-                          validationErrors.push(errorMessage);
-                        }
+                        // 과목수 검증 (제한 없음)
                       }
 
                       if (validationErrors.length > 0) {

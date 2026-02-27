@@ -1,0 +1,85 @@
+{
+  "version": "2.0",
+  "lastUpdated": "2026-02-27T05:30:15.260Z",
+  "activeFeatures": [
+    "NMS-System",
+    "sales"
+  ],
+  "primaryFeature": "NMS-System",
+  "features": {
+    "NMS-System": {
+      "phase": "do",
+      "phaseNumber": 3,
+      "matchRate": null,
+      "iterationCount": 0,
+      "requirements": [],
+      "documents": {},
+      "timestamps": {
+        "started": "2026-02-27T05:28:53.218Z",
+        "lastUpdated": "2026-02-27T05:30:14.432Z"
+      },
+      "lastFile": "/Users/korhrd/Documents/GitHub/NMS-System/src/components/BulkUploadModal.tsx"
+    },
+    "sales": {
+      "phase": "do",
+      "phaseNumber": 3,
+      "matchRate": null,
+      "iterationCount": 0,
+      "requirements": [],
+      "documents": {},
+      "timestamps": {
+        "started": "2026-02-27T05:29:58.772Z",
+        "lastUpdated": "2026-02-27T05:30:15.260Z"
+      },
+      "lastFile": "/Users/korhrd/Documents/GitHub/NMS-System/src/app/sales/page.tsx"
+    }
+  },
+  "pipeline": {
+    "currentPhase": 1,
+    "level": "Dynamic",
+    "phaseHistory": []
+  },
+  "session": {
+    "startedAt": "2026-02-27T05:26:27.792Z",
+    "onboardingCompleted": false,
+    "lastActivity": "2026-02-27T05:30:15.260Z"
+  },
+  "history": [
+    {
+      "timestamp": "2026-02-27T05:28:53.218Z",
+      "feature": "NMS-System",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-02-27T05:29:53.150Z",
+      "feature": "NMS-System",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-02-27T05:29:58.772Z",
+      "feature": "sales",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-02-27T05:30:13.369Z",
+      "feature": "NMS-System",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-02-27T05:30:14.432Z",
+      "feature": "NMS-System",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-02-27T05:30:15.260Z",
+      "feature": "sales",
+      "phase": "do",
+      "action": "updated"
+    }
+  ]
+}

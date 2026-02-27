@@ -88,6 +88,7 @@ const INSTITUTIONS = [
   "아이티뱅크",
   "영산대",
   "이젠문헌정보",
+  "한평생교육",
 ];
 const EDUCATION_OPTIONS = [
   "고등학교 졸업",

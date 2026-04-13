@@ -1,9 +1,15 @@
 {
   "version": "2.0",
-  "lastUpdated": "2026-02-27T08:14:27.302Z",
+  "lastUpdated": "2026-04-13T05:43:02.808Z",
   "activeFeatures": [
     "NMS-System",
-    "sales"
+    "sales",
+    "edit",
+    "supabase",
+    "nms-sales",
+    "layout",
+    "(dashboard)",
+    "create"
   ],
   "primaryFeature": "NMS-System",
   "features": {
@@ -32,6 +38,84 @@
         "lastUpdated": "2026-02-27T08:14:19.920Z"
       },
       "lastFile": "/Users/korhrd/Documents/GitHub/NMS-System/src/app/sales/page.tsx"
+    },
+    "edit": {
+      "phase": "do",
+      "phaseNumber": 3,
+      "matchRate": null,
+      "iterationCount": 0,
+      "requirements": [],
+      "documents": {},
+      "timestamps": {
+        "started": "2026-04-13T05:18:26.867Z",
+        "lastUpdated": "2026-04-13T05:42:47.437Z"
+      },
+      "lastFile": "/Users/korhrd/Documents/GitHub/NMS-System/src/app/admin/users/[id]/edit/page.tsx"
+    },
+    "supabase": {
+      "phase": "do",
+      "phaseNumber": 3,
+      "matchRate": null,
+      "iterationCount": 0,
+      "requirements": [],
+      "documents": {},
+      "timestamps": {
+        "started": "2026-04-13T05:29:39.495Z",
+        "lastUpdated": "2026-04-13T05:29:39.495Z"
+      },
+      "lastFile": "/Users/korhrd/Documents/GitHub/hakjeom-bank-web/src/lib/supabase/nms.ts"
+    },
+    "nms-sales": {
+      "phase": "do",
+      "phaseNumber": 3,
+      "matchRate": null,
+      "iterationCount": 0,
+      "requirements": [],
+      "documents": {},
+      "timestamps": {
+        "started": "2026-04-13T05:29:58.387Z",
+        "lastUpdated": "2026-04-13T05:43:02.808Z"
+      },
+      "lastFile": "/Users/korhrd/Documents/GitHub/hakjeom-bank-web/src/app/(dashboard)/revenues/nms-sales/page.tsx"
+    },
+    "layout": {
+      "phase": "do",
+      "phaseNumber": 3,
+      "matchRate": null,
+      "iterationCount": 0,
+      "requirements": [],
+      "documents": {},
+      "timestamps": {
+        "started": "2026-04-13T05:30:52.032Z",
+        "lastUpdated": "2026-04-13T05:31:22.139Z"
+      },
+      "lastFile": "/Users/korhrd/Documents/GitHub/hakjeom-bank-web/src/components/layout/Sidebar.tsx"
+    },
+    "(dashboard)": {
+      "phase": "do",
+      "phaseNumber": 3,
+      "matchRate": null,
+      "iterationCount": 0,
+      "requirements": [],
+      "documents": {},
+      "timestamps": {
+        "started": "2026-04-13T05:30:55.978Z",
+        "lastUpdated": "2026-04-13T05:30:55.978Z"
+      },
+      "lastFile": "/Users/korhrd/Documents/GitHub/hakjeom-bank-web/src/app/(dashboard)/layout.tsx"
+    },
+    "create": {
+      "phase": "do",
+      "phaseNumber": 3,
+      "matchRate": null,
+      "iterationCount": 0,
+      "requirements": [],
+      "documents": {},
+      "timestamps": {
+        "started": "2026-04-13T05:42:57.207Z",
+        "lastUpdated": "2026-04-13T05:42:57.207Z"
+      },
+      "lastFile": "/Users/korhrd/Documents/GitHub/NMS-System/src/app/admin/users/create/page.tsx"
     }
   },
   "pipeline": {
@@ -42,7 +126,7 @@
   "session": {
     "startedAt": "2026-02-27T05:26:27.792Z",
     "onboardingCompleted": false,
-    "lastActivity": "2026-02-27T08:14:27.302Z"
+    "lastActivity": "2026-04-13T05:43:02.808Z"
   },
   "history": [
     {
@@ -114,6 +198,84 @@
     {
       "timestamp": "2026-02-27T08:14:27.302Z",
       "feature": "NMS-System",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-04-13T05:18:26.867Z",
+      "feature": "edit",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-04-13T05:29:39.495Z",
+      "feature": "supabase",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-04-13T05:29:58.387Z",
+      "feature": "nms-sales",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-04-13T05:30:26.882Z",
+      "feature": "nms-sales",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-04-13T05:30:52.032Z",
+      "feature": "layout",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-04-13T05:30:55.978Z",
+      "feature": "(dashboard)",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-04-13T05:31:15.150Z",
+      "feature": "layout",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-04-13T05:31:18.562Z",
+      "feature": "layout",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-04-13T05:31:22.139Z",
+      "feature": "layout",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-04-13T05:38:20.211Z",
+      "feature": "nms-sales",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-04-13T05:42:47.437Z",
+      "feature": "edit",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-04-13T05:42:57.207Z",
+      "feature": "create",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-04-13T05:43:02.808Z",
+      "feature": "nms-sales",
       "phase": "do",
       "action": "updated"
     }

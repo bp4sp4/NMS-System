@@ -391,6 +391,8 @@ export default function EditUserPage({
                       ? "팀 없음"
                       : "팀을 선택하세요"}
                   </option>
+                  <option value="본사">본사</option>
+                  <option value="프리랜서">프리랜서</option>
                   <option value="1팀">1팀</option>
                   <option value="2팀">2팀</option>
                   <option value="3팀">3팀</option>

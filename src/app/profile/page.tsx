@@ -207,7 +207,7 @@ export default function ProfilePage() {
       } else {
         // 스크립트가 로드되지 않은 경우 로드 후 실행
         const script = document.createElement('script');
-        script.src = '//t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
+        script.src = '//t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
         script.onload = () => {
           new (window as any).daum.Postcode({
             oncomplete: (data: any) => {
